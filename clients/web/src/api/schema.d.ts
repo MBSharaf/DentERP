@@ -4,6 +4,2768 @@
  */
 
 export interface paths {
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LoginRequest"];
+                    "text/json": components["schemas"]["LoginRequest"];
+                    "application/*+json": components["schemas"]["LoginRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register-lab": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RegisterLabRequest"];
+                    "text/json": components["schemas"]["RegisterLabRequest"];
+                    "application/*+json": components["schemas"]["RegisterLabRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RefreshTokenRequest"];
+                    "text/json": components["schemas"]["RefreshTokenRequest"];
+                    "application/*+json": components["schemas"]["RefreshTokenRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LogoutRequest"];
+                    "text/json": components["schemas"]["LogoutRequest"];
+                    "application/*+json": components["schemas"]["LogoutRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CurrentUserDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordRequest"];
+                    "text/json": components["schemas"]["ChangePasswordRequest"];
+                    "application/*+json": components["schemas"]["ChangePasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/finance-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetFinancePinRequest"];
+                    "text/json": components["schemas"]["SetFinancePinRequest"];
+                    "application/*+json": components["schemas"]["SetFinancePinRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/finance-pin/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyFinancePinRequest"];
+                    "text/json": components["schemas"]["VerifyFinancePinRequest"];
+                    "application/*+json": components["schemas"]["VerifyFinancePinRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FinancePinVerifyResult"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Q?: string;
+                    DoctorId?: string;
+                    Status?: components["schemas"]["CaseStatus"];
+                    Stage?: components["schemas"]["ProductionStage"];
+                    Shade?: string;
+                    FromDate?: string;
+                    ToDate?: string;
+                    OverdueOnly?: boolean;
+                    UrgentOnly?: boolean;
+                    BillingState?: string;
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfCaseSummaryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateCaseRequest"];
+                    "text/json": components["schemas"]["CreateCaseRequest"];
+                    "application/*+json": components["schemas"]["CreateCaseRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GlobalSearchResultDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCaseRequest"];
+                    "text/json": components["schemas"]["UpdateCaseRequest"];
+                    "application/*+json": components["schemas"]["UpdateCaseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/stages/{stageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    stageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCaseStageRequest"];
+                    "text/json": components["schemas"]["UpdateCaseStageRequest"];
+                    "application/*+json": components["schemas"]["UpdateCaseStageRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/remake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateRemakeRequest"];
+                    "text/json": components["schemas"]["CreateRemakeRequest"];
+                    "application/*+json": components["schemas"]["CreateRemakeRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["DeliveryNoteRequest"];
+                    "text/json": null | components["schemas"]["DeliveryNoteRequest"];
+                    "application/*+json": null | components["schemas"]["DeliveryNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseAttachmentDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    } & {
+                        /** @default 0 */
+                        category?: components["schemas"]["AttachmentCategory"];
+                    } & {
+                        stage?: components["schemas"]["ProductionStage"];
+                    } & {
+                        caption?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseAttachmentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/attachments/{attachmentId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/attachments/{attachmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/job-ticket.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    lang?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    search?: string;
+                    includeArchived?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfDoctorSummaryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertDoctorRequest"];
+                    "text/json": components["schemas"]["UpsertDoctorRequest"];
+                    "application/*+json": components["schemas"]["UpsertDoctorRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorDetailDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertDoctorRequest"];
+                    "text/json": components["schemas"]["UpsertDoctorRequest"];
+                    "application/*+json": components["schemas"]["UpsertDoctorRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorDetailDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{id}/clinics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertDoctorClinicRequest"];
+                    "text/json": components["schemas"]["UpsertDoctorClinicRequest"];
+                    "application/*+json": components["schemas"]["UpsertDoctorClinicRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorClinicDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{id}/clinics/{clinicId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    clinicId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{id}/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorServicePriceDto"][];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetDoctorPricesRequest"];
+                    "text/json": components["schemas"]["SetDoctorPricesRequest"];
+                    "application/*+json": components["schemas"]["SetDoctorPricesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorServicePriceDto"][];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{id}/cases/export-excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fromDate?: string;
+                    toDate?: string;
+                    billingState?: string;
+                    lang?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorStatementDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eta/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EtaConfigDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateEtaConfigRequest"];
+                    "text/json": components["schemas"]["UpdateEtaConfigRequest"];
+                    "application/*+json": components["schemas"]["UpdateEtaConfigRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EtaConfigDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eta/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EtaDocumentDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eta/invoices/{invoiceId}/prepare-canonical": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    documentType?: string;
+                };
+                header?: never;
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EtaPreparedCanonicalDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eta/invoices/{invoiceId}/submit-signed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubmitSignedEtaRequest"];
+                    "text/json": components["schemas"]["SubmitSignedEtaRequest"];
+                    "application/*+json": components["schemas"]["SubmitSignedEtaRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EtaDocumentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eta/documents/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EtaDocumentDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/eta/documents/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CancelEtaRequest"];
+                    "text/json": components["schemas"]["CancelEtaRequest"];
+                    "application/*+json": components["schemas"]["CancelEtaRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["EtaDocumentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Q?: string;
+                    DoctorId?: string;
+                    Status?: components["schemas"]["InvoiceStatus"];
+                    FromDate?: string;
+                    ToDate?: string;
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfInvoiceSummaryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvoiceDetailDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/single-case": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssueSingleCaseInvoiceRequest"];
+                    "text/json": components["schemas"]["IssueSingleCaseInvoiceRequest"];
+                    "application/*+json": components["schemas"]["IssueSingleCaseInvoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvoiceDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/consolidated": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["IssueConsolidatedInvoiceRequest"];
+                    "text/json": components["schemas"]["IssueConsolidatedInvoiceRequest"];
+                    "application/*+json": components["schemas"]["IssueConsolidatedInvoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvoiceDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoidInvoiceRequest"];
+                    "text/json": components["schemas"]["VoidInvoiceRequest"];
+                    "application/*+json": components["schemas"]["VoidInvoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvoiceDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{id}/credit-note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoidInvoiceRequest"];
+                    "text/json": components["schemas"]["VoidInvoiceRequest"];
+                    "application/*+json": components["schemas"]["VoidInvoiceRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InvoiceDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    format?: string;
+                    lang?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    doctorId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfPaymentDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordPaymentRequest"];
+                    "text/json": components["schemas"]["RecordPaymentRequest"];
+                    "application/*+json": components["schemas"]["RecordPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    category?: components["schemas"]["ExpenseCategory"];
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfExpenseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertExpenseRequest"];
+                    "text/json": components["schemas"]["UpsertExpenseRequest"];
+                    "application/*+json": components["schemas"]["UpsertExpenseRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/pnl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProfitAndLossDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/aging-receivables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AgingReceivablesDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/trial-balance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TrialBalanceDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/dashboard/executive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    period?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExecutiveDashboardDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProfileDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateLabProfileRequest"];
+                    "text/json": components["schemas"]["UpdateLabProfileRequest"];
+                    "application/*+json": components["schemas"]["UpdateLabProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProfileDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/profile/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProfileDto"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProfileDto"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/profile/stamp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProfileDto"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProfileDto"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    includeInactive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabServiceDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertLabServiceRequest"];
+                    "text/json": components["schemas"]["UpsertLabServiceRequest"];
+                    "application/*+json": components["schemas"]["UpsertLabServiceRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabServiceDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/services/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertLabServiceRequest"];
+                    "text/json": components["schemas"]["UpsertLabServiceRequest"];
+                    "application/*+json": components["schemas"]["UpsertLabServiceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabServiceDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfStaffMemberDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateStaffMemberRequest"];
+                    "text/json": components["schemas"]["CreateStaffMemberRequest"];
+                    "application/*+json": components["schemas"]["CreateStaffMemberRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StaffMemberDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/staff/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateStaffMemberRequest"];
+                    "text/json": components["schemas"]["UpdateStaffMemberRequest"];
+                    "application/*+json": components["schemas"]["UpdateStaffMemberRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StaffMemberDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    entityType?: string;
+                    action?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfAuditLogDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfLabTenantSummaryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateLabTenantRequest"];
+                    "text/json": components["schemas"]["CreateLabTenantRequest"];
+                    "application/*+json": components["schemas"]["CreateLabTenantRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabTenantSummaryDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants/{id}/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTenantSubscriptionRequest"];
+                    "text/json": components["schemas"]["UpdateTenantSubscriptionRequest"];
+                    "application/*+json": components["schemas"]["UpdateTenantSubscriptionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabTenantSummaryDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/info": {
         parameters: {
             query?: never;
@@ -43,6 +2805,972 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AccountType: number;
+        AgingDoctorBucketDto: {
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            /** Format: double */
+            current: number | string;
+            /** Format: double */
+            days1To30: number | string;
+            /** Format: double */
+            days31To60: number | string;
+            /** Format: double */
+            days61To90: number | string;
+            /** Format: double */
+            over90Days: number | string;
+            /** Format: double */
+            totalBalance: number | string;
+        };
+        AgingReceivablesDto: {
+            /** Format: date-time */
+            asOfUtc: string;
+            /** Format: double */
+            totalReceivables: number | string;
+            doctors: components["schemas"]["AgingDoctorBucketDto"][];
+        };
+        AttachmentCategory: number;
+        AuditLogDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: null | string;
+            actorName: string;
+            actorRole: string;
+            action: string;
+            entityType: string;
+            entityId: string;
+            detailsJson: string;
+            ipAddress: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        AuthResponse: {
+            accessToken: string;
+            refreshToken: string;
+            /** Format: date-time */
+            accessTokenExpiresAtUtc: string;
+            user: components["schemas"]["CurrentUserDto"];
+        };
+        CancelEtaRequest: {
+            reason: string;
+        };
+        CaseAttachmentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            stage: null | components["schemas"]["ProductionStage"];
+            category: components["schemas"]["AttachmentCategory"];
+            originalFileName: string;
+            contentType: string;
+            extension: string;
+            /** Format: int64 */
+            sizeBytes: number | string;
+            sha256Hex: string;
+            caption: null | string;
+            uploadedByName: string;
+            /** Format: date-time */
+            uploadedAtUtc: string;
+        };
+        CaseDetailDto: {
+            /** Format: uuid */
+            id: string;
+            caseNumber: string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            doctorPhone: string;
+            /** Format: uuid */
+            clinicId: null | string;
+            clinicName: null | string;
+            patientName: string;
+            impressionMode: components["schemas"]["ImpressionMode"];
+            deliveryMethod: components["schemas"]["DeliveryMethod"];
+            pickupAddress: string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            isUrgent: boolean;
+            isMockup: boolean;
+            notes: string;
+            status: components["schemas"]["CaseStatus"];
+            /** Format: double */
+            subtotal: null | number | string;
+            /** Format: double */
+            discountAmount: null | number | string;
+            /** Format: double */
+            totalAmount: null | number | string;
+            /** Format: double */
+            advanceDepositAmount: null | number | string;
+            /** Format: uuid */
+            invoiceId: null | string;
+            invoiceNumber: null | string;
+            /** Format: uuid */
+            parentCaseId: null | string;
+            remakeReason: null | string;
+            remakeFaultParty: components["schemas"]["RemakeFaultParty"];
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            completedAtUtc: null | string;
+            /** Format: date-time */
+            deliveredAtUtc: null | string;
+            items: components["schemas"]["CaseItemDto"][];
+            stages: components["schemas"]["CaseStageDto"][];
+            attachments: components["schemas"]["CaseAttachmentDto"][];
+            history: components["schemas"]["CaseHistoryDto"][];
+        };
+        CaseHistoryDto: {
+            /** Format: uuid */
+            id: string;
+            actorName: string;
+            action: string;
+            details: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        CaseItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            labServiceId: string;
+            serviceNameAr: string;
+            serviceNameEn: string;
+            toothNumbersCsv: string;
+            /** Format: int32 */
+            unitCount: number | string;
+            shade: string;
+            shadeNotes: null | string;
+            /** Format: double */
+            unitPrice: null | number | string;
+            priceSource: components["schemas"]["PriceSource"];
+            /** Format: double */
+            lineTotal: null | number | string;
+        };
+        CaseItemInput: {
+            /** Format: uuid */
+            labServiceId: string;
+            toothNumbersCsv: string;
+            /** @default A2 */
+            shade: string;
+            shadeNotes?: null | string;
+            /** Format: int32 */
+            explicitUnits?: null | number | string;
+            /** Format: double */
+            manualUnitPriceOverride?: null | number | string;
+        };
+        CaseStageDto: {
+            /** Format: uuid */
+            id: string;
+            stage: components["schemas"]["ProductionStage"];
+            /** Format: int32 */
+            sortOrder: number | string;
+            status: components["schemas"]["StageStatus"];
+            /** Format: uuid */
+            assignedTechnicianId: null | string;
+            assignedTechnicianName: null | string;
+            notes: string;
+            /** Format: date-time */
+            startedAtUtc: null | string;
+            /** Format: date-time */
+            completedAtUtc: null | string;
+        };
+        CaseStatus: number;
+        CaseSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            caseNumber: string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            patientName: string;
+            primaryServiceAr: string;
+            primaryServiceEn: string;
+            toothNumbersSummary: string;
+            /** Format: int32 */
+            totalUnits: number | string;
+            primaryShade: string;
+            status: components["schemas"]["CaseStatus"];
+            currentStage: null | components["schemas"]["ProductionStage"];
+            /** Format: int32 */
+            progressPercent: number | string;
+            isUrgent: boolean;
+            isMockup: boolean;
+            /** Format: date-time */
+            dueDateUtc: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: double */
+            totalAmount: null | number | string;
+            /** Format: uuid */
+            invoiceId: null | string;
+            invoiceNumber: null | string;
+            /** Format: int32 */
+            attachmentCount: number | string;
+        };
+        ChangePasswordRequest: {
+            currentPassword: string;
+            newPassword: string;
+        };
+        CreateCaseRequest: {
+            /** Format: uuid */
+            doctorId: string;
+            /** Format: uuid */
+            clinicId: null | string;
+            patientName: string;
+            impressionMode: components["schemas"]["ImpressionMode"];
+            deliveryMethod: components["schemas"]["DeliveryMethod"];
+            pickupAddress: string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            isUrgent: boolean;
+            isMockup: boolean;
+            notes: string;
+            /** Format: double */
+            discountAmount: number | string;
+            /** Format: double */
+            advanceDepositAmount: number | string;
+            items: components["schemas"]["CaseItemInput"][];
+            stages?: null | components["schemas"]["ProductionStage"][];
+        };
+        CreateLabTenantRequest: {
+            labNameAr: string;
+            labNameEn: string;
+            governorate: string;
+            city: string;
+            address: string;
+            phonePrimary: string;
+            ownerFullName: string;
+            ownerEmail: string;
+            ownerPassword: string;
+            /** @default Pro */
+            subscriptionPlan: string;
+            /**
+             * Format: int32
+             * @default 30
+             */
+            trialDays: number | string;
+        };
+        CreateRemakeRequest: {
+            reason: string;
+            faultParty: components["schemas"]["RemakeFaultParty"];
+            /** Format: date-time */
+            dueDateUtc: string;
+            notes?: null | string;
+        };
+        CreateStaffMemberRequest: {
+            fullName: string;
+            email: string;
+            phone: string;
+            password: string;
+            role: string;
+            /** @default false */
+            canViewPrices: boolean;
+        };
+        CurrentUserDto: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            tenantId: null | string;
+            labNameAr: null | string;
+            labNameEn: null | string;
+            fullName: string;
+            email: string;
+            phone: string;
+            role: string;
+            canViewPrices: boolean;
+            hasFinancePin: boolean;
+            preferredLang: string;
+            preferredTheme: string;
+        };
+        CustomInvoiceField: {
+            key: string;
+            labelAr: string;
+            labelEn: string;
+            value: string;
+        };
+        DeliveryMethod: number;
+        DeliveryNoteRequest: {
+            note: null | string;
+        };
+        DoctorClinicDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            governorate: string;
+            city: string;
+            address: string;
+            phone: null | string;
+            isDefault: boolean;
+        };
+        DoctorDetailDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            fullNameAr: string;
+            fullNameEn: string;
+            phone: string;
+            whatsApp: null | string;
+            email: null | string;
+            syndicateNumber: null | string;
+            taxRegistrationNumber: null | string;
+            etaReceiverType: string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            creditLimit: null | number | string;
+            /** Format: double */
+            defaultDiscountPercent: number | string;
+            notes: null | string;
+            isArchived: boolean;
+            clinics: components["schemas"]["DoctorClinicDto"][];
+            priceList: components["schemas"]["DoctorServicePriceDto"][];
+        };
+        DoctorServicePriceDto: {
+            /** Format: uuid */
+            labServiceId: string;
+            serviceNameAr: string;
+            serviceNameEn: string;
+            /** Format: double */
+            labDefaultPrice: number | string;
+            /** Format: double */
+            customPrice: null | number | string;
+            /** Format: double */
+            effectivePrice: number | string;
+        };
+        DoctorStatementDto: {
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            totalInvoiced: number | string;
+            /** Format: double */
+            totalPaid: number | string;
+            /** Format: double */
+            closingBalance: number | string;
+            entries: components["schemas"]["DoctorStatementRowDto"][];
+        };
+        DoctorStatementRowDto: {
+            /** Format: date-time */
+            dateUtc: string;
+            reference: string;
+            type: string;
+            description: string;
+            /** Format: double */
+            debit: number | string;
+            /** Format: double */
+            credit: number | string;
+            /** Format: double */
+            runningBalance: number | string;
+        };
+        DoctorSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            fullNameAr: string;
+            fullNameEn: string;
+            phone: string;
+            whatsApp: null | string;
+            defaultClinicName: null | string;
+            defaultClinicAddress: null | string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            defaultDiscountPercent: number | string;
+            isArchived: boolean;
+            /** Format: int32 */
+            totalCasesCount: number | string;
+            /** Format: int32 */
+            activeCasesCount: number | string;
+            /** Format: int32 */
+            uninvoicedCasesCount: number | string;
+            /** Format: double */
+            balanceDue: number | string;
+        };
+        EtaConfigDto: {
+            environment: components["schemas"]["EtaEnvironment"];
+            hasCredentials: boolean;
+            maskedClientId: string;
+            posSerial: null | string;
+            posOsVersion: null | string;
+            defaultDocumentType: string;
+            isEnabled: boolean;
+            /** Format: date-time */
+            updatedAtUtc: string;
+        };
+        EtaDocumentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            internalId: string;
+            documentType: string;
+            status: components["schemas"]["EtaDocumentStatus"];
+            submissionUuid: null | string;
+            documentUuid: null | string;
+            longId: null | string;
+            canonicalSha256Hex: string;
+            qrPayload: null | string;
+            errorsJson: null | string;
+            /** Format: date-time */
+            submittedAtUtc: null | string;
+            /** Format: date-time */
+            validatedAtUtc: null | string;
+        };
+        EtaDocumentStatus: number;
+        EtaEnvironment: number;
+        EtaPreparedCanonicalDto: {
+            /** Format: uuid */
+            etaDocumentId: string;
+            /** Format: uuid */
+            invoiceId: string;
+            internalId: string;
+            documentType: string;
+            unsignedDocumentJson: string;
+            canonicalString: string;
+            canonicalSha256Hex: string;
+            status: components["schemas"]["EtaDocumentStatus"];
+        };
+        ExecutiveDashboardDto: {
+            /** Format: double */
+            monthlyRevenue: number | string;
+            /** Format: double */
+            previousMonthRevenue: number | string;
+            /** Format: double */
+            monthlyCollected: number | string;
+            /** Format: double */
+            monthlyExpenses: number | string;
+            /** Format: double */
+            netProfitThisMonth: number | string;
+            /** Format: double */
+            totalReceivables: number | string;
+            /** Format: int32 */
+            activeCasesCount: number | string;
+            /** Format: int32 */
+            dueTodayOrOverdueCount: number | string;
+            /** Format: int32 */
+            urgentCasesCount: number | string;
+            /** Format: int32 */
+            completedThisMonthCount: number | string;
+            /** Format: int32 */
+            totalDoctorsCount: number | string;
+            /** Format: int32 */
+            totalUnitsThisMonth: number | string;
+            revenueSeries: components["schemas"]["RevenueSeriesPointDto"][];
+            restorationMix: components["schemas"]["RestorationMixItemDto"][];
+            pipeline: components["schemas"]["PipelineStageCountDto"][];
+            urgentFeed: components["schemas"]["UrgentCaseFeedItemDto"][];
+            topDoctors: components["schemas"]["TopDoctorWidgetDto"][];
+        };
+        ExpenseCategory: number;
+        ExpenseDto: {
+            /** Format: uuid */
+            id: string;
+            category: components["schemas"]["ExpenseCategory"];
+            accountCode: string;
+            vendorName: string;
+            description: string;
+            /** Format: double */
+            amount: number | string;
+            paymentMethod: components["schemas"]["PaymentMethod"];
+            /** Format: date-time */
+            expenseDateUtc: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        FinancePinVerifyResult: {
+            valid: boolean;
+        };
+        GlobalSearchHit: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            subtitle: string;
+            kind: string;
+            badge?: null | string;
+        };
+        GlobalSearchResultDto: {
+            cases: components["schemas"]["GlobalSearchHit"][];
+            doctors: components["schemas"]["GlobalSearchHit"][];
+            invoices: components["schemas"]["GlobalSearchHit"][];
+        };
+        /** Format: binary */
+        IFormFile: string;
+        ImpressionMode: number;
+        InvoiceDetailDto: {
+            /** Format: uuid */
+            id: string;
+            invoiceNumber: string;
+            invoiceMode: components["schemas"]["InvoiceMode"];
+            documentType: components["schemas"]["InvoiceDocumentType"];
+            /** Format: uuid */
+            referencedInvoiceId: null | string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            /** Format: date-time */
+            issueDateUtc: string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            status: components["schemas"]["InvoiceStatus"];
+            /** Format: double */
+            subtotal: number | string;
+            /** Format: double */
+            discountAmount: number | string;
+            /** Format: double */
+            vatRate: number | string;
+            /** Format: double */
+            vatAmount: number | string;
+            /** Format: double */
+            totalAmount: number | string;
+            /** Format: double */
+            paidAmount: number | string;
+            /** Format: double */
+            balanceDue: number | string;
+            labProfileSnapshotJson: string;
+            notes: null | string;
+            voidReason: null | string;
+            etaStatus: null | string;
+            etaDocumentUuid: null | string;
+            etaQrPayload: null | string;
+            lines: components["schemas"]["InvoiceLineDto"][];
+        };
+        InvoiceDisplayOptions: {
+            /** @default true */
+            showPatientName: boolean;
+            /** @default true */
+            showTeethFdi: boolean;
+            /** @default true */
+            showShade: boolean;
+            /** @default true */
+            showStamp: boolean;
+            /** @default true */
+            showPaymentInstructions: boolean;
+            /** @default true */
+            showQrCode: boolean;
+        };
+        InvoiceDocumentType: number;
+        InvoiceLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: null | string;
+            caseNumber: string;
+            patientName: string;
+            descriptionAr: string;
+            descriptionEn: string;
+            toothNumbers: string;
+            shade: string;
+            /** Format: double */
+            quantity: number | string;
+            /** Format: double */
+            unitPrice: number | string;
+            /** Format: double */
+            discountAmount: number | string;
+            /** Format: double */
+            vatRate: number | string;
+            /** Format: double */
+            vatAmount: number | string;
+            /** Format: double */
+            lineTotal: number | string;
+        };
+        InvoiceMode: number;
+        InvoiceStatus: number;
+        InvoiceSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            invoiceNumber: string;
+            invoiceMode: components["schemas"]["InvoiceMode"];
+            documentType: components["schemas"]["InvoiceDocumentType"];
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            /** Format: date-time */
+            issueDateUtc: string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            status: components["schemas"]["InvoiceStatus"];
+            /** Format: double */
+            totalAmount: number | string;
+            /** Format: double */
+            paidAmount: number | string;
+            /** Format: double */
+            balanceDue: number | string;
+            /** Format: int32 */
+            lineCount: number | string;
+            etaStatus: null | string;
+        };
+        IssueConsolidatedInvoiceRequest: {
+            /** Format: uuid */
+            doctorId: string;
+            caseIds: string[];
+            /** Format: date-time */
+            issueDateUtc?: null | string;
+            /** Format: date-time */
+            dueDateUtc?: null | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            discountAmount: number | string;
+            /** Format: double */
+            vatRate?: null | number | string;
+            notes?: null | string;
+        };
+        IssueSingleCaseInvoiceRequest: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: date-time */
+            issueDateUtc?: null | string;
+            /** Format: date-time */
+            dueDateUtc?: null | string;
+            /** Format: double */
+            discountAmount?: null | number | string;
+            /** Format: double */
+            vatRate?: null | number | string;
+            notes?: null | string;
+        };
+        LabProfileDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            nameAr: string;
+            nameEn: string;
+            taglineAr: null | string;
+            taglineEn: null | string;
+            hasLogo: boolean;
+            hasStamp: boolean;
+            governorate: string;
+            city: string;
+            address: string;
+            phonePrimary: string;
+            phoneSecondary: null | string;
+            whatsApp: null | string;
+            email: null | string;
+            website: null | string;
+            taxRegistrationNumber: null | string;
+            commercialRegister: null | string;
+            etaActivityCode: null | string;
+            etaBranchCode: string;
+            /** Format: double */
+            defaultVatRate: number | string;
+            currencyCode: string;
+            invoicePrefix: string;
+            casePrefix: string;
+            invoiceFooterAr: null | string;
+            invoiceFooterEn: null | string;
+            paymentInstructions: components["schemas"]["PaymentInstructionItem"][];
+            customInvoiceFields: components["schemas"]["CustomInvoiceField"][];
+            displayOptions: components["schemas"]["InvoiceDisplayOptions"];
+        };
+        LabServiceDto: {
+            /** Format: uuid */
+            id: string;
+            category: string;
+            nameAr: string;
+            nameEn: string;
+            unitType: components["schemas"]["ServiceUnitType"];
+            /** Format: double */
+            defaultPrice: number | string;
+            /** Format: int32 */
+            estimatedDays: number | string;
+            defaultStagesCsv: string;
+            isMockupService: boolean;
+            etaItemType: string;
+            etaItemCode: string;
+            etaUnitCode: string;
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number | string;
+        };
+        LabTenantSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            nameAr: string;
+            nameEn: string;
+            governorate: string;
+            phonePrimary: string;
+            subscriptionPlan: string;
+            subscriptionStatus: components["schemas"]["SubscriptionStatus"];
+            /** Format: date-time */
+            subscriptionEndsAtUtc: string;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        LoginRequest: {
+            email: string;
+            password: string;
+            deviceInfo?: null | string;
+        };
+        LogoutRequest: {
+            refreshToken?: null | string;
+        };
+        PagedResultOfAuditLogDto: {
+            items: components["schemas"]["AuditLogDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfCaseSummaryDto: {
+            items: components["schemas"]["CaseSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfDoctorSummaryDto: {
+            items: components["schemas"]["DoctorSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfExpenseDto: {
+            items: components["schemas"]["ExpenseDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfInvoiceSummaryDto: {
+            items: components["schemas"]["InvoiceSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfLabTenantSummaryDto: {
+            items: components["schemas"]["LabTenantSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfPaymentDto: {
+            items: components["schemas"]["PaymentDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfStaffMemberDto: {
+            items: components["schemas"]["StaffMemberDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PaymentAllocationDto: {
+            /** Format: uuid */
+            invoiceId: string;
+            invoiceNumber: string;
+            /** Format: double */
+            allocatedAmount: number | string;
+        };
+        PaymentAllocationInput: {
+            /** Format: uuid */
+            invoiceId: string;
+            /** Format: double */
+            amount: number | string;
+        };
+        PaymentDto: {
+            /** Format: uuid */
+            id: string;
+            receiptNumber: string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            /** Format: date-time */
+            paymentDateUtc: string;
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: double */
+            amount: number | string;
+            /** Format: double */
+            unallocatedAmount: number | string;
+            referenceNumber: null | string;
+            notes: null | string;
+            isReversed: boolean;
+            allocations: components["schemas"]["PaymentAllocationDto"][];
+        };
+        PaymentInstructionItem: {
+            method: string;
+            details: string;
+        };
+        PaymentMethod: number;
+        PipelineStageCountDto: {
+            stage: string;
+            /** Format: int32 */
+            count: number | string;
+        };
+        PriceSource: number;
+        ProductionStage: number;
+        ProfitAndLossDto: {
+            /** Format: date-time */
+            fromUtc: string;
+            /** Format: date-time */
+            toUtc: string;
+            /** Format: double */
+            grossRevenue: number | string;
+            /** Format: double */
+            salesDiscounts: number | string;
+            /** Format: double */
+            netRevenue: number | string;
+            /** Format: double */
+            collectedCash: number | string;
+            /** Format: double */
+            materialsExpense: number | string;
+            /** Format: double */
+            technicianWages: number | string;
+            /** Format: double */
+            operatingExpenses: number | string;
+            /** Format: double */
+            totalExpenses: number | string;
+            /** Format: double */
+            netProfit: number | string;
+        };
+        RecordPaymentRequest: {
+            /** Format: uuid */
+            doctorId: string;
+            /** Format: double */
+            amount: number | string;
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: date-time */
+            paymentDateUtc?: null | string;
+            referenceNumber?: null | string;
+            notes?: null | string;
+            /** @default true */
+            autoAllocateFifo: boolean;
+            manualAllocations?: null | components["schemas"]["PaymentAllocationInput"][];
+        };
+        RefreshTokenRequest: {
+            refreshToken: string;
+        };
+        RegisterLabRequest: {
+            labNameAr: string;
+            labNameEn: string;
+            governorate: string;
+            city: string;
+            phonePrimary: string;
+            ownerFullName: string;
+            ownerEmail: string;
+            password: string;
+        };
+        RemakeFaultParty: number;
+        RestorationMixItemDto: {
+            nameAr: string;
+            nameEn: string;
+            /** Format: int32 */
+            units: number | string;
+            /** Format: double */
+            revenue: number | string;
+        };
+        RevenueSeriesPointDto: {
+            labelAr: string;
+            labelEn: string;
+            /** Format: double */
+            invoiced: number | string;
+            /** Format: double */
+            collected: number | string;
+            /** Format: double */
+            expenses: number | string;
+            /** Format: double */
+            profit: number | string;
+        };
+        ServiceUnitType: number;
+        SetDoctorPriceItem: {
+            /** Format: uuid */
+            labServiceId: string;
+            /** Format: double */
+            customPrice: null | number | string;
+        };
+        SetDoctorPricesRequest: {
+            prices: components["schemas"]["SetDoctorPriceItem"][];
+        };
+        SetFinancePinRequest: {
+            currentPassword: string;
+            newPin: null | string;
+        };
+        StaffMemberDto: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            email: string;
+            phone: string;
+            role: string;
+            canViewPrices: boolean;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        StageStatus: number;
+        SubmitSignedEtaRequest: {
+            signatureBase64: string;
+            /** @default I */
+            signatureType: string;
+        };
+        SubscriptionStatus: number;
         SystemInfoDto: {
             product: string;
             version: string;
@@ -50,6 +3778,211 @@ export interface components {
             databaseStatus: string;
             /** Format: date-time */
             utcNow: string;
+        };
+        TopDoctorWidgetDto: {
+            /** Format: uuid */
+            doctorId: string;
+            nameAr: string;
+            nameEn: string;
+            clinicCity: null | string;
+            /** Format: int32 */
+            activeCases: number | string;
+            /** Format: int32 */
+            uninvoicedCases: number | string;
+            /** Format: double */
+            balanceDue: number | string;
+        };
+        TrialBalanceDto: {
+            /** Format: date-time */
+            asOfUtc: string;
+            /** Format: double */
+            sumDebit: number | string;
+            /** Format: double */
+            sumCredit: number | string;
+            isBalanced: boolean;
+            lines: components["schemas"]["TrialBalanceLineDto"][];
+        };
+        TrialBalanceLineDto: {
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            accountType: components["schemas"]["AccountType"];
+            /** Format: double */
+            totalDebit: number | string;
+            /** Format: double */
+            totalCredit: number | string;
+            /** Format: double */
+            netBalance: number | string;
+        };
+        UpdateCaseRequest: {
+            /** Format: uuid */
+            clinicId: null | string;
+            patientName: string;
+            impressionMode: components["schemas"]["ImpressionMode"];
+            deliveryMethod: components["schemas"]["DeliveryMethod"];
+            pickupAddress: string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            isUrgent: boolean;
+            notes: string;
+            /** Format: double */
+            discountAmount: number | string;
+            status?: null | components["schemas"]["CaseStatus"];
+        };
+        UpdateCaseStageRequest: {
+            status: components["schemas"]["StageStatus"];
+            /** Format: uuid */
+            assignedTechnicianId?: null | string;
+            notes?: null | string;
+        };
+        UpdateEtaConfigRequest: {
+            environment: components["schemas"]["EtaEnvironment"];
+            clientId: null | string;
+            clientSecret: null | string;
+            posSerial: null | string;
+            posOsVersion: null | string;
+            defaultDocumentType: string;
+            isEnabled: boolean;
+        };
+        UpdateLabProfileRequest: {
+            nameAr: string;
+            nameEn: string;
+            taglineAr: null | string;
+            taglineEn: null | string;
+            governorate: string;
+            city: string;
+            address: string;
+            phonePrimary: string;
+            phoneSecondary: null | string;
+            whatsApp: null | string;
+            email: null | string;
+            website: null | string;
+            taxRegistrationNumber: null | string;
+            commercialRegister: null | string;
+            etaActivityCode: null | string;
+            etaBranchCode: string;
+            /** Format: double */
+            defaultVatRate: number | string;
+            invoicePrefix: string;
+            casePrefix: string;
+            invoiceFooterAr: null | string;
+            invoiceFooterEn: null | string;
+            paymentInstructions: components["schemas"]["PaymentInstructionItem"][];
+            customInvoiceFields: components["schemas"]["CustomInvoiceField"][];
+            displayOptions: components["schemas"]["InvoiceDisplayOptions"];
+        };
+        UpdateStaffMemberRequest: {
+            fullName: string;
+            phone: string;
+            role: string;
+            canViewPrices: boolean;
+            isActive: boolean;
+        };
+        UpdateTenantSubscriptionRequest: {
+            subscriptionPlan: string;
+            subscriptionStatus: components["schemas"]["SubscriptionStatus"];
+            /** Format: date-time */
+            subscriptionEndsAtUtc: string;
+            isActive: boolean;
+        };
+        UpsertDoctorClinicRequest: {
+            name: string;
+            governorate: string;
+            city: string;
+            address: string;
+            phone?: null | string;
+            /** @default false */
+            isDefault: boolean;
+        };
+        UpsertDoctorRequest: {
+            fullNameAr: string;
+            fullNameEn: string;
+            phone: string;
+            whatsApp?: null | string;
+            email?: null | string;
+            syndicateNumber?: null | string;
+            taxRegistrationNumber?: null | string;
+            /** @default P */
+            etaReceiverType: string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            openingBalance: number | string;
+            /** Format: double */
+            creditLimit?: null | number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            defaultDiscountPercent: number | string;
+            notes?: null | string;
+            /** @default false */
+            isArchived: boolean;
+            initialClinicName?: null | string;
+            initialClinicGovernorate?: null | string;
+            initialClinicCity?: null | string;
+            initialClinicAddress?: null | string;
+        };
+        UpsertExpenseRequest: {
+            category: components["schemas"]["ExpenseCategory"];
+            vendorName: string;
+            description: string;
+            /** Format: double */
+            amount: number | string;
+            paymentMethod: components["schemas"]["PaymentMethod"];
+            /** Format: date-time */
+            expenseDateUtc?: null | string;
+        };
+        UpsertLabServiceRequest: {
+            category: string;
+            nameAr: string;
+            nameEn: string;
+            unitType: components["schemas"]["ServiceUnitType"];
+            /** Format: double */
+            defaultPrice: number | string;
+            /** Format: int32 */
+            estimatedDays: number | string;
+            defaultStagesCsv: string;
+            isMockupService: boolean;
+            /** @default EGS */
+            etaItemType: null | string;
+            /** @default  */
+            etaItemCode: null | string;
+            /** @default EA */
+            etaUnitCode: null | string;
+            /** @default true */
+            isActive: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            sortOrder: number | string;
+        };
+        UrgentCaseFeedItemDto: {
+            /** Format: uuid */
+            id: string;
+            caseNumber: string;
+            patientName: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            serviceAr: string;
+            serviceEn: string;
+            /** Format: int32 */
+            units: number | string;
+            currentStage: string;
+            /** Format: int32 */
+            progressPercent: number | string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            isUrgent: boolean;
+            isOverdue: boolean;
+        };
+        VerifyFinancePinRequest: {
+            pin: string;
+        };
+        VoidInvoiceRequest: {
+            reason: string;
         };
     };
     responses: never;

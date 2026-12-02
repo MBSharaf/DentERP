@@ -1,33 +1,58 @@
 import {
   Buildings,
   CaretLeft,
+  ChartBar,
   Eye,
   EyeSlash,
   FileText,
-  FileXls,
   Kanban,
   MagnifyingGlass,
   MoonStars,
   Palette,
   Plus,
   Receipt,
+  SignOut,
   Sparkle,
   SquaresFour,
   Stethoscope,
   SunHorizon,
   Translate,
-  Wallet,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
+import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
+import { authedJson } from './api/client'
 import { BrandMark } from './components/BrandMark'
+import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
-import { CaseWorkstationPreview } from './views/CaseWorkstationPreview'
-import { DashboardPreview } from './views/DashboardPreview'
+import { AccountingView } from './views/AccountingView'
+import { AuthView } from './views/AuthView'
+import { CasesView } from './views/CasesView'
+import { DashboardView } from './views/DashboardView'
 import { DesignSystemView } from './views/DesignSystemView'
+import { DoctorsView } from './views/DoctorsView'
+import { InvoicesView } from './views/InvoicesView'
+import { LabProfileView } from './views/LabProfileView'
+import { NewCaseView } from './views/NewCaseView'
+import { ProductionBoardView } from './views/ProductionBoardView'
+
+interface SearchHit {
+  id: string
+  title: string
+  subtitle: string
+  kind: string
+  badge?: string | null
+}
+
+interface GlobalSearchResult {
+  cases: SearchHit[]
+  doctors: SearchHit[]
+  invoices: SearchHit[]
+}
 
 export function App() {
+  const { isAuthenticated, user, logout } = useAuth()
   const [lang, setLang] = useState<Lang>('ar')
   const [theme, setTheme] = useState<Theme>('light')
   const [activeNav, setActiveNav] = useState<NavKey>('dashboard')
@@ -35,6 +60,8 @@ export function App() {
   const [financeLocked, setFinanceLocked] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [deepCaseId, setDeepCaseId] = useState<string | null>(null)
+  const [deepDoctorId, setDeepDoctorId] = useState<string | null>(null)
 
   const t = translations[lang]
 
@@ -52,23 +79,59 @@ export function App() {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        setSearchOpen((prev) => !prev)
+        if (isAuthenticated) setSearchOpen((prev) => !prev)
       }
       if (e.key === 'Escape') setSearchOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [])
+  }, [isAuthenticated])
 
-  const upcomingItems = [
-    { group: 'ops', icon: FileText, label: t.navCases, phase: '3' },
-    { group: 'ops', icon: Kanban, label: t.navProduction, phase: '3' },
-    { group: 'ops', icon: Stethoscope, label: t.navDoctors, phase: '2' },
-    { group: 'fin', icon: Receipt, label: t.navInvoices, phase: '5' },
-    { group: 'fin', icon: FileXls, label: t.navStatements, phase: '6' },
-    { group: 'fin', icon: Wallet, label: t.navExpenses, phase: '6' },
-    { group: 'setup', icon: Buildings, label: t.navLabProfile, phase: '2' },
-  ]
+  const liveSearchQuery = useQuery({
+    queryKey: ['global-search', searchQuery],
+    queryFn: () => authedJson<GlobalSearchResult>(`/api/v1/cases/search?q=${encodeURIComponent(searchQuery.trim())}`),
+    enabled: isAuthenticated && searchOpen && searchQuery.trim().length >= 1,
+  })
+
+  if (!isAuthenticated) {
+    return (
+      <AuthView
+        lang={lang}
+        theme={theme}
+        onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
+        onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+      />
+    )
+  }
+
+  const openCaseById = (id: string) => {
+    setDeepCaseId(id)
+    setActiveNav('cases')
+    setSearchOpen(false)
+  }
+
+  const openDoctorById = (id: string) => {
+    setDeepDoctorId(id)
+    setActiveNav('doctors')
+    setSearchOpen(false)
+  }
+
+  const pageTitleMap: Record<NavKey, string> = {
+    dashboard: t.navDashboard,
+    'new-case': t.navNewCase,
+    cases: t.navCases,
+    production: t.navProduction,
+    doctors: t.navDoctors,
+    invoices: t.navInvoices,
+    accounting: t.navAccounting,
+    'lab-profile': t.navLabProfile,
+    'design-system': t.navDesignSystem,
+  }
+
+  const labDisplayName =
+    lang === 'ar'
+      ? user?.labNameAr || t.labWorkspace
+      : user?.labNameEn || t.labWorkspace
 
   return (
     <div className="min-h-screen p-3 sm:p-5">
@@ -129,31 +192,11 @@ export function App() {
                   {t.navOperations}
                 </p>
               )}
-              <SidebarButton
-                active={activeNav === 'dashboard'}
-                collapsed={railCollapsed}
-                icon={SquaresFour}
-                label={t.navDashboard}
-                onClick={() => setActiveNav('dashboard')}
-              />
-              <SidebarButton
-                active={activeNav === 'new-case'}
-                collapsed={railCollapsed}
-                icon={Sparkle}
-                label={t.navNewCase}
-                onClick={() => setActiveNav('new-case')}
-              />
-              {upcomingItems
-                .filter((i) => i.group === 'ops')
-                .map((item) => (
-                  <SidebarLockedItem
-                    key={item.label}
-                    collapsed={railCollapsed}
-                    icon={item.icon}
-                    label={item.label}
-                    badge={`${t.comingPhase} ${item.phase}`}
-                  />
-                ))}
+              <SidebarButton active={activeNav === 'dashboard'} collapsed={railCollapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => setActiveNav('dashboard')} />
+              <SidebarButton active={activeNav === 'new-case'} collapsed={railCollapsed} icon={Sparkle} label={t.navNewCase} onClick={() => setActiveNav('new-case')} />
+              <SidebarButton active={activeNav === 'cases'} collapsed={railCollapsed} icon={FileText} label={t.navCases} onClick={() => setActiveNav('cases')} />
+              <SidebarButton active={activeNav === 'production'} collapsed={railCollapsed} icon={Kanban} label={t.navProduction} onClick={() => setActiveNav('production')} />
+              <SidebarButton active={activeNav === 'doctors'} collapsed={railCollapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => setActiveNav('doctors')} />
             </nav>
 
             {/* Finance Group */}
@@ -163,17 +206,8 @@ export function App() {
                   {t.navFinance}
                 </p>
               )}
-              {upcomingItems
-                .filter((i) => i.group === 'fin')
-                .map((item) => (
-                  <SidebarLockedItem
-                    key={item.label}
-                    collapsed={railCollapsed}
-                    icon={item.icon}
-                    label={item.label}
-                    badge={`${t.comingPhase} ${item.phase}`}
-                  />
-                ))}
+              <SidebarButton active={activeNav === 'invoices'} collapsed={railCollapsed} icon={Receipt} label={t.navInvoices} onClick={() => setActiveNav('invoices')} />
+              <SidebarButton active={activeNav === 'accounting'} collapsed={railCollapsed} icon={ChartBar} label={t.navAccounting} onClick={() => setActiveNav('accounting')} />
             </nav>
 
             {/* Lab Setup & Brand */}
@@ -183,42 +217,34 @@ export function App() {
                   {t.navSetup}
                 </p>
               )}
-              {upcomingItems
-                .filter((i) => i.group === 'setup')
-                .map((item) => (
-                  <SidebarLockedItem
-                    key={item.label}
-                    collapsed={railCollapsed}
-                    icon={item.icon}
-                    label={item.label}
-                    badge={`${t.comingPhase} ${item.phase}`}
-                  />
-                ))}
-              <SidebarButton
-                active={activeNav === 'design-system'}
-                collapsed={railCollapsed}
-                icon={Palette}
-                label={t.navDesignSystem}
-                onClick={() => setActiveNav('design-system')}
-              />
+              <SidebarButton active={activeNav === 'lab-profile'} collapsed={railCollapsed} icon={Buildings} label={t.navLabProfile} onClick={() => setActiveNav('lab-profile')} />
+              <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
             </nav>
           </div>
 
-          {/* Active Lab Tenant Card */}
-          {!railCollapsed && (
-            <div
-              className="mt-4 rounded-2xl border p-3.5 transition-all duration-200 hover:border-[var(--border-hover)]"
-              style={{
-                backgroundColor: 'var(--bg-surface-2)',
-                borderColor: 'var(--border-hairline)',
-              }}
+          {/* Active Lab Tenant Card + Logout */}
+          <div
+            className="mt-4 rounded-2xl border p-3 transition-all duration-200 hover:border-[var(--border-hover)]"
+            style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+          >
+            {!railCollapsed && (
+              <div className="mb-2">
+                <p className="truncate text-xs font-bold">{labDisplayName}</p>
+                <p className="mt-0.5 truncate text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
+                  {user?.fullName} · {user?.role}
+                </p>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="btn-surface flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold"
+              style={{ color: 'var(--accent-coral-ink)' }}
             >
-              <p className="truncate text-xs font-bold">{t.labWorkspace}</p>
-              <p className="mt-0.5 text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
-                {t.labTenantBadge}
-              </p>
-            </div>
-          )}
+              <SignOut weight="duotone" size={15} />
+              {!railCollapsed && <span>{t.logout}</span>}
+            </button>
+          </div>
         </aside>
 
         {/* Main Content Workspace */}
@@ -230,15 +256,9 @@ export function App() {
                 <BrandMark size={36} />
               </div>
               <div>
-                <h1 className="font-display text-lg font-bold sm:text-xl">
-                  {activeNav === 'dashboard'
-                    ? t.navDashboard
-                    : activeNav === 'new-case'
-                      ? t.navNewCase
-                      : t.navDesignSystem}
-                </h1>
+                <h1 className="font-display text-lg font-bold sm:text-xl">{pageTitleMap[activeNav]}</h1>
                 <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  {t.phaseBanner}
+                  {labDisplayName} — {t.phaseBanner}
                 </p>
               </div>
             </div>
@@ -277,9 +297,7 @@ export function App() {
                 }}
               >
                 {financeLocked ? <EyeSlash weight="duotone" size={17} /> : <Eye weight="duotone" size={17} />}
-                <span className="hidden xl:inline">
-                  {financeLocked ? t.financeLockOn : t.financeLockOff}
-                </span>
+                <span className="hidden xl:inline">{financeLocked ? t.financeLockOn : t.financeLockOff}</span>
               </button>
 
               <button
@@ -313,25 +331,18 @@ export function App() {
 
           {/* Mobile Quick Tabs */}
           <div className="flex gap-2 overflow-x-auto lg:hidden">
-            {(
-              [
-                ['dashboard', t.navDashboard],
-                ['new-case', t.navNewCase],
-                ['design-system', t.navDesignSystem],
-              ] as [NavKey, string][]
-            ).map(([key, label]) => (
+            {(Object.keys(pageTitleMap) as NavKey[]).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setActiveNav(key)}
-                className="shrink-0 cursor-pointer rounded-2xl px-4 py-2 text-xs font-bold transition-all"
+                className="shrink-0 cursor-pointer rounded-2xl px-3.5 py-2 text-xs font-bold transition-all"
                 style={{
                   background: activeNav === key ? 'var(--nav-active-bg)' : 'var(--bg-surface-1)',
                   color: activeNav === key ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
-                  boxShadow: activeNav === key ? 'var(--nav-active-shadow)' : 'none',
                 }}
               >
-                {label}
+                {pageTitleMap[key]}
               </button>
             ))}
           </div>
@@ -347,13 +358,36 @@ export function App() {
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               >
                 {activeNav === 'dashboard' && (
-                  <DashboardPreview
+                  <DashboardView
                     lang={lang}
                     financeLocked={financeLocked}
                     onOpenNewCase={() => setActiveNav('new-case')}
+                    onOpenCase={openCaseById}
+                    onOpenDoctor={openDoctorById}
                   />
                 )}
-                {activeNav === 'new-case' && <CaseWorkstationPreview lang={lang} />}
+                {activeNav === 'new-case' && <NewCaseView lang={lang} onCaseCreated={openCaseById} />}
+                {activeNav === 'cases' && (
+                  <CasesView
+                    lang={lang}
+                    financeLocked={financeLocked}
+                    initialCaseId={deepCaseId}
+                    onClearInitialCase={() => setDeepCaseId(null)}
+                    onOpenNewCase={() => setActiveNav('new-case')}
+                  />
+                )}
+                {activeNav === 'production' && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
+                {activeNav === 'doctors' && (
+                  <DoctorsView
+                    lang={lang}
+                    financeLocked={financeLocked}
+                    initialDoctorId={deepDoctorId}
+                    onOpenCase={openCaseById}
+                  />
+                )}
+                {activeNav === 'invoices' && <InvoicesView lang={lang} financeLocked={financeLocked} />}
+                {activeNav === 'accounting' && <AccountingView lang={lang} financeLocked={financeLocked} />}
+                {activeNav === 'lab-profile' && <LabProfileView lang={lang} />}
                 {activeNav === 'design-system' && <DesignSystemView lang={lang} />}
               </motion.div>
             </AnimatePresence>
@@ -361,7 +395,7 @@ export function App() {
         </div>
       </div>
 
-      {/* Global Command Search Modal (Ctrl+K) */}
+      {/* Live Global Command Search Modal (Ctrl+K) */}
       <AnimatePresence>
         {searchOpen && (
           <motion.div
@@ -376,7 +410,7 @@ export function App() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: -8 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              className="bento-card w-full max-w-lg p-4"
+              className="bento-card w-full max-w-xl p-4"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2.5 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
@@ -388,19 +422,99 @@ export function App() {
                   placeholder={t.searchPlaceholder}
                   className="w-full bg-transparent text-sm outline-none"
                 />
-                <kbd
-                  dir="ltr"
-                  className="font-mono-code rounded-lg border px-2 py-0.5 text-[10px] font-semibold"
-                  style={{ borderColor: 'var(--border-strong)' }}
-                >
+                <kbd dir="ltr" className="font-mono-code rounded-lg border px-2 py-0.5 text-[10px] font-semibold" style={{ borderColor: 'var(--border-strong)' }}>
                   ESC
                 </kbd>
               </div>
-              <p className="mt-3 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {lang === 'ar'
-                  ? 'البحث الفوري في الحالات والدكاترة والمرضى سيتصل بقاعدة بيانات SQL Server في المرحلة 3.'
-                  : 'Live SQL Server search across cases, doctors, patients, and invoices connects in Phase 3.'}
-              </p>
+
+              <div className="mt-3 max-h-[360px] space-y-3 overflow-y-auto text-xs">
+                {searchQuery.trim().length === 0 ? (
+                  <p style={{ color: 'var(--ink-muted)' }}>
+                    {lang === 'ar'
+                      ? 'اكتب اسم المريض أو اسم الدكتور أو رقم الحالة (مثال: NL- أو أحمد)...'
+                      : 'Type patient name, doctor name, or case # (e.g. NL- or Ahmed)...'}
+                  </p>
+                ) : liveSearchQuery.isLoading ? (
+                  <p style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'جاري البحث...' : 'Searching...'}</p>
+                ) : (
+                  <>
+                    {(liveSearchQuery.data?.cases ?? []).length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
+                          {lang === 'ar' ? 'الحالات' : 'Cases'}
+                        </p>
+                        {liveSearchQuery.data!.cases.map((hit) => (
+                          <button
+                            key={hit.id}
+                            type="button"
+                            onClick={() => openCaseById(hit.id)}
+                            className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
+                          >
+                            <span>
+                              <strong className="block">{hit.title}</strong>
+                              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{hit.subtitle}</span>
+                            </span>
+                            {hit.badge && <span className="rounded-full px-2 py-0.5 text-[10px]" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>{hit.badge}</span>}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {(liveSearchQuery.data?.doctors ?? []).length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
+                          {lang === 'ar' ? 'الدكاترة' : 'Doctors'}
+                        </p>
+                        {liveSearchQuery.data!.doctors.map((hit) => (
+                          <button
+                            key={hit.id}
+                            type="button"
+                            onClick={() => openDoctorById(hit.id)}
+                            className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
+                          >
+                            <span>
+                              <strong className="block">{hit.title}</strong>
+                              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{hit.subtitle}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {(liveSearchQuery.data?.invoices ?? []).length > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
+                          {lang === 'ar' ? 'الفواتير' : 'Invoices'}
+                        </p>
+                        {liveSearchQuery.data!.invoices.map((hit) => (
+                          <button
+                            key={hit.id}
+                            type="button"
+                            onClick={() => {
+                              setActiveNav('invoices')
+                              setSearchOpen(false)
+                            }}
+                            className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
+                          >
+                            <span>
+                              <strong className="block">{hit.title}</strong>
+                              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{hit.subtitle}</span>
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {(liveSearchQuery.data?.cases.length ?? 0) === 0 &&
+                      (liveSearchQuery.data?.doctors.length ?? 0) === 0 &&
+                      (liveSearchQuery.data?.invoices.length ?? 0) === 0 && (
+                        <p style={{ color: 'var(--ink-muted)' }}>
+                          {lang === 'ar' ? 'لا توجد نتائج مطابقة.' : 'No matching results found.'}
+                        </p>
+                      )}
+                  </>
+                )}
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -429,19 +543,14 @@ function SidebarButton({
       className={`group relative flex w-full cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors ${
         collapsed ? 'justify-center' : ''
       } ${!active ? 'hover:bg-[var(--bg-surface-hover)]' : ''}`}
-      style={{
-        color: active ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
-      }}
+      style={{ color: active ? 'var(--nav-active-fg)' : 'var(--ink-secondary)' }}
     >
       {active && (
         <motion.span
           layoutId="activeNavPill"
           transition={{ type: 'spring', stiffness: 420, damping: 32 }}
           className="absolute inset-0 rounded-2xl"
-          style={{
-            background: 'var(--nav-active-bg)',
-            boxShadow: 'var(--nav-active-shadow)',
-          }}
+          style={{ background: 'var(--nav-active-bg)', boxShadow: 'var(--nav-active-shadow)' }}
         />
       )}
       <Icon
@@ -451,41 +560,6 @@ function SidebarButton({
       />
       {!collapsed && <span className="relative z-10 truncate">{label}</span>}
     </button>
-  )
-}
-
-function SidebarLockedItem({
-  collapsed,
-  icon: Icon,
-  label,
-  badge,
-}: {
-  collapsed: boolean
-  icon: PhosphorIcon
-  label: string
-  badge: string
-}) {
-  return (
-    <div
-      className={`flex items-center justify-between gap-2 rounded-2xl px-3 py-2 text-xs opacity-60 transition-opacity hover:opacity-85 ${
-        collapsed ? 'justify-center' : ''
-      }`}
-      style={{ color: 'var(--ink-muted)' }}
-      title={`${label} (${badge})`}
-    >
-      <span className="flex items-center gap-2.5 truncate">
-        <Icon weight="duotone" size={18} className="shrink-0" />
-        {!collapsed && <span className="truncate">{label}</span>}
-      </span>
-      {!collapsed && (
-        <span
-          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium"
-          style={{ backgroundColor: 'var(--bg-surface-subtle)' }}
-        >
-          {badge}
-        </span>
-      )}
-    </div>
   )
 }
 

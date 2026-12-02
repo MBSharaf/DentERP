@@ -13,9 +13,9 @@ import {
 } from 'recharts'
 import type { Lang } from '../i18n/translations'
 
-type PeriodKey = 'weekly' | 'monthly' | 'yearly'
+export type PeriodKey = 'weekly' | 'monthly' | 'yearly'
 
-interface RevenuePoint {
+export interface RevenuePoint {
   labelAr: string
   labelEn: string
   invoiced: number
@@ -24,38 +24,14 @@ interface RevenuePoint {
   profit: number
 }
 
-const DATA_BY_PERIOD: Record<PeriodKey, RevenuePoint[]> = {
-  weekly: [
-    { labelAr: 'السبت', labelEn: 'Sat', invoiced: 26, collected: 21, expenses: 9, profit: 12 },
-    { labelAr: 'الأحد', labelEn: 'Sun', invoiced: 34, collected: 30, expenses: 11, profit: 19 },
-    { labelAr: 'الاثنين', labelEn: 'Mon', invoiced: 42, collected: 36, expenses: 12, profit: 24 },
-    { labelAr: 'الثلاثاء', labelEn: 'Tue', invoiced: 49, collected: 44, expenses: 14, profit: 30 },
-    { labelAr: 'الأربعاء', labelEn: 'Wed', invoiced: 38, collected: 35, expenses: 11, profit: 24 },
-    { labelAr: 'الخميس', labelEn: 'Thu', invoiced: 54, collected: 48, expenses: 15, profit: 33 },
-  ],
-  monthly: [
-    { labelAr: 'يناير', labelEn: 'Jan', invoiced: 145, collected: 128, expenses: 62, profit: 66 },
-    { labelAr: 'فبراير', labelEn: 'Feb', invoiced: 178, collected: 156, expenses: 68, profit: 88 },
-    { labelAr: 'مارس', labelEn: 'Mar', invoiced: 162, collected: 149, expenses: 64, profit: 85 },
-    { labelAr: 'أبريل', labelEn: 'Apr', invoiced: 214, collected: 196, expenses: 74, profit: 122 },
-    { labelAr: 'مايو', labelEn: 'May', invoiced: 188, collected: 171, expenses: 69, profit: 102 },
-    { labelAr: 'يونيو', labelEn: 'Jun', invoiced: 204, collected: 186, expenses: 72, profit: 114 },
-    { labelAr: 'يوليو', labelEn: 'Jul', invoiced: 238, collected: 215, expenses: 79, profit: 136 },
-  ],
-  yearly: [
-    { labelAr: '2022', labelEn: '2022', invoiced: 1180, collected: 1050, expenses: 540, profit: 510 },
-    { labelAr: '2023', labelEn: '2023', invoiced: 1540, collected: 1410, expenses: 670, profit: 740 },
-    { labelAr: '2024', labelEn: '2024', invoiced: 1920, collected: 1790, expenses: 780, profit: 1010 },
-    { labelAr: '2025', labelEn: '2025', invoiced: 2360, collected: 2180, expenses: 890, profit: 1290 },
-    { labelAr: '2026', labelEn: '2026', invoiced: 2840, collected: 2610, expenses: 980, profit: 1630 },
-  ],
-}
-
 interface RevenueAnalyticsChartProps {
   lang: Lang
   financeLocked: boolean
   title: string
   subtitle: string
+  period: PeriodKey
+  onPeriodChange: (period: PeriodKey) => void
+  series: RevenuePoint[]
   labels: {
     invoiced: string
     collected: string
@@ -70,21 +46,28 @@ export function RevenueAnalyticsChart({
   financeLocked,
   title,
   subtitle,
+  period,
+  onPeriodChange,
+  series,
   labels,
 }: RevenueAnalyticsChartProps) {
-  const [period, setPeriod] = useState<PeriodKey>('monthly')
-  const [activeIndex, setActiveIndex] = useState<number>(3)
+  const [activeIndex, setActiveIndex] = useState<number>(Math.max(0, series.length - 1))
   const [visible, setVisible] = useState({
     invoiced: true,
     collected: true,
     expenses: true,
   })
 
-  const raw = DATA_BY_PERIOD[period]
-  const data = raw.map((d) => ({
+  const data = series.map((d) => ({
     ...d,
     name: lang === 'ar' ? d.labelAr : d.labelEn,
   }))
+
+  const maxVal = Math.max(
+    1,
+    ...series.flatMap((d) => [d.invoiced, d.collected, d.expenses, Math.abs(d.profit)]),
+  )
+  const useK = maxVal >= 10_000
 
   const periods: { key: PeriodKey; ar: string; en: string }[] = [
     { key: 'weekly', ar: 'أسبوعي', en: 'Weekly' },
@@ -111,7 +94,7 @@ export function RevenueAnalyticsChart({
           </p>
         </div>
 
-        {/* Period Switcher Pill (Apple Segmented Control) */}
+        {/* Period Switcher Pill */}
         <div
           className="inline-flex rounded-2xl border p-1"
           style={{
@@ -125,10 +108,7 @@ export function RevenueAnalyticsChart({
               <button
                 key={p.key}
                 type="button"
-                onClick={() => {
-                  setPeriod(p.key)
-                  setActiveIndex(DATA_BY_PERIOD[p.key].length - 1)
-                }}
+                onClick={() => onPeriodChange(p.key)}
                 className="relative cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors"
                 style={{
                   color: isSelected ? 'var(--nav-active-fg)' : 'var(--ink-muted)',
@@ -190,7 +170,7 @@ export function RevenueAnalyticsChart({
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart
             data={data}
-            margin={{ top: 14, right: 8, left: -12, bottom: 2 }}
+            margin={{ top: 14, right: 8, left: -4, bottom: 2 }}
             barGap={5}
             onMouseMove={(state) => {
               if (typeof state?.activeTooltipIndex === 'number') {
@@ -227,11 +207,7 @@ export function RevenueAnalyticsChart({
               </linearGradient>
             </defs>
 
-            <CartesianGrid
-              vertical={false}
-              stroke="var(--border-hairline)"
-              strokeDasharray="4 4"
-            />
+            <CartesianGrid vertical={false} stroke="var(--border-hairline)" strokeDasharray="4 4" />
             <XAxis
               dataKey="name"
               axisLine={false}
@@ -243,7 +219,7 @@ export function RevenueAnalyticsChart({
               axisLine={false}
               tickLine={false}
               tick={{ fill: 'var(--ink-subtle)', fontSize: 11 }}
-              tickFormatter={(v) => `${v}K`}
+              tickFormatter={(v: number) => (useK ? `${Math.round(v / 1000)}K` : `${Math.round(v)}`)}
             />
 
             <Tooltip
@@ -252,11 +228,12 @@ export function RevenueAnalyticsChart({
                 if (!active || !payload?.length) return null
                 const row = payload[0]?.payload as RevenuePoint | undefined
                 if (!row) return null
-                const margin = Math.round((row.profit / Math.max(1, row.collected)) * 100)
+                const base = Math.max(1, row.invoiced || row.collected)
+                const margin = Math.round((row.profit / base) * 100)
                 return (
                   <div
                     dir={lang === 'ar' ? 'rtl' : 'ltr'}
-                    className="min-w-[190px] rounded-2xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-xl"
+                    className="min-w-[205px] rounded-2xl border px-4 py-3 text-xs shadow-2xl backdrop-blur-xl"
                     style={{
                       backgroundColor: 'var(--tooltip-bg)',
                       color: 'var(--tooltip-fg)',
@@ -276,7 +253,7 @@ export function RevenueAnalyticsChart({
                           {labels.invoiced}
                         </span>
                         <span className="font-num font-semibold">
-                          {row.invoiced.toLocaleString('en-US')}K {labels.currency}
+                          {Math.round(row.invoiced).toLocaleString('en-US')} {labels.currency}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-4">
@@ -285,7 +262,7 @@ export function RevenueAnalyticsChart({
                           {labels.collected}
                         </span>
                         <span className="font-num font-semibold">
-                          {row.collected.toLocaleString('en-US')}K {labels.currency}
+                          {Math.round(row.collected).toLocaleString('en-US')} {labels.currency}
                         </span>
                       </div>
                       <div className="flex items-center justify-between gap-4">
@@ -294,7 +271,7 @@ export function RevenueAnalyticsChart({
                           {labels.expenses}
                         </span>
                         <span className="font-num font-semibold text-[#FF8E6B]">
-                          {row.expenses.toLocaleString('en-US')}K {labels.currency}
+                          {Math.round(row.expenses).toLocaleString('en-US')} {labels.currency}
                         </span>
                       </div>
                     </div>
@@ -315,12 +292,7 @@ export function RevenueAnalyticsChart({
             />
 
             {visible.invoiced && (
-              <Bar
-                dataKey="invoiced"
-                barSize={16}
-                radius={[9, 9, 4, 4]}
-                animationDuration={550}
-              >
+              <Bar dataKey="invoiced" barSize={16} radius={[9, 9, 4, 4]} animationDuration={550}>
                 {data.map((_, index) => (
                   <Cell
                     key={`inv-${index}`}
@@ -331,23 +303,11 @@ export function RevenueAnalyticsChart({
             )}
 
             {visible.collected && (
-              <Bar
-                dataKey="collected"
-                fill="url(#slateBarGrad)"
-                barSize={16}
-                radius={[9, 9, 4, 4]}
-                animationDuration={620}
-              />
+              <Bar dataKey="collected" fill="url(#slateBarGrad)" barSize={16} radius={[9, 9, 4, 4]} animationDuration={620} />
             )}
 
             {visible.expenses && (
-              <Bar
-                dataKey="expenses"
-                fill="url(#coralBarGrad)"
-                barSize={11}
-                radius={[8, 8, 4, 4]}
-                animationDuration={680}
-              />
+              <Bar dataKey="expenses" fill="url(#coralBarGrad)" barSize={11} radius={[8, 8, 4, 4]} animationDuration={680} />
             )}
           </ComposedChart>
         </ResponsiveContainer>
