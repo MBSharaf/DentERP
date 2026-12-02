@@ -1,0 +1,122 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+@layer base {
+  html {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: 'IBM Plex Sans Arabic', 'Plus Jakarta Sans', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  html[lang='en'] {
+    font-family: 'Plus Jakarta Sans', 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.font-display {
+  font-family: 'Alexandria', 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+html[lang='en'] .font-display {
+  font-family: 'Plus Jakarta Sans', 'Alexandria', system-ui, sans-serif;
+}
+
+.font-mono-num {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-card {
+  background-color: var(--bg-surface-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: 22px;
+  box-shadow: var(--shadow-card);
+  transition: border-color 160ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms ease;
+}
+
+.bento-hero {
+  background: var(--hero-card-bg);
+  color: var(--hero-card-fg);
+  border-radius: 22px;
+  box-shadow: var(--shadow-float);
+}
+
+/* Striped bar highlight inspired by modern fintech bento reference */
+.bar-striped {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--brand-teal),
+    var(--brand-teal) 5px,
+    rgba(255, 255, 255, 0.22) 5px,
+    rgba(255, 255, 255, 0.22) 10px
+  );
+}
+
+/* Interactive FDI Odontogram styling */
+.tooth-node {
+  cursor: pointer;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), filter 150ms ease;
+}
+
+.tooth-node .tooth-shape {
+  fill: var(--bg-surface-2);
+  stroke: var(--border-strong);
+  stroke-width: 1.5;
+  transition: fill 150ms ease, stroke 150ms ease;
+}
+
+.tooth-node .tooth-groove {
+  stroke: var(--ink-subtle);
+  stroke-width: 1;
+  opacity: 0.45;
+}
+
+.tooth-node .tooth-label {
+  fill: var(--ink-primary);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.tooth-node:hover .tooth-shape,
+.tooth-node:focus-visible .tooth-shape {
+  stroke: var(--brand-teal);
+  stroke-width: 2.2;
+}
+
+.tooth-node.is-selected .tooth-shape {
+  fill: var(--brand-teal-solid);
+  stroke: var(--brand-teal);
+  stroke-width: 2.2;
+}
+
+.tooth-node.is-selected .tooth-groove {
+  stroke: #ffffff;
+  opacity: 0.35;
+}
+
+.tooth-node.is-selected .tooth-label {
+  fill: #ffffff;
+}
+
+[data-theme='dark'] .tooth-node.is-selected .tooth-label {
+  fill: #12181c;
+}
+
+.finance-blur {
+  filter: blur(7px);
+  user-select: none;
+}

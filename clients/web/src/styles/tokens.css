@@ -1,0 +1,94 @@
+/* Dent ERP — DESIGN.md Core Tokens
+ * Palette: #F5F5F5 | #76ABAE | #303841 | #FF5722
+ */
+
+:root,
+[data-theme='light'] {
+  --bg-canvas: #f5f5f5;
+  --bg-surface-1: #ffffff;
+  --bg-surface-2: #fafafb;
+  --bg-surface-subtle: #eef2f3;
+  --bg-teal-tint: #ecf5f5;
+  --bg-coral-tint: #fff1ec;
+
+  --brand-teal: #76abae;
+  --brand-teal-hover: #5e9699;
+  --brand-teal-solid: #3e787b;
+  --brand-teal-ink: #2f6669;
+
+  --accent-coral: #ff5722;
+  --accent-coral-hover: #e64a19;
+  --accent-coral-ink: #c83e12;
+
+  --ink-primary: #303841;
+  --ink-secondary: #4a5562;
+  --ink-muted: #6b7785;
+  --ink-subtle: #8f9aa6;
+
+  --border-hairline: #e3e7ea;
+  --border-strong: #cdd4da;
+
+  --hero-card-bg: #303841;
+  --hero-card-fg: #f5f5f5;
+  --nav-active-bg: #303841;
+  --nav-active-fg: #f5f5f5;
+  --tooltip-bg: #303841;
+  --tooltip-fg: #f5f5f5;
+
+  --semantic-success: #16a34a;
+  --semantic-success-bg: #eaf8ef;
+  --semantic-warning: #d97706;
+  --semantic-warning-bg: #fef5e7;
+  --semantic-danger: #dc2626;
+  --semantic-danger-bg: #fdecec;
+  --semantic-info: #0284c7;
+  --semantic-info-bg: #ebf6fc;
+
+  --shadow-card: 0 1px 2px rgba(48, 56, 65, 0.04), 0 8px 24px rgba(48, 56, 65, 0.04);
+  --shadow-float: 0 12px 32px rgba(48, 56, 65, 0.12);
+}
+
+[data-theme='dark'] {
+  --bg-canvas: #1b2026;
+  --bg-surface-1: #232a32;
+  --bg-surface-2: #303841;
+  --bg-surface-subtle: #2a323b;
+  --bg-teal-tint: #233539;
+  --bg-coral-tint: #3b2622;
+
+  --brand-teal: #76abae;
+  --brand-teal-hover: #8fc1c4;
+  --brand-teal-solid: #76abae;
+  --brand-teal-ink: #96c7ca;
+
+  --accent-coral: #ff5722;
+  --accent-coral-hover: #ff7043;
+  --accent-coral-ink: #ff8a65;
+
+  --ink-primary: #f5f5f5;
+  --ink-secondary: #d0d7de;
+  --ink-muted: #9ba6b2;
+  --ink-subtle: #6e7a87;
+
+  --border-hairline: #36404a;
+  --border-strong: #4a5663;
+
+  --hero-card-bg: linear-gradient(135deg, #274447 0%, #303841 100%);
+  --hero-card-fg: #f5f5f5;
+  --nav-active-bg: #76abae;
+  --nav-active-fg: #12181c;
+  --tooltip-bg: #15191e;
+  --tooltip-fg: #f5f5f5;
+
+  --semantic-success: #22c55e;
+  --semantic-success-bg: #163024;
+  --semantic-warning: #f59e0b;
+  --semantic-warning-bg: #352915;
+  --semantic-danger: #f87171;
+  --semantic-danger-bg: #3a1f23;
+  --semantic-info: #38bdf8;
+  --semantic-info-bg: #172e3e;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 28px rgba(0, 0, 0, 0.24);
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.45);
+}

@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DentERP.Api/DentERP.Api.csproj" />
+    <Project Path="src/DentERP.Application/DentERP.Application.csproj" />
+    <Project Path="src/DentERP.Domain/DentERP.Domain.csproj" />
+    <Project Path="src/DentERP.Infrastructure/DentERP.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DentERP.Domain.Tests/DentERP.Domain.Tests.csproj" />
+    <Project Path="tests/DentERP.Integration.Tests/DentERP.Integration.Tests.csproj" />
+  </Folder>
+</Solution>
