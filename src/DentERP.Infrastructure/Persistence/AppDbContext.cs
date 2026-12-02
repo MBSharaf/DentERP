@@ -1,9 +1,26 @@
+using System.Reflection;
+using DentERP.Application.Abstractions;
+using DentERP.Domain.Common;
+using DentERP.Domain.Entities;
+using DentERP.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace DentERP.Infrastructure.Persistence;
 
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public sealed class AppDbContext(
+    DbContextOptions<AppDbContext> options,
+    ITenantContext? tenantContext = null)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
 {
+    public Guid? CurrentTenantId => tenantContext?.TenantId;
+    public bool IsPlatformAdmin => tenantContext?.IsPlatformAdmin ?? false;
+
+    public DbSet<Laboratory> Laboratories => Set<Laboratory>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         // Enforce ERP-wide decimal(18,5) precision for all monetary and quantity columns.
@@ -14,6 +31,96 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Laboratory>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.Slug).IsUnique();
+            b.Property(x => x.Slug).HasMaxLength(100).IsRequired();
+            b.Property(x => x.NameAr).HasMaxLength(200).IsRequired();
+            b.Property(x => x.NameEn).HasMaxLength(200).IsRequired();
+            b.Property(x => x.Governorate).HasMaxLength(80);
+            b.Property(x => x.City).HasMaxLength(80);
+            b.Property(x => x.Address).HasMaxLength(300);
+            b.Property(x => x.PhonePrimary).HasMaxLength(40);
+            b.Property(x => x.CurrencyCode).HasMaxLength(8);
+            b.Property(x => x.InvoicePrefix).HasMaxLength(16);
+            b.Property(x => x.CasePrefix).HasMaxLength(16);
+            b.Property(x => x.DefaultVatRate).HasPrecision(5, 2);
+            b.Property(x => x.RowVersion).IsRowVersion();
+        });
+
+        modelBuilder.Entity<AppUser>(b =>
+        {
+            b.HasIndex(x => x.TenantId);
+            b.Property(x => x.FullName).HasMaxLength(160).IsRequired();
+            b.Property(x => x.Role).HasMaxLength(40).IsRequired();
+            b.Property(x => x.PreferredLang).HasMaxLength(8);
+            b.Property(x => x.PreferredTheme).HasMaxLength(16);
+        });
+
+        modelBuilder.Entity<RefreshToken>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.TokenHash).IsUnique();
+            b.HasIndex(x => x.UserId);
+            b.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
+            b.Property(x => x.DeviceInfo).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<AuditLog>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            b.Property(x => x.ActorName).HasMaxLength(160);
+            b.Property(x => x.ActorRole).HasMaxLength(40);
+            b.Property(x => x.Action).HasMaxLength(40);
+            b.Property(x => x.EntityType).HasMaxLength(100);
+            b.Property(x => x.EntityId).HasMaxLength(100);
+            b.Property(x => x.IpAddress).HasMaxLength(64);
+        });
+
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        // Apply strict multi-tenant & soft-delete global query filters automatically
+        var filterMethod = typeof(AppDbContext).GetMethod(
+            nameof(ApplyGlobalFilters),
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            var clr = entityType.ClrType;
+            if (typeof(BaseEntity).IsAssignableFrom(clr))
+            {
+                modelBuilder.Entity(clr).Property(nameof(BaseEntity.RowVersion)).IsRowVersion();
+            }
+
+            if (typeof(ITenantEntity).IsAssignableFrom(clr) || typeof(ISoftDeletable).IsAssignableFrom(clr))
+            {
+                filterMethod.MakeGenericMethod(clr).Invoke(this, [modelBuilder]);
+            }
+        }
+    }
+
+    private void ApplyGlobalFilters<TEntity>(ModelBuilder modelBuilder) where TEntity : class
+    {
+        var isTenant = typeof(ITenantEntity).IsAssignableFrom(typeof(TEntity));
+        var isSoft = typeof(ISoftDeletable).IsAssignableFrom(typeof(TEntity));
+
+        if (isTenant && isSoft)
+        {
+            modelBuilder.Entity<TEntity>().HasQueryFilter(e =>
+                (IsPlatformAdmin || (CurrentTenantId != null && ((ITenantEntity)e).TenantId == CurrentTenantId))
+                && !((ISoftDeletable)e).IsDeleted);
+        }
+        else if (isTenant)
+        {
+            modelBuilder.Entity<TEntity>().HasQueryFilter(e =>
+                IsPlatformAdmin || (CurrentTenantId != null && ((ITenantEntity)e).TenantId == CurrentTenantId));
+        }
+        else if (isSoft)
+        {
+            modelBuilder.Entity<TEntity>().HasQueryFilter(e => !((ISoftDeletable)e).IsDeleted);
+        }
     }
 }

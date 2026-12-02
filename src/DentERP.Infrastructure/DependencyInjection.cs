@@ -1,7 +1,18 @@
+using System.Text;
+using DentERP.Application.Abstractions;
+using DentERP.Application.Auth;
+using DentERP.Application.Staff;
+using DentERP.Application.Tenants;
+using DentERP.Infrastructure.Identity;
 using DentERP.Infrastructure.Persistence;
+using DentERP.Infrastructure.Persistence.Interceptors;
+using DentERP.Infrastructure.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.IdentityModel.Tokens;
 
 namespace DentERP.Infrastructure;
 
@@ -14,12 +25,66 @@ public static class DependencyInjection
         var connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
 
-        services.AddDbContext<AppDbContext>(options =>
+        services.AddHttpContextAccessor();
+        services.AddDataProtection();
+
+        services.AddScoped<ITenantContext, HttpTenantContext>();
+        services.AddScoped<ICurrentUser, HttpCurrentUser>();
+        services.AddScoped<TenantAndAuditSaveChangesInterceptor>();
+
+        services.AddDbContext<AppDbContext>((sp, options) =>
+        {
+            var interceptor = sp.GetRequiredService<TenantAndAuditSaveChangesInterceptor>();
             options.UseSqlServer(connectionString, sql =>
             {
                 sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
                 sql.EnableRetryOnFailure(maxRetryCount: 3);
-            }));
+            })
+            .AddInterceptors(interceptor);
+        });
+
+        services.AddIdentityCore<AppUser>(options =>
+            {
+                options.Password.RequireDigit = true;
+                options.Password.RequireLowercase = true;
+                options.Password.RequireUppercase = true;
+                options.Password.RequireNonAlphanumeric = false;
+                options.Password.RequiredLength = 8;
+                options.User.RequireUniqueEmail = true;
+                options.Lockout.MaxFailedAccessAttempts = 6;
+                options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
+            })
+            .AddRoles<IdentityRole<Guid>>()
+            .AddEntityFrameworkStores<AppDbContext>();
+
+        var jwtSection = configuration.GetSection(JwtOptions.SectionName);
+        services.Configure<JwtOptions>(jwtSection);
+        var jwtOptions = jwtSection.Get<JwtOptions>() ?? new JwtOptions();
+
+        if (!string.IsNullOrWhiteSpace(jwtOptions.SigningKey))
+        {
+            services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters = new TokenValidationParameters
+                    {
+                        ValidateIssuer = true,
+                        ValidateAudience = true,
+                        ValidateLifetime = true,
+                        ValidateIssuerSigningKey = true,
+                        ValidIssuer = jwtOptions.Issuer,
+                        ValidAudience = jwtOptions.Audience,
+                        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtOptions.SigningKey)),
+                        ClockSkew = TimeSpan.FromSeconds(30),
+                    };
+                });
+        }
+
+        services.AddScoped<JwtTokenService>();
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<ITenantOnboardingService, TenantOnboardingService>();
+        services.AddScoped<IStaffService, StaffService>();
+        services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
 
         return services;
     }

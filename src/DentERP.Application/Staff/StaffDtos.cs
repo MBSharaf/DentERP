@@ -1,0 +1,53 @@
+using DentERP.Application.Common;
+
+namespace DentERP.Application.Staff;
+
+public sealed record StaffMemberDto(
+    Guid Id,
+    string FullName,
+    string Email,
+    string Phone,
+    string Role,
+    bool CanViewPrices,
+    bool IsActive,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record CreateStaffMemberRequest(
+    string FullName,
+    string Email,
+    string Phone,
+    string Password,
+    string Role,
+    bool CanViewPrices = false);
+
+public sealed record UpdateStaffMemberRequest(
+    string FullName,
+    string Phone,
+    string Role,
+    bool CanViewPrices,
+    bool IsActive);
+
+public interface IStaffService
+{
+    Task<PagedResult<StaffMemberDto>> ListAsync(PagedQuery query, CancellationToken ct = default);
+    Task<StaffMemberDto> CreateAsync(CreateStaffMemberRequest request, CancellationToken ct = default);
+    Task<StaffMemberDto> UpdateAsync(Guid staffUserId, UpdateStaffMemberRequest request, CancellationToken ct = default);
+    Task DeleteAsync(Guid staffUserId, CancellationToken ct = default);
+}
+
+public sealed record AuditLogDto(
+    Guid Id,
+    Guid? TenantId,
+    string ActorName,
+    string ActorRole,
+    string Action,
+    string EntityType,
+    string EntityId,
+    string DetailsJson,
+    string? IpAddress,
+    DateTimeOffset CreatedAtUtc);
+
+public interface IAuditLogQueryService
+{
+    Task<PagedResult<AuditLogDto>> ListAsync(PagedQuery query, string? entityType, string? action, CancellationToken ct = default);
+}

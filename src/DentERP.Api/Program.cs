@@ -1,3 +1,5 @@
+using DentERP.Api.Authorization;
+using DentERP.Api.Middleware;
 using DentERP.Application;
 using DentERP.Infrastructure;
 using DentERP.Infrastructure.Persistence;
@@ -10,7 +12,9 @@ builder.Services.AddInfrastructure(builder.Configuration);
 
 builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddOpenApi();
+builder.Services.AddAuthorizationBuilder().AddDentErpPolicies();
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("sqlserver");
@@ -48,6 +52,7 @@ else
 }
 
 app.UseCors("DentErpClients");
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapHealthChecks("/health");

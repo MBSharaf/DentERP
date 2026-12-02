@@ -1,0 +1,75 @@
+using DentERP.Domain.Common;
+using DentERP.Domain.Enums;
+
+namespace DentERP.Domain.Entities;
+
+/// <summary>Root SaaS tenant representing an independent Egyptian dental laboratory.</summary>
+public sealed class Laboratory : BaseEntity
+{
+    public string Slug { get; set; } = string.Empty;
+    public string NameAr { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string? TaglineAr { get; set; }
+    public string? TaglineEn { get; set; }
+
+    public string? LogoStorageKey { get; set; }
+    public string? StampStorageKey { get; set; }
+
+    public string Governorate { get; set; } = string.Empty;
+    public string City { get; set; } = string.Empty;
+    public string Address { get; set; } = string.Empty;
+    public string PhonePrimary { get; set; } = string.Empty;
+    public string? PhoneSecondary { get; set; }
+    public string? WhatsApp { get; set; }
+    public string? Email { get; set; }
+    public string? Website { get; set; }
+
+    // Egypt Tax / ETA registration details
+    public string? TaxRegistrationNumber { get; set; }
+    public string? CommercialRegister { get; set; }
+    public string? EtaActivityCode { get; set; } = "8690";
+    public string EtaBranchCode { get; set; } = "0";
+    public decimal DefaultVatRate { get; set; } = 0m;
+    public string CurrencyCode { get; set; } = "EGP";
+
+    // Numbering sequences (atomically incremented per lab)
+    public string InvoicePrefix { get; set; } = "INV";
+    public int NextInvoiceNumber { get; set; } = 1;
+    public string CasePrefix { get; set; } = "CASE";
+    public int NextCaseNumber { get; set; } = 1;
+    public int NextReceiptNumber { get; set; } = 1;
+    public int NextJournalNumber { get; set; } = 1;
+
+    // Customizable Lab Invoice Branding (serialized JSON arrays/objects — freely editable/deletable by lab owner)
+    public string? InvoiceFooterAr { get; set; }
+    public string? InvoiceFooterEn { get; set; }
+    public string PaymentInstructionsJson { get; set; } = "[]";
+    public string CustomInvoiceFieldsJson { get; set; } = "[]";
+    public string InvoiceDisplayOptionsJson { get; set; } =
+        """{"showPatientName":true,"showTeethFdi":true,"showShade":true,"showStamp":true,"showPaymentInstructions":true,"showQrCode":true}""";
+
+    // Optional Finance Lock PIN (PBKDF2 hashed)
+    public string? FinancePinHash { get; set; }
+    public DateTimeOffset? FinancePinSetAtUtc { get; set; }
+
+    // SaaS Subscription
+    public string SubscriptionPlan { get; set; } = "Pro";
+    public SubscriptionStatus SubscriptionStatus { get; set; } = SubscriptionStatus.Trial;
+    public DateTimeOffset SubscriptionEndsAtUtc { get; set; } = DateTimeOffset.UtcNow.AddDays(30);
+    public bool IsActive { get; set; } = true;
+}
+
+public sealed class AuditLog
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? TenantId { get; set; }
+    public Guid? ActorUserId { get; set; }
+    public string ActorName { get; set; } = "System";
+    public string ActorRole { get; set; } = "System";
+    public string Action { get; set; } = string.Empty;
+    public string EntityType { get; set; } = string.Empty;
+    public string EntityId { get; set; } = string.Empty;
+    public string DetailsJson { get; set; } = "{}";
+    public string? IpAddress { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}
