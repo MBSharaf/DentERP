@@ -19,6 +19,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DentERP.Api\DentERP.Api.csproj" />
     <ProjectReference Include="..\..\src\DentERP.Application\DentERP.Application.csproj" />
+    <ProjectReference Include="..\..\src\DentERP.Client\DentERP.Client.csproj" />
     <ProjectReference Include="..\..\src\DentERP.Infrastructure\DentERP.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\DentERP.Domain\DentERP.Domain.csproj" />
   </ItemGroup>

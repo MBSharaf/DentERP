@@ -2,8 +2,12 @@
   <Folder Name="/src/">
     <Project Path="src/DentERP.Api/DentERP.Api.csproj" />
     <Project Path="src/DentERP.Application/DentERP.Application.csproj" />
+    <Project Path="src/DentERP.Client/DentERP.Client.csproj" />
     <Project Path="src/DentERP.Domain/DentERP.Domain.csproj" />
     <Project Path="src/DentERP.Infrastructure/DentERP.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/clients/">
+    <Project Path="clients/desktop/DentERP.Desktop.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DentERP.Domain.Tests/DentERP.Domain.Tests.csproj" />

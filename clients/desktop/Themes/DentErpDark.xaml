@@ -1,0 +1,23 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Dent ERP Official 4-Color Palette: Dark Mode -->
+    <Color x:Key="BrandTealColor">#76ABAE</Color>
+    <Color x:Key="BrandTealDarkColor">#8FC3C6</Color>
+    <Color x:Key="BrandSlateColor">#303841</Color>
+    <Color x:Key="AccentCoralColor">#FF7043</Color>
+    <Color x:Key="CanvasColor">#181C21</Color>
+    <Color x:Key="SurfaceColor">#222831</Color>
+    <Color x:Key="SurfaceSubtleColor">#2B333E</Color>
+    <Color x:Key="InkPrimaryColor">#F5F5F5</Color>
+    <Color x:Key="InkMutedColor">#9CA6B2</Color>
+
+    <SolidColorBrush x:Key="BrandTealBrush" Color="{StaticResource BrandTealColor}" />
+    <SolidColorBrush x:Key="BrandTealDarkBrush" Color="{StaticResource BrandTealDarkColor}" />
+    <SolidColorBrush x:Key="BrandSlateBrush" Color="{StaticResource BrandSlateColor}" />
+    <SolidColorBrush x:Key="AccentCoralBrush" Color="{StaticResource AccentCoralColor}" />
+    <SolidColorBrush x:Key="CanvasBrush" Color="{StaticResource CanvasColor}" />
+    <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource SurfaceColor}" />
+    <SolidColorBrush x:Key="SurfaceSubtleBrush" Color="{StaticResource SurfaceSubtleColor}" />
+    <SolidColorBrush x:Key="InkPrimaryBrush" Color="{StaticResource InkPrimaryColor}" />
+    <SolidColorBrush x:Key="InkMutedBrush" Color="{StaticResource InkMutedColor}" />
+</ResourceDictionary>
