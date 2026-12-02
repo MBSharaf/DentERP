@@ -1,6 +1,7 @@
 using System.Text;
 using DentERP.Application.Abstractions;
 using DentERP.Application.Auth;
+using DentERP.Application.Cases;
 using DentERP.Application.Doctors;
 using DentERP.Application.LabProfile;
 using DentERP.Application.Services;
@@ -97,6 +98,8 @@ public static class DependencyInjection
         services.AddScoped<ILabServiceCatalog, LabServiceCatalog>();
         services.AddScoped<IPriceResolver, PriceResolver>();
         services.AddScoped<IDoctorService, DoctorService>();
+        services.AddScoped<ICaseService, CaseService>();
+        services.AddScoped<ICaseAttachmentService, CaseAttachmentService>();
 
         return services;
     }

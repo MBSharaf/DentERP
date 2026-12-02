@@ -1,0 +1,206 @@
+using DentERP.Application.Common;
+using DentERP.Domain.Entities;
+
+namespace DentERP.Application.Cases;
+
+public sealed record CaseItemInput(
+    Guid LabServiceId,
+    string ToothNumbersCsv,
+    string Shade = "A2",
+    string? ShadeNotes = null,
+    int? ExplicitUnits = null,
+    decimal? ManualUnitPriceOverride = null);
+
+public sealed record CreateCaseRequest(
+    Guid DoctorId,
+    Guid? ClinicId,
+    string PatientName,
+    ImpressionMode ImpressionMode,
+    DeliveryMethod DeliveryMethod,
+    string PickupAddress,
+    DateTimeOffset DueDateUtc,
+    bool IsUrgent,
+    bool IsMockup,
+    string Notes,
+    decimal DiscountAmount,
+    decimal AdvanceDepositAmount,
+    IReadOnlyList<CaseItemInput> Items,
+    IReadOnlyList<ProductionStage>? Stages = null);
+
+public sealed record UpdateCaseRequest(
+    Guid? ClinicId,
+    string PatientName,
+    ImpressionMode ImpressionMode,
+    DeliveryMethod DeliveryMethod,
+    string PickupAddress,
+    DateTimeOffset DueDateUtc,
+    bool IsUrgent,
+    string Notes,
+    decimal DiscountAmount,
+    CaseStatus? Status = null);
+
+public sealed record UpdateCaseStageRequest(
+    StageStatus Status,
+    Guid? AssignedTechnicianId = null,
+    string? Notes = null);
+
+public sealed record CreateRemakeRequest(
+    string Reason,
+    RemakeFaultParty FaultParty,
+    DateTimeOffset DueDateUtc,
+    string? Notes = null);
+
+public sealed class CaseFilterQuery : PagedQuery
+{
+    public string? Q { get; set; }
+    public Guid? DoctorId { get; set; }
+    public CaseStatus? Status { get; set; }
+    public ProductionStage? Stage { get; set; }
+    public string? Shade { get; set; }
+    public DateTimeOffset? FromDate { get; set; }
+    public DateTimeOffset? ToDate { get; set; }
+    public bool OverdueOnly { get; set; }
+    public bool UrgentOnly { get; set; }
+    /// <summary>all | uninvoiced | invoiced</summary>
+    public string? BillingState { get; set; }
+}
+
+public sealed record CaseItemDto(
+    Guid Id,
+    Guid LabServiceId,
+    string ServiceNameAr,
+    string ServiceNameEn,
+    string ToothNumbersCsv,
+    int UnitCount,
+    string Shade,
+    string? ShadeNotes,
+    decimal? UnitPrice,
+    PriceSource PriceSource,
+    decimal? LineTotal);
+
+public sealed record CaseStageDto(
+    Guid Id,
+    ProductionStage Stage,
+    int SortOrder,
+    StageStatus Status,
+    Guid? AssignedTechnicianId,
+    string? AssignedTechnicianName,
+    string Notes,
+    DateTimeOffset? StartedAtUtc,
+    DateTimeOffset? CompletedAtUtc);
+
+public sealed record CaseAttachmentDto(
+    Guid Id,
+    Guid CaseId,
+    ProductionStage? Stage,
+    AttachmentCategory Category,
+    string OriginalFileName,
+    string ContentType,
+    string Extension,
+    long SizeBytes,
+    string Sha256Hex,
+    string? Caption,
+    string UploadedByName,
+    DateTimeOffset UploadedAtUtc);
+
+public sealed record CaseHistoryDto(
+    Guid Id,
+    string ActorName,
+    string Action,
+    string? Details,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record CaseSummaryDto(
+    Guid Id,
+    string CaseNumber,
+    Guid DoctorId,
+    string DoctorNameAr,
+    string DoctorNameEn,
+    string PatientName,
+    string PrimaryServiceAr,
+    string PrimaryServiceEn,
+    string ToothNumbersSummary,
+    int TotalUnits,
+    string PrimaryShade,
+    CaseStatus Status,
+    ProductionStage? CurrentStage,
+    int ProgressPercent,
+    bool IsUrgent,
+    bool IsMockup,
+    DateTimeOffset DueDateUtc,
+    DateTimeOffset CreatedAtUtc,
+    decimal? TotalAmount,
+    Guid? InvoiceId,
+    string? InvoiceNumber,
+    int AttachmentCount);
+
+public sealed record CaseDetailDto(
+    Guid Id,
+    string CaseNumber,
+    Guid DoctorId,
+    string DoctorNameAr,
+    string DoctorNameEn,
+    string DoctorPhone,
+    Guid? ClinicId,
+    string? ClinicName,
+    string PatientName,
+    ImpressionMode ImpressionMode,
+    DeliveryMethod DeliveryMethod,
+    string PickupAddress,
+    DateTimeOffset DueDateUtc,
+    bool IsUrgent,
+    bool IsMockup,
+    string Notes,
+    CaseStatus Status,
+    decimal? Subtotal,
+    decimal? DiscountAmount,
+    decimal? TotalAmount,
+    decimal? AdvanceDepositAmount,
+    Guid? InvoiceId,
+    string? InvoiceNumber,
+    Guid? ParentCaseId,
+    string? RemakeReason,
+    RemakeFaultParty RemakeFaultParty,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? CompletedAtUtc,
+    DateTimeOffset? DeliveredAtUtc,
+    IReadOnlyList<CaseItemDto> Items,
+    IReadOnlyList<CaseStageDto> Stages,
+    IReadOnlyList<CaseAttachmentDto> Attachments,
+    IReadOnlyList<CaseHistoryDto> History);
+
+public sealed record GlobalSearchHit(Guid Id, string Title, string Subtitle, string Kind, string? Badge = null);
+
+public sealed record GlobalSearchResultDto(
+    IReadOnlyList<GlobalSearchHit> Cases,
+    IReadOnlyList<GlobalSearchHit> Doctors,
+    IReadOnlyList<GlobalSearchHit> Invoices);
+
+public interface ICaseService
+{
+    Task<PagedResult<CaseSummaryDto>> ListAsync(CaseFilterQuery query, CancellationToken ct = default);
+    Task<CaseDetailDto> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<CaseDetailDto> CreateAsync(CreateCaseRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> UpdateAsync(Guid id, UpdateCaseRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> UpdateStageAsync(Guid caseId, Guid stageId, UpdateCaseStageRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> CreateRemakeAsync(Guid caseId, CreateRemakeRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> MarkDeliveredAsync(Guid caseId, string? note, CancellationToken ct = default);
+    Task DeleteAsync(Guid id, CancellationToken ct = default);
+    Task<GlobalSearchResultDto> GlobalSearchAsync(string query, CancellationToken ct = default);
+}
+
+public interface ICaseAttachmentService
+{
+    Task<IReadOnlyList<CaseAttachmentDto>> ListAsync(Guid caseId, CancellationToken ct = default);
+    Task<CaseAttachmentDto> UploadAsync(
+        Guid caseId,
+        string fileName,
+        Stream content,
+        long sizeBytes,
+        AttachmentCategory category,
+        ProductionStage? stage,
+        string? caption,
+        CancellationToken ct = default);
+    Task<(Stream Content, string ContentType, string FileName)> DownloadAsync(Guid caseId, Guid attachmentId, CancellationToken ct = default);
+    Task DeleteAsync(Guid caseId, Guid attachmentId, CancellationToken ct = default);
+}

@@ -1,0 +1,130 @@
+using DentERP.Api.Authorization;
+using DentERP.Application.Cases;
+using DentERP.Application.Common;
+using DentERP.Domain.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace DentERP.Api.Controllers;
+
+[ApiController]
+[Route("api/v1/cases")]
+[Authorize]
+[Produces("application/json")]
+public sealed class CasesController(
+    ICaseService caseService,
+    ICaseAttachmentService attachmentService) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(typeof(PagedResult<CaseSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<CaseSummaryDto>>> List([FromQuery] CaseFilterQuery query, CancellationToken ct) =>
+        Ok(await caseService.ListAsync(query, ct));
+
+    [HttpGet("search")]
+    [ProducesResponseType(typeof(GlobalSearchResultDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GlobalSearchResultDto>> Search([FromQuery] string q, CancellationToken ct) =>
+        Ok(await caseService.GlobalSearchAsync(q, ct));
+
+    [HttpGet("{id:guid}")]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> GetById(Guid id, CancellationToken ct) =>
+        Ok(await caseService.GetByIdAsync(id, ct));
+
+    [HttpPost]
+    [Authorize(Policy = PermissionPolicies.CaseIntake)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<CaseDetailDto>> Create([FromBody] CreateCaseRequest request, CancellationToken ct)
+    {
+        var created = await caseService.CreateAsync(request, ct);
+        return Created($"/api/v1/cases/{created.Id}", created);
+    }
+
+    [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.CaseIntake)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> Update(Guid id, [FromBody] UpdateCaseRequest request, CancellationToken ct) =>
+        Ok(await caseService.UpdateAsync(id, request, ct));
+
+    [HttpPatch("{id:guid}/stages/{stageId:guid}")]
+    [Authorize(Policy = PermissionPolicies.ProductionAccess)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> UpdateStage(
+        Guid id,
+        Guid stageId,
+        [FromBody] UpdateCaseStageRequest request,
+        CancellationToken ct) =>
+        Ok(await caseService.UpdateStageAsync(id, stageId, request, ct));
+
+    [HttpPost("{id:guid}/remake")]
+    [Authorize(Policy = PermissionPolicies.CaseIntake)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<CaseDetailDto>> Remake(
+        Guid id,
+        [FromBody] CreateRemakeRequest request,
+        CancellationToken ct)
+    {
+        var remake = await caseService.CreateRemakeAsync(id, request, ct);
+        return Created($"/api/v1/cases/{remake.Id}", remake);
+    }
+
+    [HttpPatch("{id:guid}/delivery")]
+    [Authorize(Policy = PermissionPolicies.ProductionAccess)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> MarkDelivered(
+        Guid id,
+        [FromBody] DeliveryNoteRequest? request,
+        CancellationToken ct) =>
+        Ok(await caseService.MarkDeliveredAsync(id, request?.Note, ct));
+
+    [HttpDelete("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        await caseService.DeleteAsync(id, ct);
+        return NoContent();
+    }
+
+    // ---- Case Attachments (Phase 4) ----
+
+    [HttpGet("{id:guid}/attachments")]
+    [ProducesResponseType(typeof(IReadOnlyList<CaseAttachmentDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<CaseAttachmentDto>>> ListAttachments(Guid id, CancellationToken ct) =>
+        Ok(await attachmentService.ListAsync(id, ct));
+
+    [HttpPost("{id:guid}/attachments")]
+    [Authorize(Policy = PermissionPolicies.ProductionAccess)]
+    [RequestSizeLimit(160_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 160_000_000)]
+    [ProducesResponseType(typeof(CaseAttachmentDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<CaseAttachmentDto>> UploadAttachment(
+        Guid id,
+        IFormFile file,
+        [FromForm] AttachmentCategory category = AttachmentCategory.IntraoralScan,
+        [FromForm] ProductionStage? stage = null,
+        [FromForm] string? caption = null,
+        CancellationToken ct = default)
+    {
+        await using var stream = file.OpenReadStream();
+        var uploaded = await attachmentService.UploadAsync(id, file.FileName, stream, file.Length, category, stage, caption, ct);
+        return Created($"/api/v1/cases/{id}/attachments/{uploaded.Id}/download", uploaded);
+    }
+
+    [HttpGet("{id:guid}/attachments/{attachmentId:guid}/download")]
+    public async Task<IActionResult> DownloadAttachment(Guid id, Guid attachmentId, CancellationToken ct)
+    {
+        var (stream, contentType, fileName) = await attachmentService.DownloadAsync(id, attachmentId, ct);
+        return File(stream, contentType, fileName, enableRangeProcessing: true);
+    }
+
+    [HttpDelete("{id:guid}/attachments/{attachmentId:guid}")]
+    [Authorize(Policy = PermissionPolicies.CaseIntake)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteAttachment(Guid id, Guid attachmentId, CancellationToken ct)
+    {
+        await attachmentService.DeleteAsync(id, attachmentId, ct);
+        return NoContent();
+    }
+
+    public sealed record DeliveryNoteRequest(string? Note);
+}
