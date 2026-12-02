@@ -3,6 +3,7 @@ using DentERP.Api.Middleware;
 using DentERP.Application;
 using DentERP.Infrastructure;
 using DentERP.Infrastructure.Persistence;
+using DentERP.Infrastructure.Persistence.Seeders;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,6 +41,7 @@ app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
+    await DemoDataSeeder.SeedDevelopmentLabsAsync(app.Services);
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {

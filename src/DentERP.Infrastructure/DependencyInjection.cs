@@ -5,6 +5,7 @@ using DentERP.Application.Auth;
 using DentERP.Application.Cases;
 using DentERP.Application.Dashboard;
 using DentERP.Application.Doctors;
+using DentERP.Application.Eta;
 using DentERP.Application.Invoices;
 using DentERP.Application.LabProfile;
 using DentERP.Application.Services;
@@ -12,6 +13,7 @@ using DentERP.Application.Staff;
 using DentERP.Application.Tenants;
 using DentERP.Infrastructure.Accounting;
 using DentERP.Infrastructure.Documents;
+using DentERP.Infrastructure.Eta;
 using DentERP.Infrastructure.Identity;
 using DentERP.Infrastructure.Persistence;
 using DentERP.Infrastructure.Persistence.Interceptors;
@@ -38,6 +40,10 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddDataProtection();
+        services.AddHttpClient("EtaApi", client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(30);
+        });
 
         services.AddScoped<ITenantContext, HttpTenantContext>();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
@@ -113,6 +119,7 @@ public static class DependencyInjection
         services.AddScoped<IExpenseService, ExpenseService>();
         services.AddScoped<IFinancialReportService, FinancialReportService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddScoped<IEtaService, EtaService>();
 
         return services;
     }
