@@ -20,6 +20,25 @@ public sealed class AppDbContext(
     public DbSet<Laboratory> Laboratories => Set<Laboratory>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<LabService> LabServices => Set<LabService>();
+    public DbSet<Doctor> Doctors => Set<Doctor>();
+    public DbSet<DoctorClinic> DoctorClinics => Set<DoctorClinic>();
+    public DbSet<DoctorServicePrice> DoctorServicePrices => Set<DoctorServicePrice>();
+    public DbSet<DentalCase> DentalCases => Set<DentalCase>();
+    public DbSet<CaseItem> CaseItems => Set<CaseItem>();
+    public DbSet<CaseStage> CaseStages => Set<CaseStage>();
+    public DbSet<CaseHistory> CaseHistories => Set<CaseHistory>();
+    public DbSet<CaseAttachment> CaseAttachments => Set<CaseAttachment>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
+    public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<PaymentAllocation> PaymentAllocations => Set<PaymentAllocation>();
+    public DbSet<LedgerAccount> LedgerAccounts => Set<LedgerAccount>();
+    public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
+    public DbSet<JournalLine> JournalLines => Set<JournalLine>();
+    public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<EtaConfiguration> EtaConfigurations => Set<EtaConfiguration>();
+    public DbSet<EtaDocument> EtaDocuments => Set<EtaDocument>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

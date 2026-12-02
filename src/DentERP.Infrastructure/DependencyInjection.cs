@@ -1,12 +1,17 @@
 using System.Text;
 using DentERP.Application.Abstractions;
 using DentERP.Application.Auth;
+using DentERP.Application.Doctors;
+using DentERP.Application.LabProfile;
+using DentERP.Application.Services;
 using DentERP.Application.Staff;
 using DentERP.Application.Tenants;
 using DentERP.Infrastructure.Identity;
 using DentERP.Infrastructure.Persistence;
 using DentERP.Infrastructure.Persistence.Interceptors;
+using DentERP.Infrastructure.Persistence.Seeders;
 using DentERP.Infrastructure.Services;
+using DentERP.Infrastructure.Storage;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -80,11 +85,18 @@ public static class DependencyInjection
                 });
         }
 
+        services.AddSingleton<IFileStorageService, LocalFileStorageService>();
+        services.AddScoped<ITenantDataSeeder, DefaultLabCatalogSeeder>();
+
         services.AddScoped<JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantOnboardingService, TenantOnboardingService>();
         services.AddScoped<IStaffService, StaffService>();
         services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
+        services.AddScoped<ILabProfileService, LabProfileService>();
+        services.AddScoped<ILabServiceCatalog, LabServiceCatalog>();
+        services.AddScoped<IPriceResolver, PriceResolver>();
+        services.AddScoped<IDoctorService, DoctorService>();
 
         return services;
     }

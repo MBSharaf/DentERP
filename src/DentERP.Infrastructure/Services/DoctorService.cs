@@ -1,0 +1,418 @@
+using DentERP.Application.Abstractions;
+using DentERP.Application.Common;
+using DentERP.Application.Doctors;
+using DentERP.Application.Services;
+using DentERP.Domain.Entities;
+using DentERP.Domain.Exceptions;
+using DentERP.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace DentERP.Infrastructure.Services;
+
+public sealed class LabServiceCatalog(
+    AppDbContext db,
+    ITenantContext tenantContext) : ILabServiceCatalog
+{
+    public async Task<IReadOnlyList<LabServiceDto>> ListAsync(bool includeInactive = false, CancellationToken ct = default)
+    {
+        var q = db.LabServices.AsNoTracking();
+        if (!includeInactive) q = q.Where(s => s.IsActive);
+
+        return await q
+            .OrderBy(s => s.SortOrder)
+            .ThenBy(s => s.NameAr)
+            .Select(s => Map(s))
+            .ToListAsync(ct);
+    }
+
+    public async Task<LabServiceDto> CreateAsync(UpsertLabServiceRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        if (request.DefaultPrice < 0m)
+            throw new DomainRuleException("Service price cannot be negative.");
+
+        var entity = new LabService
+        {
+            TenantId = tenantId,
+            Category = request.Category.Trim(),
+            NameAr = request.NameAr.Trim(),
+            NameEn = request.NameEn.Trim(),
+            UnitType = request.UnitType,
+            DefaultPrice = decimal.Round(request.DefaultPrice, 5, MidpointRounding.AwayFromZero),
+            EstimatedDays = Math.Max(1, request.EstimatedDays),
+            DefaultStagesCsv = string.IsNullOrWhiteSpace(request.DefaultStagesCsv) ? "Design,Milling,Layering,Glazing,QC" : request.DefaultStagesCsv.Trim(),
+            IsMockupService = request.IsMockupService,
+            EtaItemType = string.IsNullOrWhiteSpace(request.EtaItemType) ? "EGS" : request.EtaItemType.Trim(),
+            EtaItemCode = request.EtaItemCode?.Trim() ?? string.Empty,
+            EtaUnitCode = string.IsNullOrWhiteSpace(request.EtaUnitCode) ? "EA" : request.EtaUnitCode.Trim(),
+            IsActive = request.IsActive,
+            SortOrder = request.SortOrder,
+        };
+
+        db.LabServices.Add(entity);
+        await db.SaveChangesAsync(ct);
+        return Map(entity);
+    }
+
+    public async Task<LabServiceDto> UpdateAsync(Guid id, UpsertLabServiceRequest request, CancellationToken ct = default)
+    {
+        if (request.DefaultPrice < 0m)
+            throw new DomainRuleException("Service price cannot be negative.");
+
+        var entity = await db.LabServices.FirstOrDefaultAsync(s => s.Id == id, ct)
+                     ?? throw new NotFoundException(nameof(LabService), id);
+
+        entity.Category = request.Category.Trim();
+        entity.NameAr = request.NameAr.Trim();
+        entity.NameEn = request.NameEn.Trim();
+        entity.UnitType = request.UnitType;
+        entity.DefaultPrice = decimal.Round(request.DefaultPrice, 5, MidpointRounding.AwayFromZero);
+        entity.EstimatedDays = Math.Max(1, request.EstimatedDays);
+        entity.DefaultStagesCsv = string.IsNullOrWhiteSpace(request.DefaultStagesCsv) ? "Design,Milling,Layering,Glazing,QC" : request.DefaultStagesCsv.Trim();
+        entity.IsMockupService = request.IsMockupService;
+        entity.EtaItemType = string.IsNullOrWhiteSpace(request.EtaItemType) ? "EGS" : request.EtaItemType.Trim();
+        entity.EtaItemCode = request.EtaItemCode?.Trim() ?? string.Empty;
+        entity.EtaUnitCode = string.IsNullOrWhiteSpace(request.EtaUnitCode) ? "EA" : request.EtaUnitCode.Trim();
+        entity.IsActive = request.IsActive;
+        entity.SortOrder = request.SortOrder;
+
+        await db.SaveChangesAsync(ct);
+        return Map(entity);
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var entity = await db.LabServices.FirstOrDefaultAsync(s => s.Id == id, ct)
+                     ?? throw new NotFoundException(nameof(LabService), id);
+        entity.IsActive = false;
+        await db.SaveChangesAsync(ct);
+    }
+
+    private static LabServiceDto Map(LabService s) => new(
+        s.Id,
+        s.Category,
+        s.NameAr,
+        s.NameEn,
+        s.UnitType,
+        s.DefaultPrice,
+        s.EstimatedDays,
+        s.DefaultStagesCsv,
+        s.IsMockupService,
+        s.EtaItemType,
+        s.EtaItemCode,
+        s.EtaUnitCode,
+        s.IsActive,
+        s.SortOrder);
+}
+
+public sealed class PriceResolver(AppDbContext db) : IPriceResolver
+{
+    public async Task<ResolvedPrice> ResolveUnitPriceAsync(Guid doctorId, Guid labServiceId, CancellationToken ct = default)
+    {
+        var service = await db.LabServices.AsNoTracking().FirstOrDefaultAsync(s => s.Id == labServiceId, ct)
+                      ?? throw new NotFoundException(nameof(LabService), labServiceId);
+
+        var custom = await db.DoctorServicePrices.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.DoctorId == doctorId && p.LabServiceId == labServiceId, ct);
+
+        return custom is not null
+            ? new ResolvedPrice(custom.CustomPrice, nameof(PriceSource.DoctorCustom))
+            : new ResolvedPrice(service.DefaultPrice, nameof(PriceSource.LabDefault));
+    }
+}
+
+public sealed class DoctorService(
+    AppDbContext db,
+    ITenantContext tenantContext) : IDoctorService
+{
+    public async Task<PagedResult<DoctorSummaryDto>> ListAsync(
+        PagedQuery query,
+        string? search,
+        bool includeArchived = false,
+        CancellationToken ct = default)
+    {
+        var q = db.Doctors.AsNoTracking().Include(d => d.Clinics).AsQueryable();
+        if (!includeArchived) q = q.Where(d => !d.IsArchived);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            q = q.Where(d =>
+                d.FullNameAr.Contains(term) ||
+                d.FullNameEn.Contains(term) ||
+                d.Phone.Contains(term) ||
+                d.Code.Contains(term));
+        }
+
+        var total = await q.CountAsync(ct);
+        var doctors = await q
+            .OrderBy(d => d.FullNameAr)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .ToListAsync(ct);
+
+        var ids = doctors.Select(d => d.Id).ToList();
+        var caseStats = await db.DentalCases.AsNoTracking()
+            .Where(c => ids.Contains(c.DoctorId) && c.Status != CaseStatus.Cancelled)
+            .GroupBy(c => c.DoctorId)
+            .Select(g => new
+            {
+                DoctorId = g.Key,
+                Total = g.Count(),
+                Active = g.Count(c => c.Status == CaseStatus.Received || c.Status == CaseStatus.InProduction || c.Status == CaseStatus.ReadyForDelivery),
+                Uninvoiced = g.Count(c => c.InvoiceId == null),
+            })
+            .ToDictionaryAsync(x => x.DoctorId, ct);
+
+        var invoiceBalances = await db.Invoices.AsNoTracking()
+            .Where(i => ids.Contains(i.DoctorId) && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
+            .GroupBy(i => i.DoctorId)
+            .Select(g => new { DoctorId = g.Key, Balance = g.Sum(i => i.BalanceDue) })
+            .ToDictionaryAsync(x => x.DoctorId, x => x.Balance, ct);
+
+        var items = doctors.Select(d =>
+        {
+            var clinic = d.Clinics.FirstOrDefault(c => c.IsDefault) ?? d.Clinics.FirstOrDefault();
+            caseStats.TryGetValue(d.Id, out var st);
+            invoiceBalances.TryGetValue(d.Id, out var invBal);
+            return new DoctorSummaryDto(
+                d.Id,
+                d.Code,
+                d.FullNameAr,
+                d.FullNameEn,
+                d.Phone,
+                d.WhatsApp,
+                clinic?.Name,
+                clinic?.Address,
+                d.OpeningBalance,
+                d.DefaultDiscountPercent,
+                d.IsArchived,
+                st?.Total ?? 0,
+                st?.Active ?? 0,
+                st?.Uninvoiced ?? 0,
+                decimal.Round(d.OpeningBalance + invBal, 5, MidpointRounding.AwayFromZero));
+        }).ToList();
+
+        return PagedResult<DoctorSummaryDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    public async Task<DoctorDetailDto> GetByIdAsync(Guid id, CancellationToken ct = default)
+    {
+        var doctor = await db.Doctors.AsNoTracking()
+                         .Include(d => d.Clinics)
+                         .FirstOrDefaultAsync(d => d.Id == id, ct)
+                     ?? throw new NotFoundException(nameof(Doctor), id);
+
+        var priceList = await GetPriceListAsync(id, ct);
+        return MapDetail(doctor, priceList);
+    }
+
+    public async Task<DoctorDetailDto> CreateAsync(UpsertDoctorRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        if (string.IsNullOrWhiteSpace(request.FullNameAr) && string.IsNullOrWhiteSpace(request.FullNameEn))
+            throw new DomainRuleException("Doctor name is required.");
+
+        var count = await db.Doctors.IgnoreQueryFilters().CountAsync(d => d.TenantId == tenantId, ct);
+        var doctor = new Doctor
+        {
+            TenantId = tenantId,
+            Code = $"DR-{count + 1:D4}",
+            FullNameAr = string.IsNullOrWhiteSpace(request.FullNameAr) ? request.FullNameEn.Trim() : request.FullNameAr.Trim(),
+            FullNameEn = string.IsNullOrWhiteSpace(request.FullNameEn) ? request.FullNameAr.Trim() : request.FullNameEn.Trim(),
+            Phone = request.Phone.Trim(),
+            WhatsApp = request.WhatsApp?.Trim() ?? request.Phone.Trim(),
+            Email = request.Email?.Trim(),
+            SyndicateNumber = request.SyndicateNumber?.Trim(),
+            TaxRegistrationNumber = request.TaxRegistrationNumber?.Trim(),
+            EtaReceiverType = request.EtaReceiverType is "B" or "P" ? request.EtaReceiverType : "P",
+            OpeningBalance = decimal.Round(request.OpeningBalance, 5, MidpointRounding.AwayFromZero),
+            CreditLimit = request.CreditLimit,
+            DefaultDiscountPercent = Math.Clamp(request.DefaultDiscountPercent, 0m, 100m),
+            Notes = request.Notes?.Trim(),
+            IsArchived = request.IsArchived,
+        };
+
+        if (!string.IsNullOrWhiteSpace(request.InitialClinicAddress) || !string.IsNullOrWhiteSpace(request.InitialClinicName))
+        {
+            doctor.Clinics.Add(new DoctorClinic
+            {
+                TenantId = tenantId,
+                Name = string.IsNullOrWhiteSpace(request.InitialClinicName) ? $"عيادة {doctor.FullNameAr}" : request.InitialClinicName.Trim(),
+                Governorate = request.InitialClinicGovernorate?.Trim() ?? "القاهرة",
+                City = request.InitialClinicCity?.Trim() ?? string.Empty,
+                Address = request.InitialClinicAddress?.Trim() ?? string.Empty,
+                Phone = doctor.Phone,
+                IsDefault = true,
+            });
+        }
+
+        db.Doctors.Add(doctor);
+        await db.SaveChangesAsync(ct);
+
+        return await GetByIdAsync(doctor.Id, ct);
+    }
+
+    public async Task<DoctorDetailDto> UpdateAsync(Guid id, UpsertDoctorRequest request, CancellationToken ct = default)
+    {
+        var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == id, ct)
+                     ?? throw new NotFoundException(nameof(Doctor), id);
+
+        doctor.FullNameAr = string.IsNullOrWhiteSpace(request.FullNameAr) ? request.FullNameEn.Trim() : request.FullNameAr.Trim();
+        doctor.FullNameEn = string.IsNullOrWhiteSpace(request.FullNameEn) ? request.FullNameAr.Trim() : request.FullNameEn.Trim();
+        doctor.Phone = request.Phone.Trim();
+        doctor.WhatsApp = request.WhatsApp?.Trim();
+        doctor.Email = request.Email?.Trim();
+        doctor.SyndicateNumber = request.SyndicateNumber?.Trim();
+        doctor.TaxRegistrationNumber = request.TaxRegistrationNumber?.Trim();
+        doctor.EtaReceiverType = request.EtaReceiverType is "B" or "P" ? request.EtaReceiverType : "P";
+        doctor.OpeningBalance = decimal.Round(request.OpeningBalance, 5, MidpointRounding.AwayFromZero);
+        doctor.CreditLimit = request.CreditLimit;
+        doctor.DefaultDiscountPercent = Math.Clamp(request.DefaultDiscountPercent, 0m, 100m);
+        doctor.Notes = request.Notes?.Trim();
+        doctor.IsArchived = request.IsArchived;
+
+        await db.SaveChangesAsync(ct);
+        var prices = await GetPriceListAsync(id, ct);
+        return MapDetail(doctor, prices);
+    }
+
+    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    {
+        var doctor = await db.Doctors.FirstOrDefaultAsync(d => d.Id == id, ct)
+                     ?? throw new NotFoundException(nameof(Doctor), id);
+        doctor.IsDeleted = true;
+        doctor.DeletedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<DoctorClinicDto> AddClinicAsync(Guid doctorId, UpsertDoctorClinicRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == doctorId, ct)
+                     ?? throw new NotFoundException(nameof(Doctor), doctorId);
+
+        if (request.IsDefault)
+        {
+            foreach (var c in doctor.Clinics) c.IsDefault = false;
+        }
+
+        var clinic = new DoctorClinic
+        {
+            TenantId = tenantId,
+            DoctorId = doctorId,
+            Name = request.Name.Trim(),
+            Governorate = request.Governorate.Trim(),
+            City = request.City.Trim(),
+            Address = request.Address.Trim(),
+            Phone = request.Phone?.Trim(),
+            IsDefault = request.IsDefault || doctor.Clinics.Count == 0,
+        };
+
+        db.DoctorClinics.Add(clinic);
+        await db.SaveChangesAsync(ct);
+        return new DoctorClinicDto(clinic.Id, clinic.Name, clinic.Governorate, clinic.City, clinic.Address, clinic.Phone, clinic.IsDefault);
+    }
+
+    public async Task DeleteClinicAsync(Guid doctorId, Guid clinicId, CancellationToken ct = default)
+    {
+        var clinic = await db.DoctorClinics.FirstOrDefaultAsync(c => c.Id == clinicId && c.DoctorId == doctorId, ct)
+                     ?? throw new NotFoundException(nameof(DoctorClinic), clinicId);
+        db.DoctorClinics.Remove(clinic);
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<DoctorServicePriceDto>> GetPriceListAsync(Guid doctorId, CancellationToken ct = default)
+    {
+        if (!await db.Doctors.AnyAsync(d => d.Id == doctorId, ct))
+            throw new NotFoundException(nameof(Doctor), doctorId);
+
+        var services = await db.LabServices.AsNoTracking()
+            .Where(s => s.IsActive)
+            .OrderBy(s => s.SortOrder)
+            .ToListAsync(ct);
+
+        var overrides = await db.DoctorServicePrices.AsNoTracking()
+            .Where(p => p.DoctorId == doctorId)
+            .ToDictionaryAsync(p => p.LabServiceId, p => p.CustomPrice, ct);
+
+        return services.Select(s =>
+        {
+            var hasOverride = overrides.TryGetValue(s.Id, out var custom);
+            return new DoctorServicePriceDto(
+                s.Id,
+                s.NameAr,
+                s.NameEn,
+                s.DefaultPrice,
+                hasOverride ? custom : null,
+                hasOverride ? custom : s.DefaultPrice);
+        }).ToList();
+    }
+
+    public async Task<IReadOnlyList<DoctorServicePriceDto>> SetPriceListAsync(
+        Guid doctorId,
+        SetDoctorPricesRequest request,
+        CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        if (!await db.Doctors.AnyAsync(d => d.Id == doctorId, ct))
+            throw new NotFoundException(nameof(Doctor), doctorId);
+
+        var existing = await db.DoctorServicePrices
+            .Where(p => p.DoctorId == doctorId)
+            .ToDictionaryAsync(p => p.LabServiceId, ct);
+
+        foreach (var item in request.Prices)
+        {
+            if (item.CustomPrice is null)
+            {
+                if (existing.TryGetValue(item.LabServiceId, out var toRemove))
+                    db.DoctorServicePrices.Remove(toRemove);
+                continue;
+            }
+
+            if (item.CustomPrice.Value < 0m)
+                throw new DomainRuleException("Custom service price cannot be negative.");
+
+            var rounded = decimal.Round(item.CustomPrice.Value, 5, MidpointRounding.AwayFromZero);
+            if (existing.TryGetValue(item.LabServiceId, out var current))
+            {
+                current.CustomPrice = rounded;
+                current.UpdatedAtUtc = DateTimeOffset.UtcNow;
+            }
+            else
+            {
+                db.DoctorServicePrices.Add(new DoctorServicePrice
+                {
+                    TenantId = tenantId,
+                    DoctorId = doctorId,
+                    LabServiceId = item.LabServiceId,
+                    CustomPrice = rounded,
+                    UpdatedAtUtc = DateTimeOffset.UtcNow,
+                });
+            }
+        }
+
+        await db.SaveChangesAsync(ct);
+        return await GetPriceListAsync(doctorId, ct);
+    }
+
+    private static DoctorDetailDto MapDetail(Doctor d, IReadOnlyList<DoctorServicePriceDto> prices) => new(
+        d.Id,
+        d.Code,
+        d.FullNameAr,
+        d.FullNameEn,
+        d.Phone,
+        d.WhatsApp,
+        d.Email,
+        d.SyndicateNumber,
+        d.TaxRegistrationNumber,
+        d.EtaReceiverType,
+        d.OpeningBalance,
+        d.CreditLimit,
+        d.DefaultDiscountPercent,
+        d.Notes,
+        d.IsArchived,
+        d.Clinics.Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault)).ToList(),
+        prices);
+}
