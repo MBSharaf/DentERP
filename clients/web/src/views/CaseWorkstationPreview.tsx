@@ -1,6 +1,15 @@
-import { Check, FolderUp, Printer, Sparkles, Zap } from 'lucide-react'
+import {
+  CheckCircle,
+  CloudArrowUp,
+  Lightning,
+  Printer,
+  Sparkle,
+  X,
+} from '@phosphor-icons/react'
+import { motion } from 'framer-motion'
 import { useState } from 'react'
 import { FdiOdontogram } from '../components/FdiOdontogram'
+import { SpotlightCard } from '../components/SpotlightCard'
 import { translations, type Lang } from '../i18n/translations'
 
 interface CaseWorkstationPreviewProps {
@@ -84,8 +93,10 @@ export function CaseWorkstationPreview({ lang }: CaseWorkstationPreviewProps) {
     setStages((prev) => ({ ...prev, [key]: !prev[key] }))
   }
 
-  const fmt = (n: number) =>
-    `${new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-EG').format(n)} ${t.currency}`
+  const fmt = (n: number) => `${n.toLocaleString('en-US')} ${t.currency}`
+
+  const fieldCls =
+    'w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20'
 
   return (
     <div className="space-y-4">
@@ -93,15 +104,15 @@ export function CaseWorkstationPreview({ lang }: CaseWorkstationPreviewProps) {
         className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-2.5 text-xs"
         style={{
           backgroundColor: 'var(--bg-teal-tint)',
-          borderColor: 'var(--brand-teal)',
+          borderColor: 'var(--border-hover)',
           color: 'var(--brand-teal-ink)',
         }}
       >
-        <span className="inline-flex items-center gap-2 font-medium">
-          <Sparkles className="h-4 w-4" />
+        <span className="inline-flex items-center gap-2 font-semibold">
+          <Sparkle weight="duotone" size={16} />
           {t.casePreviewNote}
         </span>
-        <bdi dir="ltr" className="font-mono-num font-bold">
+        <bdi dir="ltr" className="font-mono-code rounded-lg bg-black/10 px-2.5 py-0.5 font-bold">
           CASE-2026-00001
         </bdi>
       </div>
@@ -116,451 +127,456 @@ export function CaseWorkstationPreview({ lang }: CaseWorkstationPreviewProps) {
         className="grid grid-cols-1 gap-5 lg:grid-cols-12"
       >
         {/* Start Column (7 cols): Doctor, Patient, Notes, Attachments, Live Summary, Stages */}
-        <section className="bento-card space-y-4 p-5 lg:col-span-7">
-          <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-            <h2 className="font-display text-lg font-bold">{t.caseTitle}</h2>
-            <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {t.createdDate}: <bdi dir="ltr" className="font-mono-num">2026-12-02</bdi>
-            </span>
-          </div>
-
-          {/* Box 1: Patient, Doctor, Dates & Delivery */}
-          <div
-            className="space-y-3.5 rounded-2xl border p-4"
-            style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-          >
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                {t.patientLabel}
-              </label>
-              <input
-                type="text"
-                value={patientName}
-                onChange={(e) => setPatientName(e.target.value)}
-                placeholder={t.patientPlaceholder}
-                className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--brand-teal)]"
-                style={{
-                  backgroundColor: 'var(--bg-surface-1)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-primary)',
-                }}
-              />
+        <SpotlightCard interactive={false} className="p-5 sm:p-6 lg:col-span-7">
+          <div className="space-y-4">
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
+              <h2 className="font-display text-lg font-bold">{t.caseTitle}</h2>
+              <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                {t.createdDate}: <bdi dir="ltr" className="font-mono-code font-medium">2026-12-02</bdi>
+              </span>
             </div>
 
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                {t.doctorLabel}
-              </label>
-              <select
-                value={doctorId}
-                onChange={(e) => setDoctorId(e.target.value)}
-                className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition focus:border-[var(--brand-teal)]"
-                style={{
-                  backgroundColor: 'var(--bg-surface-1)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-primary)',
-                }}
-              >
-                {DOCTORS.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {lang === 'ar' ? d.nameAr : d.nameEn}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* Box 1: Patient, Doctor, Dates & Delivery */}
+            <div
+              className="space-y-3.5 rounded-2xl border p-4"
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            >
               <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                  {t.dueDateLabel}
-                </label>
-                <input
-                  type="date"
-                  dir="ltr"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
-                  className="font-mono-num w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-teal)]"
-                  style={{
-                    backgroundColor: 'var(--bg-surface-1)',
-                    borderColor: 'var(--border-hairline)',
-                    color: 'var(--ink-primary)',
-                  }}
-                />
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                  {t.deliveryLabel}
-                </label>
-                <select
-                  value={deliveryMethod}
-                  onChange={(e) => setDeliveryMethod(e.target.value as 'courier' | 'pickup')}
-                  className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-teal)]"
-                  style={{
-                    backgroundColor: 'var(--bg-surface-1)',
-                    borderColor: 'var(--border-hairline)',
-                    color: 'var(--ink-primary)',
-                  }}
-                >
-                  <option value="courier">{t.deliveryCourier}</option>
-                  <option value="pickup">{t.deliveryPickup}</option>
-                </select>
-              </div>
-            </div>
-
-            {deliveryMethod === 'courier' && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                  {t.clinicAddressLabel}
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {t.patientLabel}
                 </label>
                 <input
                   type="text"
-                  defaultValue={doctor.address}
-                  key={doctor.id}
-                  className="w-full rounded-xl border px-3.5 py-2 text-sm outline-none focus:border-[var(--brand-teal)]"
+                  value={patientName}
+                  onChange={(e) => setPatientName(e.target.value)}
+                  placeholder={t.patientPlaceholder}
+                  className={fieldCls}
                   style={{
-                    backgroundColor: 'var(--bg-surface-1)',
+                    backgroundColor: 'var(--bg-surface-solid)',
                     borderColor: 'var(--border-hairline)',
                     color: 'var(--ink-primary)',
                   }}
                 />
               </div>
-            )}
 
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold">
-              <input
-                type="checkbox"
-                checked={isUrgent}
-                onChange={(e) => setIsUrgent(e.target.checked)}
-                className="h-4 w-4 accent-[#FF5722]"
-              />
-              <Zap className="h-3.5 w-3.5" style={{ color: 'var(--accent-coral)' }} />
-              <span style={{ color: isUrgent ? 'var(--accent-coral-ink)' : 'var(--ink-secondary)' }}>
-                {t.urgentLabel}
-              </span>
-            </label>
-          </div>
-
-          {/* Box 2: Notes & Scan Attachments */}
-          <div
-            className="space-y-3 rounded-2xl border p-4"
-            style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-          >
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                {t.notesLabel}
-              </label>
-              <textarea
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder={t.notesPlaceholder}
-                className="w-full resize-none rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-teal)]"
-                style={{
-                  backgroundColor: 'var(--bg-surface-1)',
-                  borderColor: 'var(--border-hairline)',
-                  color: 'var(--ink-primary)',
-                }}
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <label
-                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition hover:border-[var(--brand-teal)]"
-                style={{
-                  backgroundColor: 'var(--bg-surface-1)',
-                  borderColor: 'var(--border-hairline)',
-                }}
-              >
-                <FolderUp className="h-4 w-4" style={{ color: 'var(--brand-teal-ink)' }} />
-                {t.attachBtn}
-                <input
-                  type="file"
-                  multiple
-                  accept=".stl,.ply,.obj,.dcm,.png,.jpg,.jpeg,.webp,.pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const names = Array.from(e.target.files ?? []).map((f) => f.name)
-                    if (names.length) setAttachedFiles((prev) => [...prev, ...names])
-                  }}
-                />
-              </label>
-              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                {t.attachHint}
-              </span>
-            </div>
-
-            {attachedFiles.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {attachedFiles.map((file, idx) => (
-                  <span
-                    key={`${file}-${idx}`}
-                    className="inline-flex items-center gap-2 rounded-lg px-2.5 py-1 text-xs font-medium"
-                    style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
-                  >
-                    <bdi dir="ltr" className="font-mono-num">
-                      {file}
-                    </bdi>
-                    <button
-                      type="button"
-                      onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}
-                      className="cursor-pointer opacity-70 hover:opacity-100"
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Box 3: Live Financial Summary Card */}
-          <div
-            aria-live="polite"
-            className="rounded-2xl border p-4"
-            style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-          >
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg-surface-1)' }}>
-                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryPatient}</p>
-                <p className="mt-1 truncate text-sm font-bold">{patientName || '—'}</p>
-              </div>
-              <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg-surface-1)' }}>
-                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryTeethCount}</p>
-                <p className="font-mono-num mt-1 text-lg font-bold">{selectedTeeth.length}</p>
-              </div>
-              <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg-surface-1)' }}>
-                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryType}</p>
-                <p className="mt-1 truncate text-xs font-bold">
-                  {isMockup ? 'Mockup' : lang === 'ar' ? service.nameAr : service.nameEn}
-                </p>
-              </div>
-              <div className="bento-hero rounded-xl p-3">
-                <p className="text-[11px] text-white/70">{t.summaryTotal}</p>
-                <p className="font-mono-num mt-1 text-lg font-bold">{fmt(totalAmount)}</p>
-              </div>
-              <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg-surface-1)' }}>
-                <label className="block text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {t.summaryDeposit}
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {t.doctorLabel}
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  max={totalAmount}
-                  value={deposit}
-                  onChange={(e) => setDeposit(Math.max(0, Number(e.target.value) || 0))}
-                  className="font-mono-num mt-1 w-full rounded-lg border px-2 py-1 text-sm font-semibold outline-none focus:border-[var(--brand-teal)]"
-                  style={{
-                    backgroundColor: 'var(--bg-surface-2)',
-                    borderColor: 'var(--border-hairline)',
-                  }}
-                />
-              </div>
-              <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg-surface-1)' }}>
-                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryRemaining}</p>
-                <p className="font-mono-num mt-1 text-base font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                  {fmt(remaining)}
-                </p>
-              </div>
-            </div>
-            <div className="mt-2.5 flex items-center justify-between text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-              <span
-                className="rounded-full px-2.5 py-0.5 font-semibold"
-                style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
-              >
-                {doctor.customRate && !isMockup ? t.summaryPriceBadgeDoctor : t.summaryPriceBadgeLab} · {fmt(baseUnitPrice)} / {t.unitSingular}
-              </span>
-            </div>
-          </div>
-
-          {/* Box 4: Production Stages */}
-          <div>
-            <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-              {t.stagesLabel}
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {[
-                { key: 'Design', label: t.stageDesign },
-                { key: 'Milling', label: t.stageMilling },
-                { key: 'Layering', label: t.stageLayering },
-                { key: 'Glazing', label: t.stageGlazing },
-                { key: 'QC', label: t.stageQc },
-              ].map((st) => {
-                const active = isMockup ? st.key === 'Design' : stages[st.key]
-                return (
-                  <button
-                    key={st.key}
-                    type="button"
-                    onClick={() => toggleStage(st.key)}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition"
-                    style={{
-                      backgroundColor: active ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
-                      borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
-                      color: active ? '#ffffff' : 'var(--ink-muted)',
-                    }}
-                  >
-                    {active && <Check className="h-3.5 w-3.5" />}
-                    {st.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Action CTAs */}
-          <div className="flex flex-wrap items-center gap-3 pt-1">
-            <button
-              type="submit"
-              className="flex-1 cursor-pointer rounded-2xl px-5 py-3 text-sm font-bold text-white shadow-md transition hover:opacity-95"
-              style={{ backgroundColor: 'var(--accent-coral)' }}
-            >
-              {t.submitCaseBtn}
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold transition hover:border-[var(--brand-teal)]"
-              style={{
-                backgroundColor: 'var(--bg-surface-2)',
-                borderColor: 'var(--border-hairline)',
-              }}
-            >
-              <Printer className="h-4 w-4" />
-              {t.submitPrintBtn}
-            </button>
-          </div>
-
-          {savedNotice && (
-            <div
-              className="rounded-xl px-4 py-2.5 text-xs font-semibold"
-              style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
-            >
-              {lang === 'ar'
-                ? 'تمت معاينة حساب الحالة بنجاح — حفظ الحالات الفعلي في SQL Server هيشتغل في المرحلة 3!'
-                : 'Case preview validated — real SQL Server persistence lands in Phase 3!'}
-            </div>
-          )}
-        </section>
-
-        {/* End Column (5 cols): Restoration Type, Mockup, Interactive 32-Tooth FDI Odontogram, Shade & Impression */}
-        <section className="bento-card space-y-4 p-5 lg:col-span-5">
-          <div className="border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-            <h2 className="font-display text-lg font-bold">{t.teethSectionTitle}</h2>
-          </div>
-
-          <div>
-            <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-              {t.restorationLabel}
-            </label>
-            <select
-              value={serviceId}
-              disabled={isMockup}
-              onChange={(e) => setServiceId(e.target.value)}
-              className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none focus:border-[var(--brand-teal)] disabled:opacity-50"
-              style={{
-                backgroundColor: 'var(--bg-surface-2)',
-                borderColor: 'var(--border-hairline)',
-                color: 'var(--ink-primary)',
-              }}
-            >
-              {SERVICES.map((sv) => (
-                <option key={sv.id} value={sv.id}>
-                  {lang === 'ar' ? sv.nameAr : sv.nameEn} — {fmt(sv.price)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <label
-            className="flex cursor-pointer items-start gap-3 rounded-2xl border p-3"
-            style={{
-              backgroundColor: isMockup ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
-              borderColor: isMockup ? 'var(--brand-teal)' : 'var(--border-hairline)',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={isMockup}
-              onChange={(e) => setIsMockup(e.target.checked)}
-              className="mt-1 h-4 w-4 accent-[#3E787B]"
-            />
-            <span>
-              <strong className="block text-xs font-bold">{t.mockupTitle}</strong>
-              <small className="block text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                {t.mockupDesc}
-              </small>
-            </span>
-          </label>
-
-          {/* Interactive 32-Tooth FDI Odontogram */}
-          <FdiOdontogram
-            selected={selectedTeeth}
-            onToggle={toggleTooth}
-            onSelectPreset={setSelectedTeeth}
-            labels={{
-              hint: t.odontogramHint,
-              quickCentrals: t.quickCentrals,
-              quickUpperAnt: t.quickUpperAnt,
-              quickLowerAnt: t.quickLowerAnt,
-              quickClear: t.quickClear,
-            }}
-          />
-
-          {/* Shade & Impression Mode */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                {t.shadeLabel}
-              </label>
-              <div className="flex items-center gap-2">
-                <span
-                  className="h-9 w-9 shrink-0 rounded-xl border"
-                  style={{
-                    backgroundColor: SHADES.find((s) => s.code === shade)?.swatch ?? '#EFE6CE',
-                    borderColor: 'var(--border-strong)',
-                  }}
-                />
                 <select
-                  value={shade}
-                  onChange={(e) => setShade(e.target.value)}
-                  className="font-mono-num w-full rounded-xl border px-3 py-2 text-sm font-semibold outline-none focus:border-[var(--brand-teal)]"
+                  value={doctorId}
+                  onChange={(e) => setDoctorId(e.target.value)}
+                  className={fieldCls}
                   style={{
-                    backgroundColor: 'var(--bg-surface-2)',
+                    backgroundColor: 'var(--bg-surface-solid)',
                     borderColor: 'var(--border-hairline)',
                     color: 'var(--ink-primary)',
                   }}
                 >
-                  {SHADES.map((s) => (
-                    <option key={s.code} value={s.code}>
-                      {s.code}
+                  {DOCTORS.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {lang === 'ar' ? d.nameAr : d.nameEn}
                     </option>
                   ))}
                 </select>
               </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                    {t.dueDateLabel}
+                  </label>
+                  <input
+                    type="date"
+                    dir="ltr"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className={`font-num ${fieldCls}`}
+                    style={{
+                      backgroundColor: 'var(--bg-surface-solid)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                    {t.deliveryLabel}
+                  </label>
+                  <select
+                    value={deliveryMethod}
+                    onChange={(e) => setDeliveryMethod(e.target.value as 'courier' | 'pickup')}
+                    className={fieldCls}
+                    style={{
+                      backgroundColor: 'var(--bg-surface-solid)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    <option value="courier">{t.deliveryCourier}</option>
+                    <option value="pickup">{t.deliveryPickup}</option>
+                  </select>
+                </div>
+              </div>
+
+              {deliveryMethod === 'courier' && (
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                    {t.clinicAddressLabel}
+                  </label>
+                  <input
+                    type="text"
+                    defaultValue={doctor.address}
+                    key={doctor.id}
+                    className={fieldCls}
+                    style={{
+                      backgroundColor: 'var(--bg-surface-solid)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  />
+                </div>
+              )}
+
+              <label
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all duration-150 hover:-translate-y-0.5"
+                style={{
+                  backgroundColor: isUrgent ? 'var(--bg-coral-tint)' : 'var(--bg-surface-solid)',
+                  borderColor: isUrgent ? 'var(--accent-coral)' : 'var(--border-hairline)',
+                  color: isUrgent ? 'var(--accent-coral-ink)' : 'var(--ink-secondary)',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={isUrgent}
+                  onChange={(e) => setIsUrgent(e.target.checked)}
+                  className="h-4 w-4 accent-[#FF5722]"
+                />
+                <Lightning weight="duotone" size={16} style={{ color: 'var(--accent-coral)' }} />
+                <span>{t.urgentLabel}</span>
+              </label>
+            </div>
+
+            {/* Box 2: Notes & Scan Attachments */}
+            <div
+              className="space-y-3 rounded-2xl border p-4"
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {t.notesLabel}
+                </label>
+                <textarea
+                  rows={3}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t.notesPlaceholder}
+                  className={`resize-none ${fieldCls}`}
+                  style={{
+                    backgroundColor: 'var(--bg-surface-solid)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--ink-primary)',
+                  }}
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold">
+                  <CloudArrowUp weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+                  {t.attachBtn}
+                  <input
+                    type="file"
+                    multiple
+                    accept=".stl,.ply,.obj,.dcm,.png,.jpg,.jpeg,.webp,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const names = Array.from(e.target.files ?? []).map((f) => f.name)
+                      if (names.length) setAttachedFiles((prev) => [...prev, ...names])
+                    }}
+                  />
+                </label>
+                <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {t.attachHint}
+                </span>
+              </div>
+
+              {attachedFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {attachedFiles.map((file, idx) => (
+                    <span
+                      key={`${file}-${idx}`}
+                      className="inline-flex items-center gap-2 rounded-xl border px-3 py-1 text-xs font-semibold transition hover:border-[var(--brand-teal)]"
+                      style={{
+                        backgroundColor: 'var(--bg-teal-tint)',
+                        borderColor: 'transparent',
+                        color: 'var(--brand-teal-ink)',
+                      }}
+                    >
+                      <bdi dir="ltr" className="font-mono-code">
+                        {file}
+                      </bdi>
+                      <button
+                        type="button"
+                        onClick={() => setAttachedFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        className="cursor-pointer rounded-full p-0.5 opacity-70 transition hover:bg-black/10 hover:opacity-100"
+                      >
+                        <X weight="bold" size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Box 3: Live Financial Summary Card */}
+            <div
+              aria-live="polite"
+              className="rounded-2xl border p-4"
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            >
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <div className="rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryPatient}</p>
+                  <p className="mt-1 truncate text-sm font-bold">{patientName || '—'}</p>
+                </div>
+                <div className="rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryTeethCount}</p>
+                  <p className="font-num mt-1 text-xl font-bold">{selectedTeeth.length}</p>
+                </div>
+                <div className="rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryType}</p>
+                  <p className="mt-1 truncate text-xs font-bold">
+                    {isMockup ? 'Mockup' : lang === 'ar' ? service.nameAr : service.nameEn}
+                  </p>
+                </div>
+                <div className="bento-hero rounded-2xl p-3.5">
+                  <p className="text-[11px] text-white/70">{t.summaryTotal}</p>
+                  <p className="font-num mt-1 text-lg font-bold">{fmt(totalAmount)}</p>
+                </div>
+                <div className="rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                  <label className="block text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    {t.summaryDeposit}
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={totalAmount}
+                    value={deposit}
+                    onChange={(e) => setDeposit(Math.max(0, Number(e.target.value) || 0))}
+                    className="font-num mt-1 w-full rounded-lg border px-2.5 py-1 text-sm font-semibold outline-none focus:border-[var(--brand-teal)]"
+                    style={{
+                      backgroundColor: 'var(--bg-surface-2)',
+                      borderColor: 'var(--border-hairline)',
+                    }}
+                  />
+                </div>
+                <div className="rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.summaryRemaining}</p>
+                  <p className="font-num mt-1 text-base font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                    {fmt(remaining)}
+                  </p>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-[11px]">
+                <span
+                  className="rounded-full px-3 py-1 font-semibold"
+                  style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
+                >
+                  {doctor.customRate && !isMockup ? t.summaryPriceBadgeDoctor : t.summaryPriceBadgeLab} · {fmt(baseUnitPrice)} / {t.unitSingular}
+                </span>
+              </div>
+            </div>
+
+            {/* Box 4: Production Stages */}
+            <div>
+              <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {t.stagesLabel}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {[
+                  { key: 'Design', label: t.stageDesign },
+                  { key: 'Milling', label: t.stageMilling },
+                  { key: 'Layering', label: t.stageLayering },
+                  { key: 'Glazing', label: t.stageGlazing },
+                  { key: 'QC', label: t.stageQc },
+                ].map((st) => {
+                  const active = isMockup ? st.key === 'Design' : stages[st.key]
+                  return (
+                    <button
+                      key={st.key}
+                      type="button"
+                      onClick={() => toggleStage(st.key)}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 hover:-translate-y-0.5"
+                      style={{
+                        backgroundColor: active ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
+                        borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                        color: active ? '#ffffff' : 'var(--ink-muted)',
+                      }}
+                    >
+                      {active && <CheckCircle weight="fill" size={14} />}
+                      {st.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Action CTAs */}
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <button
+                type="submit"
+                className="btn-coral flex-1 cursor-pointer rounded-2xl px-5 py-3 text-sm font-bold"
+              >
+                {t.submitCaseBtn}
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold"
+              >
+                <Printer weight="duotone" size={18} />
+                {t.submitPrintBtn}
+              </button>
+            </div>
+
+            {savedNotice && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="rounded-xl px-4 py-2.5 text-xs font-semibold"
+                style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
+              >
+                {lang === 'ar'
+                  ? 'تمت معاينة حساب الحالة بنجاح — حفظ الحالات الفعلي في SQL Server هيشتغل في المرحلة 3!'
+                  : 'Case preview validated — real SQL Server persistence lands in Phase 3!'}
+              </motion.div>
+            )}
+          </div>
+        </SpotlightCard>
+
+        {/* End Column (5 cols): Restoration Type, Mockup, Interactive 32-Tooth FDI Odontogram, Shade & Impression */}
+        <SpotlightCard interactive={false} className="p-5 sm:p-6 lg:col-span-5">
+          <div className="space-y-4">
+            <div className="border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
+              <h2 className="font-display text-lg font-bold">{t.teethSectionTitle}</h2>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                {t.impressionLabel}
+              <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {t.restorationLabel}
               </label>
               <select
-                value={impression}
-                onChange={(e) => setImpression(e.target.value)}
-                className="w-full rounded-xl border px-3 py-2 text-sm outline-none focus:border-[var(--brand-teal)]"
+                value={serviceId}
+                disabled={isMockup}
+                onChange={(e) => setServiceId(e.target.value)}
+                className={`${fieldCls} disabled:opacity-50`}
                 style={{
                   backgroundColor: 'var(--bg-surface-2)',
                   borderColor: 'var(--border-hairline)',
                   color: 'var(--ink-primary)',
                 }}
               >
-                {IMPRESSIONS.map((imp) => (
-                  <option key={imp.value} value={imp.value}>
-                    {lang === 'ar' ? imp.ar : imp.en}
+                {SERVICES.map((sv) => (
+                  <option key={sv.id} value={sv.id}>
+                    {lang === 'ar' ? sv.nameAr : sv.nameEn} — {fmt(sv.price)}
                   </option>
                 ))}
               </select>
             </div>
+
+            <label
+              className="flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-all duration-150 hover:border-[var(--brand-teal)]"
+              style={{
+                backgroundColor: isMockup ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
+                borderColor: isMockup ? 'var(--brand-teal)' : 'var(--border-hairline)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={isMockup}
+                onChange={(e) => setIsMockup(e.target.checked)}
+                className="mt-1 h-4 w-4 accent-[#3A7578]"
+              />
+              <span>
+                <strong className="block text-xs font-bold">{t.mockupTitle}</strong>
+                <small className="block text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                  {t.mockupDesc}
+                </small>
+              </span>
+            </label>
+
+            {/* Interactive 32-Tooth FDI Odontogram with Anatomical Hover Tooltip */}
+            <FdiOdontogram
+              lang={lang}
+              selected={selectedTeeth}
+              onToggle={toggleTooth}
+              onSelectPreset={setSelectedTeeth}
+              labels={{
+                hint: t.odontogramHint,
+                quickCentrals: t.quickCentrals,
+                quickUpperAnt: t.quickUpperAnt,
+                quickLowerAnt: t.quickLowerAnt,
+                quickClear: t.quickClear,
+              }}
+            />
+
+            {/* Shade & Impression Mode */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {t.shadeLabel}
+                </label>
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-10 w-10 shrink-0 rounded-xl border shadow-inner transition-colors"
+                    style={{
+                      backgroundColor: SHADES.find((s) => s.code === shade)?.swatch ?? '#EFE6CE',
+                      borderColor: 'var(--border-strong)',
+                    }}
+                  />
+                  <select
+                    value={shade}
+                    onChange={(e) => setShade(e.target.value)}
+                    className={`font-num font-semibold ${fieldCls}`}
+                    style={{
+                      backgroundColor: 'var(--bg-surface-2)',
+                      borderColor: 'var(--border-hairline)',
+                      color: 'var(--ink-primary)',
+                    }}
+                  >
+                    {SHADES.map((s) => (
+                      <option key={s.code} value={s.code}>
+                        {s.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {t.impressionLabel}
+                </label>
+                <select
+                  value={impression}
+                  onChange={(e) => setImpression(e.target.value)}
+                  className={fieldCls}
+                  style={{
+                    backgroundColor: 'var(--bg-surface-2)',
+                    borderColor: 'var(--border-hairline)',
+                    color: 'var(--ink-primary)',
+                  }}
+                >
+                  {IMPRESSIONS.map((imp) => (
+                    <option key={imp.value} value={imp.value}>
+                      {lang === 'ar' ? imp.ar : imp.en}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
-        </section>
+        </SpotlightCard>
       </form>
     </div>
   )

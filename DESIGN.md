@@ -82,11 +82,9 @@ colors_dark:
   semantic-info-bg: "#172E3E"
 
 typography:
-  arabic-display: "Alexandria, IBM Plex Sans Arabic, system-ui, sans-serif"
-  arabic-body: "IBM Plex Sans Arabic, Alexandria, system-ui, sans-serif"
-  latin-display: "Plus Jakarta Sans, Inter, system-ui, sans-serif"
-  latin-body: "Plus Jakarta Sans, Inter, system-ui, sans-serif"
-  mono: "IBM Plex Mono, JetBrains Mono, ui-monospace, monospace"
+  apple-display: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Arabic', 'Inter Variable', 'Noto Sans Arabic Variable', 'Dubai', system-ui, sans-serif"
+  apple-body: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Arabic', 'Inter Variable', 'Noto Sans Arabic Variable', 'Dubai', system-ui, sans-serif"
+  mono: "'SF Mono', 'JetBrains Mono Variable', ui-monospace, monospace"
 
 radius:
   xs: "6px"
