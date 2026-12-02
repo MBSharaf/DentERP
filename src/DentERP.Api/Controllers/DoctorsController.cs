@@ -1,6 +1,8 @@
 using DentERP.Api.Authorization;
+using DentERP.Application.Accounting;
 using DentERP.Application.Common;
 using DentERP.Application.Doctors;
+using DentERP.Application.Invoices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,7 +12,10 @@ namespace DentERP.Api.Controllers;
 [Route("api/v1/doctors")]
 [Authorize]
 [Produces("application/json")]
-public sealed class DoctorsController(IDoctorService doctorService) : ControllerBase
+public sealed class DoctorsController(
+    IDoctorService doctorService,
+    IDocumentExportService documentExport,
+    IFinancialReportService financialReports) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<DoctorSummaryDto>), StatusCodes.Status200OK)]
@@ -84,4 +89,28 @@ public sealed class DoctorsController(IDoctorService doctorService) : Controller
         [FromBody] SetDoctorPricesRequest request,
         CancellationToken ct) =>
         Ok(await doctorService.SetPriceListAsync(id, request, ct));
+
+    [HttpGet("{id:guid}/cases/export-excel")]
+    [Authorize(Policy = PermissionPolicies.FinanceAccess)]
+    public async Task<IActionResult> ExportCasesExcel(
+        Guid id,
+        [FromQuery] DateTimeOffset? fromDate,
+        [FromQuery] DateTimeOffset? toDate,
+        [FromQuery] string? billingState,
+        [FromQuery] string lang = "ar",
+        CancellationToken ct = default)
+    {
+        var (bytes, fileName) = await documentExport.ExportDoctorCasesExcelAsync(id, fromDate, toDate, billingState, lang, ct);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    [HttpGet("{id:guid}/statement")]
+    [Authorize(Policy = PermissionPolicies.FinanceAccess)]
+    [ProducesResponseType(typeof(DoctorStatementDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DoctorStatementDto>> GetStatement(
+        Guid id,
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken ct) =>
+        Ok(await financialReports.GetDoctorStatementAsync(id, from, to, ct));
 }

@@ -1,12 +1,17 @@
 using System.Text;
 using DentERP.Application.Abstractions;
+using DentERP.Application.Accounting;
 using DentERP.Application.Auth;
 using DentERP.Application.Cases;
+using DentERP.Application.Dashboard;
 using DentERP.Application.Doctors;
+using DentERP.Application.Invoices;
 using DentERP.Application.LabProfile;
 using DentERP.Application.Services;
 using DentERP.Application.Staff;
 using DentERP.Application.Tenants;
+using DentERP.Infrastructure.Accounting;
+using DentERP.Infrastructure.Documents;
 using DentERP.Infrastructure.Identity;
 using DentERP.Infrastructure.Persistence;
 using DentERP.Infrastructure.Persistence.Interceptors;
@@ -88,6 +93,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<ITenantDataSeeder, DefaultLabCatalogSeeder>();
+        services.AddScoped<ITenantDataSeeder, DefaultChartOfAccountsSeeder>();
 
         services.AddScoped<JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
@@ -100,6 +106,13 @@ public static class DependencyInjection
         services.AddScoped<IDoctorService, DoctorService>();
         services.AddScoped<ICaseService, CaseService>();
         services.AddScoped<ICaseAttachmentService, CaseAttachmentService>();
+        services.AddScoped<IAccountingEngine, AccountingEngine>();
+        services.AddScoped<IInvoiceService, InvoiceService>();
+        services.AddScoped<IDocumentExportService, DocumentExportService>();
+        services.AddScoped<IPaymentService, PaymentService>();
+        services.AddScoped<IExpenseService, ExpenseService>();
+        services.AddScoped<IFinancialReportService, FinancialReportService>();
+        services.AddScoped<IDashboardService, DashboardService>();
 
         return services;
     }

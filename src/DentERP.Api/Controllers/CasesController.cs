@@ -1,6 +1,7 @@
 using DentERP.Api.Authorization;
 using DentERP.Application.Cases;
 using DentERP.Application.Common;
+using DentERP.Application.Invoices;
 using DentERP.Domain.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -13,7 +14,8 @@ namespace DentERP.Api.Controllers;
 [Produces("application/json")]
 public sealed class CasesController(
     ICaseService caseService,
-    ICaseAttachmentService attachmentService) : ControllerBase
+    ICaseAttachmentService attachmentService,
+    IDocumentExportService documentExport) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<CaseSummaryDto>), StatusCodes.Status200OK)]
@@ -124,6 +126,13 @@ public sealed class CasesController(
     {
         await attachmentService.DeleteAsync(id, attachmentId, ct);
         return NoContent();
+    }
+
+    [HttpGet("{id:guid}/job-ticket.pdf")]
+    public async Task<IActionResult> DownloadJobTicket(Guid id, [FromQuery] string lang = "ar", CancellationToken ct = default)
+    {
+        var (bytes, fileName) = await documentExport.RenderCaseJobTicketPdfAsync(id, lang, ct);
+        return File(bytes, "application/pdf", fileName);
     }
 
     public sealed record DeliveryNoteRequest(string? Note);
