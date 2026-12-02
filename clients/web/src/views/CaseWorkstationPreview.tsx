@@ -1,6 +1,7 @@
 import {
   CheckCircle,
   CloudArrowUp,
+  CubeTransparent,
   Lightning,
   Printer,
   Sparkle,
@@ -8,6 +9,7 @@ import {
 } from '@phosphor-icons/react'
 import { motion } from 'framer-motion'
 import { useState } from 'react'
+import { DentalCrown3D } from '../components/DentalCrown3D'
 import { FdiOdontogram } from '../components/FdiOdontogram'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { translations, type Lang } from '../i18n/translations'
@@ -519,6 +521,36 @@ export function CaseWorkstationPreview({ lang }: CaseWorkstationPreviewProps) {
                 quickClear: t.quickClear,
               }}
             />
+
+            {/* Live 3D Shade & Mockup Material Preview */}
+            <div className="bento-hero flex items-center justify-between gap-3 overflow-hidden p-3.5">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#9FD0D3]">
+                  <CubeTransparent weight="duotone" size={13} />
+                  {lang === 'ar' ? 'معاينة 3D حية للون' : 'Live 3D Shade Preview'}
+                </span>
+                <p className="text-xs font-bold text-white">
+                  {isMockup
+                    ? lang === 'ar'
+                      ? 'وضع التصميم الرقمي (CAD)'
+                      : 'Digital Mockup (CAD Mesh)'
+                    : `${lang === 'ar' ? 'لون السيراميك' : 'Ceramic Shade'}: ${shade}`}
+                </p>
+                <p className="text-[11px] text-white/65">
+                  {lang === 'ar'
+                    ? 'غيّر اللون أو Mockup واسحب التاج لتدويره'
+                    : 'Switch Shade or Mockup and drag to spin'}
+                </p>
+              </div>
+              <div className="h-[108px] w-[132px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
+                <DentalCrown3D
+                  compact
+                  stage={isMockup ? 0 : 3}
+                  shadeHex={SHADES.find((s) => s.code === shade)?.swatch}
+                  className="h-full w-full"
+                />
+              </div>
+            </div>
 
             {/* Shade & Impression Mode */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
