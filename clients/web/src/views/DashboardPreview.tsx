@@ -196,7 +196,7 @@ export function DashboardPreview({ lang, financeLocked, onOpenNewCase }: Dashboa
               <Wallet className="h-5 w-5" />
             </span>
             <span className="font-mono-num rounded-full bg-[#22C55E]/20 px-2.5 py-0.5 text-xs font-semibold text-[#4ADE80]">
-              +14.8%
+              <bdi dir="ltr">+14.8%</bdi>
             </span>
           </div>
           <p className="mt-4 text-xs text-white/70">{t.kpiRevenueTitle}</p>
@@ -219,7 +219,7 @@ export function DashboardPreview({ lang, financeLocked, onOpenNewCase }: Dashboa
               className="font-mono-num rounded-full px-2.5 py-0.5 text-xs font-semibold"
               style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
             >
-              +9.2%
+              <bdi dir="ltr">+9.2%</bdi>
             </span>
           </div>
           <p className="mt-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
@@ -241,10 +241,10 @@ export function DashboardPreview({ lang, financeLocked, onOpenNewCase }: Dashboa
               <Clock className="h-5 w-5" />
             </span>
             <span
-              className="font-mono-num rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
               style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}
             >
-              3 Urgent
+              {t.kpiDueBadge}
             </span>
           </div>
           <p className="mt-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
@@ -266,10 +266,10 @@ export function DashboardPreview({ lang, financeLocked, onOpenNewCase }: Dashboa
               <TrendingUp className="h-5 w-5" />
             </span>
             <span
-              className="font-mono-num rounded-full px-2.5 py-0.5 text-xs font-semibold"
+              className="rounded-full px-2.5 py-0.5 text-xs font-semibold"
               style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}
             >
-              90.1% Paid
+              {t.kpiPaidBadge}
             </span>
           </div>
           <p className="mt-4 text-xs" style={{ color: 'var(--ink-muted)' }}>

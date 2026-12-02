@@ -257,7 +257,7 @@ export function App() {
               </span>
               <kbd
                 dir="ltr"
-                className="font-mono-num hidden rounded-md border px-1.5 py-0.5 text-[10px] font-semibold sm:inline"
+                className="font-mono-num hidden shrink-0 whitespace-nowrap rounded-md border px-1.5 py-0.5 text-[10px] font-semibold sm:inline"
                 style={{ borderColor: 'var(--border-strong)' }}
               >
                 Ctrl K

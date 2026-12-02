@@ -367,7 +367,7 @@ export function CaseWorkstationPreview({ lang }: CaseWorkstationPreviewProps) {
                 className="rounded-full px-2.5 py-0.5 font-semibold"
                 style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
               >
-                {doctor.customRate && !isMockup ? t.summaryPriceBadgeDoctor : t.summaryPriceBadgeLab} · {fmt(baseUnitPrice)} / {t.unitsWord}
+                {doctor.customRate && !isMockup ? t.summaryPriceBadgeDoctor : t.summaryPriceBadgeLab} · {fmt(baseUnitPrice)} / {t.unitSingular}
               </span>
             </div>
           </div>
