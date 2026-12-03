@@ -45,7 +45,7 @@ import {
   type PlatformAnnouncementItem,
   type PlatformGlobalSearchResult,
 } from './api/client'
-import { isPlatformRole, ROLE_LABELS } from './api/enums'
+import { isPlatformRole, ROLE_LABELS, setGlobalFinanceMasked } from './api/enums'
 import { BrandMark } from './components/BrandMark'
 import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
@@ -73,6 +73,7 @@ const TechniciansPayrollView = lazy(() => import('./views/TechniciansPayrollView
 const SystemHealthView = lazy(() => import('./views/SystemHealthView').then((m) => ({ default: m.SystemHealthView })))
 const QuickScanModal = lazy(() => import('./components/QuickScanModal').then((m) => ({ default: m.QuickScanModal })))
 const LegalDocsModal = lazy(() => import('./components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
+const FinanceUnlockModal = lazy(() => import('./components/FinanceUnlockModal').then((m) => ({ default: m.FinanceUnlockModal })))
 
 function ViewLoadingFallback() {
   return (
@@ -112,6 +113,7 @@ export function App() {
   const [railCollapsed, setRailCollapsed] = useState(false)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [financeLocked, setFinanceLocked] = useState(false)
+  const [financeUnlockOpen, setFinanceUnlockOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [deepCaseId, setDeepCaseId] = useState<string | null>(null)
@@ -167,8 +169,39 @@ export function App() {
   const canSeeDashboard = !isPlatformTeam && !isScopedTech
   const canSeePrices =
     isPlatformTeam || isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
+  const canToggleFinancePrivacy = isPlatformTeam
+    ? isCeo || canSeeCeoDash || canSeePlatformFinance || canSeeReceipts
+    : canSeePrices
   const effectiveFinanceLocked = financeLocked || !canSeePrices
+  // Mask every fmtMoney() figure synchronously across ALL Lab & Platform views whenever finance privacy lock is ON
+  setGlobalFinanceMasked(isAuthenticated && effectiveFinanceLocked)
   const showSubscriptionCountdown = canRoleViewSubscription(user?.role) && Boolean(user?.subscription)
+
+  // Persist finance lock per-user in localStorage so page refresh cannot bypass privacy lock
+  useEffect(() => {
+    if (!user?.userId) {
+      setFinanceLocked(false)
+      setFinanceUnlockOpen(false)
+      return
+    }
+    try {
+      setFinanceLocked(localStorage.getItem(`denterp_finance_locked_${user.userId}`) === '1')
+    } catch {
+      setFinanceLocked(false)
+    }
+    setFinanceUnlockOpen(false)
+  }, [user?.userId])
+
+  const setPersistedFinanceLocked = (locked: boolean) => {
+    setFinanceLocked(locked)
+    if (!user?.userId) return
+    try {
+      if (locked) localStorage.setItem(`denterp_finance_locked_${user.userId}`, '1')
+      else localStorage.removeItem(`denterp_finance_locked_${user.userId}`)
+    } catch {
+      // ignore storage quota errors
+    }
+  }
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -637,10 +670,16 @@ export function App() {
               {/* Universal Live Notifications Center */}
               <NotificationBell lang={lang} onSelectNotification={handleNotificationClick} />
 
-              {canSeePrices && !isPlatformTeam && (
+              {canToggleFinancePrivacy && (
                 <button
                   type="button"
-                  onClick={() => setFinanceLocked((prev) => !prev)}
+                  onClick={() => {
+                    if (financeLocked) {
+                      setFinanceUnlockOpen(true)
+                    } else {
+                      setPersistedFinanceLocked(true)
+                    }
+                  }}
                   title={financeLocked ? t.financeLockOn : t.financeLockOff}
                   className="btn-surface inline-flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl sm:px-3 text-xs font-semibold"
                   style={{
@@ -865,10 +904,10 @@ export function App() {
 
                 {/* Platform CEO & Unified Admin Control Center Views */}
                 {activeNav === 'ceo-dashboard' && canSeeCeoDash && (
-                  <CeoDashboardView lang={lang} onNavigate={navigateTo} />
+                  <CeoDashboardView lang={lang} financeLocked={effectiveFinanceLocked} onNavigate={navigateTo} />
                 )}
                 {activeNav === 'platform-finance' && canSeePlatformFinance && (
-                  <PlatformFinanceView lang={lang} />
+                  <PlatformFinanceView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
                 {activeNav === 'platform-receipts' && canSeeReceipts && (
                   <AdminTenantsView lang={lang} section="receipts" />
@@ -1243,6 +1282,23 @@ export function App() {
       {legalModalTab && (
         <Suspense fallback={null}>
           <LegalDocsModal lang={lang} initialTab={legalModalTab} onClose={() => setLegalModalTab(null)} />
+        </Suspense>
+      )}
+
+      {/* Backend-Verified Password Modal to Reveal Hidden Financial Numbers */}
+      {financeUnlockOpen && user && (
+        <Suspense fallback={null}>
+          <FinanceUnlockModal
+            lang={lang}
+            userEmail={user.email}
+            userFullName={user.fullName}
+            roleLabel={roleLabel}
+            onUnlocked={() => {
+              setPersistedFinanceLocked(false)
+              setFinanceUnlockOpen(false)
+            }}
+            onClose={() => setFinanceUnlockOpen(false)}
+          />
         </Suspense>
       )}
     </div>

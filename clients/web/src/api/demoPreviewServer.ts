@@ -2838,6 +2838,19 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     return jsonRes({ ok: true })
   }
 
+  if (pathname === '/api/v1/auth/verify-password' && method === 'POST') {
+    if (!me) return errRes('غير مصرح — يرجى تسجيل الدخول أولاً.', 401)
+    const body = getJsonBody<{ password?: string }>(init)
+    if (!body.password || body.password !== me.password) {
+      pushAudit(db, me, 'FinancePrivacyUnlockFailed', 'AppUser', me.id, { valid: false }, true)
+      saveDb(db)
+      return errRes('كلمة المرور غير صحيحة — الأرقام المالية ما زالت مخفية.', 401)
+    }
+    pushAudit(db, me, 'FinancePrivacyUnlocked', 'AppUser', me.id, { valid: true }, false)
+    saveDb(db)
+    return jsonRes({ valid: true })
+  }
+
   if (pathname === '/api/v1/auth/forgot-password' && method === 'POST') {
     const body = getJsonBody<{ email?: string; phone?: string }>(init)
     const target = db.users.find((u) => u.email.toLowerCase() === (body.email ?? '').trim().toLowerCase())

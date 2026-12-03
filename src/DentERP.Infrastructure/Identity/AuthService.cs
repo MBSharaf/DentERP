@@ -223,6 +223,32 @@ public sealed class AuthService(
         return result is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
     }
 
+    public async Task<bool> VerifyCurrentPasswordAsync(VerifyPasswordRequest request, CancellationToken ct = default)
+    {
+        var userId = currentUser.UserId ?? throw new UnauthorizedAccessException("Not authenticated.");
+        if (string.IsNullOrWhiteSpace(request.Password))
+            return false;
+
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || !user.IsActive)
+            return false;
+
+        var valid = await userManager.CheckPasswordAsync(user, request.Password);
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = user.TenantId,
+            ActorUserId = user.Id,
+            ActorName = user.FullName,
+            ActorRole = user.Role,
+            Action = valid ? "FinancePrivacyUnlocked" : "FinancePrivacyUnlockFailed",
+            EntityType = nameof(AppUser),
+            EntityId = user.Id.ToString(),
+            DetailsJson = $"{{\"valid\":{(valid ? "true" : "false")}}}",
+        });
+        await db.SaveChangesAsync(ct);
+        return valid;
+    }
+
     public async Task RequestPasswordResetAsync(ForgotPasswordRequest request, string? ipAddress, CancellationToken ct = default)
     {
         var email = (request.Email ?? string.Empty).Trim();

@@ -31,10 +31,11 @@ import type { Lang, NavKey } from '../i18n/translations'
 
 interface CeoDashboardViewProps {
   lang: Lang
+  financeLocked?: boolean
   onNavigate: (nav: NavKey) => void
 }
 
-export function CeoDashboardView({ lang, onNavigate }: CeoDashboardViewProps) {
+export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: CeoDashboardViewProps) {
   const { user } = useAuth()
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
@@ -279,7 +280,7 @@ export function CeoDashboardView({ lang, onNavigate }: CeoDashboardViewProps) {
             </div>
           </div>
 
-          <div className="h-[240px] w-full" dir="ltr">
+          <div className={`h-[240px] w-full ${financeLocked ? 'finance-blur' : ''}`} dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 14, right: 22, left: 6, bottom: 0 }}>
                 <defs>
@@ -290,15 +291,17 @@ export function CeoDashboardView({ lang, onNavigate }: CeoDashboardViewProps) {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(118,171,174,0.16)" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} width={54} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '14px',
-                    border: '1px solid var(--border-hairline)',
-                    backgroundColor: 'var(--bg-surface-solid)',
-                    fontSize: '12px',
-                  }}
-                />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} width={54} hide={financeLocked} />
+                {!financeLocked && (
+                  <Tooltip
+                    contentStyle={{
+                      borderRadius: '14px',
+                      border: '1px solid var(--border-hairline)',
+                      backgroundColor: 'var(--bg-surface-solid)',
+                      fontSize: '12px',
+                    }}
+                  />
+                )}
                 <Area
                   type="monotone"
                   dataKey="cash"

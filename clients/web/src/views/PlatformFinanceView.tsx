@@ -23,7 +23,7 @@ import { fmtDate, fmtMoney } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
 
-export function PlatformFinanceView({ lang }: { lang: Lang }) {
+export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lang; financeLocked?: boolean }) {
   const queryClient = useQueryClient()
   const [methodFilter, setMethodFilter] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
@@ -223,7 +223,7 @@ export function PlatformFinanceView({ lang }: { lang: Lang }) {
           <h3 className="font-display mb-3 text-sm font-bold">
             {lang === 'ar' ? 'تطور التحصيلات الشهرية للمنصة (ج.م)' : 'Monthly Platform Revenue Trend (EGP)'}
           </h3>
-          <div className="h-[230px] w-full" dir="ltr">
+          <div className={`h-[230px] w-full ${financeLocked ? 'finance-blur' : ''}`} dir="ltr">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 12, right: 20, left: 6, bottom: 0 }}>
                 <defs>
@@ -234,8 +234,10 @@ export function PlatformFinanceView({ lang }: { lang: Lang }) {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(118,171,174,0.16)" vertical={false} />
                 <XAxis dataKey="name" tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} width={54} />
-                <Tooltip contentStyle={{ borderRadius: '14px', border: '1px solid var(--border-hairline)', backgroundColor: 'var(--bg-surface-solid)', fontSize: '12px' }} />
+                <YAxis tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} width={54} hide={financeLocked} />
+                {!financeLocked && (
+                  <Tooltip contentStyle={{ borderRadius: '14px', border: '1px solid var(--border-hairline)', backgroundColor: 'var(--bg-surface-solid)', fontSize: '12px' }} />
+                )}
                 <Area
                   type="monotone"
                   dataKey="cash"

@@ -45,6 +45,15 @@ public sealed class AuthAndTenantIsolationTests(WebApplicationFactory<Program> f
         var badPin = await client.PostAsJsonAsync("/api/v1/auth/finance-pin/verify", new VerifyFinancePinRequest("0000"));
         var badJson = await badPin.Content.ReadFromJsonAsync<PinResult>();
         Assert.False(badJson?.Valid);
+
+        // Account password verification for revealing hidden financial figures
+        var badPwdRes = await client.PostAsJsonAsync("/api/v1/auth/verify-password", new VerifyPasswordRequest("WrongPass@999"));
+        Assert.Equal(HttpStatusCode.Unauthorized, badPwdRes.StatusCode);
+
+        var okPwdRes = await client.PostAsJsonAsync("/api/v1/auth/verify-password", new VerifyPasswordRequest("Password123!"));
+        Assert.Equal(HttpStatusCode.OK, okPwdRes.StatusCode);
+        var okPwdJson = await okPwdRes.Content.ReadFromJsonAsync<PinResult>();
+        Assert.True(okPwdJson?.Valid);
     }
 
     [Fact]

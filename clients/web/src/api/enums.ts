@@ -214,7 +214,18 @@ export const VITA_SHADES = [
   { code: 'BL4', swatch: '#F1ECD9' },
 ]
 
+let globalFinanceMasked = false
+
+export function setGlobalFinanceMasked(masked: boolean): void {
+  globalFinanceMasked = masked
+}
+
+export function isGlobalFinanceMasked(): boolean {
+  return globalFinanceMasked
+}
+
 export function fmtMoney(n: number | null | undefined, lang: Lang): string {
+  if (globalFinanceMasked) return '••••••'
   if (n === null || n === undefined || Number.isNaN(n)) return '—'
   const rounded = Math.round(n * 100) / 100
   return `${rounded.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${lang === 'ar' ? 'ج.م' : 'EGP'}`

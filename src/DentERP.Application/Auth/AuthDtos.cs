@@ -54,6 +54,8 @@ public sealed record SetFinancePinRequest(string CurrentPassword, string? NewPin
 
 public sealed record VerifyFinancePinRequest(string Pin);
 
+public sealed record VerifyPasswordRequest(string Password);
+
 public sealed record SubscriptionPlanDto(
     string Code,
     string NameAr,
@@ -154,6 +156,7 @@ public interface IAuthService
     Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default);
     Task SetFinancePinAsync(SetFinancePinRequest request, CancellationToken ct = default);
     Task<bool> VerifyFinancePinAsync(VerifyFinancePinRequest request, CancellationToken ct = default);
+    Task<bool> VerifyCurrentPasswordAsync(VerifyPasswordRequest request, CancellationToken ct = default);
     Task RequestPasswordResetAsync(ForgotPasswordRequest request, string? ipAddress, CancellationToken ct = default);
     Task ResetPasswordWithCodeAsync(ResetPasswordWithCodeRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<PasswordResetRequestDto>> ListPasswordResetRequestsAsync(CancellationToken ct = default);

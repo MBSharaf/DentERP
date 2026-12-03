@@ -109,6 +109,26 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
         CancellationToken ct) =>
         Ok(new FinancePinVerifyResult(await authService.VerifyFinancePinAsync(request, ct)));
 
+    [HttpPost("verify-password")]
+    [Authorize]
+    [EnableRateLimiting("auth-strict")]
+    [ProducesResponseType(typeof(FinancePinVerifyResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<ActionResult<FinancePinVerifyResult>> VerifyPassword(
+        [FromBody] VerifyPasswordRequest request,
+        CancellationToken ct)
+    {
+        var valid = await authService.VerifyCurrentPasswordAsync(request, ct);
+        if (!valid)
+            return Unauthorized(new ProblemDetails
+            {
+                Title = "Invalid password",
+                Detail = "كلمة المرور غير صحيحة — الأرقام المالية ما زالت مخفية.",
+                Status = StatusCodes.Status401Unauthorized,
+            });
+        return Ok(new FinancePinVerifyResult(true));
+    }
+
     public sealed record FinancePinVerifyResult(bool Valid);
     public sealed record ForgotPasswordResponse(string Message);
 }
