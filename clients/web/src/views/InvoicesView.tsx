@@ -180,8 +180,89 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
         </div>
       </SpotlightCard>
 
-      {/* Invoices Table */}
-      <SpotlightCard interactive={false} className="overflow-hidden">
+      {/* Mobile Native Invoices Cards (<md) */}
+      <div className="space-y-3 md:hidden">
+        {invoices.length === 0 ? (
+          <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+            {lang === 'ar' ? 'لا توجد فواتير صادرة بعد.' : 'No invoices issued yet.'}
+          </SpotlightCard>
+        ) : (
+          invoices.map((inv) => {
+            const st = INVOICE_STATUS_META[inv.status] ?? INVOICE_STATUS_META[1]
+            return (
+              <SpotlightCard key={inv.id} interactive={false} className="p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <bdi dir="ltr" className="font-mono-code text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                      {inv.invoiceNumber}
+                    </bdi>
+                    <p className="mt-0.5 text-sm font-bold">{inv.doctorNameAr}</p>
+                    <p className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                      {inv.invoiceMode === InvoiceMode.Consolidated
+                        ? lang === 'ar'
+                          ? `مجمّعة (${inv.lineCount})`
+                          : `Consolidated (${inv.lineCount})`
+                        : lang === 'ar'
+                          ? 'حالة مفردة'
+                          : 'Single Case'}{' '}
+                      · {fmtDate(inv.issueDateUtc)}
+                    </p>
+                  </div>
+                  <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
+                    {lang === 'ar' ? st.ar : st.en}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 rounded-xl border p-2.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <div>
+                    <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'الإجمالي' : 'Total'}</p>
+                    <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(inv.totalAmount, lang)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'المتبقي' : 'Balance'}</p>
+                    <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: inv.balanceDue > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
+                      {fmtMoney(inv.balanceDue, lang)}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
+                    className="btn-surface inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-bold"
+                  >
+                    <FilePdf weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} /> A4 PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
+                    className="btn-surface inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-bold"
+                  >
+                    <Printer weight="duotone" size={14} /> 80mm
+                  </button>
+                  {inv.status !== InvoiceStatus.Voided && inv.balanceDue > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPayTarget(inv)
+                        setPayAmount(String(inv.balanceDue))
+                      }}
+                      className="inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-[11px] font-bold text-white"
+                      style={{ backgroundColor: 'var(--brand-teal-solid)' }}
+                    >
+                      <CurrencyDollar weight="bold" size={13} /> {lang === 'ar' ? 'تحصيل' : 'Pay'}
+                    </button>
+                  )}
+                </div>
+              </SpotlightCard>
+            )
+          })
+        )}
+      </div>
+
+      {/* Desktop / Tablet Invoices Table (md+) */}
+      <SpotlightCard interactive={false} className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-xs">
             <thead>

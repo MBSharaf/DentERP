@@ -27,7 +27,7 @@ interface AuthViewProps {
 }
 
 export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewProps) {
-  const { login, registerLab } = useAuth()
+  const { login, registerLab, expiredNotice, clearExpiredNotice } = useAuth()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('owner@nilelab.eg')
   const [password, setPassword] = useState('DentErp@123')
@@ -130,15 +130,15 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left Hero Column */}
-          <SpotlightCard variant="hero" className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+          {/* Left Hero Column — Order 2 on mobile so Login/Register form is immediately visible above the fold! */}
+          <SpotlightCard variant="hero" className="order-2 flex flex-col justify-between p-5 sm:p-7 lg:order-1 lg:col-span-6">
             <div className="space-y-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[#9FD0D3]">
                 <CubeTransparent weight="duotone" size={15} />
                 {lang === 'ar' ? 'معزول بالكامل لكل معمل · Multi-Tenant' : 'Strict Per-Lab Multi-Tenant Isolation'}
               </span>
-              <h1 className="font-display text-2xl font-bold leading-snug text-white sm:text-3xl">
+              <h1 className="font-display text-xl font-bold leading-snug text-white sm:text-3xl">
                 {lang === 'ar'
                   ? 'حالات معملك، فنيّينك، مخزنك، وحساباتك في مكان واحد.'
                   : 'Your dental cases, technicians, warehouse, and accounting in one workspace.'}
@@ -148,15 +148,27 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   ? 'إدخال الحالات بخريطة FDI ومخطط السنترال، تذاكر A5، توزيع الحالات على الفنيين بـ Drag & Drop، المخزن وديون شركات الخامات، الفواتير المجمّعة وExcel، ومحاسبة القيد المزدوج.'
                   : 'FDI intake with central incisor diagram, A5 tickets, Drag & Drop technician dispatch, materials warehouse & supplier payables, consolidated PDF/Excel billing, and double-entry accounting.'}
               </p>
-              <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl border border-[#76ABAE]/40 bg-[#76ABAE]/15 px-3.5 py-2 text-xs font-bold text-[#D7F0F1]">
-                <span>{lang === 'ar' ? '🎁 شهر تجريبي مجاني عند تسجيل معمل جديد' : '🎁 30-Day Free Trial on New Lab Sign-Up'}</span>
-                <span className="opacity-50">·</span>
-                <span className="text-[#FFAB91]">{lang === 'ar' ? '2,000 ج.م / شهرياً بعد التجربة' : '2,000 EGP / month thereafter'}</span>
+              <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#76ABAE]/35 bg-[#76ABAE]/12 p-2.5 text-center text-[10px] sm:text-xs">
+                <div>
+                  <p className="text-white/70">{lang === 'ar' ? 'شهري' : 'Monthly'}</p>
+                  <p className="font-num font-bold text-white">2,000 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                </div>
+                <div className="border-x border-white/15">
+                  <p className="text-[#9FD0D3]">{lang === 'ar' ? '6 شهور' : '6 Months'}</p>
+                  <p className="font-num font-bold text-white">10,000 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                </div>
+                <div>
+                  <p className="text-[#FFAB91]">{lang === 'ar' ? 'سنوي (الأوفر)' : 'Annual'}</p>
+                  <p className="font-num font-bold text-white">20,000 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                </div>
               </div>
+              <p className="text-[11px] font-bold text-[#9FD0D3]">
+                {lang === 'ar' ? '🎁 شهر تجريبي مجاني (30 يوم) يبدأ فور تسجيل معمل جديد!' : '🎁 30-Day Free Trial starts immediately upon registering a new lab!'}
+              </p>
             </div>
 
             <div
-              className="my-4 h-[195px] w-full overflow-hidden rounded-2xl border border-white/10"
+              className="my-4 hidden h-[185px] w-full overflow-hidden rounded-2xl border border-white/10 sm:block"
               style={{
                 background:
                   'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.24) 0%, rgba(14, 17, 21, 0.45) 100%)',
@@ -241,9 +253,24 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
             </div>
           </SpotlightCard>
 
-          {/* Right Auth Form Column */}
-          <SpotlightCard interactive={false} className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6">
+          {/* Right Auth Form Column — Order 1 on mobile so Login is instant above the fold! */}
+          <SpotlightCard interactive={false} className="order-1 flex flex-col justify-between p-5 sm:p-8 lg:order-2 lg:col-span-6">
             <div>
+              {expiredNotice && (
+                <div
+                  className="mb-4 flex items-start justify-between gap-2 rounded-2xl border p-3.5 text-xs font-bold"
+                  style={{
+                    backgroundColor: 'var(--bg-coral-tint)',
+                    borderColor: 'var(--accent-coral)',
+                    color: 'var(--accent-coral-ink)',
+                  }}
+                >
+                  <span>{expiredNotice}</span>
+                  <button type="button" onClick={clearExpiredNotice} className="shrink-0 cursor-pointer underline text-[10px]">
+                    {lang === 'ar' ? 'إغلاق' : 'Close'}
+                  </button>
+                </div>
+              )}
               <div
                 className="mb-6 grid grid-cols-2 rounded-2xl border p-1"
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}

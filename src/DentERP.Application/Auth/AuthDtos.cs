@@ -24,18 +24,69 @@ public sealed record SetFinancePinRequest(string CurrentPassword, string? NewPin
 
 public sealed record VerifyFinancePinRequest(string Pin);
 
+public sealed record SubscriptionPlanDto(
+    string Code,
+    string NameAr,
+    string NameEn,
+    int DurationDays,
+    int Months,
+    decimal PriceEgp,
+    decimal SavingsEgp,
+    string BadgeAr,
+    string BadgeEn);
+
+public sealed record GraceRequestSummaryDto(
+    Guid Id,
+    Guid TenantId,
+    string LabNameAr,
+    string RequestedByName,
+    int RequestedDays,
+    string Reason,
+    string Status,
+    int? ApprovedDays,
+    string? AdminNotes,
+    string? ReviewedByName,
+    DateTimeOffset? ReviewedAtUtc,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record SubscriptionPaymentDto(
+    Guid Id,
+    string PlanCode,
+    string PlanNameAr,
+    int DurationDays,
+    decimal AmountEgp,
+    string PaymentMethod,
+    string ReferenceNumber,
+    bool WasEarlyRenewal,
+    DateTimeOffset PeriodStartsAtUtc,
+    DateTimeOffset PeriodEndsAtUtc,
+    string PaidByName,
+    DateTimeOffset PaidAtUtc);
+
 public sealed record TenantSubscriptionDto(
+    string PlanCode,
     string PlanName,
+    string PlanNameEn,
+    decimal CurrentPlanPriceEgp,
     decimal MonthlyPriceEgp,
     string CurrencyCode,
     string Status,
     bool IsTrial,
     bool IsExpired,
+    bool IsInGracePeriod,
+    int GraceDaysGranted,
+    bool GraceUsedInCurrentCycle,
+    bool CanRequestGracePeriod,
+    bool ShowExpiryWarning,
     DateTimeOffset StartedAtUtc,
     DateTimeOffset EndsAtUtc,
+    DateTimeOffset? QueuedPlanStartsAtUtc,
     int DaysRemaining,
     long TotalSecondsRemaining,
-    string? LastRenewalReference);
+    string? LastRenewalReference,
+    GraceRequestSummaryDto? LatestGraceRequest = null,
+    IReadOnlyList<SubscriptionPlanDto>? AvailablePlans = null,
+    IReadOnlyList<SubscriptionPaymentDto>? PaymentHistory = null);
 
 public sealed record CurrentUserDto(
     Guid UserId,

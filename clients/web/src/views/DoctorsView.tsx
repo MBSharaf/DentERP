@@ -355,9 +355,57 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Left List: Doctors Directory */}
-        <SpotlightCard interactive={false} className="p-4 lg:col-span-4 space-y-3">
+      {/* Mobile Quick Doctor Switcher (<lg) so users see Cases & Invoices immediately without scrolling 600px */}
+      <div className="space-y-2 lg:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div
+            className="flex flex-1 items-center gap-2 rounded-xl border px-3 py-2"
+            style={{ backgroundColor: 'var(--bg-surface-1)', borderColor: 'var(--border-hairline)' }}
+          >
+            <MagnifyingGlass weight="duotone" size={15} style={{ color: 'var(--ink-muted)' }} />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={lang === 'ar' ? 'بحث باسم الدكتور...' : 'Search doctor...'}
+              className="w-full bg-transparent text-xs outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setAddModalOpen(true)}
+            className="btn-coral inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold"
+          >
+            <Plus weight="bold" size={14} />
+            {lang === 'ar' ? 'إضافة دكتور' : 'Add'}
+          </button>
+        </div>
+        <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+          {doctors.map((d) => {
+            const active = d.id === selectedDoctorId
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setSelectedDoctorId(d.id)}
+                className="shrink-0 cursor-pointer rounded-2xl border px-3.5 py-2 text-start text-xs transition"
+                style={{
+                  backgroundColor: active ? 'var(--bg-teal-tint)' : 'var(--bg-surface-1)',
+                  borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                }}
+              >
+                <p className="font-bold">{d.fullNameAr}</p>
+                <p className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                  {d.totalCasesCount} {lang === 'ar' ? 'حالة' : 'cases'} · {financeLocked ? '•••' : fmtMoney(d.balanceDue, lang)}
+                </p>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
+        {/* Desktop Left List: Doctors Directory */}
+        <SpotlightCard interactive={false} className="hidden p-4 lg:col-span-4 lg:block space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display flex items-center gap-2 text-base font-bold">
               <Stethoscope weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />

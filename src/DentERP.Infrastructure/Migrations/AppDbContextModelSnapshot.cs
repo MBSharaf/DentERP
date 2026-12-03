@@ -1205,6 +1205,9 @@ namespace DentERP.Infrastructure.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<int>("BillingCycleNumber")
+                        .HasColumnType("int");
+
                     b.Property<string>("CasePrefix")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1248,6 +1251,12 @@ namespace DentERP.Infrastructure.Migrations
                         .HasMaxLength(80)
                         .HasColumnType("nvarchar(80)");
 
+                    b.Property<int>("GraceDaysGranted")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("GraceUsedInCurrentCycle")
+                        .HasColumnType("bit");
+
                     b.Property<string>("InvoiceDisplayOptionsJson")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -1264,6 +1273,9 @@ namespace DentERP.Infrastructure.Migrations
                         .HasColumnType("nvarchar(16)");
 
                     b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsInGracePeriod")
                         .HasColumnType("bit");
 
                     b.Property<string>("LastRenewalReference")
@@ -1314,6 +1326,9 @@ namespace DentERP.Infrastructure.Migrations
                     b.Property<string>("PhoneSecondary")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTimeOffset?>("QueuedPlanStartsAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -1334,6 +1349,11 @@ namespace DentERP.Infrastructure.Migrations
                     b.Property<string>("SubscriptionPlan")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SubscriptionPlanCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
 
                     b.Property<int>("SubscriptionStatus")
                         .HasColumnType("int");
@@ -1705,6 +1725,128 @@ namespace DentERP.Infrastructure.Migrations
                     b.HasIndex("TenantId", "InventoryItemId", "CreatedAtUtc");
 
                     b.ToTable("StockMovements");
+                });
+
+            modelBuilder.Entity("DentERP.Domain.Entities.SubscriptionGraceRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdminNotes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int?>("ApprovedDays")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BillingCycleNumber")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LabNameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("nvarchar(600)");
+
+                    b.Property<string>("RequestedByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RequestedDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ReviewedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReviewedByName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("TenantId", "BillingCycleNumber");
+
+                    b.ToTable("SubscriptionGraceRequests");
+                });
+
+            modelBuilder.Entity("DentERP.Domain.Entities.SubscriptionPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("AmountEgp")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("DurationDays")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("PaidAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PaidByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<string>("PaymentMethod")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTimeOffset>("PeriodEndsAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("PeriodStartsAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("PlanNameAr")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("WasEarlyRenewal")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "PaidAtUtc");
+
+                    b.ToTable("SubscriptionPayments");
                 });
 
             modelBuilder.Entity("DentERP.Domain.Entities.Supplier", b =>

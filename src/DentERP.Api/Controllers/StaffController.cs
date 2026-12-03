@@ -95,7 +95,7 @@ public sealed class AdminTenantsController(ITenantOnboardingService onboardingSe
         CancellationToken ct) =>
         Ok(await onboardingService.UpdateSubscriptionAsync(id, request, ct));
 
-    public sealed record ExtendMonthsPayload(int Months = 1, string? Reference = null);
+    public sealed record ExtendMonthsPayload(int Months = 1, string? Reference = null, string? PlanCode = null);
 
     [HttpPost("{id:guid}/extend")]
     [ProducesResponseType(typeof(LabTenantSummaryDto), StatusCodes.Status200OK)]
@@ -103,7 +103,22 @@ public sealed class AdminTenantsController(ITenantOnboardingService onboardingSe
         Guid id,
         [FromBody] ExtendMonthsPayload request,
         CancellationToken ct) =>
-        Ok(await onboardingService.ExtendSubscriptionMonthsAsync(id, request.Months, request.Reference, ct));
+        Ok(await onboardingService.ExtendSubscriptionMonthsAsync(id, request.Months, request.Reference, request.PlanCode, ct));
+
+    [HttpGet("/api/v1/admin/grace-requests")]
+    [ProducesResponseType(typeof(IReadOnlyList<GraceRequestSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<GraceRequestSummaryDto>>> ListGraceRequests(
+        [FromQuery] string? status,
+        CancellationToken ct) =>
+        Ok(await onboardingService.ListGraceRequestsAsync(status, ct));
+
+    [HttpPost("/api/v1/admin/grace-requests/{requestId:guid}/review")]
+    [ProducesResponseType(typeof(GraceRequestSummaryDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<GraceRequestSummaryDto>> ReviewGraceRequest(
+        Guid requestId,
+        [FromBody] ReviewGracePeriodInput request,
+        CancellationToken ct) =>
+        Ok(await onboardingService.ReviewGraceRequestAsync(requestId, request, ct));
 }
 
 [ApiController]
@@ -117,10 +132,24 @@ public sealed class LabSubscriptionController(ITenantOnboardingService onboardin
     public async Task<ActionResult<TenantSubscriptionDto>> Get(CancellationToken ct) =>
         Ok(await onboardingService.GetMySubscriptionAsync(ct));
 
+    [HttpPost("pay")]
+    [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TenantSubscriptionDto>> PayPackage(
+        [FromBody] PaySubscriptionPackageRequest request,
+        CancellationToken ct) =>
+        Ok(await onboardingService.PayAndActivatePackageAsync(request, ct));
+
     [HttpPost("renewal-request")]
     [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<TenantSubscriptionDto>> RequestRenewal(
         [FromBody] RenewSubscriptionRequest request,
         CancellationToken ct) =>
         Ok(await onboardingService.SubmitRenewalReferenceAsync(request, ct));
+
+    [HttpPost("grace-request")]
+    [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TenantSubscriptionDto>> RequestGrace(
+        [FromBody] RequestGracePeriodInput request,
+        CancellationToken ct) =>
+        Ok(await onboardingService.RequestGracePeriodAsync(request, ct));
 }

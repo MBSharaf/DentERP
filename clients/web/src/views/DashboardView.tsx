@@ -155,11 +155,11 @@ export function DashboardView({
     <div className="space-y-5">
       {/* Executive 3D CAD/CAM Studio Hero Banner */}
       <motion.div initial="hidden" animate="show" custom={0} variants={fadeUp}>
-        <SpotlightCard variant="hero" className="p-5 sm:p-6">
-          <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-7 xl:col-span-8">
-              <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 font-semibold text-white backdrop-blur-sm">
+        <SpotlightCard variant="hero" className="p-4 sm:p-6">
+          <div className="grid grid-cols-1 items-center gap-4 sm:gap-5 lg:grid-cols-12">
+            <div className="space-y-3 sm:space-y-4 lg:col-span-7 xl:col-span-8">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 text-[11px] sm:text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white backdrop-blur-sm">
                   <span
                     className="h-2 w-2 animate-pulse rounded-full"
                     style={{
@@ -172,29 +172,29 @@ export function DashboardView({
                   />
                   {systemInfo.isLoading ? t.apiChecking : systemInfo.isSuccess ? t.apiConnected : t.apiOffline}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-white/80">
+                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-white/80">
                   <Database weight="duotone" size={14} className="text-[#8FC3C6]" />
                   SQL Server: <strong className="text-white">{systemInfo.data?.databaseStatus ?? '—'}</strong>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#76ABAE]/20 px-3 py-1 text-[#9FD0D3]">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#76ABAE]/20 px-2.5 py-1 text-[#9FD0D3]">
                   <CubeTransparent weight="duotone" size={14} />
-                  {lang === 'ar' ? 'بيانات معملك الحية · 3D Studio' : 'Live Lab Data · 3D Studio'}
+                  {lang === 'ar' ? '3D Studio' : '3D Studio'}
                 </span>
               </div>
 
               <div>
-                <h2 className="font-display text-2xl font-bold tracking-tight text-white sm:text-[28px]">
+                <h2 className="font-display text-xl font-bold tracking-tight text-white sm:text-[28px]">
                   {labName}
                 </h2>
-                <p className="mt-1 text-xs leading-relaxed text-white/70 sm:text-sm">
+                <p className="mt-1 text-xs leading-relaxed text-white/75 sm:text-sm">
                   {lang === 'ar'
                     ? `${activeStageMeta.ar} — ${activeStageMeta.descAr}. صافي ربح الشهر: ${financeLocked ? '••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · الدكاترة: ${d?.totalDoctorsCount ?? 0}`
                     : `${activeStageMeta.en} — ${activeStageMeta.descEn}. Monthly net profit: ${financeLocked ? '••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Active doctors: ${d?.totalDoctorsCount ?? 0}`}
                 </p>
               </div>
 
-              {/* 4-Stage Interactive 3D Material Morph Controls */}
-              <div className="flex flex-wrap items-center gap-2">
+              {/* 4-Stage Interactive 3D Material Morph Controls (2x2 on mobile, inline flex on tablet/desktop) */}
+              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
                 {CROWN_STAGES.map((st) => {
                   const isActive = crownStage === st.idx
                   return (
@@ -205,14 +205,14 @@ export function DashboardView({
                         setAutoCycle(false)
                         setCrownStage(st.idx)
                       }}
-                      className="relative cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5"
+                      className="relative cursor-pointer rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 text-center sm:text-start"
                       style={{
                         backgroundColor: isActive ? '#76ABAE' : 'rgba(255,255,255,0.08)',
                         color: isActive ? '#0E1316' : 'rgba(245,245,245,0.82)',
                         boxShadow: isActive ? '0 8px 20px -6px rgba(118,171,174,0.65)' : 'none',
                       }}
                     >
-                      <bdi dir="ltr" className="font-mono-code me-1.5 opacity-75">
+                      <bdi dir="ltr" className="font-mono-code me-1 opacity-75">
                         {st.code}
                       </bdi>
                       {lang === 'ar' ? st.ar : st.en}
@@ -222,11 +222,11 @@ export function DashboardView({
               </div>
 
               {/* Action Row */}
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={onOpenNewCase}
-                  className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
+                  className="btn-coral inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
                 >
                   <Plus weight="bold" size={14} />
                   <span>{t.navNewCase}</span>
@@ -234,7 +234,7 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={onOpenInventory}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
+                  className="inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
                 >
                   <Package weight="duotone" size={15} className="text-[#8FC3C6]" />
                   <span>{t.navInventory}</span>
@@ -243,7 +243,7 @@ export function DashboardView({
                   href={`${API_BASE_URL}/scalar`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
                 >
                   <span>{t.openScalar}</span>
                   <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
@@ -254,7 +254,7 @@ export function DashboardView({
             {/* Live WebGL 3D Morphing Dental Crown Stage */}
             <div className="relative flex flex-col items-center justify-center lg:col-span-5 xl:col-span-4">
               <div
-                className="relative h-[205px] w-full overflow-hidden rounded-2xl border border-white/10"
+                className="relative h-[165px] sm:h-[205px] w-full overflow-hidden rounded-2xl border border-white/10"
                 style={{
                   background:
                     'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.22) 0%, rgba(14, 17, 21, 0.45) 100%)',
@@ -276,100 +276,108 @@ export function DashboardView({
         </SpotlightCard>
       </motion.div>
 
-      {/* Row 1: 4 Live Bento KPI Stat Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Row 1: 4 Live Bento KPI Stat Cards (Crisp 2x2 Mobile Bento Grid -> 4-col Desktop!) */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <motion.div initial="hidden" animate="show" custom={1} variants={fadeUp}>
-          <SpotlightCard variant="hero" tilt3d className="h-full p-5">
-            <div className="flex items-start justify-between">
-              <span className="icon-badge h-11 w-11 bg-white/12 text-[#8FC3C6]">
-                <Wallet weight="duotone" size={23} />
+          <SpotlightCard variant="hero" tilt3d className="h-full p-3.5 sm:p-5">
+            <div className="flex items-start justify-between gap-1">
+              <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11 bg-white/12 text-[#8FC3C6]">
+                <Wallet weight="duotone" size={20} />
               </span>
-              <span className="font-num rounded-full bg-[#4ADE80]/18 px-2.5 py-1 text-xs font-semibold text-[#4ADE80]">
+              <span className="font-num rounded-full bg-[#4ADE80]/18 px-2 py-0.5 text-[10px] sm:text-xs font-semibold text-[#4ADE80]">
                 <bdi dir="ltr">{revDeltaPct >= 0 ? `+${revDeltaPct}%` : `${revDeltaPct}%`}</bdi>
               </span>
             </div>
-            <div className="mt-5 flex items-end justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium text-white/70">{t.kpiRevenueTitle}</p>
-                <p className={`font-num mt-1.5 text-[24px] font-bold leading-none tracking-tight ${financeLocked ? 'finance-blur' : ''}`}>
+            <div className="mt-3.5 sm:mt-5 flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[11px] sm:text-xs font-medium text-white/70">{t.kpiRevenueTitle}</p>
+                <p className={`font-num mt-1.5 text-base sm:text-[24px] font-bold leading-tight tracking-tight ${financeLocked ? 'finance-blur' : ''}`}>
                   {fmtMoney(d?.monthlyRevenue ?? 0, lang)}
                 </p>
-                <p className="mt-2 text-[11px] text-white/55">
-                  {lang === 'ar' ? `تحصيل: ${financeLocked ? '•••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}` : `Collected: ${financeLocked ? '•••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`}
+                <p className="mt-1.5 truncate text-[10px] sm:text-[11px] text-white/55">
+                  {lang === 'ar' ? `تحصيل: ${financeLocked ? '•••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}` : `Paid: ${financeLocked ? '•••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`}
                 </p>
               </div>
-              <KpiSparkline id="rev" color="#76ABAE" data={revSpark.length >= 2 ? revSpark : [10, 14, 18, 22]} />
+              <div className="hidden sm:block shrink-0">
+                <KpiSparkline id="rev" color="#76ABAE" data={revSpark.length >= 2 ? revSpark : [10, 14, 18, 22]} />
+              </div>
             </div>
           </SpotlightCard>
         </motion.div>
 
         <motion.div initial="hidden" animate="show" custom={2} variants={fadeUp}>
-          <SpotlightCard tilt3d className="h-full p-5">
-            <div className="flex items-start justify-between">
-              <span className="icon-badge h-11 w-11" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                <Stack weight="duotone" size={23} />
+          <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
+            <div className="flex items-start justify-between gap-1">
+              <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                <Stack weight="duotone" size={20} />
               </span>
-              <span className="font-num rounded-full px-2.5 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
+              <span className="font-num rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
                 {d?.completedThisMonthCount ?? 0} {lang === 'ar' ? 'منتهية' : 'done'}
               </span>
             </div>
-            <div className="mt-5 flex items-end justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>{t.kpiActiveTitle}</p>
-                <p className="font-num mt-1.5 text-[28px] font-bold leading-none">{d?.activeCasesCount ?? 0}</p>
-                <p className="mt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {d?.totalUnitsThisMonth ?? 0} {t.unitsWord} · {d?.totalDoctorsCount ?? 0} {lang === 'ar' ? 'دكتور' : 'doctors'}
+            <div className="mt-3.5 sm:mt-5 flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[11px] sm:text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>{t.kpiActiveTitle}</p>
+                <p className="font-num mt-1.5 text-2xl sm:text-[28px] font-bold leading-none">{d?.activeCasesCount ?? 0}</p>
+                <p className="mt-1.5 truncate text-[10px] sm:text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {d?.totalUnitsThisMonth ?? 0} {t.unitsWord} · {d?.totalDoctorsCount ?? 0} {lang === 'ar' ? 'دكتور' : 'docs'}
                 </p>
               </div>
-              <KpiSparkline id="cases" color="#3A7578" data={[3, 5, 4, 6, Math.max(2, d?.activeCasesCount ?? 4)]} />
+              <div className="hidden sm:block shrink-0">
+                <KpiSparkline id="cases" color="#3A7578" data={[3, 5, 4, 6, Math.max(2, d?.activeCasesCount ?? 4)]} />
+              </div>
             </div>
           </SpotlightCard>
         </motion.div>
 
         <motion.div initial="hidden" animate="show" custom={3} variants={fadeUp}>
-          <SpotlightCard tilt3d className="h-full p-5">
-            <div className="flex items-start justify-between">
-              <span className="icon-badge h-11 w-11" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
-                <ClockCountdown weight="duotone" size={23} />
+          <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
+            <div className="flex items-start justify-between gap-1">
+              <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
+                <ClockCountdown weight="duotone" size={20} />
               </span>
-              <span className="rounded-full px-2.5 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+              <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
                 {d?.urgentCasesCount ?? 0} {lang === 'ar' ? 'مستعجلة' : 'urgent'}
               </span>
             </div>
-            <div className="mt-5 flex items-end justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>{t.kpiDueTitle}</p>
-                <p className="font-num mt-1.5 text-[28px] font-bold leading-none">{d?.dueTodayOrOverdueCount ?? 0}</p>
-                <p className="mt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {lang === 'ar' ? 'تحتاج متابعة فورية للتسليم' : 'Priority delivery queue'}
+            <div className="mt-3.5 sm:mt-5 flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[11px] sm:text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>{t.kpiDueTitle}</p>
+                <p className="font-num mt-1.5 text-2xl sm:text-[28px] font-bold leading-none">{d?.dueTodayOrOverdueCount ?? 0}</p>
+                <p className="mt-1.5 truncate text-[10px] sm:text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {lang === 'ar' ? 'أولوية تسليم فورية' : 'Priority delivery'}
                 </p>
               </div>
-              <KpiSparkline id="due" color="#FF5722" data={[2, 3, 2, 4, Math.max(1, d?.dueTodayOrOverdueCount ?? 2)]} />
+              <div className="hidden sm:block shrink-0">
+                <KpiSparkline id="due" color="#FF5722" data={[2, 3, 2, 4, Math.max(1, d?.dueTodayOrOverdueCount ?? 2)]} />
+              </div>
             </div>
           </SpotlightCard>
         </motion.div>
 
         <motion.div initial="hidden" animate="show" custom={4} variants={fadeUp}>
-          <SpotlightCard tilt3d className="h-full p-5">
-            <div className="flex items-start justify-between">
-              <span className="icon-badge h-11 w-11" style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--ink-primary)' }}>
-                <TrendUp weight="duotone" size={23} />
+          <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
+            <div className="flex items-start justify-between gap-1">
+              <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--ink-primary)' }}>
+                <TrendUp weight="duotone" size={20} />
               </span>
-              <span className="rounded-full px-2.5 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}>
-                {lang === 'ar' ? `تحصيل ${collectionRate}%` : `${collectionRate}% paid`}
+              <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}>
+                {lang === 'ar' ? `${collectionRate}%` : `${collectionRate}%`}
               </span>
             </div>
-            <div className="mt-5 flex items-end justify-between gap-2">
-              <div>
-                <p className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>{t.kpiReceivablesTitle}</p>
-                <p className={`font-num mt-1.5 text-[24px] font-bold leading-none ${financeLocked ? 'finance-blur' : ''}`}>
+            <div className="mt-3.5 sm:mt-5 flex items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[11px] sm:text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>{t.kpiReceivablesTitle}</p>
+                <p className={`font-num mt-1.5 text-base sm:text-[24px] font-bold leading-tight ${financeLocked ? 'finance-blur' : ''}`}>
                   {fmtMoney(d?.totalReceivables ?? 0, lang)}
                 </p>
-                <p className="mt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {lang === 'ar' ? `إجمالي المصروفات: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}` : `Expenses: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}`}
+                <p className="mt-1.5 truncate text-[10px] sm:text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {lang === 'ar' ? `مصروفات: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}` : `Exp: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}`}
                 </p>
               </div>
-              <KpiSparkline id="rec" color="#76ABAE" data={colSpark.length >= 2 ? colSpark : [8, 12, 10, 14]} />
+              <div className="hidden sm:block shrink-0">
+                <KpiSparkline id="rec" color="#76ABAE" data={colSpark.length >= 2 ? colSpark : [8, 12, 10, 14]} />
+              </div>
             </div>
           </SpotlightCard>
         </motion.div>

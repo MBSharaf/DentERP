@@ -43,6 +43,8 @@ public sealed class AppDbContext(
     public DbSet<MaterialPurchaseLine> MaterialPurchaseLines => Set<MaterialPurchaseLine>();
     public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+    public DbSet<SubscriptionGraceRequest> SubscriptionGraceRequests => Set<SubscriptionGraceRequest>();
+    public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -70,9 +72,34 @@ public sealed class AppDbContext(
             b.Property(x => x.InvoicePrefix).HasMaxLength(16);
             b.Property(x => x.CasePrefix).HasMaxLength(16);
             b.Property(x => x.DefaultVatRate).HasPrecision(5, 2);
+            b.Property(x => x.SubscriptionPlanCode).HasMaxLength(32);
             b.Property(x => x.MonthlySubscriptionPrice).HasPrecision(18, 2);
             b.Property(x => x.LastRenewalReference).HasMaxLength(200);
             b.Property(x => x.RowVersion).IsRowVersion();
+        });
+
+        modelBuilder.Entity<SubscriptionGraceRequest>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.BillingCycleNumber });
+            b.HasIndex(x => x.Status);
+            b.Property(x => x.LabNameAr).HasMaxLength(200).IsRequired();
+            b.Property(x => x.RequestedByName).HasMaxLength(160).IsRequired();
+            b.Property(x => x.Reason).HasMaxLength(600).IsRequired();
+            b.Property(x => x.AdminNotes).HasMaxLength(500);
+            b.Property(x => x.ReviewedByName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<SubscriptionPayment>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.PaidAtUtc });
+            b.Property(x => x.PlanCode).HasMaxLength(32).IsRequired();
+            b.Property(x => x.PlanNameAr).HasMaxLength(120).IsRequired();
+            b.Property(x => x.AmountEgp).HasPrecision(18, 2);
+            b.Property(x => x.PaymentMethod).HasMaxLength(60);
+            b.Property(x => x.ReferenceNumber).HasMaxLength(160);
+            b.Property(x => x.PaidByName).HasMaxLength(160);
         });
 
         modelBuilder.Entity<AppUser>(b =>

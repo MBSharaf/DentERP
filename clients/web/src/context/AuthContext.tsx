@@ -5,6 +5,7 @@ import {
   loadStoredAuth,
   saveStoredAuth,
   setAuthExpiredHandler,
+  setSubscriptionExpiredHandler,
   type StoredAuth,
 } from '../api/client'
 
@@ -25,56 +26,34 @@ interface AuthContextValue {
   auth: StoredAuth | null
   user: AuthUser | null
   isAuthenticated: boolean
+  expiredNotice: string | null
+  clearExpiredNotice: () => void
+  forceAutoExpireLogout: (customMessage?: string) => Promise<void>
   login: (email: string, password: string) => Promise<StoredAuth>
   registerLab: (input: RegisterLabInput) => Promise<StoredAuth>
   logout: () => Promise<void>
   refreshMe: () => Promise<void>
 }
 
+const EXPIRED_NOTICE_KEY = 'denterp_sub_expired_notice'
+
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [auth, setAuth] = useState<StoredAuth | null>(() => loadStoredAuth())
+  const [expiredNotice, setExpiredNotice] = useState<string | null>(() => sessionStorage.getItem(EXPIRED_NOTICE_KEY))
+
+  const clearExpiredNotice = useCallback(() => {
+    sessionStorage.removeItem(EXPIRED_NOTICE_KEY)
+    setExpiredNotice(null)
+  }, [])
 
   const clearSession = useCallback(() => {
     saveStoredAuth(null)
     setAuth(null)
     queryClient.clear()
   }, [queryClient])
-
-  useEffect(() => {
-    setAuthExpiredHandler(clearSession)
-    return () => setAuthExpiredHandler(null)
-  }, [clearSession])
-
-  const login = useCallback(
-    async (email: string, password: string): Promise<StoredAuth> => {
-      const res = await authedJson<StoredAuth>('/api/v1/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email: email.trim(), password, deviceInfo: 'DentERP Web' }),
-      })
-      queryClient.clear()
-      saveStoredAuth(res)
-      setAuth(res)
-      return res
-    },
-    [queryClient],
-  )
-
-  const registerLab = useCallback(
-    async (input: RegisterLabInput): Promise<StoredAuth> => {
-      const res = await authedJson<StoredAuth>('/api/v1/auth/register-lab', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      })
-      queryClient.clear()
-      saveStoredAuth(res)
-      setAuth(res)
-      return res
-    },
-    [queryClient],
-  )
 
   const logout = useCallback(async () => {
     const current = loadStoredAuth()
@@ -90,6 +69,59 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearSession()
   }, [clearSession])
+
+  const forceAutoExpireLogout = useCallback(
+    async (customMessage?: string) => {
+      const msg =
+        customMessage ||
+        'انتهى وقت الفترة التجريبية / الاشتراك الشهري وتم تسجيل الخروج تلقائياً! يرجى تسجيل الدخول كصاحب معمل أو مسئول لسداد الاشتراك أو طلب مهلة من الدعم الفني.'
+      sessionStorage.setItem(EXPIRED_NOTICE_KEY, msg)
+      setExpiredNotice(msg)
+      await logout()
+    },
+    [logout],
+  )
+
+  useEffect(() => {
+    setAuthExpiredHandler(clearSession)
+    setSubscriptionExpiredHandler((detail) => {
+      void forceAutoExpireLogout(detail)
+    })
+    return () => {
+      setAuthExpiredHandler(null)
+      setSubscriptionExpiredHandler(null)
+    }
+  }, [clearSession, forceAutoExpireLogout])
+
+  const login = useCallback(
+    async (email: string, password: string): Promise<StoredAuth> => {
+      const res = await authedJson<StoredAuth>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email: email.trim(), password, deviceInfo: 'DentERP Web' }),
+      })
+      clearExpiredNotice()
+      queryClient.clear()
+      saveStoredAuth(res)
+      setAuth(res)
+      return res
+    },
+    [clearExpiredNotice, queryClient],
+  )
+
+  const registerLab = useCallback(
+    async (input: RegisterLabInput): Promise<StoredAuth> => {
+      const res = await authedJson<StoredAuth>('/api/v1/auth/register-lab', {
+        method: 'POST',
+        body: JSON.stringify(input),
+      })
+      clearExpiredNotice()
+      queryClient.clear()
+      saveStoredAuth(res)
+      setAuth(res)
+      return res
+    },
+    [clearExpiredNotice, queryClient],
+  )
 
   const refreshMe = useCallback(async () => {
     const current = loadStoredAuth()
@@ -117,6 +149,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         auth,
         user: auth?.user ?? null,
         isAuthenticated: Boolean(auth?.accessToken && auth?.user),
+        expiredNotice,
+        clearExpiredNotice,
+        forceAutoExpireLogout,
         login,
         registerLab,
         logout,

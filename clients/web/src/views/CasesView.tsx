@@ -485,8 +485,111 @@ export function CasesView({
         </div>
       </SpotlightCard>
 
-      {/* Cases Table */}
-      <SpotlightCard interactive={false} className="overflow-hidden">
+      {/* Mobile Native Case Cards (<md) — Zero horizontal table squish! */}
+      <div className="space-y-3 md:hidden">
+        {casesQuery.isLoading ? (
+          <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+            {lang === 'ar' ? 'جاري تحميل الحالات...' : 'Loading cases...'}
+          </SpotlightCard>
+        ) : cases.length === 0 ? (
+          <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+            {isScopedTech
+              ? lang === 'ar'
+                ? 'لا توجد حالات معيّنة لك حالياً.'
+                : 'No cases currently assigned to you.'
+              : lang === 'ar'
+                ? 'لا توجد حالات مطابقة للبحث.'
+                : 'No cases match the current filters.'}
+          </SpotlightCard>
+        ) : (
+          cases.map((c) => {
+            const st = CASE_STATUS_META[c.status] ?? CASE_STATUS_META[0]
+            return (
+              <SpotlightCard
+                key={c.id}
+                interactive={false}
+                className="p-3.5 space-y-2.5"
+              >
+                <div className="flex items-start justify-between gap-2" onClick={() => setSelectedCaseId(c.id)}>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <bdi dir="ltr" className="font-mono-code text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                        {c.caseNumber}
+                      </bdi>
+                      {c.isUrgent && <Lightning weight="fill" size={13} style={{ color: 'var(--accent-coral)' }} />}
+                      {c.isRemake && (
+                        <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                          {lang === 'ar' ? 'إعادة' : 'Remake'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-sm font-bold">{c.patientName}</p>
+                    <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      {c.doctorNameAr}
+                      {c.clinicName ? ` · ${c.clinicName}` : ''}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
+                    {lang === 'ar' ? st.ar : st.en}
+                  </span>
+                </div>
+
+                <div className="rounded-xl border px-3 py-2 text-[11px] space-y-1" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="font-semibold">{lang === 'ar' ? c.primaryServiceAr : c.primaryServiceEn}</p>
+                  <p className="font-mono-code text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                    FDI: {c.toothNumbersSummary || '—'} · {c.totalUnits}u · {c.primaryShade} · {fmtDate(c.dueDateUtc)}
+                  </p>
+                  <div className="flex items-center gap-2 pt-0.5">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-surface-subtle)' }}>
+                      <div className="h-full rounded-full" style={{ width: `${c.progressPercent}%`, backgroundColor: 'var(--brand-teal)' }} />
+                    </div>
+                    <span className="font-num text-[10px] font-bold">{c.progressPercent}%</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-0.5">
+                  {canSeePrices ? (
+                    <div className="text-xs leading-tight">
+                      <span className={`block font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                        {c.totalAmount != null ? fmtMoney(c.totalAmount, lang) : '—'}
+                      </span>
+                      {c.invoiceNumber && (
+                        <bdi dir="ltr" className="block font-mono-code text-[10px] font-semibold" style={{ color: 'var(--semantic-success)' }}>
+                          {c.invoiceNumber}
+                        </bdi>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      {c.assignedTechnicianName || ''}
+                    </span>
+                  )}
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedCaseId(c.id)}
+                      className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+                    >
+                      <Eye weight="bold" size={13} />
+                      {lang === 'ar' ? 'التفاصيل' : 'Open'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void downloadAuthedFile(`/api/v1/cases/${c.id}/job-ticket.pdf?lang=${lang}`, `${c.caseNumber}-A5-ticket.pdf`)}
+                      className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+                    >
+                      <Printer weight="duotone" size={14} /> A5
+                    </button>
+                  </div>
+                </div>
+              </SpotlightCard>
+            )
+          })
+        )}
+      </div>
+
+      {/* Desktop / Tablet Cases Table (md+) */}
+      <SpotlightCard interactive={false} className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-xs">
             <thead>

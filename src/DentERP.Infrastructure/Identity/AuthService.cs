@@ -44,8 +44,17 @@ public sealed class AuthService(
         {
             lab = await db.Laboratories.AsNoTracking()
                 .FirstOrDefaultAsync(l => l.Id == user.TenantId.Value, ct);
-            if (lab is null || !lab.IsActive)
-                throw new UnauthorizedAccessException("This laboratory workspace is inactive or suspended.");
+            if (lab is null)
+                throw new UnauthorizedAccessException("This laboratory workspace does not exist.");
+
+            var isExpiredOrSuspended = !lab.IsActive ||
+                                       lab.SubscriptionStatus == SubscriptionStatus.Suspended ||
+                                       lab.SubscriptionEndsAtUtc <= DateTimeOffset.UtcNow;
+
+            // Non-management staff (Technicians/Accountants/Receptionists) are strictly blocked from signing in when expired.
+            // LabOwner/LabManager/Supervisor are permitted into the Paywall-only session so they can pay or request 1-time grace.
+            if (isExpiredOrSuspended && !AppRoles.CanViewSubscription(user.Role))
+                throw new UnauthorizedAccessException("انتهت مدة اشتراك المعمل. يرجى التواصل مع صاحب المعمل أو المسئول لتجديد الاشتراك.");
         }
 
         return await IssueAuthResponseAsync(user, lab, request.DeviceInfo, ct);
@@ -109,7 +118,7 @@ public sealed class AuthService(
         await db.SaveChangesAsync(ct);
 
         var (accessToken, accessExp) = jwtTokens.CreateAccessToken(user);
-        return new AuthResponse(accessToken, newRaw, accessExp, MapUser(user, lab));
+        return new AuthResponse(accessToken, newRaw, accessExp, await MapUserAsync(user, lab, ct));
     }
 
     public async Task LogoutAsync(LogoutRequest request, CancellationToken ct = default)
@@ -139,7 +148,7 @@ public sealed class AuthService(
                 .FirstOrDefaultAsync(l => l.Id == user.TenantId.Value, ct);
         }
 
-        return MapUser(user, lab);
+        return await MapUserAsync(user, lab, ct);
     }
 
     public async Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default)
@@ -225,16 +234,29 @@ public sealed class AuthService(
         });
         await db.SaveChangesAsync(ct);
 
-        return new AuthResponse(accessToken, rawRefresh, accessExp, MapUser(user, lab));
+        return new AuthResponse(accessToken, rawRefresh, accessExp, await MapUserAsync(user, lab, ct));
     }
 
-    private static CurrentUserDto MapUser(AppUser user, Laboratory? lab)
+    private async Task<CurrentUserDto> MapUserAsync(AppUser user, Laboratory? lab, CancellationToken ct)
     {
         var perms = user.ResolvePermissions();
         TenantSubscriptionDto? subscription = null;
         if (lab is not null && AppRoles.CanViewSubscription(user.Role))
         {
-            subscription = MapSubscription(lab);
+            var latestGrace = await db.SubscriptionGraceRequests
+                .AsNoTracking()
+                .Where(g => g.TenantId == lab.Id)
+                .OrderByDescending(g => g.CreatedAtUtc)
+                .FirstOrDefaultAsync(ct);
+
+            var recentPayments = await db.SubscriptionPayments
+                .AsNoTracking()
+                .Where(p => p.TenantId == lab.Id)
+                .OrderByDescending(p => p.PaidAtUtc)
+                .Take(10)
+                .ToListAsync(ct);
+
+            subscription = MapSubscription(lab, latestGrace, recentPayments);
         }
 
         return new CurrentUserDto(
@@ -257,33 +279,91 @@ public sealed class AuthService(
             Subscription: subscription);
     }
 
-    internal static TenantSubscriptionDto MapSubscription(Laboratory lab)
+    internal static TenantSubscriptionDto MapSubscription(
+        Laboratory lab,
+        SubscriptionGraceRequest? latestGrace = null,
+        IReadOnlyList<SubscriptionPayment>? paymentHistory = null)
     {
         var now = DateTimeOffset.UtcNow;
         var remaining = lab.SubscriptionEndsAtUtc - now;
-        var isExpired = lab.SubscriptionStatus == SubscriptionStatus.Suspended || remaining <= TimeSpan.Zero;
+        var isExpired = !lab.IsActive || lab.SubscriptionStatus == SubscriptionStatus.Suspended || remaining <= TimeSpan.Zero;
         var totalSeconds = isExpired ? 0L : (long)Math.Floor(remaining.TotalSeconds);
         var daysRemaining = isExpired ? 0 : (int)Math.Ceiling(remaining.TotalDays);
-        var status = lab.SubscriptionStatus == SubscriptionStatus.Suspended
+        var isInGrace = lab.IsInGracePeriod && !isExpired;
+        var status = lab.SubscriptionStatus == SubscriptionStatus.Suspended || !lab.IsActive
             ? "Suspended"
             : isExpired
                 ? "Expired"
-                : lab.SubscriptionStatus.ToString();
+                : isInGrace
+                    ? "GracePeriod"
+                    : lab.SubscriptionStatus.ToString();
 
         var startedAt = lab.TrialStartedAtUtc == default ? lab.CreatedAtUtc : lab.TrialStartedAtUtc;
-        var price = lab.MonthlySubscriptionPrice > 0 ? lab.MonthlySubscriptionPrice : 2000m;
+        var monthlyPrice = lab.MonthlySubscriptionPrice > 0 ? lab.MonthlySubscriptionPrice : 2000m;
+        var planCode = string.IsNullOrWhiteSpace(lab.SubscriptionPlanCode)
+            ? (lab.SubscriptionStatus == SubscriptionStatus.Trial ? SubscriptionPlanCatalog.TrialCode : SubscriptionPlanCatalog.MonthlyCode)
+            : lab.SubscriptionPlanCode;
+        var (planNameAr, planNameEn, currentPlanPrice) = SubscriptionPlanCatalog.DescribePlan(planCode, monthlyPrice);
+
+        // One-time grace period rule: can request ONLY if NOT used in current cycle and no pending request exists for current cycle
+        var hasPendingGrace = latestGrace is not null &&
+                              latestGrace.BillingCycleNumber == lab.BillingCycleNumber &&
+                              latestGrace.Status == GraceRequestStatus.Pending;
+        var canRequestGrace = !lab.GraceUsedInCurrentCycle && !hasPendingGrace;
+
+        // Show daily 7-day notification & popup when <= 7 days remain (or during grace period)
+        var showExpiryWarning = !isExpired && (daysRemaining <= 7 || isInGrace);
+
+        var plans = SubscriptionPlanCatalog.PaidPlans
+            .Select(p => new SubscriptionPlanDto(
+                p.Code, p.NameAr, p.NameEn, p.DurationDays, p.Months, p.PriceEgp, p.SavingsEgp, p.BadgeAr, p.BadgeEn))
+            .ToList();
+
+        var graceDto = latestGrace is null ? null : MapGraceRequest(latestGrace);
+        var paymentsDto = (paymentHistory ?? [])
+            .Select(p => new SubscriptionPaymentDto(
+                p.Id, p.PlanCode, p.PlanNameAr, p.DurationDays, p.AmountEgp,
+                p.PaymentMethod, p.ReferenceNumber, p.WasEarlyRenewal,
+                p.PeriodStartsAtUtc, p.PeriodEndsAtUtc, p.PaidByName, p.PaidAtUtc))
+            .ToList();
 
         return new TenantSubscriptionDto(
-            PlanName: string.IsNullOrWhiteSpace(lab.SubscriptionPlan) ? "Dent ERP Monthly" : lab.SubscriptionPlan,
-            MonthlyPriceEgp: price,
+            PlanCode: planCode,
+            PlanName: planNameAr,
+            PlanNameEn: planNameEn,
+            CurrentPlanPriceEgp: currentPlanPrice,
+            MonthlyPriceEgp: monthlyPrice,
             CurrencyCode: string.IsNullOrWhiteSpace(lab.CurrencyCode) ? "EGP" : lab.CurrencyCode,
             Status: status,
-            IsTrial: lab.SubscriptionStatus == SubscriptionStatus.Trial,
+            IsTrial: lab.SubscriptionStatus == SubscriptionStatus.Trial && !isInGrace,
             IsExpired: isExpired,
+            IsInGracePeriod: isInGrace,
+            GraceDaysGranted: lab.GraceDaysGranted,
+            GraceUsedInCurrentCycle: lab.GraceUsedInCurrentCycle,
+            CanRequestGracePeriod: canRequestGrace,
+            ShowExpiryWarning: showExpiryWarning,
             StartedAtUtc: startedAt,
             EndsAtUtc: lab.SubscriptionEndsAtUtc,
+            QueuedPlanStartsAtUtc: lab.QueuedPlanStartsAtUtc > now ? lab.QueuedPlanStartsAtUtc : null,
             DaysRemaining: daysRemaining,
             TotalSecondsRemaining: totalSeconds,
-            LastRenewalReference: lab.LastRenewalReference);
+            LastRenewalReference: lab.LastRenewalReference,
+            LatestGraceRequest: graceDto,
+            AvailablePlans: plans,
+            PaymentHistory: paymentsDto);
     }
+
+    internal static GraceRequestSummaryDto MapGraceRequest(SubscriptionGraceRequest g) => new(
+        g.Id,
+        g.TenantId,
+        g.LabNameAr,
+        g.RequestedByName,
+        g.RequestedDays,
+        g.Reason,
+        g.Status.ToString(),
+        g.ApprovedDays,
+        g.AdminNotes,
+        g.ReviewedByName,
+        g.ReviewedAtUtc,
+        g.CreatedAtUtc);
 }

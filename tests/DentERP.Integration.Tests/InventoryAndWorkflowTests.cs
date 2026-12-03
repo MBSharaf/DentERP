@@ -239,13 +239,59 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
             .Content.ReadFromJsonAsync<AuthResponse>();
         adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminLogin!.AccessToken);
 
-        var extendRes = await adminClient.PostAsJsonAsync($"/api/v1/admin/tenants/{tenantId}/extend", new { months = 1 });
-        Assert.Equal(HttpStatusCode.OK, extendRes.StatusCode);
-        var extendedTenant = await extendRes.Content.ReadFromJsonAsync<LabTenantSummaryDto>();
-        Assert.False(extendedTenant!.IsExpired);
-        Assert.Equal(SubscriptionStatus.Active, extendedTenant.SubscriptionStatus);
+        // 5a. Request a ONE-TIME 5-day support grace period while expired (>7 days rejected, <=7 accepted)
+        var badGrace = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/grace-request", new RequestGracePeriodInput(10, "Need 10 days"));
+        Assert.Equal(HttpStatusCode.BadRequest, badGrace.StatusCode);
 
-        var unlockedCases = await ownerClient.GetAsync("/api/v1/cases");
-        Assert.Equal(HttpStatusCode.OK, unlockedCases.StatusCode);
+        var graceRes = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/grace-request", new RequestGracePeriodInput(5, "بانتظار تحويل العيادة"));
+        Assert.Equal(HttpStatusCode.OK, graceRes.StatusCode);
+        var pendingSub = await graceRes.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        Assert.Equal("Pending", pendingSub!.LatestGraceRequest!.Status);
+
+        // Support/Admin approves 5-day grace -> lab immediately returns to full operation!
+        var approveRes = await adminClient.PostAsJsonAsync(
+            $"/api/v1/admin/grace-requests/{pendingSub.LatestGraceRequest.Id}/review",
+            new ReviewGracePeriodInput(Approve: true, ApprovedDays: 5, AdminNotes: "تم منح 5 أيام مهلة"));
+        Assert.Equal(HttpStatusCode.OK, approveRes.StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync("/api/v1/cases")).StatusCode);
+        var graceSub = await ownerClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
+        Assert.True(graceSub!.IsInGracePeriod);
+        Assert.True(graceSub.GraceUsedInCurrentCycle);
+        Assert.False(graceSub.CanRequestGracePeriod);
+
+        // 5b. Once grace period expires, lab locks again AND a 2nd grace period request is STRICTLY REFUSED!
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var lab = await db.Laboratories.FindAsync(tenantId);
+            lab!.SubscriptionEndsAtUtc = DateTimeOffset.UtcNow.AddMinutes(-2);
+            await db.SaveChangesAsync();
+        }
+        Assert.Equal(HttpStatusCode.PaymentRequired, (await ownerClient.GetAsync("/api/v1/cases")).StatusCode);
+        var secondGrace = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/grace-request", new RequestGracePeriodInput(3, "Another grace"));
+        Assert.Equal(HttpStatusCode.BadRequest, secondGrace.StatusCode);
+
+        // Technician login is blocked while lab is expired!
+        var expiredTechLogin = await techClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(techEmail, "Staff@123"));
+        Assert.Equal(HttpStatusCode.Unauthorized, expiredTechLogin.StatusCode);
+
+        // 6. Owner pays for 6-Month Package (10,000 EGP) -> unlocks immediately (180 days)
+        var pay6Res = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/pay", new PaySubscriptionPackageRequest("SEMIANNUAL", "InstaPay", "IPN-10000"));
+        Assert.Equal(HttpStatusCode.OK, pay6Res.StatusCode);
+        var paid6Sub = await pay6Res.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        Assert.Equal("SEMIANNUAL", paid6Sub!.PlanCode);
+        Assert.Equal(10_000m, paid6Sub.CurrentPlanPriceEgp);
+        Assert.InRange(paid6Sub.DaysRemaining, 179, 181);
+        Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync("/api/v1/cases")).StatusCode);
+
+        // 7. Early payment stacking: paying Annual (20,000 EGP) BEFORE expiry stacks +365 days AFTER existing 180 days (~545 days total!)
+        var payAnnualEarly = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/pay", new PaySubscriptionPackageRequest("ANNUAL", "Card", "VISA-20000"));
+        Assert.Equal(HttpStatusCode.OK, payAnnualEarly.StatusCode);
+        var stackedSub = await payAnnualEarly.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        Assert.Equal("ANNUAL", stackedSub!.PlanCode);
+        Assert.Equal(20_000m, stackedSub.CurrentPlanPriceEgp);
+        Assert.NotNull(stackedSub.QueuedPlanStartsAtUtc);
+        Assert.InRange(stackedSub.DaysRemaining, 543, 547);
     }
 }

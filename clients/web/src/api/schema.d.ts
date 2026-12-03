@@ -3155,6 +3155,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/grace-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GraceRequestSummaryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/grace-requests/{requestId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewGracePeriodInput"];
+                    "text/json": components["schemas"]["ReviewGracePeriodInput"];
+                    "application/*+json": components["schemas"]["ReviewGracePeriodInput"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["GraceRequestSummaryDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/subscription": {
         parameters: {
             query?: never;
@@ -3190,6 +3270,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/subscription/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PaySubscriptionPackageRequest"];
+                    "text/json": components["schemas"]["PaySubscriptionPackageRequest"];
+                    "application/*+json": components["schemas"]["PaySubscriptionPackageRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantSubscriptionDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/subscription/renewal-request": {
         parameters: {
             query?: never;
@@ -3211,6 +3332,47 @@ export interface paths {
                     "application/json": components["schemas"]["RenewSubscriptionRequest"];
                     "text/json": components["schemas"]["RenewSubscriptionRequest"];
                     "application/*+json": components["schemas"]["RenewSubscriptionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantSubscriptionDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/subscription/grace-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RequestGracePeriodInput"];
+                    "text/json": components["schemas"]["RequestGracePeriodInput"];
+                    "application/*+json": components["schemas"]["RequestGracePeriodInput"];
                 };
             };
             responses: {
@@ -3758,6 +3920,7 @@ export interface components {
              */
             months: number | string;
             reference?: null | string;
+            planCode?: null | string;
         };
         FinancePinVerifyResult: {
             valid: boolean;
@@ -3774,6 +3937,26 @@ export interface components {
             cases: components["schemas"]["GlobalSearchHit"][];
             doctors: components["schemas"]["GlobalSearchHit"][];
             invoices: components["schemas"]["GlobalSearchHit"][];
+        };
+        GraceRequestSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            labNameAr: string;
+            requestedByName: string;
+            /** Format: int32 */
+            requestedDays: number | string;
+            reason: string;
+            status: string;
+            /** Format: int32 */
+            approvedDays: null | number | string;
+            adminNotes: null | string;
+            reviewedByName: null | string;
+            /** Format: date-time */
+            reviewedAtUtc: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
         };
         /** Format: binary */
         IFormFile: string;
@@ -4005,6 +4188,7 @@ export interface components {
             nameEn: string;
             governorate: string;
             phonePrimary: string;
+            subscriptionPlanCode: string;
             subscriptionPlan: string;
             /** Format: double */
             monthlyPriceEgp: number | string;
@@ -4014,6 +4198,8 @@ export interface components {
             /** Format: date-time */
             subscriptionEndsAtUtc: string;
             isExpired: boolean;
+            isInGracePeriod: boolean;
+            graceUsedInCurrentCycle: boolean;
             /** Format: int32 */
             daysRemaining: number | string;
             lastRenewalReference: null | string;
@@ -4278,6 +4464,12 @@ export interface components {
             details: string;
         };
         PaymentMethod: number;
+        PaySubscriptionPackageRequest: {
+            planCode: string;
+            /** @default InstaPay */
+            paymentMethod: string;
+            transferReference?: null | string;
+        };
         PipelineStageCountDto: {
             stage: string;
             /** Format: int32 */
@@ -4374,6 +4566,12 @@ export interface components {
             /** @default InstaPay */
             paymentMethod: string;
             transferReference?: null | string;
+            planCode?: null | string;
+        };
+        RequestGracePeriodInput: {
+            /** Format: int32 */
+            requestedDays: number | string;
+            reason: string;
         };
         RestorationMixItemDto: {
             nameAr: string;
@@ -4394,6 +4592,12 @@ export interface components {
             expenses: number | string;
             /** Format: double */
             profit: number | string;
+        };
+        ReviewGracePeriodInput: {
+            approve: boolean;
+            /** Format: int32 */
+            approvedDays?: null | number | string;
+            adminNotes?: null | string;
         };
         ServiceUnitType: number;
         SetDoctorPriceItem: {
@@ -4453,6 +4657,41 @@ export interface components {
             createdAtUtc: string;
         };
         StockMovementType: number;
+        SubscriptionPaymentDto: {
+            /** Format: uuid */
+            id: string;
+            planCode: string;
+            planNameAr: string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            amountEgp: number | string;
+            paymentMethod: string;
+            referenceNumber: string;
+            wasEarlyRenewal: boolean;
+            /** Format: date-time */
+            periodStartsAtUtc: string;
+            /** Format: date-time */
+            periodEndsAtUtc: string;
+            paidByName: string;
+            /** Format: date-time */
+            paidAtUtc: string;
+        };
+        SubscriptionPlanDto: {
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: int32 */
+            months: number | string;
+            /** Format: double */
+            priceEgp: number | string;
+            /** Format: double */
+            savingsEgp: number | string;
+            badgeAr: string;
+            badgeEn: string;
+        };
         SubscriptionStatus: number;
         SupplierDto: {
             /** Format: uuid */
@@ -4514,22 +4753,37 @@ export interface components {
             remakesAttributedCount: number | string;
         };
         TenantSubscriptionDto: {
+            planCode: string;
             planName: string;
+            planNameEn: string;
+            /** Format: double */
+            currentPlanPriceEgp: number | string;
             /** Format: double */
             monthlyPriceEgp: number | string;
             currencyCode: string;
             status: string;
             isTrial: boolean;
             isExpired: boolean;
+            isInGracePeriod: boolean;
+            /** Format: int32 */
+            graceDaysGranted: number | string;
+            graceUsedInCurrentCycle: boolean;
+            canRequestGracePeriod: boolean;
+            showExpiryWarning: boolean;
             /** Format: date-time */
             startedAtUtc: string;
             /** Format: date-time */
             endsAtUtc: string;
+            /** Format: date-time */
+            queuedPlanStartsAtUtc: null | string;
             /** Format: int32 */
             daysRemaining: number | string;
             /** Format: int64 */
             totalSecondsRemaining: number | string;
             lastRenewalReference: null | string;
+            latestGraceRequest?: null | components["schemas"]["GraceRequestSummaryDto"];
+            availablePlans?: null | components["schemas"]["SubscriptionPlanDto"][];
+            paymentHistory?: null | components["schemas"]["SubscriptionPaymentDto"][];
         };
         TopDoctorWidgetDto: {
             /** Format: uuid */
@@ -4634,6 +4888,7 @@ export interface components {
             /** Format: double */
             monthlyPriceEgp?: null | number | string;
             renewalReference?: null | string;
+            subscriptionPlanCode?: null | string;
         };
         UpsertDoctorClinicRequest: {
             name: string;

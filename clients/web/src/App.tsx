@@ -6,6 +6,7 @@ import {
   EyeSlash,
   FileText,
   Kanban,
+  List,
   MagnifyingGlass,
   MoonStars,
   Package,
@@ -19,6 +20,7 @@ import {
   Stethoscope,
   SunHorizon,
   Translate,
+  X,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
@@ -63,6 +65,7 @@ export function App() {
   const [theme, setTheme] = useState<Theme>('light')
   const [activeNav, setActiveNav] = useState<NavKey>('dashboard')
   const [railCollapsed, setRailCollapsed] = useState(false)
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [financeLocked, setFinanceLocked] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
@@ -107,7 +110,6 @@ export function App() {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
-  // Auto-land PlatformAdmin on Subscriptions Panel, scoped technicians on My Tasks, owners/managers on Dashboard
   useEffect(() => {
     if (!user) return
     if (isPlatformAdmin) {
@@ -117,24 +119,28 @@ export function App() {
     } else {
       setActiveNav('dashboard')
     }
+    setMobileDrawerOpen(false)
   }, [user?.userId, isPlatformAdmin, isScopedTech])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        if (isAuthenticated) setSearchOpen((prev) => !prev)
+        if (isAuthenticated && !isPlatformAdmin) setSearchOpen((prev) => !prev)
       }
-      if (e.key === 'Escape') setSearchOpen(false)
+      if (e.key === 'Escape') {
+        setSearchOpen(false)
+        setMobileDrawerOpen(false)
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isAuthenticated])
+  }, [isAuthenticated, isPlatformAdmin])
 
   const liveSearchQuery = useQuery({
     queryKey: ['global-search', searchQuery],
     queryFn: () => authedJson<GlobalSearchResult>(`/api/v1/cases/search?q=${encodeURIComponent(searchQuery.trim())}`),
-    enabled: isAuthenticated && searchOpen && searchQuery.trim().length >= 1,
+    enabled: isAuthenticated && !isPlatformAdmin && searchOpen && searchQuery.trim().length >= 1,
   })
 
   if (!isAuthenticated) {
@@ -148,15 +154,21 @@ export function App() {
     )
   }
 
+  const navigateTo = (key: NavKey) => {
+    setActiveNav(key)
+    setMobileDrawerOpen(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const openCaseById = (id: string) => {
     setDeepCaseId(id)
-    setActiveNav('cases')
+    navigateTo('cases')
     setSearchOpen(false)
   }
 
   const openDoctorById = (id: string) => {
     setDeepDoctorId(id)
-    setActiveNav('doctors')
+    navigateTo('doctors')
     setSearchOpen(false)
   }
 
@@ -174,21 +186,6 @@ export function App() {
     'admin-tenants': t.navAdminTenants,
   }
 
-  const allowedNavKeys: NavKey[] = isPlatformAdmin
-    ? ['admin-tenants', 'design-system']
-    : [
-        ...(canSeeDashboard ? (['dashboard'] as NavKey[]) : []),
-        ...(canCreateCase ? (['new-case'] as NavKey[]) : []),
-        'cases',
-        'production',
-        ...(canSeeDoctors ? (['doctors'] as NavKey[]) : []),
-        ...(canSeeInvoices ? (['invoices'] as NavKey[]) : []),
-        ...(canSeeInventory ? (['inventory'] as NavKey[]) : []),
-        ...(canSeeAccounting ? (['accounting'] as NavKey[]) : []),
-        ...(canSeeLabSetup ? (['lab-profile'] as NavKey[]) : []),
-        ...(!isScopedTech ? (['design-system'] as NavKey[]) : []),
-      ]
-
   const labDisplayName =
     lang === 'ar'
       ? user?.labNameAr || t.labWorkspace
@@ -197,22 +194,99 @@ export function App() {
   const roleMeta = user?.role ? ROLE_LABELS[user.role] : null
   const roleLabel = roleMeta ? (lang === 'ar' ? roleMeta.ar : roleMeta.en) : user?.role
 
+  // Shared navigation groups renderer (used in Desktop Sidebar AND Mobile/Tablet Slide-Over Drawer)
+  const renderNavGroups = (collapsed: boolean, idSuffix: string) => (
+    <>
+      {isPlatformAdmin ? (
+        <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
+          {!collapsed && (
+            <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+              {lang === 'ar' ? 'إدارة المنصة (SaaS)' : 'Platform SaaS Admin'}
+            </p>
+          )}
+          <SidebarButton active={activeNav === 'admin-tenants'} collapsed={collapsed} icon={ShieldCheck} label={t.navAdminTenants} layoutGroup={idSuffix} onClick={() => navigateTo('admin-tenants')} />
+          <SidebarButton active={activeNav === 'design-system'} collapsed={collapsed} icon={Palette} label={t.navDesignSystem} layoutGroup={idSuffix} onClick={() => navigateTo('design-system')} />
+        </nav>
+      ) : (
+        <>
+          <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
+            {!collapsed && (
+              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                {t.navOperations}
+              </p>
+            )}
+            {canSeeDashboard && (
+              <SidebarButton active={activeNav === 'dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDashboard} layoutGroup={idSuffix} onClick={() => navigateTo('dashboard')} />
+            )}
+            {canCreateCase && (
+              <SidebarButton active={activeNav === 'new-case'} collapsed={collapsed} icon={Sparkle} label={t.navNewCase} layoutGroup={idSuffix} onClick={() => navigateTo('new-case')} />
+            )}
+            <SidebarButton active={activeNav === 'cases'} collapsed={collapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} layoutGroup={idSuffix} onClick={() => navigateTo('cases')} />
+            <SidebarButton active={activeNav === 'production'} collapsed={collapsed} icon={Kanban} label={t.navProduction} layoutGroup={idSuffix} onClick={() => navigateTo('production')} />
+            {canSeeDoctors && (
+              <SidebarButton active={activeNav === 'doctors'} collapsed={collapsed} icon={Stethoscope} label={t.navDoctors} layoutGroup={idSuffix} onClick={() => navigateTo('doctors')} />
+            )}
+          </nav>
+
+          {(canSeeInvoices || canSeeInventory || canSeeAccounting) && (
+            <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
+              {!collapsed && (
+                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                  {t.navFinance}
+                </p>
+              )}
+              {canSeeInvoices && (
+                <SidebarButton active={activeNav === 'invoices'} collapsed={collapsed} icon={Receipt} label={t.navInvoices} layoutGroup={idSuffix} onClick={() => navigateTo('invoices')} />
+              )}
+              {canSeeInventory && (
+                <SidebarButton active={activeNav === 'inventory'} collapsed={collapsed} icon={Package} label={t.navInventory} layoutGroup={idSuffix} onClick={() => navigateTo('inventory')} />
+              )}
+              {canSeeAccounting && (
+                <SidebarButton active={activeNav === 'accounting'} collapsed={collapsed} icon={ChartBar} label={t.navAccounting} layoutGroup={idSuffix} onClick={() => navigateTo('accounting')} />
+              )}
+            </nav>
+          )}
+
+          {(canSeeLabSetup || !isScopedTech) && (
+            <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
+              {!collapsed && (
+                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                  {t.navSetup}
+                </p>
+              )}
+              {canSeeLabSetup && (
+                <SidebarButton active={activeNav === 'lab-profile'} collapsed={collapsed} icon={Buildings} label={t.navLabProfile} layoutGroup={idSuffix} onClick={() => navigateTo('lab-profile')} />
+              )}
+              {!isScopedTech && (
+                <SidebarButton active={activeNav === 'design-system'} collapsed={collapsed} icon={Palette} label={t.navDesignSystem} layoutGroup={idSuffix} onClick={() => navigateTo('design-system')} />
+              )}
+            </nav>
+          )}
+        </>
+      )}
+    </>
+  )
+
   return (
-    <div className="min-h-screen p-3 sm:p-5">
+    <div className="min-h-screen p-2.5 pb-24 sm:p-4 sm:pb-6 lg:p-5">
       <div className="mx-auto flex max-w-[1560px] gap-4">
-        {/* Floating Glass Bento Sidebar */}
+        {/* Desktop Floating Glass Bento Sidebar — Perfect Expanded & Collapsed Rail Geometry */}
         <aside
-          className={`bento-card sticky top-5 hidden h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between p-4 transition-all duration-300 lg:flex ${
-            railCollapsed ? 'w-[86px]' : 'w-[264px]'
+          className={`bento-card sticky top-5 hidden h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between transition-[width,padding] duration-300 lg:flex ${
+            railCollapsed ? 'w-[78px] px-2 py-4 items-center' : 'w-[264px] p-4'
           }`}
         >
-          <div className="space-y-5 overflow-y-auto pe-0.5">
-            {/* Brand Header */}
-            <div className="flex items-center justify-between gap-2 px-1">
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                <BrandMark size={38} />
+          <div className={`w-full flex-1 overflow-y-auto no-scrollbar ${railCollapsed ? 'flex flex-col items-center space-y-3' : 'space-y-5 pe-0.5'}`}>
+            {/* Brand Header: Stacks vertically when collapsed so BrandMark & Toggle NEVER clip or squish! */}
+            <div
+              className={`flex w-full items-center ${
+                railCollapsed ? 'flex-col justify-center gap-2.5 pb-1' : 'justify-between gap-2 px-1'
+              }`}
+            >
+              <div className={`flex items-center ${railCollapsed ? 'justify-center' : 'gap-2.5 overflow-hidden'}`}>
+                <BrandMark size={railCollapsed ? 36 : 38} />
                 {!railCollapsed && (
-                  <div className="truncate">
+                  <div className="min-w-0 truncate">
                     <p className="font-display text-base font-bold leading-tight">
                       Dent <span style={{ color: 'var(--brand-teal)' }}>ERP</span>
                     </p>
@@ -225,8 +299,9 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setRailCollapsed((prev) => !prev)}
-                aria-label="Toggle sidebar"
-                className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-xl"
+                aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                title={railCollapsed ? (lang === 'ar' ? 'توسيع القائمة' : 'Expand sidebar') : (lang === 'ar' ? 'تصغير القائمة' : 'Collapse sidebar')}
+                className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl"
                 style={{ color: 'var(--ink-muted)' }}
               >
                 <CaretLeft
@@ -239,97 +314,45 @@ export function App() {
               </button>
             </div>
 
-            {/* Satin Coral CTA Button (only if user can create cases) */}
+            {/* Satin Coral CTA Button — Perfect centered 44x44 squircle when collapsed */}
             {canCreateCase && (
               <button
                 type="button"
-                onClick={() => setActiveNav('new-case')}
-                className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5 text-sm font-bold"
+                onClick={() => navigateTo('new-case')}
+                title={t.navNewCase}
+                aria-label={t.navNewCase}
+                className={`btn-coral flex cursor-pointer items-center justify-center rounded-2xl text-sm font-bold ${
+                  railCollapsed ? 'h-11 w-11 p-0' : 'w-full gap-2 px-3.5 py-2.5'
+                }`}
               >
-                <Plus weight="bold" size={16} className="shrink-0" />
+                <Plus weight="bold" size={18} className="shrink-0" />
                 {!railCollapsed && <span>{t.navNewCase}</span>}
               </button>
             )}
 
-            {/* Platform Admin Navigation */}
-            {isPlatformAdmin ? (
-              <nav className="space-y-1">
-                {!railCollapsed && (
-                  <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                    {lang === 'ar' ? 'إدارة المنصة (SaaS)' : 'Platform SaaS Admin'}
-                  </p>
-                )}
-                <SidebarButton active={activeNav === 'admin-tenants'} collapsed={railCollapsed} icon={ShieldCheck} label={t.navAdminTenants} onClick={() => setActiveNav('admin-tenants')} />
-                <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
-              </nav>
-            ) : (
-              <>
-                {/* Operations Group */}
-                <nav className="space-y-1">
-                  {!railCollapsed && (
-                    <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                      {t.navOperations}
-                    </p>
-                  )}
-                  {canSeeDashboard && (
-                    <SidebarButton active={activeNav === 'dashboard'} collapsed={railCollapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => setActiveNav('dashboard')} />
-                  )}
-                  {canCreateCase && (
-                    <SidebarButton active={activeNav === 'new-case'} collapsed={railCollapsed} icon={Sparkle} label={t.navNewCase} onClick={() => setActiveNav('new-case')} />
-                  )}
-                  <SidebarButton active={activeNav === 'cases'} collapsed={railCollapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} onClick={() => setActiveNav('cases')} />
-                  <SidebarButton active={activeNav === 'production'} collapsed={railCollapsed} icon={Kanban} label={t.navProduction} onClick={() => setActiveNav('production')} />
-                  {canSeeDoctors && (
-                    <SidebarButton active={activeNav === 'doctors'} collapsed={railCollapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => setActiveNav('doctors')} />
-                  )}
-                </nav>
-
-                {/* Finance & Warehouse Group */}
-                {(canSeeInvoices || canSeeInventory || canSeeAccounting) && (
-                  <nav className="space-y-1">
-                    {!railCollapsed && (
-                      <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                        {t.navFinance}
-                      </p>
-                    )}
-                    {canSeeInvoices && (
-                      <SidebarButton active={activeNav === 'invoices'} collapsed={railCollapsed} icon={Receipt} label={t.navInvoices} onClick={() => setActiveNav('invoices')} />
-                    )}
-                    {canSeeInventory && (
-                      <SidebarButton active={activeNav === 'inventory'} collapsed={railCollapsed} icon={Package} label={t.navInventory} onClick={() => setActiveNav('inventory')} />
-                    )}
-                    {canSeeAccounting && (
-                      <SidebarButton active={activeNav === 'accounting'} collapsed={railCollapsed} icon={ChartBar} label={t.navAccounting} onClick={() => setActiveNav('accounting')} />
-                    )}
-                  </nav>
-                )}
-
-                {/* Lab Setup & Brand */}
-                {(canSeeLabSetup || !isScopedTech) && (
-                  <nav className="space-y-1">
-                    {!railCollapsed && (
-                      <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                        {t.navSetup}
-                      </p>
-                    )}
-                    {canSeeLabSetup && (
-                      <SidebarButton active={activeNav === 'lab-profile'} collapsed={railCollapsed} icon={Buildings} label={t.navLabProfile} onClick={() => setActiveNav('lab-profile')} />
-                    )}
-                    {!isScopedTech && (
-                      <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
-                    )}
-                  </nav>
-                )}
-              </>
-            )}
+            {/* Navigation Groups */}
+            {renderNavGroups(railCollapsed, 'desktop')}
           </div>
 
-          {/* Active Lab Tenant Card + User Role/Specialty + Logout */}
-          <div
-            className="mt-4 rounded-2xl border p-3 transition-all duration-200 hover:border-[var(--border-hover)]"
-            style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-          >
-            {!railCollapsed && (
+          {/* Active Lab Tenant Card + Logout — Clean centered icon when collapsed */}
+          {railCollapsed ? (
+            <div className="mt-3 flex flex-col items-center gap-2 border-t pt-3 w-full" style={{ borderColor: 'var(--border-hairline)' }}>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                title={`${t.logout} (${user?.fullName ?? ''})`}
+                aria-label={t.logout}
+                className="btn-surface flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl"
+                style={{ color: 'var(--accent-coral-ink)' }}
+              >
+                <SignOut weight="duotone" size={18} />
+              </button>
+            </div>
+          ) : (
+            <div
+              className="mt-4 w-full rounded-2xl border p-3 transition-all duration-200 hover:border-[var(--border-hover)]"
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            >
               <div className="mb-2">
                 <p className="truncate text-xs font-bold">{labDisplayName}</p>
                 <p className="mt-0.5 truncate text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
@@ -341,63 +364,88 @@ export function App() {
                   </p>
                 )}
               </div>
-            )}
-            <button
-              type="button"
-              onClick={() => void logout()}
-              className="btn-surface flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold"
-              style={{ color: 'var(--accent-coral-ink)' }}
-            >
-              <SignOut weight="duotone" size={15} />
-              {!railCollapsed && <span>{t.logout}</span>}
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="btn-surface flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold"
+                style={{ color: 'var(--accent-coral-ink)' }}
+              >
+                <SignOut weight="duotone" size={15} />
+                <span>{t.logout}</span>
+              </button>
+            </div>
+          )}
         </aside>
 
         {/* Main Content Workspace */}
-        <div className="min-w-0 flex-1 space-y-5">
-          {/* Top Utility Header */}
-          <header className="bento-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
-            <div className="flex items-center gap-3">
-              <div className="lg:hidden">
-                <BrandMark size={36} />
+        <div className="min-w-0 flex-1 space-y-3.5 sm:space-y-4">
+          {/* Responsive Top Utility Header (Clean Native Mobile Header + Rich Desktop Header) */}
+          <header className="bento-card flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
+            {/* Start: Mobile Menu Button + Title */}
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMobileDrawerOpen(true)}
+                aria-label="Open menu"
+                className="btn-surface flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl lg:hidden"
+              >
+                <List weight="bold" size={20} />
+              </button>
+              <div className="hidden sm:block lg:hidden shrink-0">
+                <BrandMark size={34} />
               </div>
-              <div>
-                <h1 className="font-display text-lg font-bold sm:text-xl">{pageTitleMap[activeNav]}</h1>
-                <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              <div className="min-w-0">
+                <h1 className="font-display truncate text-base font-bold sm:text-xl">{pageTitleMap[activeNav]}</h1>
+                <p className="hidden truncate text-xs md:block" style={{ color: 'var(--ink-muted)' }}>
                   {labDisplayName} — {isScopedTech && user?.specialtyLabel ? user.specialtyLabel : t.phaseBanner}
+                </p>
+                <p className="truncate text-[10px] md:hidden" style={{ color: 'var(--ink-muted)' }}>
+                  {labDisplayName}
                 </p>
               </div>
             </div>
 
-            {/* Global Search Trigger */}
-            <button
-              type="button"
-              onClick={() => setSearchOpen(true)}
-              className="btn-surface flex min-w-[230px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-2.5 text-xs md:max-w-md"
-              style={{ color: 'var(--ink-muted)' }}
-            >
-              <span className="inline-flex items-center gap-2 truncate">
-                <MagnifyingGlass weight="duotone" size={17} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
-                <span className="truncate">{t.searchPlaceholder}</span>
-              </span>
-              <kbd
-                dir="ltr"
-                className="font-mono-code hidden shrink-0 whitespace-nowrap rounded-lg border px-2 py-0.5 text-[10px] font-semibold sm:inline"
-                style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-surface-solid)' }}
+            {/* Center: Desktop/Tablet Search Bar */}
+            {!isPlatformAdmin && (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                className="btn-surface hidden min-w-[200px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-2 text-xs md:flex md:max-w-sm xl:max-w-md"
+                style={{ color: 'var(--ink-muted)' }}
               >
-                Ctrl K
-              </kbd>
-            </button>
+                <span className="inline-flex items-center gap-2 truncate">
+                  <MagnifyingGlass weight="duotone" size={17} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
+                  <span className="truncate">{t.searchPlaceholder}</span>
+                </span>
+                <kbd
+                  dir="ltr"
+                  className="font-mono-code hidden shrink-0 whitespace-nowrap rounded-lg border px-2 py-0.5 text-[10px] font-semibold lg:inline"
+                  style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-surface-solid)' }}
+                >
+                  Ctrl K
+                </kbd>
+              </button>
+            )}
 
-            {/* Right Utility Controls */}
-            <div className="flex items-center gap-2">
-              {canSeePrices && (
+            {/* End: Compact Responsive Utility Controls */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {!isPlatformAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(true)}
+                  aria-label="Search"
+                  className="btn-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl md:hidden"
+                >
+                  <MagnifyingGlass weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+                </button>
+              )}
+
+              {canSeePrices && !isPlatformAdmin && (
                 <button
                   type="button"
                   onClick={() => setFinanceLocked((prev) => !prev)}
                   title={financeLocked ? t.financeLockOn : t.financeLockOff}
-                  className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold"
+                  className="btn-surface inline-flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl sm:px-3 text-xs font-semibold"
                   style={{
                     backgroundColor: financeLocked ? 'var(--bg-coral-tint)' : undefined,
                     borderColor: financeLocked ? 'var(--accent-coral)' : undefined,
@@ -412,16 +460,17 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
-                className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
+                className="btn-surface inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 text-xs font-bold"
               >
-                <Translate weight="duotone" size={17} style={{ color: 'var(--brand-teal-ink)' }} />
-                {t.langSwitch}
+                <Translate weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                <span>{t.langSwitch}</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
-                className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold"
+                aria-label="Toggle theme"
+                className="btn-surface inline-flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl sm:px-3.5 text-xs font-semibold"
               >
                 {theme === 'light' ? (
                   <>
@@ -443,42 +492,24 @@ export function App() {
             <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
           )}
 
-          {/* Mobile Quick Tabs */}
-          <div className="flex gap-2 overflow-x-auto lg:hidden">
-            {allowedNavKeys.map((key) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setActiveNav(key)}
-                className="shrink-0 cursor-pointer rounded-2xl px-3.5 py-2 text-xs font-bold transition-all"
-                style={{
-                  background: activeNav === key ? 'var(--nav-active-bg)' : 'var(--bg-surface-1)',
-                  color: activeNav === key ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
-                }}
-              >
-                {pageTitleMap[key]}
-              </button>
-            ))}
-          </div>
-
           {/* Animated Page Transition Container */}
-          <main>
+          <main className="min-w-0">
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeNav}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               >
                 {activeNav === 'dashboard' && canSeeDashboard && (
                   <DashboardView
                     lang={lang}
                     financeLocked={effectiveFinanceLocked}
-                    onOpenNewCase={() => setActiveNav('new-case')}
+                    onOpenNewCase={() => navigateTo('new-case')}
                     onOpenCase={openCaseById}
                     onOpenDoctor={openDoctorById}
-                    onOpenInventory={() => setActiveNav('inventory')}
+                    onOpenInventory={() => navigateTo('inventory')}
                   />
                 )}
                 {activeNav === 'new-case' && canCreateCase && (
@@ -490,7 +521,7 @@ export function App() {
                     financeLocked={effectiveFinanceLocked}
                     initialCaseId={deepCaseId}
                     onClearInitialCase={() => setDeepCaseId(null)}
-                    onOpenNewCase={() => setActiveNav('new-case')}
+                    onOpenNewCase={() => navigateTo('new-case')}
                   />
                 )}
                 {activeNav === 'production' && !isPlatformAdmin && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
@@ -520,6 +551,121 @@ export function App() {
         </div>
       </div>
 
+      {/* Native Mobile & Tablet Slide-Over Navigation Drawer (<lg) */}
+      <AnimatePresence>
+        {mobileDrawerOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex bg-black/55 backdrop-blur-sm lg:hidden"
+            onClick={() => setMobileDrawerOpen(false)}
+          >
+            <motion.aside
+              initial={{ x: lang === 'ar' ? 280 : -280 }}
+              animate={{ x: 0 }}
+              exit={{ x: lang === 'ar' ? 280 : -280 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 34 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bento-card flex h-full w-[285px] max-w-[85vw] flex-col justify-between rounded-none rounded-e-3xl p-4"
+            >
+              <div className="space-y-4 overflow-y-auto no-scrollbar">
+                <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <div className="flex items-center gap-2.5">
+                    <BrandMark size={36} />
+                    <div>
+                      <p className="font-display text-base font-bold leading-tight">
+                        Dent <span style={{ color: 'var(--brand-teal)' }}>ERP</span>
+                      </p>
+                      <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.brandSubtitle}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
+                  >
+                    <X weight="bold" size={15} />
+                  </button>
+                </div>
+
+                {canCreateCase && (
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('new-case')}
+                    className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-bold"
+                  >
+                    <Plus weight="bold" size={16} />
+                    <span>{t.navNewCase}</span>
+                  </button>
+                )}
+
+                {renderNavGroups(false, 'mobile-drawer')}
+              </div>
+
+              <div
+                className="mt-4 rounded-2xl border p-3"
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+              >
+                <p className="truncate text-xs font-bold">{labDisplayName}</p>
+                <p className="mt-0.5 truncate text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
+                  {user?.fullName} · {roleLabel}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="btn-surface mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold"
+                  style={{ color: 'var(--accent-coral-ink)' }}
+                >
+                  <SignOut weight="duotone" size={16} />
+                  <span>{t.logout}</span>
+                </button>
+              </div>
+            </motion.aside>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Native iOS/Android Style Fixed Bottom Tab Bar on Mobile (<sm / <md) */}
+      <nav
+        aria-label="Mobile Bottom Navigation"
+        className="fixed inset-x-0 bottom-0 z-30 border-t px-2 py-1.5 backdrop-blur-xl sm:hidden"
+        style={{
+          backgroundColor: 'var(--bg-surface-1)',
+          borderColor: 'var(--border-hairline)',
+          paddingBottom: 'max(0.45rem, env(safe-area-inset-bottom))',
+        }}
+      >
+        <div className="mx-auto flex max-w-md items-center justify-around">
+          {isPlatformAdmin ? (
+            <>
+              <BottomTab active={activeNav === 'admin-tenants'} icon={ShieldCheck} label={lang === 'ar' ? 'الاشتراكات' : 'Labs'} onClick={() => navigateTo('admin-tenants')} />
+              <BottomTab active={activeNav === 'design-system'} icon={Palette} label={lang === 'ar' ? 'الهوية' : 'Brand'} onClick={() => navigateTo('design-system')} />
+              <BottomTab active={false} icon={SignOut} label={t.logout} onClick={() => void logout()} />
+            </>
+          ) : (
+            <>
+              {canSeeDashboard && (
+                <BottomTab active={activeNav === 'dashboard'} icon={SquaresFour} label={lang === 'ar' ? 'الرئيسية' : 'Home'} onClick={() => navigateTo('dashboard')} />
+              )}
+              <BottomTab active={activeNav === 'cases'} icon={FileText} label={isScopedTech ? (lang === 'ar' ? 'مهامي' : 'Tasks') : lang === 'ar' ? 'الحالات' : 'Cases'} onClick={() => navigateTo('cases')} />
+              {canCreateCase && (
+                <button
+                  type="button"
+                  onClick={() => navigateTo('new-case')}
+                  aria-label={t.navNewCase}
+                  className="btn-coral -mt-5 flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl shadow-lg"
+                >
+                  <Plus weight="bold" size={22} />
+                </button>
+              )}
+              <BottomTab active={activeNav === 'production'} icon={Kanban} label={lang === 'ar' ? 'الإنتاج' : 'Board'} onClick={() => navigateTo('production')} />
+              <BottomTab active={mobileDrawerOpen} icon={List} label={lang === 'ar' ? 'المزيد' : 'More'} onClick={() => setMobileDrawerOpen(true)} />
+            </>
+          )}
+        </div>
+      </nav>
+
       {/* Live Global Command Search Modal (Ctrl+K) */}
       <AnimatePresence>
         {searchOpen && (
@@ -527,7 +673,7 @@ export function App() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-4 pt-20 backdrop-blur-md"
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 p-3 pt-16 sm:p-4 sm:pt-20 backdrop-blur-md"
             onClick={() => setSearchOpen(false)}
           >
             <motion.div
@@ -547,12 +693,16 @@ export function App() {
                   placeholder={t.searchPlaceholder}
                   className="w-full bg-transparent text-sm outline-none"
                 />
-                <kbd dir="ltr" className="font-mono-code rounded-lg border px-2 py-0.5 text-[10px] font-semibold" style={{ borderColor: 'var(--border-strong)' }}>
-                  ESC
-                </kbd>
+                <button
+                  type="button"
+                  onClick={() => setSearchOpen(false)}
+                  className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                >
+                  <X size={14} />
+                </button>
               </div>
 
-              <div className="mt-3 max-h-[360px] space-y-3 overflow-y-auto text-xs">
+              <div className="mt-3 max-h-[60vh] space-y-3 overflow-y-auto text-xs">
                 {searchQuery.trim().length === 0 ? (
                   <p style={{ color: 'var(--ink-muted)' }}>
                     {lang === 'ar'
@@ -616,7 +766,7 @@ export function App() {
                             key={hit.id}
                             type="button"
                             onClick={() => {
-                              setActiveNav('invoices')
+                              navigateTo('invoices')
                               setSearchOpen(false)
                             }}
                             className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
@@ -653,10 +803,52 @@ function SidebarButton({
   collapsed,
   icon: Icon,
   label,
+  layoutGroup,
   onClick,
 }: {
   active: boolean
   collapsed: boolean
+  icon: PhosphorIcon
+  label: string
+  layoutGroup: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={collapsed ? label : undefined}
+      aria-label={label}
+      className={`group relative flex cursor-pointer items-center rounded-2xl text-xs font-semibold transition-colors ${
+        collapsed ? 'h-11 w-11 justify-center p-0' : 'w-full gap-2.5 px-3 py-2.5'
+      } ${!active ? 'hover:bg-[var(--bg-surface-hover)]' : ''}`}
+      style={{ color: active ? 'var(--nav-active-fg)' : 'var(--ink-secondary)' }}
+    >
+      {active && (
+        <motion.span
+          layoutId={`activeNavPill-${layoutGroup}`}
+          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+          className="absolute inset-0 rounded-2xl"
+          style={{ background: 'var(--nav-active-bg)', boxShadow: 'var(--nav-active-shadow)' }}
+        />
+      )}
+      <Icon
+        weight={active ? 'fill' : 'duotone'}
+        size={collapsed ? 20 : 19}
+        className="relative z-10 shrink-0 transition-transform duration-150 group-hover:scale-110"
+      />
+      {!collapsed && <span className="relative z-10 truncate">{label}</span>}
+    </button>
+  )
+}
+
+function BottomTab({
+  active,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  active: boolean
   icon: PhosphorIcon
   label: string
   onClick: () => void
@@ -665,25 +857,11 @@ function SidebarButton({
     <button
       type="button"
       onClick={onClick}
-      className={`group relative flex w-full cursor-pointer items-center gap-2.5 rounded-2xl px-3 py-2.5 text-xs font-semibold transition-colors ${
-        collapsed ? 'justify-center' : ''
-      } ${!active ? 'hover:bg-[var(--bg-surface-hover)]' : ''}`}
-      style={{ color: active ? 'var(--nav-active-fg)' : 'var(--ink-secondary)' }}
+      className="flex min-w-[54px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 transition"
+      style={{ color: active ? 'var(--brand-teal-ink)' : 'var(--ink-muted)' }}
     >
-      {active && (
-        <motion.span
-          layoutId="activeNavPill"
-          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-          className="absolute inset-0 rounded-2xl"
-          style={{ background: 'var(--nav-active-bg)', boxShadow: 'var(--nav-active-shadow)' }}
-        />
-      )}
-      <Icon
-        weight={active ? 'fill' : 'duotone'}
-        size={19}
-        className="relative z-10 shrink-0 transition-transform duration-150 group-hover:scale-110"
-      />
-      {!collapsed && <span className="relative z-10 truncate">{label}</span>}
+      <Icon weight={active ? 'fill' : 'duotone'} size={21} />
+      <span className="text-[10px] font-bold leading-tight">{label}</span>
     </button>
   )
 }

@@ -346,15 +346,17 @@ public static class DemoDataSeeder
         }
         // 4. Ensure all existing demo labs carry the standard 2,000 EGP/month plan & valid trial start date
         var labsToNormalize = await db.Laboratories
-            .Where(l => l.MonthlySubscriptionPrice <= 0 || l.TrialStartedAtUtc == default)
+            .Where(l => l.MonthlySubscriptionPrice <= 0 || l.TrialStartedAtUtc == default || string.IsNullOrEmpty(l.SubscriptionPlanCode))
             .ToListAsync();
         if (labsToNormalize.Count > 0)
         {
             foreach (var l in labsToNormalize)
             {
                 if (l.MonthlySubscriptionPrice <= 0) l.MonthlySubscriptionPrice = 2000m;
-                if (string.IsNullOrWhiteSpace(l.SubscriptionPlan) || l.SubscriptionPlan == "Pro")
-                    l.SubscriptionPlan = "Dent ERP Monthly";
+                if (string.IsNullOrWhiteSpace(l.SubscriptionPlanCode))
+                    l.SubscriptionPlanCode = l.SubscriptionStatus == SubscriptionStatus.Trial ? SubscriptionPlanCatalog.TrialCode : SubscriptionPlanCatalog.MonthlyCode;
+                if (string.IsNullOrWhiteSpace(l.SubscriptionPlan) || l.SubscriptionPlan is "Pro" or "Dent ERP Monthly")
+                    l.SubscriptionPlan = SubscriptionPlanCatalog.DescribePlan(l.SubscriptionPlanCode, l.MonthlySubscriptionPrice).NameAr;
                 if (l.TrialStartedAtUtc == default) l.TrialStartedAtUtc = l.CreatedAtUtc;
             }
             await db.SaveChangesAsync();

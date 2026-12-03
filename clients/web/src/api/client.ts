@@ -19,18 +19,72 @@ export interface UserPermissions {
   onlyAssignedCases: boolean
 }
 
+export interface SubscriptionPlan {
+  code: string
+  nameAr: string
+  nameEn: string
+  durationDays: number
+  months: number
+  priceEgp: number
+  savingsEgp: number
+  badgeAr: string
+  badgeEn: string
+}
+
+export interface GraceRequestSummary {
+  id: string
+  tenantId: string
+  labNameAr: string
+  requestedByName: string
+  requestedDays: number
+  reason: string
+  status: string
+  approvedDays?: number | null
+  adminNotes?: string | null
+  reviewedByName?: string | null
+  reviewedAtUtc?: string | null
+  createdAtUtc: string
+}
+
+export interface SubscriptionPaymentRecord {
+  id: string
+  planCode: string
+  planNameAr: string
+  durationDays: number
+  amountEgp: number
+  paymentMethod: string
+  referenceNumber: string
+  wasEarlyRenewal: boolean
+  periodStartsAtUtc: string
+  periodEndsAtUtc: string
+  paidByName: string
+  paidAtUtc: string
+}
+
 export interface TenantSubscription {
+  planCode: string
   planName: string
+  planNameEn: string
+  currentPlanPriceEgp: number
   monthlyPriceEgp: number
   currencyCode: string
   status: string
   isTrial: boolean
   isExpired: boolean
+  isInGracePeriod: boolean
+  graceDaysGranted: number
+  graceUsedInCurrentCycle: boolean
+  canRequestGracePeriod: boolean
+  showExpiryWarning: boolean
   startedAtUtc: string
   endsAtUtc: string
+  queuedPlanStartsAtUtc?: string | null
   daysRemaining: number
   totalSecondsRemaining: number
   lastRenewalReference?: string | null
+  latestGraceRequest?: GraceRequestSummary | null
+  availablePlans?: SubscriptionPlan[]
+  paymentHistory?: SubscriptionPaymentRecord[]
 }
 
 export interface StoredAuth {
@@ -80,9 +134,14 @@ export function saveStoredAuth(auth: StoredAuth | null): void {
 
 let refreshPromise: Promise<string | null> | null = null
 let onAuthExpiredCallback: (() => void) | null = null
+let onSubscriptionExpiredCallback: ((detail?: string) => void) | null = null
 
 export function setAuthExpiredHandler(cb: (() => void) | null) {
   onAuthExpiredCallback = cb
+}
+
+export function setSubscriptionExpiredHandler(cb: ((detail?: string) => void) | null) {
+  onSubscriptionExpiredCallback = cb
 }
 
 async function refreshAccessToken(): Promise<string | null> {
@@ -171,6 +230,16 @@ export async function authedFetch(path: string, init: RequestInit = {}): Promise
       headers.set('Authorization', `Bearer ${newToken}`)
       res = await fetch(url, { ...init, headers })
     }
+  }
+  if (res.status === 402 && !url.includes('/api/v1/auth/') && !url.includes('/api/v1/lab/subscription')) {
+    let detail: string | undefined
+    try {
+      const cloned = (await res.clone().json()) as Record<string, unknown>
+      if (typeof cloned.detail === 'string') detail = cloned.detail
+    } catch {
+      // ignore
+    }
+    onSubscriptionExpiredCallback?.(detail)
   }
   return res
 }

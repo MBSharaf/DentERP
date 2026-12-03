@@ -6,6 +6,8 @@
                  Title="Dent ERP Desktop — Dental Laboratory Workstation"
                  Width="1260"
                  Height="800"
+                 MinWidth="960"
+                 MinHeight="640"
                  WindowStartupLocation="CenterScreen"
                  FlowDirection="{Binding CurrentFlowDirection}"
                  Background="{DynamicResource CanvasBrush}">
@@ -85,13 +87,13 @@
                         </DockPanel>
                         <DataGrid Grid.Row="1" ItemsSource="{Binding Cases}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Case #" Binding="{Binding CaseNumber}" Width="140" />
-                                <DataGridTextColumn Header="Patient" Binding="{Binding PatientName}" Width="180" />
-                                <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorNameAr}" Width="180" />
-                                <DataGridTextColumn Header="Service" Binding="{Binding PrimaryServiceAr}" Width="190" />
-                                <DataGridTextColumn Header="FDI" Binding="{Binding ToothNumbersSummary}" Width="120" />
-                                <DataGridTextColumn Header="Shade" Binding="{Binding PrimaryShade}" Width="70" />
-                                <DataGridTemplateColumn Header="A5 Ticket" Width="150">
+                                <DataGridTextColumn Header="Case #" Binding="{Binding CaseNumber}" Width="130" />
+                                <DataGridTextColumn Header="Patient" Binding="{Binding PatientName}" Width="*" />
+                                <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorNameAr}" Width="*" />
+                                <DataGridTextColumn Header="Service" Binding="{Binding PrimaryServiceAr}" Width="*" />
+                                <DataGridTextColumn Header="FDI" Binding="{Binding ToothNumbersSummary}" Width="110" />
+                                <DataGridTextColumn Header="Shade" Binding="{Binding PrimaryShade}" Width="68" />
+                                <DataGridTemplateColumn Header="A5 Ticket" Width="140">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <ui:Button Content="Print A5 Ticket"

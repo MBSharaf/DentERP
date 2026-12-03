@@ -228,9 +228,9 @@ export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewPro
         </span>
       </div>
 
-      {/* MODE 1: Stage-to-Stage Drag & Drop Kanban */}
+      {/* MODE 1: Stage-to-Stage Drag & Drop Kanban (Snap Swipe on Mobile/Tablet + Full Grid on Desktop!) */}
       {mode === 'stages' ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+        <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 xl:grid xl:grid-cols-3 2xl:grid-cols-6 xl:overflow-visible xl:pb-0">
           {STAGE_COLUMNS.map((col) => {
             const items = activeCases.filter((c) => {
               if (col.stage === 99) return c.status === CaseStatus.ReadyForDelivery
@@ -242,6 +242,7 @@ export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewPro
             return (
               <div
                 key={col.key}
+                className="w-[84vw] max-w-[330px] shrink-0 snap-center sm:w-[300px] xl:w-auto xl:max-w-none"
                 onDragOver={(e) => {
                   if (!canAssign) return
                   e.preventDefault()
@@ -338,32 +339,53 @@ export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewPro
                             </p>
                           )}
 
-                          <div className="mt-2.5 flex items-center justify-between text-[10px]">
+                          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-1.5 text-[10px]">
                             <span className="font-num" style={{ color: 'var(--ink-muted)' }}>
                               {fmtDate(c.dueDateUtc)}
                             </span>
-                            <button
-                              type="button"
-                              disabled={completeStageMutation.isPending}
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                completeStageMutation.mutate(c)
-                              }}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-bold text-white transition hover:opacity-90"
-                              style={{ backgroundColor: col.stage === 99 ? '#15803D' : 'var(--brand-teal-solid)' }}
-                            >
-                              {col.stage === 99 ? (
-                                <>
-                                  <Truck weight="fill" size={11} />
-                                  {lang === 'ar' ? 'تسليم' : 'Deliver'}
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle weight="fill" size={11} />
-                                  {lang === 'ar' ? 'إنهاء المرحلة' : 'Complete'}
-                                </>
+                            <div className="flex items-center gap-1">
+                              {canAssign && (
+                                <select
+                                  aria-label={lang === 'ar' ? 'نقل المرحلة' : 'Move stage'}
+                                  value={col.stage}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onChange={(e) => {
+                                    e.stopPropagation()
+                                    moveStageMutation.mutate({ caseId: c.id, targetStage: Number(e.target.value) })
+                                  }}
+                                  className="rounded-lg border px-1.5 py-1 text-[10px] font-semibold outline-none xl:hidden"
+                                  style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                                >
+                                  {STAGE_COLUMNS.map((sc) => (
+                                    <option key={sc.key} value={sc.stage}>
+                                      {lang === 'ar' ? sc.ar : sc.en}
+                                    </option>
+                                  ))}
+                                </select>
                               )}
-                            </button>
+                              <button
+                                type="button"
+                                disabled={completeStageMutation.isPending}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  completeStageMutation.mutate(c)
+                                }}
+                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 font-bold text-white transition hover:opacity-90"
+                                style={{ backgroundColor: col.stage === 99 ? '#15803D' : 'var(--brand-teal-solid)' }}
+                              >
+                                {col.stage === 99 ? (
+                                  <>
+                                    <Truck weight="fill" size={11} />
+                                    {lang === 'ar' ? 'تسليم' : 'Deliver'}
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle weight="fill" size={11} />
+                                    {lang === 'ar' ? 'إنهاء المرحلة' : 'Complete'}
+                                  </>
+                                )}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       ))
