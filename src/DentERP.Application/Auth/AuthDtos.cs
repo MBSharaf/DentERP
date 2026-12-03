@@ -24,6 +24,19 @@ public sealed record SetFinancePinRequest(string CurrentPassword, string? NewPin
 
 public sealed record VerifyFinancePinRequest(string Pin);
 
+public sealed record TenantSubscriptionDto(
+    string PlanName,
+    decimal MonthlyPriceEgp,
+    string CurrencyCode,
+    string Status,
+    bool IsTrial,
+    bool IsExpired,
+    DateTimeOffset StartedAtUtc,
+    DateTimeOffset EndsAtUtc,
+    int DaysRemaining,
+    long TotalSecondsRemaining,
+    string? LastRenewalReference);
+
 public sealed record CurrentUserDto(
     Guid UserId,
     Guid? TenantId,
@@ -40,7 +53,8 @@ public sealed record CurrentUserDto(
     string SpecialtyLabel,
     string AllowedStagesCsv,
     string AllowedCategoriesCsv,
-    UserPermissionsDto Permissions);
+    UserPermissionsDto Permissions,
+    TenantSubscriptionDto? Subscription = null);
 
 public sealed record AuthResponse(
     string AccessToken,

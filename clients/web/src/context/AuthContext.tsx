@@ -104,6 +104,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (auth?.accessToken) {
+      void refreshMe()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth?.accessToken])
+
   return (
     <AuthContext.Provider
       value={{

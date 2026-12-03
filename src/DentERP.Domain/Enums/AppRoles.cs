@@ -24,6 +24,10 @@ public static class AppRoles
 
     public static bool IsValidLabRole(string role) =>
         LabRoles.Contains(role, StringComparer.Ordinal);
+
+    /// <summary>Only the Lab Owner, Lab Manager, Dispatch Supervisor, and Platform Admin may view SaaS subscription status & countdown.</summary>
+    public static bool CanViewSubscription(string? role) =>
+        role is LabOwner or LabManager or Supervisor or PlatformAdmin;
 }
 
 public enum SubscriptionStatus

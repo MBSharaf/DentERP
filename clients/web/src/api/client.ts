@@ -19,6 +19,20 @@ export interface UserPermissions {
   onlyAssignedCases: boolean
 }
 
+export interface TenantSubscription {
+  planName: string
+  monthlyPriceEgp: number
+  currencyCode: string
+  status: string
+  isTrial: boolean
+  isExpired: boolean
+  startedAtUtc: string
+  endsAtUtc: string
+  daysRemaining: number
+  totalSecondsRemaining: number
+  lastRenewalReference?: string | null
+}
+
 export interface StoredAuth {
   accessToken: string
   refreshToken: string
@@ -40,6 +54,7 @@ export interface StoredAuth {
     allowedStagesCsv?: string
     allowedCategoriesCsv?: string
     permissions?: UserPermissions
+    subscription?: TenantSubscription | null
   }
 }
 

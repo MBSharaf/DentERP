@@ -1266,8 +1266,16 @@ namespace DentERP.Infrastructure.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
 
+                    b.Property<string>("LastRenewalReference")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("LogoStorageKey")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("MonthlySubscriptionPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("NameAr")
                         .IsRequired()
@@ -1338,6 +1346,9 @@ namespace DentERP.Infrastructure.Migrations
 
                     b.Property<string>("TaxRegistrationNumber")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("TrialStartedAtUtc")
+                        .HasColumnType("datetimeoffset");
 
                     b.Property<string>("Website")
                         .HasColumnType("nvarchar(max)");

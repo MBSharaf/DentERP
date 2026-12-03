@@ -11,6 +11,7 @@ export type NavKey =
   | 'accounting'
   | 'lab-profile'
   | 'design-system'
+  | 'admin-tenants'
 
 export const translations = {
   ar: {
@@ -33,6 +34,7 @@ export const translations = {
     navAccounting: 'المحاسبة والأرباح',
     navLabProfile: 'ملف المعمل والتركيبات والصلاحيات',
     navDesignSystem: 'الهوية ونظام التصميم',
+    navAdminTenants: 'اشتراكات المعامل (Admin)',
     financeLockOn: 'الأرقام مخفية (قفل المالية)',
     financeLockOff: 'إخفاء الأرقام المالية',
     langSwitch: 'EN',
@@ -135,6 +137,7 @@ export const translations = {
     navAccounting: 'Accounting & P&L',
     navLabProfile: 'Lab Profile, Services & Staff',
     navDesignSystem: 'Brand & Design System',
+    navAdminTenants: 'Lab Subscriptions (Admin)',
     financeLockOn: 'Amounts Hidden (Finance Lock)',
     financeLockOff: 'Mask Financial Numbers',
     langSwitch: 'عربي',

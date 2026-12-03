@@ -2,6 +2,7 @@ using DentERP.Application.Abstractions;
 using DentERP.Application.Auth;
 using DentERP.Application.Tenants;
 using DentERP.Domain.Entities;
+using DentERP.Domain.Enums;
 using DentERP.Domain.Exceptions;
 using DentERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -230,6 +231,12 @@ public sealed class AuthService(
     private static CurrentUserDto MapUser(AppUser user, Laboratory? lab)
     {
         var perms = user.ResolvePermissions();
+        TenantSubscriptionDto? subscription = null;
+        if (lab is not null && AppRoles.CanViewSubscription(user.Role))
+        {
+            subscription = MapSubscription(lab);
+        }
+
         return new CurrentUserDto(
             UserId: user.Id,
             TenantId: user.TenantId,
@@ -246,6 +253,37 @@ public sealed class AuthService(
             SpecialtyLabel: user.SpecialtyLabel,
             AllowedStagesCsv: user.AllowedStagesCsv,
             AllowedCategoriesCsv: user.AllowedCategoriesCsv,
-            Permissions: perms);
+            Permissions: perms,
+            Subscription: subscription);
+    }
+
+    internal static TenantSubscriptionDto MapSubscription(Laboratory lab)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var remaining = lab.SubscriptionEndsAtUtc - now;
+        var isExpired = lab.SubscriptionStatus == SubscriptionStatus.Suspended || remaining <= TimeSpan.Zero;
+        var totalSeconds = isExpired ? 0L : (long)Math.Floor(remaining.TotalSeconds);
+        var daysRemaining = isExpired ? 0 : (int)Math.Ceiling(remaining.TotalDays);
+        var status = lab.SubscriptionStatus == SubscriptionStatus.Suspended
+            ? "Suspended"
+            : isExpired
+                ? "Expired"
+                : lab.SubscriptionStatus.ToString();
+
+        var startedAt = lab.TrialStartedAtUtc == default ? lab.CreatedAtUtc : lab.TrialStartedAtUtc;
+        var price = lab.MonthlySubscriptionPrice > 0 ? lab.MonthlySubscriptionPrice : 2000m;
+
+        return new TenantSubscriptionDto(
+            PlanName: string.IsNullOrWhiteSpace(lab.SubscriptionPlan) ? "Dent ERP Monthly" : lab.SubscriptionPlan,
+            MonthlyPriceEgp: price,
+            CurrencyCode: string.IsNullOrWhiteSpace(lab.CurrencyCode) ? "EGP" : lab.CurrencyCode,
+            Status: status,
+            IsTrial: lab.SubscriptionStatus == SubscriptionStatus.Trial,
+            IsExpired: isExpired,
+            StartedAtUtc: startedAt,
+            EndsAtUtc: lab.SubscriptionEndsAtUtc,
+            DaysRemaining: daysRemaining,
+            TotalSecondsRemaining: totalSeconds,
+            LastRenewalReference: lab.LastRenewalReference);
     }
 }

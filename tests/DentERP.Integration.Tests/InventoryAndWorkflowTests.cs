@@ -10,10 +10,13 @@ using DentERP.Application.Doctors;
 using DentERP.Application.Inventory;
 using DentERP.Application.Services;
 using DentERP.Application.Staff;
+using DentERP.Application.Tenants;
 using DentERP.Domain.Entities;
 using DentERP.Domain.Enums;
 using DentERP.Domain.Exceptions;
+using DentERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace DentERP.Integration.Tests;
 
@@ -163,5 +166,86 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         // Technicians report shows Tech 1 has 1 attributed remake
         var techStats = await ownerClient.GetFromJsonAsync<List<TechnicianSummaryDto>>("/api/v1/lab/staff/technicians");
         Assert.Equal(1, techStats!.First(t => t.Id == tech1.Id).RemakesAttributedCount);
+    }
+
+    [Fact]
+    public async Task SaasSubscription_TrialStartsOnRegister_VisibleOnlyToOwnerAndSupervisor_EnforcesExpiry()
+    {
+        using var ownerClient = factory.CreateClient();
+        var ownerAuth = await ApiTestHelpers.RegisterAndAuthenticateLabAsync(ownerClient, "sublab");
+
+        // 1. Newly registered lab immediately starts 30-day free trial + 2,000 EGP/month plan
+        Assert.NotNull(ownerAuth.User.Subscription);
+        Assert.True(ownerAuth.User.Subscription!.IsTrial);
+        Assert.False(ownerAuth.User.Subscription.IsExpired);
+        Assert.Equal(2000m, ownerAuth.User.Subscription.MonthlyPriceEgp);
+        Assert.InRange(ownerAuth.User.Subscription.DaysRemaining, 29, 31);
+
+        var ownerSubRes = await ownerClient.GetAsync("/api/v1/lab/subscription");
+        Assert.Equal(HttpStatusCode.OK, ownerSubRes.StatusCode);
+
+        // 2. Create Supervisor & Technician under this lab
+        var supEmail = $"sup-{Guid.NewGuid():N}@lab.eg";
+        var techEmail = $"tech-{Guid.NewGuid():N}@lab.eg";
+        (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
+            "مسئول المعمل", supEmail, "01011122233", "Staff@123", AppRoles.Supervisor))).EnsureSuccessStatusCode();
+        (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
+            "فني المعمل", techEmail, "01044455566", "Staff@123", AppRoles.Technician))).EnsureSuccessStatusCode();
+
+        // Supervisor CAN see countdown & subscription endpoint
+        var supClient = factory.CreateClient();
+        var supLogin = await (await supClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(supEmail, "Staff@123")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(supLogin!.User.Subscription);
+        Assert.Equal(2000m, supLogin.User.Subscription!.MonthlyPriceEgp);
+        supClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", supLogin.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await supClient.GetAsync("/api/v1/lab/subscription")).StatusCode);
+
+        // Technician CANNOT see countdown (Subscription == null) and gets 403 on subscription endpoint!
+        var techClient = factory.CreateClient();
+        var techLogin = await (await techClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(techEmail, "Staff@123")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.Null(techLogin!.User.Subscription);
+        techClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", techLogin.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, (await techClient.GetAsync("/api/v1/lab/subscription")).StatusCode);
+
+        // 3. Submit renewal reference as owner
+        var renewReq = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/renewal-request",
+            new RenewSubscriptionRequest(1, "InstaPay", "IPN-2000-TEST"));
+        Assert.Equal(HttpStatusCode.OK, renewReq.StatusCode);
+        var updatedSub = await renewReq.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        Assert.Contains("IPN-2000-TEST", updatedSub!.LastRenewalReference);
+
+        // 4. Expire lab's trial in DB -> operational API returns 402 Payment Required while subscription route still works!
+        var tenantId = ownerAuth.User.TenantId!.Value;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var lab = await db.Laboratories.FindAsync(tenantId);
+            lab!.SubscriptionEndsAtUtc = DateTimeOffset.UtcNow.AddMinutes(-5);
+            await db.SaveChangesAsync();
+        }
+
+        var blockedCases = await ownerClient.GetAsync("/api/v1/cases");
+        Assert.Equal(HttpStatusCode.PaymentRequired, blockedCases.StatusCode);
+
+        var expiredSub = await ownerClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
+        Assert.True(expiredSub!.IsExpired);
+        Assert.Equal(0, expiredSub.DaysRemaining);
+
+        // 5. Super Admin extends subscription by +1 month -> operational API unlocked immediately!
+        var adminClient = factory.CreateClient();
+        var adminLogin = await (await adminClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("admin@denterp.eg", "Admin@12345")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminLogin!.AccessToken);
+
+        var extendRes = await adminClient.PostAsJsonAsync($"/api/v1/admin/tenants/{tenantId}/extend", new { months = 1 });
+        Assert.Equal(HttpStatusCode.OK, extendRes.StatusCode);
+        var extendedTenant = await extendRes.Content.ReadFromJsonAsync<LabTenantSummaryDto>();
+        Assert.False(extendedTenant!.IsExpired);
+        Assert.Equal(SubscriptionStatus.Active, extendedTenant.SubscriptionStatus);
+
+        var unlockedCases = await ownerClient.GetAsync("/api/v1/cases");
+        Assert.Equal(HttpStatusCode.OK, unlockedCases.StatusCode);
     }
 }

@@ -12,6 +12,7 @@ import {
   Palette,
   Plus,
   Receipt,
+  ShieldCheck,
   SignOut,
   Sparkle,
   SquaresFour,
@@ -26,9 +27,11 @@ import { useEffect, useState } from 'react'
 import { authedJson } from './api/client'
 import { ROLE_LABELS } from './api/enums'
 import { BrandMark } from './components/BrandMark'
+import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
 import { AccountingView } from './views/AccountingView'
+import { AdminTenantsView } from './views/AdminTenantsView'
 import { AuthView } from './views/AuthView'
 import { CasesView } from './views/CasesView'
 import { DashboardView } from './views/DashboardView'
@@ -69,23 +72,30 @@ export function App() {
   const t = translations[lang]
 
   // Role & Granular Permissions
+  const isPlatformAdmin = user?.role === 'PlatformAdmin'
   const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
   const isScopedTech = user?.role === 'Technician' || Boolean(user?.permissions?.onlyAssignedCases)
   const canCreateCase =
-    isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || Boolean(user?.permissions?.canCreateCases)
+    !isPlatformAdmin &&
+    (isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || Boolean(user?.permissions?.canCreateCases))
   const canSeeDoctors =
-    isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageDoctors)
+    !isPlatformAdmin &&
+    (isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageDoctors))
   const canSeeInvoices =
-    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInvoices)
+    !isPlatformAdmin &&
+    (isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInvoices))
   const canSeeInventory =
-    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInventory)
+    !isPlatformAdmin &&
+    (isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInventory))
   const canSeeAccounting =
-    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canViewFinance)
-  const canSeeLabSetup = isOwnerOrManager || Boolean(user?.permissions?.canManageCatalog)
-  const canSeeDashboard = !isScopedTech
+    !isPlatformAdmin &&
+    (isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canViewFinance))
+  const canSeeLabSetup = !isPlatformAdmin && (isOwnerOrManager || Boolean(user?.permissions?.canManageCatalog))
+  const canSeeDashboard = !isPlatformAdmin && !isScopedTech
   const canSeePrices =
-    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
+    isPlatformAdmin || isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
   const effectiveFinanceLocked = financeLocked || !canSeePrices
+  const showSubscriptionCountdown = canRoleViewSubscription(user?.role) && Boolean(user?.subscription)
 
   useEffect(() => {
     document.documentElement.lang = lang
@@ -97,15 +107,17 @@ export function App() {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
 
-  // Auto-land scoped technicians on their assigned cases workspace; owners/managers on dashboard
+  // Auto-land PlatformAdmin on Subscriptions Panel, scoped technicians on My Tasks, owners/managers on Dashboard
   useEffect(() => {
     if (!user) return
-    if (isScopedTech) {
+    if (isPlatformAdmin) {
+      setActiveNav('admin-tenants')
+    } else if (isScopedTech) {
       setActiveNav('cases')
     } else {
       setActiveNav('dashboard')
     }
-  }, [user?.userId, isScopedTech])
+  }, [user?.userId, isPlatformAdmin, isScopedTech])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -159,20 +171,23 @@ export function App() {
     accounting: t.navAccounting,
     'lab-profile': t.navLabProfile,
     'design-system': t.navDesignSystem,
+    'admin-tenants': t.navAdminTenants,
   }
 
-  const allowedNavKeys: NavKey[] = [
-    ...(canSeeDashboard ? (['dashboard'] as NavKey[]) : []),
-    ...(canCreateCase ? (['new-case'] as NavKey[]) : []),
-    'cases',
-    'production',
-    ...(canSeeDoctors ? (['doctors'] as NavKey[]) : []),
-    ...(canSeeInvoices ? (['invoices'] as NavKey[]) : []),
-    ...(canSeeInventory ? (['inventory'] as NavKey[]) : []),
-    ...(canSeeAccounting ? (['accounting'] as NavKey[]) : []),
-    ...(canSeeLabSetup ? (['lab-profile'] as NavKey[]) : []),
-    ...(!isScopedTech ? (['design-system'] as NavKey[]) : []),
-  ]
+  const allowedNavKeys: NavKey[] = isPlatformAdmin
+    ? ['admin-tenants', 'design-system']
+    : [
+        ...(canSeeDashboard ? (['dashboard'] as NavKey[]) : []),
+        ...(canCreateCase ? (['new-case'] as NavKey[]) : []),
+        'cases',
+        'production',
+        ...(canSeeDoctors ? (['doctors'] as NavKey[]) : []),
+        ...(canSeeInvoices ? (['invoices'] as NavKey[]) : []),
+        ...(canSeeInventory ? (['inventory'] as NavKey[]) : []),
+        ...(canSeeAccounting ? (['accounting'] as NavKey[]) : []),
+        ...(canSeeLabSetup ? (['lab-profile'] as NavKey[]) : []),
+        ...(!isScopedTech ? (['design-system'] as NavKey[]) : []),
+      ]
 
   const labDisplayName =
     lang === 'ar'
@@ -236,61 +251,76 @@ export function App() {
               </button>
             )}
 
-            {/* Operations Group */}
-            <nav className="space-y-1">
-              {!railCollapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                  {t.navOperations}
-                </p>
-              )}
-              {canSeeDashboard && (
-                <SidebarButton active={activeNav === 'dashboard'} collapsed={railCollapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => setActiveNav('dashboard')} />
-              )}
-              {canCreateCase && (
-                <SidebarButton active={activeNav === 'new-case'} collapsed={railCollapsed} icon={Sparkle} label={t.navNewCase} onClick={() => setActiveNav('new-case')} />
-              )}
-              <SidebarButton active={activeNav === 'cases'} collapsed={railCollapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} onClick={() => setActiveNav('cases')} />
-              <SidebarButton active={activeNav === 'production'} collapsed={railCollapsed} icon={Kanban} label={t.navProduction} onClick={() => setActiveNav('production')} />
-              {canSeeDoctors && (
-                <SidebarButton active={activeNav === 'doctors'} collapsed={railCollapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => setActiveNav('doctors')} />
-              )}
-            </nav>
-
-            {/* Finance & Warehouse Group */}
-            {(canSeeInvoices || canSeeInventory || canSeeAccounting) && (
+            {/* Platform Admin Navigation */}
+            {isPlatformAdmin ? (
               <nav className="space-y-1">
                 {!railCollapsed && (
                   <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                    {t.navFinance}
+                    {lang === 'ar' ? 'إدارة المنصة (SaaS)' : 'Platform SaaS Admin'}
                   </p>
                 )}
-                {canSeeInvoices && (
-                  <SidebarButton active={activeNav === 'invoices'} collapsed={railCollapsed} icon={Receipt} label={t.navInvoices} onClick={() => setActiveNav('invoices')} />
-                )}
-                {canSeeInventory && (
-                  <SidebarButton active={activeNav === 'inventory'} collapsed={railCollapsed} icon={Package} label={t.navInventory} onClick={() => setActiveNav('inventory')} />
-                )}
-                {canSeeAccounting && (
-                  <SidebarButton active={activeNav === 'accounting'} collapsed={railCollapsed} icon={ChartBar} label={t.navAccounting} onClick={() => setActiveNav('accounting')} />
-                )}
+                <SidebarButton active={activeNav === 'admin-tenants'} collapsed={railCollapsed} icon={ShieldCheck} label={t.navAdminTenants} onClick={() => setActiveNav('admin-tenants')} />
+                <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
               </nav>
-            )}
+            ) : (
+              <>
+                {/* Operations Group */}
+                <nav className="space-y-1">
+                  {!railCollapsed && (
+                    <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                      {t.navOperations}
+                    </p>
+                  )}
+                  {canSeeDashboard && (
+                    <SidebarButton active={activeNav === 'dashboard'} collapsed={railCollapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => setActiveNav('dashboard')} />
+                  )}
+                  {canCreateCase && (
+                    <SidebarButton active={activeNav === 'new-case'} collapsed={railCollapsed} icon={Sparkle} label={t.navNewCase} onClick={() => setActiveNav('new-case')} />
+                  )}
+                  <SidebarButton active={activeNav === 'cases'} collapsed={railCollapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} onClick={() => setActiveNav('cases')} />
+                  <SidebarButton active={activeNav === 'production'} collapsed={railCollapsed} icon={Kanban} label={t.navProduction} onClick={() => setActiveNav('production')} />
+                  {canSeeDoctors && (
+                    <SidebarButton active={activeNav === 'doctors'} collapsed={railCollapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => setActiveNav('doctors')} />
+                  )}
+                </nav>
 
-            {/* Lab Setup & Brand */}
-            {(canSeeLabSetup || !isScopedTech) && (
-              <nav className="space-y-1">
-                {!railCollapsed && (
-                  <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                    {t.navSetup}
-                  </p>
+                {/* Finance & Warehouse Group */}
+                {(canSeeInvoices || canSeeInventory || canSeeAccounting) && (
+                  <nav className="space-y-1">
+                    {!railCollapsed && (
+                      <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                        {t.navFinance}
+                      </p>
+                    )}
+                    {canSeeInvoices && (
+                      <SidebarButton active={activeNav === 'invoices'} collapsed={railCollapsed} icon={Receipt} label={t.navInvoices} onClick={() => setActiveNav('invoices')} />
+                    )}
+                    {canSeeInventory && (
+                      <SidebarButton active={activeNav === 'inventory'} collapsed={railCollapsed} icon={Package} label={t.navInventory} onClick={() => setActiveNav('inventory')} />
+                    )}
+                    {canSeeAccounting && (
+                      <SidebarButton active={activeNav === 'accounting'} collapsed={railCollapsed} icon={ChartBar} label={t.navAccounting} onClick={() => setActiveNav('accounting')} />
+                    )}
+                  </nav>
                 )}
-                {canSeeLabSetup && (
-                  <SidebarButton active={activeNav === 'lab-profile'} collapsed={railCollapsed} icon={Buildings} label={t.navLabProfile} onClick={() => setActiveNav('lab-profile')} />
+
+                {/* Lab Setup & Brand */}
+                {(canSeeLabSetup || !isScopedTech) && (
+                  <nav className="space-y-1">
+                    {!railCollapsed && (
+                      <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                        {t.navSetup}
+                      </p>
+                    )}
+                    {canSeeLabSetup && (
+                      <SidebarButton active={activeNav === 'lab-profile'} collapsed={railCollapsed} icon={Buildings} label={t.navLabProfile} onClick={() => setActiveNav('lab-profile')} />
+                    )}
+                    {!isScopedTech && (
+                      <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
+                    )}
+                  </nav>
                 )}
-                {!isScopedTech && (
-                  <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
-                )}
-              </nav>
+              </>
             )}
           </div>
 
@@ -408,6 +438,11 @@ export function App() {
             </div>
           </header>
 
+          {/* Live Subscription Countdown Strip — STRICTLY visible ONLY to LabOwner, LabManager & Supervisor */}
+          {showSubscriptionCountdown && user?.subscription && (
+            <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
+          )}
+
           {/* Mobile Quick Tabs */}
           <div className="flex gap-2 overflow-x-auto lg:hidden">
             {allowedNavKeys.map((key) => (
@@ -449,7 +484,7 @@ export function App() {
                 {activeNav === 'new-case' && canCreateCase && (
                   <NewCaseView lang={lang} onCaseCreated={openCaseById} />
                 )}
-                {activeNav === 'cases' && (
+                {activeNav === 'cases' && !isPlatformAdmin && (
                   <CasesView
                     lang={lang}
                     financeLocked={effectiveFinanceLocked}
@@ -458,7 +493,7 @@ export function App() {
                     onOpenNewCase={() => setActiveNav('new-case')}
                   />
                 )}
-                {activeNav === 'production' && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
+                {activeNav === 'production' && !isPlatformAdmin && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
                 {activeNav === 'doctors' && canSeeDoctors && (
                   <DoctorsView
                     lang={lang}
@@ -477,6 +512,7 @@ export function App() {
                   <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
                 {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} />}
+                {activeNav === 'admin-tenants' && isPlatformAdmin && <AdminTenantsView lang={lang} />}
                 {activeNav === 'design-system' && <DesignSystemView lang={lang} />}
               </motion.div>
             </AnimatePresence>

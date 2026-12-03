@@ -14,6 +14,7 @@ public static class PermissionPolicies
     public const string FinanceAccess = "FinanceAccess";
     public const string InventoryAccess = "InventoryAccess";
     public const string AuditAccess = "AuditAccess";
+    public const string SubscriptionVisibility = "SubscriptionVisibility";
 
     public static AuthorizationBuilder AddDentErpPolicies(this AuthorizationBuilder builder)
     {
@@ -28,6 +29,8 @@ public static class PermissionPolicies
         builder.AddPolicy(InventoryAccess, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor, AppRoles.Accountant));
         builder.AddPolicy(AuditAccess, p => p.RequireRole(
             AppRoles.PlatformAdmin, AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Accountant));
+        builder.AddPolicy(SubscriptionVisibility, p => p.RequireRole(
+            AppRoles.PlatformAdmin, AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor));
         return builder;
     }
 }

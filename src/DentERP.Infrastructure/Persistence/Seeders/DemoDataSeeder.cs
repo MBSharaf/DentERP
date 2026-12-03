@@ -344,5 +344,20 @@ public static class DemoDataSeeder
                     [new CaseItemInput(zirc.Id, "11, 21", "A1")]));
             }
         }
+        // 4. Ensure all existing demo labs carry the standard 2,000 EGP/month plan & valid trial start date
+        var labsToNormalize = await db.Laboratories
+            .Where(l => l.MonthlySubscriptionPrice <= 0 || l.TrialStartedAtUtc == default)
+            .ToListAsync();
+        if (labsToNormalize.Count > 0)
+        {
+            foreach (var l in labsToNormalize)
+            {
+                if (l.MonthlySubscriptionPrice <= 0) l.MonthlySubscriptionPrice = 2000m;
+                if (string.IsNullOrWhiteSpace(l.SubscriptionPlan) || l.SubscriptionPlan == "Pro")
+                    l.SubscriptionPlan = "Dent ERP Monthly";
+                if (l.TrialStartedAtUtc == default) l.TrialStartedAtUtc = l.CreatedAtUtc;
+            }
+            await db.SaveChangesAsync();
+        }
     }
 }

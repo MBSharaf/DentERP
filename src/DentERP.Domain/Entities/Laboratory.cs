@@ -51,10 +51,13 @@ public sealed class Laboratory : BaseEntity
     public string? FinancePinHash { get; set; }
     public DateTimeOffset? FinancePinSetAtUtc { get; set; }
 
-    // SaaS Subscription
-    public string SubscriptionPlan { get; set; } = "Pro";
+    // SaaS Subscription (1-Month Free Trial upon registration, then 2,000 EGP / month)
+    public string SubscriptionPlan { get; set; } = "Dent ERP Monthly";
+    public decimal MonthlySubscriptionPrice { get; set; } = 2000m;
     public SubscriptionStatus SubscriptionStatus { get; set; } = SubscriptionStatus.Trial;
+    public DateTimeOffset TrialStartedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset SubscriptionEndsAtUtc { get; set; } = DateTimeOffset.UtcNow.AddDays(30);
+    public string? LastRenewalReference { get; set; }
     public bool IsActive { get; set; } = true;
 }
 

@@ -148,6 +148,11 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   ? 'إدخال الحالات بخريطة FDI ومخطط السنترال، تذاكر A5، توزيع الحالات على الفنيين بـ Drag & Drop، المخزن وديون شركات الخامات، الفواتير المجمّعة وExcel، ومحاسبة القيد المزدوج.'
                   : 'FDI intake with central incisor diagram, A5 tickets, Drag & Drop technician dispatch, materials warehouse & supplier payables, consolidated PDF/Excel billing, and double-entry accounting.'}
               </p>
+              <div className="inline-flex flex-wrap items-center gap-2 rounded-2xl border border-[#76ABAE]/40 bg-[#76ABAE]/15 px-3.5 py-2 text-xs font-bold text-[#D7F0F1]">
+                <span>{lang === 'ar' ? '🎁 شهر تجريبي مجاني عند تسجيل معمل جديد' : '🎁 30-Day Free Trial on New Lab Sign-Up'}</span>
+                <span className="opacity-50">·</span>
+                <span className="text-[#FFAB91]">{lang === 'ar' ? '2,000 ج.م / شهرياً بعد التجربة' : '2,000 EGP / month thereafter'}</span>
+              </div>
             </div>
 
             <div
@@ -212,6 +217,27 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   <span dir="ltr" className="font-mono-code text-[10px] text-white/65">porcelain@nilelab.eg</span>
                 </button>
               </div>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setEmail('admin@denterp.eg')
+                  setPassword('Admin@12345')
+                  setError(null)
+                  setBusy(true)
+                  try {
+                    await login('admin@denterp.eg', 'Admin@12345')
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Admin login failed')
+                  } finally {
+                    setBusy(false)
+                  }
+                }}
+                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#76ABAE]/35 bg-[#76ABAE]/12 px-3 py-1.5 text-[11px] font-bold text-[#B7E1E3] transition hover:bg-[#76ABAE]/20 disabled:opacity-50"
+              >
+                <span>{lang === 'ar' ? 'إدارة اشتراكات كل المعامل (Super Admin)' : 'Platform Super Admin (All Subscriptions)'}</span>
+                <span dir="ltr" className="font-mono-code text-[10px] opacity-80">admin@denterp.eg</span>
+              </button>
             </div>
           </SpotlightCard>
 
@@ -331,11 +357,19 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                 </form>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-3">
-                  <div>
+                  <div className="space-y-1.5">
                     <h2 className="font-display text-lg font-bold flex items-center gap-2">
                       <Buildings weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
                       {lang === 'ar' ? 'إنشاء مساحة معمل أسنان جديد' : 'Create a New Dental Lab Tenant'}
                     </h2>
+                    <div
+                      className="rounded-xl border px-3 py-2 text-[11px] font-bold"
+                      style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
+                    >
+                      {lang === 'ar'
+                        ? 'فترة تجريبية مجانية لمدة 30 يوماً تبدأ فور إنشاء الحساب — وبعد انتهاء الشهر التجريبي الاشتراك 2,000 ج.م / شهرياً.'
+                        : '30-Day Free Trial starts immediately upon account creation — 2,000 EGP/month after trial.'}
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

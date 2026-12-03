@@ -56,6 +56,7 @@ else
 app.UseCors("DentErpClients");
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseMiddleware<SubscriptionGuardMiddleware>();
 
 app.MapHealthChecks("/health");
 app.MapControllers();

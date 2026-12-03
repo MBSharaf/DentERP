@@ -3112,6 +3112,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/tenants/{id}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExtendMonthsPayload"];
+                    "text/json": components["schemas"]["ExtendMonthsPayload"];
+                    "application/*+json": components["schemas"]["ExtendMonthsPayload"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabTenantSummaryDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantSubscriptionDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/subscription/renewal-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RenewSubscriptionRequest"];
+                    "text/json": components["schemas"]["RenewSubscriptionRequest"];
+                    "application/*+json": components["schemas"]["RenewSubscriptionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantSubscriptionDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/info": {
         parameters: {
             query?: never;
@@ -3414,13 +3533,18 @@ export interface components {
             ownerFullName: string;
             ownerEmail: string;
             ownerPassword: string;
-            /** @default Pro */
+            /** @default Dent ERP Monthly */
             subscriptionPlan: string;
             /**
              * Format: int32
              * @default 30
              */
             trialDays: number | string;
+            /**
+             * Format: double
+             * @default 2000
+             */
+            monthlyPriceEgp: number | string;
         };
         CreateRemakeRequest: {
             reason: string;
@@ -3465,6 +3589,7 @@ export interface components {
             allowedStagesCsv: string;
             allowedCategoriesCsv: string;
             permissions: components["schemas"]["UserPermissionsDto"];
+            subscription?: null | components["schemas"]["TenantSubscriptionDto"];
         };
         CustomInvoiceField: {
             key: string;
@@ -3625,6 +3750,14 @@ export interface components {
             expenseDateUtc: string;
             /** Format: date-time */
             createdAtUtc: string;
+        };
+        ExtendMonthsPayload: {
+            /**
+             * Format: int32
+             * @default 1
+             */
+            months: number | string;
+            reference?: null | string;
         };
         FinancePinVerifyResult: {
             valid: boolean;
@@ -3873,9 +4006,17 @@ export interface components {
             governorate: string;
             phonePrimary: string;
             subscriptionPlan: string;
+            /** Format: double */
+            monthlyPriceEgp: number | string;
             subscriptionStatus: components["schemas"]["SubscriptionStatus"];
             /** Format: date-time */
+            trialStartedAtUtc: string;
+            /** Format: date-time */
             subscriptionEndsAtUtc: string;
+            isExpired: boolean;
+            /** Format: int32 */
+            daysRemaining: number | string;
+            lastRenewalReference: null | string;
             isActive: boolean;
             /** Format: date-time */
             createdAtUtc: string;
@@ -4224,6 +4365,16 @@ export interface components {
             password: string;
         };
         RemakeFaultParty: number;
+        RenewSubscriptionRequest: {
+            /**
+             * Format: int32
+             * @default 1
+             */
+            months: number | string;
+            /** @default InstaPay */
+            paymentMethod: string;
+            transferReference?: null | string;
+        };
         RestorationMixItemDto: {
             nameAr: string;
             nameEn: string;
@@ -4362,6 +4513,24 @@ export interface components {
             /** Format: int32 */
             remakesAttributedCount: number | string;
         };
+        TenantSubscriptionDto: {
+            planName: string;
+            /** Format: double */
+            monthlyPriceEgp: number | string;
+            currencyCode: string;
+            status: string;
+            isTrial: boolean;
+            isExpired: boolean;
+            /** Format: date-time */
+            startedAtUtc: string;
+            /** Format: date-time */
+            endsAtUtc: string;
+            /** Format: int32 */
+            daysRemaining: number | string;
+            /** Format: int64 */
+            totalSecondsRemaining: number | string;
+            lastRenewalReference: null | string;
+        };
         TopDoctorWidgetDto: {
             /** Format: uuid */
             doctorId: string;
@@ -4462,6 +4631,9 @@ export interface components {
             /** Format: date-time */
             subscriptionEndsAtUtc: string;
             isActive: boolean;
+            /** Format: double */
+            monthlyPriceEgp?: null | number | string;
+            renewalReference?: null | string;
         };
         UpsertDoctorClinicRequest: {
             name: string;
