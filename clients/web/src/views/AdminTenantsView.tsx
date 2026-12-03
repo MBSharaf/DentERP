@@ -1762,7 +1762,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                   </div>
                   <div>
                     <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'كلمة المرور' : 'Password'}</label>
-                    <input dir="ltr" type="password" value={sPassword} onChange={(e) => setSPassword(e.target.value)} placeholder="Admin@12345" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+                    <input dir="ltr" type="password" value={sPassword} onChange={(e) => setSPassword(e.target.value)} placeholder="••••••••••" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
                   </div>
                 </>
               )}

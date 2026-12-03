@@ -68,7 +68,8 @@ public static class DependencyInjection
                 options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
             })
             .AddRoles<IdentityRole<Guid>>()
-            .AddEntityFrameworkStores<AppDbContext>();
+            .AddEntityFrameworkStores<AppDbContext>()
+            .AddDefaultTokenProviders();
 
         var jwtSection = configuration.GetSection(JwtOptions.SectionName);
         services.Configure<JwtOptions>(jwtSection);
@@ -118,6 +119,8 @@ public static class DependencyInjection
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IPlatformControlService, PlatformControlService>();
         services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<ITenantSequenceGenerator, TenantSequenceGenerator>();
+        services.AddScoped<ITechnicianCommissionService, TechnicianCommissionService>();
 
         return services;
     }

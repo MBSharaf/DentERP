@@ -58,9 +58,11 @@ public sealed class DentalCaseConfig : IEntityTypeConfiguration<DentalCase>
     public void Configure(EntityTypeBuilder<DentalCase> b)
     {
         b.HasIndex(x => new { x.TenantId, x.CaseNumber }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.IsDeleted, x.CreatedAtUtc });
         b.HasIndex(x => new { x.TenantId, x.PatientName });
         b.HasIndex(x => new { x.TenantId, x.DoctorId, x.CreatedAtUtc });
-        b.HasIndex(x => new { x.TenantId, x.Status, x.DueDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.IsDeleted, x.Status, x.DueDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.ParentCaseId });
         b.HasIndex(x => new { x.TenantId, x.InvoiceId });
         b.Property(x => x.CaseNumber).HasMaxLength(32).IsRequired();
         b.Property(x => x.PatientName).HasMaxLength(160).IsRequired();
@@ -93,7 +95,7 @@ public sealed class CaseStageConfig : IEntityTypeConfiguration<CaseStage>
     public void Configure(EntityTypeBuilder<CaseStage> b)
     {
         b.HasIndex(x => new { x.TenantId, x.CaseId, x.Stage }).IsUnique();
-        b.HasIndex(x => new { x.TenantId, x.AssignedTechnicianId });
+        b.HasIndex(x => new { x.TenantId, x.AssignedTechnicianId, x.Status, x.CompletedAtUtc });
         b.Property(x => x.AssignedTechnicianName).HasMaxLength(160);
         b.Property(x => x.CompletedByUserName).HasMaxLength(160);
         b.HasOne(x => x.Case).WithMany(c => c.Stages).HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Cascade);

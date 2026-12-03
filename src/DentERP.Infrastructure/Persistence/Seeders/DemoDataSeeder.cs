@@ -611,6 +611,67 @@ public static class DemoDataSeeder
                         ReassignToTechnicianId: porcelainUser.Id));
                 }
             }
+
+            // Seed technician compensation profiles for Lab 1 so Commissions & Quality view shows immediate live data
+            var cadUser = await userManager.FindByEmailAsync("cadcam@nilelab.eg");
+            if (porcelainUser is not null && !await db.TechnicianCompensationProfiles.AnyAsync(p => p.TechnicianUserId == porcelainUser.Id))
+            {
+                db.TechnicianCompensationProfiles.Add(new TechnicianCompensationProfile
+                {
+                    TenantId = lab1Id,
+                    TechnicianUserId = porcelainUser.Id,
+                    PayModel = TechnicianPayModel.BaseSalaryPlusPerUnit,
+                    BaseMonthlySalary = 5500m,
+                    DefaultRatePerUnit = 45m,
+                    RemakePenaltyModel = RemakePenaltyModel.FixedAmountPerRemake,
+                    RemakePenaltyValue = 100m,
+                    Notes = "راتب أساسي + 45 ج.م للوحدة — خصم 100 ج.م على إعادة خطأ المعمل",
+                });
+            }
+            if (cadUser is not null && !await db.TechnicianCompensationProfiles.AnyAsync(p => p.TechnicianUserId == cadUser.Id))
+            {
+                db.TechnicianCompensationProfiles.Add(new TechnicianCompensationProfile
+                {
+                    TenantId = lab1Id,
+                    TechnicianUserId = cadUser.Id,
+                    PayModel = TechnicianPayModel.PerUnitFixed,
+                    BaseMonthlySalary = 0m,
+                    DefaultRatePerUnit = 55m,
+                    RemakePenaltyModel = RemakePenaltyModel.DeductUnitCommission,
+                    RemakePenaltyValue = 0m,
+                    Notes = "محاسبة بالوحدة 55 ج.م للوحدة CAD/CAM",
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+
+        // Backfill NormalizedPhonePrimary & verification flags ONLY on seeded labs that actually need it
+        var labsToPatch = await db.Laboratories
+            .Where(l => l.NormalizedPhonePrimary == null || l.TermsAcceptedAtUtc == null || !l.IsPhoneVerified)
+            .ToListAsync();
+        if (labsToPatch.Count > 0)
+        {
+            var usedPhones = await db.Laboratories
+                .Where(l => l.NormalizedPhonePrimary != null)
+                .Select(l => l.NormalizedPhonePrimary!)
+                .ToHashSetAsync();
+            foreach (var l in labsToPatch)
+            {
+                if (string.IsNullOrEmpty(l.NormalizedPhonePrimary))
+                {
+                    var norm = EgyptianPhoneNormalizer.TryNormalize(l.PhonePrimary);
+                    if (!string.IsNullOrEmpty(norm) && usedPhones.Add(norm))
+                        l.NormalizedPhonePrimary = norm;
+                }
+                if (!l.TermsAcceptedAtUtc.HasValue)
+                {
+                    l.TermsAcceptedAtUtc = l.CreatedAtUtc;
+                    l.TermsVersion = "2026-12-v1";
+                }
+                l.IsPhoneVerified = true;
+                l.IsEmailVerified = true;
+            }
+            await db.SaveChangesAsync();
         }
     }
 }

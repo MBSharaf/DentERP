@@ -137,7 +137,11 @@ public sealed record TenantProfile360Dto(
     DateTimeOffset? LastActivityUtc,
     IReadOnlyList<SubscriptionPaymentDto> Payments,
     IReadOnlyList<PaymentReceiptDto> Receipts,
-    IReadOnlyList<GraceRequestSummaryDto> GraceRequests);
+    IReadOnlyList<GraceRequestSummaryDto> GraceRequests,
+    bool IsPhoneVerified = false,
+    bool IsEmailVerified = false,
+    DateTimeOffset? TermsAcceptedAtUtc = null,
+    string? TermsVersion = null);
 
 public sealed record PaymentReceiptDto(
     Guid Id,
@@ -453,4 +457,38 @@ public interface IPlatformControlService
         CancellationToken ct = default);
     Task<PlatformGlobalSearchDto> GlobalSearchPlatformAsync(string query, CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> ExportCollectionsExcelAsync(CancellationToken ct = default);
+    Task<SystemHealthReportDto> GetSystemHealthAsync(CancellationToken ct = default);
+    Task<TenantProfile360Dto> VerifyLabContactAsync(Guid tenantId, VerifyLabContactRequest request, CancellationToken ct = default);
 }
+
+public sealed record VerifyLabContactRequest(bool IsPhoneVerified, bool IsEmailVerified);
+
+public sealed record SystemErrorLogDto(
+    Guid Id,
+    string CorrelationId,
+    string Path,
+    string Method,
+    int StatusCode,
+    Guid? TenantId,
+    string? UserEmail,
+    string ExceptionType,
+    string Message,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record SystemHealthReportDto(
+    string EnvironmentName,
+    bool DatabaseHealthy,
+    double DatabasePingMs,
+    double DiskFreeGb,
+    double DiskTotalGb,
+    double StorageUsedMb,
+    int TotalLabs,
+    int TotalUsers,
+    long TotalCases,
+    int UnhandledErrorsLast24h,
+    int UnhandledErrorsLast7d,
+    DateTimeOffset? LastBackupAtUtc,
+    string? LastBackupFileName,
+    long? LastBackupSizeBytes,
+    string SecurityStatusSummaryAr,
+    IReadOnlyList<SystemErrorLogDto> RecentErrors);

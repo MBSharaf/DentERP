@@ -1,4 +1,5 @@
 import {
+  Barcode,
   Buildings,
   CaretLeft,
   ChartBar,
@@ -9,9 +10,11 @@ import {
   EyeSlash,
   FileText,
   Headset,
+  Heartbeat,
   Kanban,
   List,
   MagnifyingGlass,
+  Medal,
   Megaphone,
   MoonStars,
   Package,
@@ -33,7 +36,7 @@ import {
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   authedJson,
   type AppNotificationItem,
@@ -46,21 +49,40 @@ import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
-import { AccountingView } from './views/AccountingView'
-import { AdminTenantsView } from './views/AdminTenantsView'
-import { AuthView } from './views/AuthView'
-import { CasesView } from './views/CasesView'
-import { CeoDashboardView } from './views/CeoDashboardView'
-import { DashboardView } from './views/DashboardView'
-import { DoctorsView } from './views/DoctorsView'
-import { InventoryView } from './views/InventoryView'
-import { InvoicesView } from './views/InvoicesView'
-import { LabBillingView } from './views/LabBillingView'
-import { LabProfileView } from './views/LabProfileView'
-import { NewCaseView } from './views/NewCaseView'
-import { PlatformFinanceView } from './views/PlatformFinanceView'
-import { ProductionBoardView } from './views/ProductionBoardView'
-import { SupportTicketsView } from './views/SupportTicketsView'
+
+// Lazy-loaded route views & heavy modals (Code Splitting for instant initial load!)
+const AccountingView = lazy(() => import('./views/AccountingView').then((m) => ({ default: m.AccountingView })))
+const AdminTenantsView = lazy(() => import('./views/AdminTenantsView').then((m) => ({ default: m.AdminTenantsView })))
+const AuthView = lazy(() => import('./views/AuthView').then((m) => ({ default: m.AuthView })))
+const CasesView = lazy(() => import('./views/CasesView').then((m) => ({ default: m.CasesView })))
+const CeoDashboardView = lazy(() => import('./views/CeoDashboardView').then((m) => ({ default: m.CeoDashboardView })))
+const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })))
+const DoctorsView = lazy(() => import('./views/DoctorsView').then((m) => ({ default: m.DoctorsView })))
+const InventoryView = lazy(() => import('./views/InventoryView').then((m) => ({ default: m.InventoryView })))
+const InvoicesView = lazy(() => import('./views/InvoicesView').then((m) => ({ default: m.InvoicesView })))
+const LabBillingView = lazy(() => import('./views/LabBillingView').then((m) => ({ default: m.LabBillingView })))
+const LabProfileView = lazy(() => import('./views/LabProfileView').then((m) => ({ default: m.LabProfileView })))
+const NewCaseView = lazy(() => import('./views/NewCaseView').then((m) => ({ default: m.NewCaseView })))
+const PlatformFinanceView = lazy(() => import('./views/PlatformFinanceView').then((m) => ({ default: m.PlatformFinanceView })))
+const ProductionBoardView = lazy(() => import('./views/ProductionBoardView').then((m) => ({ default: m.ProductionBoardView })))
+const SupportTicketsView = lazy(() => import('./views/SupportTicketsView').then((m) => ({ default: m.SupportTicketsView })))
+const TechniciansPayrollView = lazy(() => import('./views/TechniciansPayrollView').then((m) => ({ default: m.TechniciansPayrollView })))
+const SystemHealthView = lazy(() => import('./views/SystemHealthView').then((m) => ({ default: m.SystemHealthView })))
+const QuickScanModal = lazy(() => import('./components/QuickScanModal').then((m) => ({ default: m.QuickScanModal })))
+const LegalDocsModal = lazy(() => import('./components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
+
+function ViewLoadingFallback() {
+  return (
+    <div className="bento-card flex min-h-[260px] items-center justify-center p-8">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#76ABAE]/25 border-t-[#76ABAE]" />
+        <p className="text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
+          جاري التحميل...
+        </p>
+      </div>
+    </div>
+  )
+}
 
 interface SearchHit {
   id: string
@@ -95,6 +117,8 @@ export function App() {
   const [prefillTicketSubject, setPrefillTicketSubject] = useState<string>('')
   const [prefillTicketCategory, setPrefillTicketCategory] = useState<string>('Technical')
   const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>([])
+  const [quickScanOpen, setQuickScanOpen] = useState(false)
+  const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy' | null>(null)
 
   const t = translations[lang]
 
@@ -207,12 +231,14 @@ export function App() {
 
   if (!isAuthenticated) {
     return (
-      <AuthView
-        lang={lang}
-        theme={theme}
-        onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
-        onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
-      />
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+        <AuthView
+          lang={lang}
+          theme={theme}
+          onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
+          onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+        />
+      </Suspense>
     )
   }
 
@@ -262,6 +288,7 @@ export function App() {
     invoices: t.navInvoices,
     inventory: t.navInventory,
     accounting: t.navAccounting,
+    commissions: t.navCommissions,
     'lab-billing': t.navLabBilling,
     'lab-support': t.navLabSupport,
     'lab-profile': t.navLabProfile,
@@ -275,6 +302,7 @@ export function App() {
     'platform-broadcasts': t.navPlatformBroadcasts,
     'platform-staff': t.navPlatformStaff,
     'platform-audit': t.navPlatformAudit,
+    'platform-health': t.navPlatformHealth,
   }
 
   const labDisplayName = isPlatformTeam
@@ -337,6 +365,9 @@ export function App() {
               {canSeePlatformAudit && (
                 <SidebarButton active={activeNav === 'platform-audit'} collapsed={collapsed} icon={ShieldWarning} label={t.navPlatformAudit} layoutGroup={idSuffix} onClick={() => navigateTo('platform-audit')} />
               )}
+              {isCeo && (
+                <SidebarButton active={activeNav === 'platform-health'} collapsed={collapsed} icon={Heartbeat} label={t.navPlatformHealth} layoutGroup={idSuffix} onClick={() => navigateTo('platform-health')} />
+              )}
             </nav>
           )}
         </>
@@ -379,6 +410,9 @@ export function App() {
               )}
               {canSeeAccounting && (
                 <SidebarButton active={activeNav === 'accounting'} collapsed={collapsed} icon={ChartBar} label={t.navAccounting} layoutGroup={idSuffix} onClick={() => navigateTo('accounting')} />
+              )}
+              {canSeeAccounting && (
+                <SidebarButton active={activeNav === 'commissions'} collapsed={collapsed} icon={Medal} label={t.navCommissions} layoutGroup={idSuffix} onClick={() => navigateTo('commissions')} />
               )}
             </nav>
           )}
@@ -584,6 +618,19 @@ export function App() {
                 <MagnifyingGlass weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
               </button>
 
+              {/* Quick Barcode/QR Scanner Button (Lab Users Only) */}
+              {!isPlatformTeam && (
+                <button
+                  type="button"
+                  onClick={() => setQuickScanOpen(true)}
+                  title={lang === 'ar' ? 'مسح باركود / QR علبة الحالة' : 'Quick Barcode / QR Scan'}
+                  className="btn-surface inline-flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl sm:px-3 text-xs font-bold"
+                >
+                  <Barcode weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+                  <span className="hidden xl:inline">{lang === 'ar' ? 'مسح باركود' : 'Quick Scan'}</span>
+                </button>
+              )}
+
               {/* Universal Live Notifications Center */}
               <NotificationBell lang={lang} onSelectNotification={handleNotificationClick} />
 
@@ -695,6 +742,7 @@ export function App() {
 
           {/* Animated Page Transition Container */}
           <main className="min-w-0">
+            <Suspense fallback={<ViewLoadingFallback />}>
             <AnimatePresence mode="wait">
               <motion.div
                 key={activeNav}
@@ -748,6 +796,9 @@ export function App() {
                 )}
                 {activeNav === 'accounting' && canSeeAccounting && (
                   <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} />
+                )}
+                {activeNav === 'commissions' && canSeeAccounting && (
+                  <TechniciansPayrollView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
                 {activeNav === 'lab-billing' && isLabOwnerOnly && (
                   <LabBillingView
@@ -805,8 +856,26 @@ export function App() {
                 {activeNav === 'platform-audit' && canSeePlatformAudit && (
                   <AdminTenantsView lang={lang} section="audit" />
                 )}
+                {activeNav === 'platform-health' && isCeo && (
+                  <SystemHealthView lang={lang} />
+                )}
               </motion.div>
             </AnimatePresence>
+            </Suspense>
+
+            {/* Compact Legal Footer */}
+            <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
+              <span>Dent ERP © 2026</span>
+              <div className="flex items-center gap-3">
+                <button type="button" onClick={() => setLegalModalTab('terms')} className="cursor-pointer font-semibold hover:underline">
+                  {lang === 'ar' ? 'شروط الاستخدام' : 'Terms of Service'}
+                </button>
+                <span>·</span>
+                <button type="button" onClick={() => setLegalModalTab('privacy')} className="cursor-pointer font-semibold hover:underline">
+                  {lang === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
+                </button>
+              </div>
+            </footer>
           </main>
         </div>
       </div>
@@ -1115,6 +1184,24 @@ export function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Lazy Quick Barcode / QR Scanner Modal */}
+      {quickScanOpen && !isPlatformTeam && (
+        <Suspense fallback={null}>
+          <QuickScanModal
+            lang={lang}
+            onOpenCase={(id) => openCaseById(id)}
+            onClose={() => setQuickScanOpen(false)}
+          />
+        </Suspense>
+      )}
+
+      {/* Lazy Terms & Privacy Legal Modal */}
+      {legalModalTab && (
+        <Suspense fallback={null}>
+          <LegalDocsModal lang={lang} initialTab={legalModalTab} onClose={() => setLegalModalTab(null)} />
+        </Suspense>
+      )}
     </div>
   )
 }

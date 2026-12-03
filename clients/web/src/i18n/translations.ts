@@ -10,6 +10,7 @@ export type NavKey =
   | 'invoices'
   | 'inventory'
   | 'accounting'
+  | 'commissions'
   | 'lab-billing'
   | 'lab-support'
   | 'lab-profile'
@@ -23,6 +24,7 @@ export type NavKey =
   | 'platform-broadcasts'
   | 'platform-staff'
   | 'platform-audit'
+  | 'platform-health'
 
 export const translations = {
   ar: {
@@ -44,6 +46,7 @@ export const translations = {
     navInvoices: 'الفواتير (PDF & Excel)',
     navInventory: 'المخزن والمشتريات',
     navAccounting: 'المحاسبة والأرباح',
+    navCommissions: 'إنتاجية وعمولات الفنيين',
     navLabBilling: 'الاشتراكات وسجل المدفوعات',
     navLabSupport: 'الدعم الفني والشكاوى',
     navLabProfile: 'ملف المعمل والتركيبات والصلاحيات',
@@ -57,6 +60,7 @@ export const translations = {
     navPlatformBroadcasts: 'إشعارات المعامل',
     navPlatformStaff: 'فريق الإدارة والصلاحيات',
     navPlatformAudit: 'سجل الرقابة والتنبيهات',
+    navPlatformHealth: 'صحة النظام والأخطاء',
     financeLockOn: 'الأرقام مخفية (قفل المالية)',
     financeLockOff: 'إخفاء الأرقام المالية',
     langSwitch: 'EN',
@@ -133,11 +137,6 @@ export const translations = {
     submitCaseBtn: 'حفظ وتسجيل الحالة',
     submitPrintBtn: 'حفظ وتحميل تذكرة المعمل A5',
     currency: 'ج.م',
-    dsTitle: 'الهوية البصرية ونظام التصميم — Dent ERP',
-    dsSub: 'مبني بالكامل على الباليتة المعتمدة (#F5F5F5 · #76ABAE · #303841 · #FF5722) مع دعم Light/Dark وRTL/LTR',
-    dsPaletteTitle: 'الباليتة الأساسية (4 ألوان)',
-    dsTypographyTitle: 'الخطوط والتباين',
-    dsComponentsTitle: 'الأزرار وحالات الحالات (Status Badges)',
   },
   en: {
     brandSubtitle: 'Dental Lab ERP',
@@ -158,6 +157,7 @@ export const translations = {
     navInvoices: 'Invoices (PDF & Excel)',
     navInventory: 'Warehouse & Materials',
     navAccounting: 'Accounting & P&L',
+    navCommissions: 'Tech Productivity & Commissions',
     navLabBilling: 'Subscription & Payments',
     navLabSupport: 'Technical Support',
     navLabProfile: 'Lab Profile, Services & Staff',
@@ -171,6 +171,7 @@ export const translations = {
     navPlatformBroadcasts: 'Broadcast Announcements',
     navPlatformStaff: 'Admin Team & RBAC',
     navPlatformAudit: 'Audit Log & Alerts',
+    navPlatformHealth: 'System Health & Errors',
     financeLockOn: 'Amounts Hidden (Finance Lock)',
     financeLockOff: 'Mask Financial Numbers',
     langSwitch: 'عربي',
@@ -246,10 +247,5 @@ export const translations = {
     submitCaseBtn: 'Save & Register Case',
     submitPrintBtn: 'Save & Download A5 Lab Ticket',
     currency: 'EGP',
-    dsTitle: 'Brand Identity & Design System — Dent ERP',
-    dsSub: 'Built strictly on the 4-color core palette (#F5F5F5 · #76ABAE · #303841 · #FF5722) in Light/Dark & RTL/LTR',
-    dsPaletteTitle: 'Core 4-Color Palette',
-    dsTypographyTitle: 'Typography & Hierarchy',
-    dsComponentsTitle: 'Actions & Clinical Status Badges',
   },
 } as const

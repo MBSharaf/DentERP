@@ -19,7 +19,8 @@ public sealed class CaseService(
     ITenantContext tenantContext,
     ICurrentUser currentUser,
     IPriceResolver priceResolver,
-    INotificationService notifications) : ICaseService
+    INotificationService notifications,
+    ITenantSequenceGenerator sequences) : ICaseService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -30,16 +31,9 @@ public sealed class CaseService(
 
     public async Task<PagedResult<CaseSummaryDto>> ListAsync(CaseFilterQuery query, CancellationToken ct = default)
     {
-        var q = db.DentalCases.AsNoTracking()
-            .Include(c => c.Doctor)
-            .Include(c => c.Clinic)
-            .Include(c => c.Invoice)
-            .Include(c => c.Items)
-            .Include(c => c.Stages)
-            .Include(c => c.Attachments)
-            .AsQueryable();
+        var q = db.DentalCases.AsNoTracking().AsQueryable();
 
-        // Enforce strict per-technician visibility scope (assigned cases + specialty stages/categories)
+        // Enforce strict per-technician visibility scope (assigned cases + explicitly assigned Remakes)
         var userScope = await ResolveCurrentUserScopeAsync(ct);
         if (userScope is not null && userScope.RestrictToOwnCases)
         {
@@ -78,13 +72,57 @@ public sealed class CaseService(
         else if (string.Equals(query.BillingState, "invoiced", StringComparison.OrdinalIgnoreCase))
             q = q.Where(c => c.InvoiceId != null);
 
-        var allMatching = await q.OrderByDescending(c => c.CreatedAtUtc).ToListAsync(ct);
+        // Execute Count and Skip/Take strictly inside SQL Server with AsSplitQuery (prevents OOM & Cartesian explosion at 5,000-lab scale!)
+        var total = await q.CountAsync(ct);
+        var pageEntities = total == 0
+            ? []
+            : await q
+                .Include(c => c.Doctor)
+                .Include(c => c.Clinic)
+                .Include(c => c.Invoice)
+                .Include(c => c.Items)
+                .Include(c => c.Stages)
+                .Include(c => c.Attachments)
+                .AsSplitQuery()
+                .OrderByDescending(c => c.CreatedAtUtc)
+                .Skip(query.Skip)
+                .Take(query.NormalizedPageSize)
+                .ToListAsync(ct);
 
-        // NOTE: When a case (including any Remake!) is EXPLICITLY assigned to this technician on any stage,
-        // the technician MUST ALWAYS see it — never hide an assigned Remake or Drag-and-Drop task by specialty tags!
-        var total = allMatching.Count;
-        var pageItems = allMatching.Skip(query.Skip).Take(query.NormalizedPageSize).Select(MapSummary).ToList();
+        var pageItems = pageEntities.Select(MapSummary).ToList();
         return PagedResult<CaseSummaryDto>.Create(pageItems, query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    public async Task<CaseDetailDto> GetByNumberAsync(string caseNumber, CancellationToken ct = default)
+    {
+        var raw = (caseNumber ?? string.Empty).Trim();
+        if (raw.StartsWith("DENTERP:CASE:", StringComparison.OrdinalIgnoreCase))
+            raw = raw["DENTERP:CASE:".Length..].Trim();
+
+        if (string.IsNullOrWhiteSpace(raw))
+            throw new DomainRuleException("Case number or QR code is required.", "case_number_required");
+
+        var entity = await db.DentalCases.AsNoTracking()
+                         .Include(c => c.Doctor)
+                         .Include(c => c.Clinic)
+                         .Include(c => c.Invoice)
+                         .Include(c => c.Items)
+                         .Include(c => c.Stages)
+                         .Include(c => c.Attachments)
+                         .Include(c => c.History)
+                         .AsSplitQuery()
+                         .FirstOrDefaultAsync(c => c.CaseNumber == raw, ct)
+                     ?? throw new NotFoundException(nameof(DentalCase), raw);
+
+        var userScope = await ResolveCurrentUserScopeAsync(ct);
+        if (userScope is not null && userScope.RestrictToOwnCases)
+        {
+            var isAssigned = entity.Stages.Any(s => s.AssignedTechnicianId == userScope.UserId);
+            if (!isAssigned)
+                throw new NotFoundException(nameof(DentalCase), raw);
+        }
+
+        return MapDetail(entity);
     }
 
     public async Task<CaseDetailDto> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -133,11 +171,8 @@ public sealed class CaseService(
             clinic = doctor.Clinics.FirstOrDefault(c => c.IsDefault) ?? doctor.Clinics.FirstOrDefault();
         }
 
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
-        var seq = lab.NextCaseNumber++;
-        var caseNumber = $"{lab.CasePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}";
+        var (seq, casePrefix) = await sequences.NextCaseAsync(tenantId, ct);
+        var caseNumber = $"{casePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}";
 
         var mockupService = request.IsMockup
             ? await db.LabServices.AsNoTracking().FirstOrDefaultAsync(s => s.IsMockupService && s.IsActive, ct)
@@ -575,11 +610,8 @@ public sealed class CaseService(
                            .FirstOrDefaultAsync(c => c.Id == caseId, ct)
                        ?? throw new NotFoundException(nameof(DentalCase), caseId);
 
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
-        var seq = lab.NextCaseNumber++;
-        var remakeNumber = $"{lab.CasePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}-R";
+        var (seq, casePrefix) = await sequences.NextCaseAsync(tenantId, ct);
+        var remakeNumber = $"{casePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}-R";
         var isFreeWarranty = request.FaultParty == RemakeFaultParty.LabFault;
 
         // Build exact technician attribution snapshot from the original case stages

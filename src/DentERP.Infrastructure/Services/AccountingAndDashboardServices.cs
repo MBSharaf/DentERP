@@ -13,7 +13,8 @@ public sealed class PaymentService(
     AppDbContext db,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
-    IAccountingEngine accounting) : IPaymentService
+    IAccountingEngine accounting,
+    ITenantSequenceGenerator sequences) : IPaymentService
 {
     public async Task<PagedResult<PaymentDto>> ListAsync(PagedQuery query, Guid? doctorId, CancellationToken ct = default)
     {
@@ -44,12 +45,9 @@ public sealed class PaymentService(
         var doctor = await db.Doctors.FirstOrDefaultAsync(d => d.Id == request.DoctorId, ct)
                      ?? throw new NotFoundException(nameof(Doctor), request.DoctorId);
 
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
         var amount = decimal.Round(request.Amount, 5, MidpointRounding.AwayFromZero);
         var paymentDate = request.PaymentDateUtc ?? DateTimeOffset.UtcNow;
-        var seq = lab.NextReceiptNumber++;
+        var seq = await sequences.NextReceiptAsync(tenantId, ct);
 
         var payment = new Payment
         {
@@ -505,51 +503,105 @@ public sealed class DashboardService(AppDbContext db) : IDashboardService
         var now = DateTimeOffset.UtcNow;
         var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
         var prevMonthStart = monthStart.AddMonths(-1);
+        var sixMonthsAgo = monthStart.AddMonths(-5);
         var endOfToday = new DateTimeOffset(now.Year, now.Month, now.Day, 23, 59, 59, TimeSpan.Zero);
 
-        var invoices = await db.Invoices.AsNoTracking()
-            .Where(i => i.Status != InvoiceStatus.Voided && i.DocumentType == InvoiceDocumentType.Invoice)
-            .ToListAsync(ct);
+        // 1. Pure SQL scalar aggregations (never load multi-year invoices/payments/Base64 case images into RAM!)
+        var activeInvoicesQ = db.Invoices.AsNoTracking()
+            .Where(i => i.Status != InvoiceStatus.Voided && i.DocumentType == InvoiceDocumentType.Invoice);
 
-        var payments = await db.Payments.AsNoTracking().Where(p => !p.IsReversed).ToListAsync(ct);
-        var expenses = await db.Expenses.AsNoTracking().ToListAsync(ct);
-        var purchases = await db.MaterialPurchases.AsNoTracking().ToListAsync(ct);
-        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.IsActive).ToListAsync(ct);
-        var lowStockCount = await db.InventoryItems.AsNoTracking().CountAsync(i => i.IsActive && i.QuantityOnHand <= i.ReorderLevel, ct);
+        var monthlyRev = await activeInvoicesQ
+            .Where(i => i.IssueDateUtc >= monthStart)
+            .Select(i => (decimal?)i.TotalAmount).SumAsync(ct) ?? 0m;
 
-        var monthlyRev = invoices.Where(i => i.IssueDateUtc >= monthStart).Sum(i => i.TotalAmount);
-        var prevRev = invoices.Where(i => i.IssueDateUtc >= prevMonthStart && i.IssueDateUtc < monthStart).Sum(i => i.TotalAmount);
-        var monthlyCollected = payments.Where(p => p.PaymentDateUtc >= monthStart).Sum(p => p.Amount);
-        var monthlyMaterialPurchases = purchases.Where(p => p.PurchaseDateUtc >= monthStart).Sum(p => p.TotalAmount);
-        var monthlyExp = expenses.Where(e => e.ExpenseDateUtc >= monthStart).Sum(e => e.Amount) + monthlyMaterialPurchases;
-        var totalReceivables = invoices.Where(i => i.BalanceDue > 0m).Sum(i => i.BalanceDue);
-        var totalSupplierPayables = suppliers.Sum(s => s.OpeningBalance) + purchases.Sum(p => p.BalanceDue);
-        var monthlyMaterialsTotal = expenses.Where(e => e.ExpenseDateUtc >= monthStart && e.Category == ExpenseCategory.Materials).Sum(e => e.Amount) + monthlyMaterialPurchases;
+        var prevRev = await activeInvoicesQ
+            .Where(i => i.IssueDateUtc >= prevMonthStart && i.IssueDateUtc < monthStart)
+            .Select(i => (decimal?)i.TotalAmount).SumAsync(ct) ?? 0m;
 
-        var allCases = await db.DentalCases.AsNoTracking()
-            .Include(c => c.Doctor)
-            .Include(c => c.Items)
-            .Include(c => c.Stages)
-            .Where(c => c.Status != CaseStatus.Cancelled)
-            .ToListAsync(ct);
+        var totalReceivables = await activeInvoicesQ
+            .Where(i => i.BalanceDue > 0m)
+            .Select(i => (decimal?)i.BalanceDue).SumAsync(ct) ?? 0m;
 
-        var activeCases = allCases.Where(c => c.Status is CaseStatus.Received or CaseStatus.InProduction or CaseStatus.ReadyForDelivery or CaseStatus.Remake).ToList();
-        var dueTodayOrOverdue = activeCases.Count(c => c.DueDateUtc <= endOfToday);
-        var urgentCount = activeCases.Count(c => c.IsUrgent);
-        var completedThisMonth = allCases.Count(c => c.Status is CaseStatus.Delivered or CaseStatus.Completed && (c.DeliveredAtUtc ?? c.CreatedAtUtc) >= monthStart);
+        var monthlyCollected = await db.Payments.AsNoTracking()
+            .Where(p => !p.IsReversed && p.PaymentDateUtc >= monthStart)
+            .Select(p => (decimal?)p.Amount).SumAsync(ct) ?? 0m;
+
+        var monthlyMaterialPurchases = await db.MaterialPurchases.AsNoTracking()
+            .Where(p => p.PurchaseDateUtc >= monthStart)
+            .Select(p => (decimal?)p.TotalAmount).SumAsync(ct) ?? 0m;
+
+        var monthlyExpensesOnly = await db.Expenses.AsNoTracking()
+            .Where(e => e.ExpenseDateUtc >= monthStart)
+            .Select(e => (decimal?)e.Amount).SumAsync(ct) ?? 0m;
+
+        var monthlyMaterialsExpenseOnly = await db.Expenses.AsNoTracking()
+            .Where(e => e.ExpenseDateUtc >= monthStart && e.Category == ExpenseCategory.Materials)
+            .Select(e => (decimal?)e.Amount).SumAsync(ct) ?? 0m;
+
+        var monthlyExp = monthlyExpensesOnly + monthlyMaterialPurchases;
+        var monthlyMaterialsTotal = monthlyMaterialsExpenseOnly + monthlyMaterialPurchases;
+
+        var supplierOpeningSum = await db.Suppliers.AsNoTracking()
+            .Where(s => s.IsActive)
+            .Select(s => (decimal?)s.OpeningBalance).SumAsync(ct) ?? 0m;
+        var purchaseBalanceSum = await db.MaterialPurchases.AsNoTracking()
+            .Where(p => p.BalanceDue > 0m)
+            .Select(p => (decimal?)p.BalanceDue).SumAsync(ct) ?? 0m;
+        var totalSupplierPayables = supplierOpeningSum + purchaseBalanceSum;
+
+        var lowStockCount = await db.InventoryItems.AsNoTracking()
+            .CountAsync(i => i.IsActive && i.QuantityOnHand <= i.ReorderLevel, ct);
         var totalDoctors = await db.Doctors.AsNoTracking().CountAsync(d => !d.IsArchived, ct);
-        var totalUnitsMonth = allCases.Where(c => c.CreatedAtUtc >= monthStart).SelectMany(c => c.Items).Sum(i => i.UnitCount);
 
-        // Build 6-month revenue series
+        // 2. Pure SQL case KPIs & pipeline counts (uses composite TenantId + Status + DueDateUtc index)
+        var nonCancelledCasesQ = db.DentalCases.AsNoTracking().Where(c => c.Status != CaseStatus.Cancelled);
+        var activeCasesQ = nonCancelledCasesQ.Where(c =>
+            c.Status == CaseStatus.Received ||
+            c.Status == CaseStatus.InProduction ||
+            c.Status == CaseStatus.ReadyForDelivery ||
+            c.Status == CaseStatus.Remake);
+
+        var activeCasesCount = await activeCasesQ.CountAsync(ct);
+        var dueTodayOrOverdue = await activeCasesQ.CountAsync(c => c.DueDateUtc <= endOfToday, ct);
+        var urgentCount = await activeCasesQ.CountAsync(c => c.IsUrgent, ct);
+        var completedThisMonth = await nonCancelledCasesQ.CountAsync(c =>
+            (c.Status == CaseStatus.Delivered || c.Status == CaseStatus.Completed) &&
+            (c.DeliveredAtUtc ?? c.CreatedAtUtc) >= monthStart, ct);
+
+        var totalUnitsMonth = await db.CaseItems.AsNoTracking()
+            .Where(i => i.Case != null && i.Case.Status != CaseStatus.Cancelled && i.Case.CreatedAtUtc >= monthStart)
+            .Select(i => (int?)i.UnitCount).SumAsync(ct) ?? 0;
+
+        // 3. 6-month revenue series via slim SQL projections (only 6 months of dates & amounts!)
+        var invSeriesRows = await activeInvoicesQ
+            .Where(i => i.IssueDateUtc >= sixMonthsAgo)
+            .GroupBy(i => new { i.IssueDateUtc.Year, i.IssueDateUtc.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.TotalAmount) })
+            .ToListAsync(ct);
+        var paySeriesRows = await db.Payments.AsNoTracking()
+            .Where(p => !p.IsReversed && p.PaymentDateUtc >= sixMonthsAgo)
+            .GroupBy(p => new { p.PaymentDateUtc.Year, p.PaymentDateUtc.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.Amount) })
+            .ToListAsync(ct);
+        var expSeriesRows = await db.Expenses.AsNoTracking()
+            .Where(e => e.ExpenseDateUtc >= sixMonthsAgo)
+            .GroupBy(e => new { e.ExpenseDateUtc.Year, e.ExpenseDateUtc.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.Amount) })
+            .ToListAsync(ct);
+        var purSeriesRows = await db.MaterialPurchases.AsNoTracking()
+            .Where(p => p.PurchaseDateUtc >= sixMonthsAgo)
+            .GroupBy(p => new { p.PurchaseDateUtc.Year, p.PurchaseDateUtc.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.TotalAmount) })
+            .ToListAsync(ct);
+
         var series = new List<RevenueSeriesPointDto>();
         for (int offset = 5; offset >= 0; offset--)
         {
             var mStart = monthStart.AddMonths(-offset);
-            var mEnd = mStart.AddMonths(1);
-            var invSum = invoices.Where(i => i.IssueDateUtc >= mStart && i.IssueDateUtc < mEnd).Sum(i => i.TotalAmount);
-            var paySum = payments.Where(p => p.PaymentDateUtc >= mStart && p.PaymentDateUtc < mEnd).Sum(p => p.Amount);
-            var expSum = expenses.Where(e => e.ExpenseDateUtc >= mStart && e.ExpenseDateUtc < mEnd).Sum(e => e.Amount)
-                         + purchases.Where(p => p.PurchaseDateUtc >= mStart && p.PurchaseDateUtc < mEnd).Sum(p => p.TotalAmount);
+            var invSum = invSeriesRows.FirstOrDefault(x => x.Year == mStart.Year && x.Month == mStart.Month)?.Sum ?? 0m;
+            var paySum = paySeriesRows.FirstOrDefault(x => x.Year == mStart.Year && x.Month == mStart.Month)?.Sum ?? 0m;
+            var expSum = (expSeriesRows.FirstOrDefault(x => x.Year == mStart.Year && x.Month == mStart.Month)?.Sum ?? 0m)
+                         + (purSeriesRows.FirstOrDefault(x => x.Year == mStart.Year && x.Month == mStart.Month)?.Sum ?? 0m);
             series.Add(new RevenueSeriesPointDto(
                 ArMonths[mStart.Month - 1],
                 EnMonths[mStart.Month - 1],
@@ -559,54 +611,112 @@ public sealed class DashboardService(AppDbContext db) : IDashboardService
                 decimal.Round(paySum - expSum, 2)));
         }
 
-        // Restoration mix
-        var mix = allCases.SelectMany(c => c.Items)
+        // 4. Restoration mix (Top 5 computed inside SQL!)
+        var mixRows = await db.CaseItems.AsNoTracking()
+            .Where(i => i.Case != null && i.Case.Status != CaseStatus.Cancelled)
             .GroupBy(i => new { i.ServiceNameSnapshotAr, i.ServiceNameSnapshotEn })
-            .Select(g => new RestorationMixItemDto(g.Key.ServiceNameSnapshotAr, g.Key.ServiceNameSnapshotEn, g.Sum(x => x.UnitCount), decimal.Round(g.Sum(x => x.LineTotal), 2)))
+            .Select(g => new
+            {
+                g.Key.ServiceNameSnapshotAr,
+                g.Key.ServiceNameSnapshotEn,
+                Units = g.Sum(x => x.UnitCount),
+                Revenue = g.Sum(x => x.LineTotal),
+            })
             .OrderByDescending(x => x.Units)
             .Take(5)
+            .ToListAsync(ct);
+
+        var mix = mixRows
+            .Select(x => new RestorationMixItemDto(
+                x.ServiceNameSnapshotAr,
+                x.ServiceNameSnapshotEn,
+                x.Units,
+                decimal.Round(x.Revenue, 2)))
             .ToList();
 
-        // Pipeline breakdown
+        // 5. Pipeline breakdown via SQL GroupBy
+        var statusCounts = await nonCancelledCasesQ
+            .GroupBy(c => c.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count, ct);
+
         var pipeline = Enum.GetValues<CaseStatus>()
             .Where(s => s is not CaseStatus.Cancelled and not CaseStatus.OnHold)
-            .Select(s => new PipelineStageCountDto(s.ToString(), allCases.Count(c => c.Status == s)))
+            .Select(s => new PipelineStageCountDto(s.ToString(), statusCounts.GetValueOrDefault(s)))
             .ToList();
 
-        // Urgent / upcoming deadlines feed
-        var urgentFeed = activeCases
+        // 6. Top 6 Urgent / Upcoming deadlines ONLY (strict Take(6) + slim projection — zero Base64 blobs!)
+        var urgentCases = await activeCasesQ
             .OrderBy(c => c.DueDateUtc)
             .Take(6)
-            .Select(c =>
+            .Select(c => new
             {
-                var primary = c.Items.FirstOrDefault();
-                var done = c.Stages.Count(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
-                var pct = c.Stages.Count == 0 ? 0 : (int)Math.Round(done * 100.0 / c.Stages.Count);
-                var currStage = c.Stages.OrderBy(s => s.SortOrder)
-                    .FirstOrDefault(s => s.Status is StageStatus.InProgress or StageStatus.NotStarted)?.Stage.ToString() ?? "Ready";
-
-                return new UrgentCaseFeedItemDto(
-                    c.Id, c.CaseNumber, c.PatientName,
-                    c.Doctor?.FullNameAr ?? string.Empty,
-                    c.Doctor?.FullNameEn ?? string.Empty,
-                    primary?.ServiceNameSnapshotAr ?? string.Empty,
-                    primary?.ServiceNameSnapshotEn ?? string.Empty,
-                    c.Items.Sum(i => i.UnitCount),
-                    currStage, pct, c.DueDateUtc, c.IsUrgent, c.DueDateUtc < now);
+                c.Id,
+                c.CaseNumber,
+                c.PatientName,
+                DoctorAr = c.Doctor != null ? c.Doctor.FullNameAr : string.Empty,
+                DoctorEn = c.Doctor != null ? c.Doctor.FullNameEn : string.Empty,
+                c.DueDateUtc,
+                c.IsUrgent,
+                Items = c.Items.Select(i => new { i.ServiceNameSnapshotAr, i.ServiceNameSnapshotEn, i.UnitCount }).ToList(),
+                Stages = c.Stages.Select(s => new { s.Stage, s.SortOrder, s.Status }).ToList(),
             })
-            .ToList();
+            .AsSplitQuery()
+            .ToListAsync(ct);
 
-        // Top active doctors
-        var doctors = await db.Doctors.AsNoTracking().Include(d => d.Clinics).Where(d => !d.IsArchived).ToListAsync(ct);
-        var topDoctors = doctors.Select(d =>
+        var urgentFeed = urgentCases.Select(c =>
+        {
+            var primary = c.Items.FirstOrDefault();
+            var done = c.Stages.Count(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
+            var pct = c.Stages.Count == 0 ? 0 : (int)Math.Round(done * 100.0 / c.Stages.Count);
+            var currStage = c.Stages.OrderBy(s => s.SortOrder)
+                .FirstOrDefault(s => s.Status is StageStatus.InProgress or StageStatus.NotStarted)?.Stage.ToString() ?? "Ready";
+
+            return new UrgentCaseFeedItemDto(
+                c.Id, c.CaseNumber, c.PatientName, c.DoctorAr, c.DoctorEn,
+                primary?.ServiceNameSnapshotAr ?? string.Empty,
+                primary?.ServiceNameSnapshotEn ?? string.Empty,
+                c.Items.Sum(i => i.UnitCount),
+                currStage, pct, c.DueDateUtc, c.IsUrgent, c.DueDateUtc < now);
+        }).ToList();
+
+        // 7. Top 5 active doctors via SQL GroupBy (zero full-table case/invoice loads!)
+        var docCaseStats = await nonCancelledCasesQ
+            .GroupBy(c => c.DoctorId)
+            .Select(g => new
             {
-                var docCases = allCases.Where(c => c.DoctorId == d.Id).ToList();
-                var bal = d.OpeningBalance + invoices.Where(i => i.DoctorId == d.Id).Sum(i => i.BalanceDue);
-                var city = (d.Clinics.FirstOrDefault(c => c.IsDefault) ?? d.Clinics.FirstOrDefault())?.City;
+                DoctorId = g.Key,
+                Active = g.Count(c => c.Status == CaseStatus.Received || c.Status == CaseStatus.InProduction || c.Status == CaseStatus.ReadyForDelivery),
+                Uninvoiced = g.Count(c => c.InvoiceId == null),
+            })
+            .ToDictionaryAsync(x => x.DoctorId, ct);
+
+        var docBalances = await activeInvoicesQ
+            .Where(i => i.BalanceDue > 0m)
+            .GroupBy(i => i.DoctorId)
+            .Select(g => new { DoctorId = g.Key, Due = g.Sum(x => x.BalanceDue) })
+            .ToDictionaryAsync(x => x.DoctorId, x => x.Due, ct);
+
+        var doctorsSlim = await db.Doctors.AsNoTracking()
+            .Where(d => !d.IsArchived)
+            .Select(d => new
+            {
+                d.Id,
+                d.FullNameAr,
+                d.FullNameEn,
+                d.OpeningBalance,
+                City = d.Clinics.OrderByDescending(c => c.IsDefault).Select(c => c.City).FirstOrDefault(),
+            })
+            .ToListAsync(ct);
+
+        var topDoctors = doctorsSlim.Select(d =>
+            {
+                docCaseStats.TryGetValue(d.Id, out var cs);
+                var bal = d.OpeningBalance + docBalances.GetValueOrDefault(d.Id);
                 return new TopDoctorWidgetDto(
-                    d.Id, d.FullNameAr, d.FullNameEn, city,
-                    docCases.Count(c => c.Status is CaseStatus.Received or CaseStatus.InProduction or CaseStatus.ReadyForDelivery),
-                    docCases.Count(c => c.InvoiceId == null),
+                    d.Id, d.FullNameAr, d.FullNameEn, d.City,
+                    cs?.Active ?? 0,
+                    cs?.Uninvoiced ?? 0,
                     decimal.Round(bal, 2));
             })
             .OrderByDescending(x => x.ActiveCases)
@@ -624,7 +734,7 @@ public sealed class DashboardService(AppDbContext db) : IDashboardService
             decimal.Round(Math.Max(0m, totalSupplierPayables), 2),
             decimal.Round(monthlyMaterialsTotal, 2),
             lowStockCount,
-            activeCases.Count,
+            activeCasesCount,
             dueTodayOrOverdue,
             urgentCount,
             completedThisMonth,

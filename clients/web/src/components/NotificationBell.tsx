@@ -199,6 +199,7 @@ export function isValidNavKey(route: string): route is NavKey {
     'invoices',
     'inventory',
     'accounting',
+    'commissions',
     'lab-billing',
     'lab-support',
     'lab-profile',
@@ -212,5 +213,6 @@ export function isValidNavKey(route: string): route is NavKey {
     'platform-broadcasts',
     'platform-staff',
     'platform-audit',
+    'platform-health',
   ].includes(route)
 }

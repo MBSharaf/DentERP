@@ -86,6 +86,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ForgotPasswordRequest"];
+                    "text/json": components["schemas"]["ForgotPasswordRequest"];
+                    "application/*+json": components["schemas"]["ForgotPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ForgotPasswordResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResetPasswordWithCodeRequest"];
+                    "text/json": components["schemas"]["ResetPasswordWithCodeRequest"];
+                    "application/*+json": components["schemas"]["ResetPasswordWithCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PasswordResetRequestDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-requests/{requestId}/issue-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IssueResetCodeResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/refresh": {
         parameters: {
             query?: never;
@@ -522,6 +676,43 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/by-number/{caseNumber}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseNumber: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2934,6 +3125,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/system-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SystemHealthReportDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenantId}/verify-contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyLabContactRequest"];
+                    "text/json": components["schemas"]["VerifyLabContactRequest"];
+                    "application/*+json": components["schemas"]["VerifyLabContactRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantProfile360Dto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/api/v1/platform/finance": {
         parameters: {
             query?: never;
@@ -5037,6 +5306,201 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/technician-commissions/configs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TechnicianCompensationConfigDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/technician-commissions/configs/{technicianUserId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    technicianUserId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertTechnicianCompensationRequest"];
+                    "text/json": components["schemas"]["UpsertTechnicianCompensationRequest"];
+                    "application/*+json": components["schemas"]["UpsertTechnicianCompensationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TechnicianCompensationConfigDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/technician-commissions/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fromUtc?: string;
+                    toUtc?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TechnicianProductivityReportDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/technician-commissions/post-expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PostTechnicianSettlementRequest"];
+                    "text/json": components["schemas"]["PostTechnicianSettlementRequest"];
+                    "application/*+json": components["schemas"]["PostTechnicianSettlementRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TechnicianSettlementDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/technician-commissions/export-excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fromUtc?: string;
+                    toUtc?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -5411,6 +5875,8 @@ export interface components {
              * @default 2000
              */
             monthlyPriceEgp: number | string;
+            /** @default true */
+            acceptTerms: boolean;
         };
         CreatePlatformStaffRequest: {
             fullName: string;
@@ -5638,6 +6104,13 @@ export interface components {
         FinancePinVerifyResult: {
             valid: boolean;
         };
+        ForgotPasswordRequest: {
+            email: string;
+            phone: string;
+        };
+        ForgotPasswordResponse: {
+            message: string;
+        };
         GlobalSearchHit: {
             /** Format: uuid */
             id: string;
@@ -5834,6 +6307,16 @@ export interface components {
             /** Format: double */
             vatRate?: null | number | string;
             notes?: null | string;
+        };
+        IssueResetCodeResponse: {
+            /** Format: uuid */
+            requestId: string;
+            email: string;
+            userFullName: string;
+            oneTimeCode: string;
+            /** Format: date-time */
+            expiresAtUtc: string;
+            instructionsAr: string;
         };
         IssueSingleCaseInvoiceRequest: {
             /** Format: uuid */
@@ -6160,6 +6643,30 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PasswordResetRequestDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            /** Format: uuid */
+            tenantId: null | string;
+            userFullName: string;
+            userRole: string;
+            email: string;
+            requestedPhone: string;
+            status: string;
+            /** Format: int32 */
+            failedAttempts: number | string;
+            issuedByName: null | string;
+            /** Format: date-time */
+            issuedAtUtc: null | string;
+            /** Format: date-time */
+            expiresAtUtc: string;
+            /** Format: date-time */
+            completedAtUtc: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
         PaymentAllocationDto: {
             /** Format: uuid */
             invoiceId: string;
@@ -6408,6 +6915,15 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        PostTechnicianSettlementRequest: {
+            /** Format: uuid */
+            technicianUserId: string;
+            /** Format: date-time */
+            periodStartUtc: string;
+            /** Format: date-time */
+            periodEndUtc: string;
+            notes?: null | string;
+        };
         PriceSource: number;
         ProductionStage: number;
         ProfitAndLossDto: {
@@ -6520,8 +7036,11 @@ export interface components {
             ownerFullName: string;
             ownerEmail: string;
             password: string;
+            /** @default true */
+            acceptTerms: boolean;
         };
         RemakeFaultParty: number;
+        RemakePenaltyModel: number;
         RenewSubscriptionRequest: {
             /**
              * Format: int32
@@ -6541,6 +7060,11 @@ export interface components {
             /** Format: int32 */
             requestedDays: number | string;
             reason: string;
+        };
+        ResetPasswordWithCodeRequest: {
+            email: string;
+            code: string;
+            newPassword: string;
         };
         RestorationMixItemDto: {
             nameAr: string;
@@ -6765,6 +7289,51 @@ export interface components {
             /** Format: date-time */
             updatedAtUtc: string;
         };
+        SystemErrorLogDto: {
+            /** Format: uuid */
+            id: string;
+            correlationId: string;
+            path: string;
+            method: string;
+            /** Format: int32 */
+            statusCode: number | string;
+            /** Format: uuid */
+            tenantId: null | string;
+            userEmail: null | string;
+            exceptionType: string;
+            message: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        SystemHealthReportDto: {
+            environmentName: string;
+            databaseHealthy: boolean;
+            /** Format: double */
+            databasePingMs: number | string;
+            /** Format: double */
+            diskFreeGb: number | string;
+            /** Format: double */
+            diskTotalGb: number | string;
+            /** Format: double */
+            storageUsedMb: number | string;
+            /** Format: int32 */
+            totalLabs: number | string;
+            /** Format: int32 */
+            totalUsers: number | string;
+            /** Format: int64 */
+            totalCases: number | string;
+            /** Format: int32 */
+            unhandledErrorsLast24h: number | string;
+            /** Format: int32 */
+            unhandledErrorsLast7d: number | string;
+            /** Format: date-time */
+            lastBackupAtUtc: null | string;
+            lastBackupFileName: null | string;
+            /** Format: int64 */
+            lastBackupSizeBytes: null | number | string;
+            securityStatusSummaryAr: string;
+            recentErrors: components["schemas"]["SystemErrorLogDto"][];
+        };
         SystemInfoDto: {
             product: string;
             version: string;
@@ -6772,6 +7341,126 @@ export interface components {
             databaseStatus: string;
             /** Format: date-time */
             utcNow: string;
+        };
+        TechnicianCompensationConfigDto: {
+            /** Format: uuid */
+            technicianUserId: string;
+            technicianName: string;
+            specialtyLabel: string;
+            payModel: components["schemas"]["TechnicianPayModel"];
+            /** Format: double */
+            baseMonthlySalary: number | string;
+            /** Format: double */
+            defaultRatePerUnit: number | string;
+            serviceRates: {
+                [key: string]: number | string;
+            };
+            remakePenaltyModel: components["schemas"]["RemakePenaltyModel"];
+            /** Format: double */
+            remakePenaltyValue: number | string;
+            notes: null | string;
+        };
+        TechnicianPayModel: number;
+        TechnicianProductivityReportDto: {
+            /** Format: date-time */
+            periodStartUtc: string;
+            /** Format: date-time */
+            periodEndUtc: string;
+            /** Format: int32 */
+            totalTechnicians: number | string;
+            /** Format: int32 */
+            totalCasesCompleted: number | string;
+            /** Format: int32 */
+            totalUnitsProduced: number | string;
+            /** Format: int32 */
+            totalRemakesCaused: number | string;
+            /** Format: double */
+            overallQualityRatePercent: number | string;
+            /** Format: double */
+            totalNetPayoutEgp: number | string;
+            topTechnicianName: null | string;
+            rows: components["schemas"]["TechnicianProductivityRowDto"][];
+            recentSettlements: components["schemas"]["TechnicianSettlementDto"][];
+        };
+        TechnicianProductivityRowDto: {
+            /** Format: uuid */
+            technicianUserId: string;
+            technicianName: string;
+            specialtyLabel: string;
+            payModel: components["schemas"]["TechnicianPayModel"];
+            /** Format: double */
+            baseMonthlySalary: number | string;
+            /** Format: double */
+            defaultRatePerUnit: number | string;
+            remakePenaltyModel: components["schemas"]["RemakePenaltyModel"];
+            /** Format: double */
+            remakePenaltyValue: number | string;
+            /** Format: int32 */
+            completedStagesCount: number | string;
+            /** Format: int32 */
+            completedCasesCount: number | string;
+            /** Format: int32 */
+            totalUnitsProduced: number | string;
+            /** Format: int32 */
+            remakesCausedCount: number | string;
+            /** Format: double */
+            qualityRatePercent: number | string;
+            /** Format: double */
+            grossCommissionAmount: number | string;
+            /** Format: double */
+            remakeDeductionAmount: number | string;
+            /** Format: double */
+            netPayoutAmount: number | string;
+            isSettledForPeriod: boolean;
+            /** Format: uuid */
+            existingSettlementId: null | string;
+            serviceBreakdown: components["schemas"]["TechnicianServiceBreakdownDto"][];
+        };
+        TechnicianServiceBreakdownDto: {
+            /** Format: uuid */
+            labServiceId: string;
+            serviceNameAr: string;
+            /** Format: int32 */
+            casesCount: number | string;
+            /** Format: int32 */
+            unitsCount: number | string;
+            /** Format: double */
+            ratePerUnit: number | string;
+            /** Format: double */
+            commissionAmount: number | string;
+        };
+        TechnicianSettlementDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            technicianUserId: string;
+            technicianName: string;
+            /** Format: date-time */
+            periodStartUtc: string;
+            /** Format: date-time */
+            periodEndUtc: string;
+            /** Format: int32 */
+            totalCases: number | string;
+            /** Format: int32 */
+            totalUnits: number | string;
+            /** Format: int32 */
+            remakesCaused: number | string;
+            /** Format: double */
+            qualityRatePercent: number | string;
+            /** Format: double */
+            baseSalaryAmount: number | string;
+            /** Format: double */
+            grossCommissionAmount: number | string;
+            /** Format: double */
+            remakeDeductionAmount: number | string;
+            /** Format: double */
+            netPayoutAmount: number | string;
+            /** Format: uuid */
+            expenseId: null | string;
+            postedByName: string;
+            /** Format: date-time */
+            postedAtUtc: string;
+            notes: null | string;
         };
         TechnicianSummaryDto: {
             /** Format: uuid */
@@ -6839,6 +7528,13 @@ export interface components {
             payments: components["schemas"]["SubscriptionPaymentDto"][];
             receipts: components["schemas"]["PaymentReceiptDto"][];
             graceRequests: components["schemas"]["GraceRequestSummaryDto"][];
+            /** @default false */
+            isPhoneVerified: boolean;
+            /** @default false */
+            isEmailVerified: boolean;
+            /** Format: date-time */
+            termsAcceptedAtUtc?: null | string;
+            termsVersion?: null | string;
         };
         TenantSubscriptionDto: {
             planCode: string;
@@ -7121,6 +7817,20 @@ export interface components {
             /** @default true */
             isActive: boolean;
         };
+        UpsertTechnicianCompensationRequest: {
+            payModel: components["schemas"]["TechnicianPayModel"];
+            /** Format: double */
+            baseMonthlySalary: number | string;
+            /** Format: double */
+            defaultRatePerUnit: number | string;
+            serviceRates: null | {
+                [key: string]: number | string;
+            };
+            remakePenaltyModel: components["schemas"]["RemakePenaltyModel"];
+            /** Format: double */
+            remakePenaltyValue: number | string;
+            notes: null | string;
+        };
         UrgentCaseFeedItemDto: {
             /** Format: uuid */
             id: string;
@@ -7164,6 +7874,10 @@ export interface components {
         };
         VerifyFinancePinRequest: {
             pin: string;
+        };
+        VerifyLabContactRequest: {
+            isPhoneVerified: boolean;
+            isEmailVerified: boolean;
         };
         VoidInvoiceRequest: {
             reason: string;

@@ -17,7 +17,36 @@ public sealed record RegisterLabRequest(
     string PhonePrimary,
     string OwnerFullName,
     string OwnerEmail,
-    string Password);
+    string Password,
+    bool AcceptTerms = true);
+
+public sealed record ForgotPasswordRequest(string Email, string Phone);
+
+public sealed record ResetPasswordWithCodeRequest(string Email, string Code, string NewPassword);
+
+public sealed record PasswordResetRequestDto(
+    Guid Id,
+    Guid UserId,
+    Guid? TenantId,
+    string UserFullName,
+    string UserRole,
+    string Email,
+    string RequestedPhone,
+    string Status,
+    int FailedAttempts,
+    string? IssuedByName,
+    DateTimeOffset? IssuedAtUtc,
+    DateTimeOffset ExpiresAtUtc,
+    DateTimeOffset? CompletedAtUtc,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record IssueResetCodeResponse(
+    Guid RequestId,
+    string Email,
+    string UserFullName,
+    string OneTimeCode,
+    DateTimeOffset ExpiresAtUtc,
+    string InstructionsAr);
 
 public sealed record ChangePasswordRequest(string CurrentPassword, string NewPassword);
 
@@ -125,4 +154,8 @@ public interface IAuthService
     Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default);
     Task SetFinancePinAsync(SetFinancePinRequest request, CancellationToken ct = default);
     Task<bool> VerifyFinancePinAsync(VerifyFinancePinRequest request, CancellationToken ct = default);
+    Task RequestPasswordResetAsync(ForgotPasswordRequest request, string? ipAddress, CancellationToken ct = default);
+    Task ResetPasswordWithCodeAsync(ResetPasswordWithCodeRequest request, CancellationToken ct = default);
+    Task<IReadOnlyList<PasswordResetRequestDto>> ListPasswordResetRequestsAsync(CancellationToken ct = default);
+    Task<IssueResetCodeResponse> IssuePasswordResetCodeAsync(Guid requestId, CancellationToken ct = default);
 }

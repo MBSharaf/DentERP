@@ -32,6 +32,11 @@ public sealed class CasesController(
     public async Task<ActionResult<CaseDetailDto>> GetById(Guid id, CancellationToken ct) =>
         Ok(await caseService.GetByIdAsync(id, ct));
 
+    [HttpGet("by-number/{*caseNumber}")]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> GetByNumber(string caseNumber, CancellationToken ct) =>
+        Ok(await caseService.GetByNumberAsync(Uri.UnescapeDataString(caseNumber), ct));
+
     [HttpPost]
     [Authorize(Policy = PermissionPolicies.CaseIntake)]
     [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status201Created)]

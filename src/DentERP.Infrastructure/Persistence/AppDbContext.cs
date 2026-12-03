@@ -52,6 +52,10 @@ public sealed class AppDbContext(
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportTicketReply> SupportTicketReplies => Set<SupportTicketReply>();
     public DbSet<AppNotification> AppNotifications => Set<AppNotification>();
+    public DbSet<TechnicianCompensationProfile> TechnicianCompensationProfiles => Set<TechnicianCompensationProfile>();
+    public DbSet<TechnicianPayrollSettlement> TechnicianPayrollSettlements => Set<TechnicianPayrollSettlement>();
+    public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
+    public DbSet<SystemErrorLog> SystemErrorLogs => Set<SystemErrorLog>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -75,6 +79,12 @@ public sealed class AppDbContext(
             b.Property(x => x.City).HasMaxLength(80);
             b.Property(x => x.Address).HasMaxLength(300);
             b.Property(x => x.PhonePrimary).HasMaxLength(40);
+            b.Property(x => x.NormalizedPhonePrimary).HasMaxLength(32);
+            b.HasIndex(x => x.NormalizedPhonePrimary)
+                .IsUnique()
+                .HasFilter("[NormalizedPhonePrimary] IS NOT NULL AND [NormalizedPhonePrimary] <> ''");
+            b.HasIndex(x => new { x.SubscriptionStatus, x.SubscriptionEndsAtUtc });
+            b.Property(x => x.TermsVersion).HasMaxLength(32);
             b.Property(x => x.CurrencyCode).HasMaxLength(8);
             b.Property(x => x.InvoicePrefix).HasMaxLength(16);
             b.Property(x => x.CasePrefix).HasMaxLength(16);
@@ -209,6 +219,51 @@ public sealed class AppDbContext(
             b.Property(x => x.BodyAr).HasMaxLength(600);
             b.Property(x => x.ActionRoute).HasMaxLength(80);
             b.Property(x => x.EntityId).HasMaxLength(80);
+        });
+
+        modelBuilder.Entity<TechnicianCompensationProfile>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.TechnicianUserId }).IsUnique();
+            b.Property(x => x.Notes).HasMaxLength(400);
+        });
+
+        modelBuilder.Entity<TechnicianPayrollSettlement>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.TechnicianUserId, x.PeriodStartUtc, x.PeriodEndUtc });
+            b.Property(x => x.TechnicianNameSnapshot).HasMaxLength(160).IsRequired();
+            b.Property(x => x.PostedByName).HasMaxLength(160).IsRequired();
+            b.Property(x => x.Notes).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<PasswordResetRequest>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.Email, x.Status, x.ExpiresAtUtc });
+            b.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc });
+            b.Property(x => x.UserFullName).HasMaxLength(160);
+            b.Property(x => x.UserRole).HasMaxLength(40);
+            b.Property(x => x.Email).HasMaxLength(200).IsRequired();
+            b.Property(x => x.RequestedPhone).HasMaxLength(40);
+            b.Property(x => x.CodeHash).HasMaxLength(128);
+            b.Property(x => x.IssuedByName).HasMaxLength(160);
+            b.Property(x => x.RequestedIp).HasMaxLength(64);
+        });
+
+        modelBuilder.Entity<SystemErrorLog>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.CreatedAtUtc);
+            b.HasIndex(x => x.CorrelationId);
+            b.Property(x => x.CorrelationId).HasMaxLength(64);
+            b.Property(x => x.Path).HasMaxLength(320);
+            b.Property(x => x.Method).HasMaxLength(16);
+            b.Property(x => x.UserEmail).HasMaxLength(200);
+            b.Property(x => x.ExceptionType).HasMaxLength(200);
+            b.Property(x => x.Message).HasMaxLength(1000);
+            b.Property(x => x.StackTrace).HasMaxLength(4000);
+            b.Property(x => x.IpAddress).HasMaxLength(64);
         });
 
         modelBuilder.Entity<AppUser>(b =>

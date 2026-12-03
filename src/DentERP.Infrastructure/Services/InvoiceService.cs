@@ -14,7 +14,8 @@ public sealed class InvoiceService(
     AppDbContext db,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
-    IAccountingEngine accounting) : IInvoiceService
+    IAccountingEngine accounting,
+    ITenantSequenceGenerator sequences) : IInvoiceService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -129,7 +130,7 @@ public sealed class InvoiceService(
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);
 
-            var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
+            var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                       ?? throw new NotFoundException(nameof(Laboratory), tenantId);
 
             var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == doctorId, ct)
@@ -163,8 +164,8 @@ public sealed class InvoiceService(
 
             var issueDate = issueDateUtc ?? DateTimeOffset.UtcNow;
             var dueDate = dueDateUtc ?? issueDate.AddDays(15);
-            var seq = lab.NextInvoiceNumber++;
-            var invoiceNumber = $"{lab.InvoicePrefix}-{issueDate.Year}-{seq:D5}";
+            var (seq, invPrefix) = await sequences.NextInvoiceAsync(tenantId, ct);
+            var invoiceNumber = $"{invPrefix}-{issueDate.Year}-{seq:D5}";
 
             // Freeze Lab Profile & Doctor Snapshots for legal immutability (Review Focus #3)
             var labProfileSnapshot = LabProfileService.Map(lab);
@@ -294,9 +295,19 @@ public sealed class InvoiceService(
                     Lines: journalLines), ct);
             }
 
-            await db.SaveChangesAsync(ct);
-            await tx.CommitAsync(ct);
-            createdInvoiceId = invoice.Id;
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                await tx.CommitAsync(ct);
+                createdInvoiceId = invoice.Id;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                await tx.RollbackAsync(ct);
+                throw new ConflictException(
+                    "تم إصدار فاتورة لإحدى الحالات المحددة في نفس اللحظة من مستخدم آخر (تم منع الازدواج بنجاح).",
+                    "case_already_invoiced");
+            }
         });
 
         return await GetByIdAsync(createdInvoiceId, ct);
@@ -360,10 +371,7 @@ public sealed class InvoiceService(
         if (original.DocumentType != InvoiceDocumentType.Invoice || original.Status == InvoiceStatus.Voided)
             throw new DomainRuleException("Credit notes can only be issued against active invoices.");
 
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
-        var seq = lab.NextInvoiceNumber++;
+        var (seq, _) = await sequences.NextInvoiceAsync(tenantId, ct);
         var creditNote = new Invoice
         {
             TenantId = tenantId,

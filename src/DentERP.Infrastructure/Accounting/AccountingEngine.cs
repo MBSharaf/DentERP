@@ -11,7 +11,8 @@ namespace DentERP.Infrastructure.Accounting;
 public sealed class AccountingEngine(
     AppDbContext db,
     ITenantContext tenantContext,
-    ICurrentUser currentUser) : IAccountingEngine
+    ICurrentUser currentUser,
+    ITenantSequenceGenerator sequences) : IAccountingEngine
 {
     public async Task<JournalEntry> PostJournalAsync(PostJournalRequest request, CancellationToken ct = default)
     {
@@ -52,10 +53,7 @@ public sealed class AccountingEngine(
                 .ToDictionaryAsync(a => a.Code, ct);
         }
 
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
-        var seq = lab.NextJournalNumber++;
+        var seq = await sequences.NextJournalAsync(tenantId, ct);
         var entry = new JournalEntry
         {
             TenantId = tenantId,

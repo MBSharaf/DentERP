@@ -19,6 +19,12 @@ public sealed class Laboratory : BaseEntity
     public string City { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
     public string PhonePrimary { get; set; } = string.Empty;
+    /// <summary>Normalized E.164 Egyptian mobile (+201XXXXXXXXX) with unique index to block duplicate free-trial abuse.</summary>
+    public string? NormalizedPhonePrimary { get; set; }
+    public bool IsPhoneVerified { get; set; }
+    public bool IsEmailVerified { get; set; }
+    public DateTimeOffset? TermsAcceptedAtUtc { get; set; }
+    public string? TermsVersion { get; set; }
     public string? PhoneSecondary { get; set; }
     public string? WhatsApp { get; set; }
     public string? Email { get; set; }

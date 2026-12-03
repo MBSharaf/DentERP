@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using ClosedXML.Excel;
@@ -12,6 +13,8 @@ using DentERP.Infrastructure.Identity;
 using DentERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace DentERP.Infrastructure.Services;
 
@@ -20,7 +23,9 @@ public sealed class PlatformControlService(
     UserManager<AppUser> userManager,
     ICurrentUser currentUser,
     IFileStorageService fileStorage,
-    INotificationService notifications) : IPlatformControlService
+    INotificationService notifications,
+    IConfiguration configuration,
+    IHostEnvironment hostEnvironment) : IPlatformControlService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -70,12 +75,47 @@ public sealed class PlatformControlService(
 
         var now = DateTimeOffset.UtcNow;
         var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var sixMonthsAgo = monthStart.AddMonths(-5);
 
-        var labs = await db.Laboratories.AsNoTracking().ToListAsync(ct);
-        var payments = await db.SubscriptionPayments.AsNoTracking().ToListAsync(ct);
-        var pendingReceipts = await db.SubscriptionPaymentReceipts.AsNoTracking()
-            .Where(r => r.Status == PaymentReceiptStatus.Pending)
+        // Slim SQL projection on Laboratories (never pull branding JSON blobs across 5,000+ labs!)
+        var labs = await db.Laboratories.AsNoTracking()
+            .Select(l => new
+            {
+                l.Id,
+                l.NameAr,
+                l.PhonePrimary,
+                l.Governorate,
+                l.IsActive,
+                l.SubscriptionStatus,
+                l.SubscriptionPlanCode,
+                l.MonthlySubscriptionPrice,
+                l.SubscriptionEndsAtUtc,
+                l.IsInGracePeriod,
+                l.BillingCycleNumber,
+                l.CreatedAtUtc,
+            })
             .ToListAsync(ct);
+
+        // Pure SQL aggregations for SubscriptionPayments & PendingReceipts (zero multi-year table scans into RAM!)
+        var cashTotal = await db.SubscriptionPayments.AsNoTracking()
+            .Select(p => (decimal?)p.AmountEgp).SumAsync(ct) ?? 0m;
+        var cashThisMonth = await db.SubscriptionPayments.AsNoTracking()
+            .Where(p => p.PaidAtUtc >= monthStart)
+            .Select(p => (decimal?)p.AmountEgp).SumAsync(ct) ?? 0m;
+        var paymentSeriesRows = await db.SubscriptionPayments.AsNoTracking()
+            .Where(p => p.PaidAtUtc >= sixMonthsAgo)
+            .GroupBy(p => new { p.PaidAtUtc.Year, p.PaidAtUtc.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.AmountEgp), Count = g.Count() })
+            .ToListAsync(ct);
+
+        var pendingReceiptStats = await db.SubscriptionPaymentReceipts.AsNoTracking()
+            .Where(r => r.Status == PaymentReceiptStatus.Pending)
+            .GroupBy(_ => 1)
+            .Select(g => new { Count = g.Count(), Amount = g.Sum(r => r.FinalAmountEgp) })
+            .FirstOrDefaultAsync(ct);
+        var pendingReceiptsCount = pendingReceiptStats?.Count ?? 0;
+        var pendingReceiptsAmount = pendingReceiptStats?.Amount ?? 0m;
+
         var pendingGraceCount = await db.SubscriptionGraceRequests.AsNoTracking()
             .CountAsync(g => g.Status == GraceRequestStatus.Pending, ct);
 
@@ -185,10 +225,6 @@ public sealed class PlatformControlService(
             }
         }
 
-        var cashThisMonth = payments.Where(p => p.PaidAtUtc >= monthStart).Sum(p => p.AmountEgp);
-        var cashTotal = payments.Sum(p => p.AmountEgp);
-        var pendingReceiptsAmount = pendingReceipts.Sum(r => r.FinalAmountEgp);
-
         var conversionPct = labs.Count > 0 ? Math.Round((decimal)everPaid / labs.Count * 100m, 1) : 0m;
         var churnDenom = activePaid + expiredOrSuspended;
         var churnPct = churnDenom > 0 ? Math.Round((decimal)expiredOrSuspended / churnDenom * 100m, 1) : 0m;
@@ -201,7 +237,7 @@ public sealed class PlatformControlService(
             new(SubscriptionPlanCatalog.AnnualCode, "الباقة السنوية (20,000)", planCounts[SubscriptionPlanCatalog.AnnualCode].Count, planCounts[SubscriptionPlanCatalog.AnnualCode].Revenue),
         };
 
-        // 6-month revenue & growth trend
+        // 6-month revenue & growth trend (SQL-aggregated payments!)
         var arCulture = new CultureInfo("ar-EG");
         var enCulture = new CultureInfo("en-US");
         var monthlySeries = new List<PlatformRevenueMonthDto>();
@@ -209,14 +245,14 @@ public sealed class PlatformControlService(
         {
             var mStart = monthStart.AddMonths(-i);
             var mEnd = mStart.AddMonths(1);
-            var mPayments = payments.Where(p => p.PaidAtUtc >= mStart && p.PaidAtUtc < mEnd).ToList();
+            var mPay = paymentSeriesRows.FirstOrDefault(p => p.Year == mStart.Year && p.Month == mStart.Month);
             var mLabs = labs.Count(l => l.CreatedAtUtc >= mStart && l.CreatedAtUtc < mEnd);
             monthlySeries.Add(new PlatformRevenueMonthDto(
                 mStart.ToString("MMM yyyy", arCulture),
                 mStart.ToString("MMM yyyy", enCulture),
-                mPayments.Sum(p => p.AmountEgp),
+                mPay?.Sum ?? 0m,
                 mLabs,
-                mPayments.Count));
+                mPay?.Count ?? 0));
         }
 
         // Security & Audit Alerts (last 30 days sensitive platform actions)
@@ -253,7 +289,7 @@ public sealed class PlatformControlService(
             CashCollectedThisMonthEgp: cashThisMonth,
             CashCollectedTotalEgp: cashTotal,
             PendingReceiptsAmountEgp: pendingReceiptsAmount,
-            PendingReceiptsCount: pendingReceipts.Count,
+            PendingReceiptsCount: pendingReceiptsCount,
             PendingGraceRequestsCount: pendingGraceCount,
             TotalLabsCount: labs.Count,
             ActivePaidLabsCount: activePaid,
@@ -359,7 +395,142 @@ public sealed class PlatformControlService(
             storageBytes, lastCaseDate,
             payments,
             receipts.Select(MapReceipt).ToList(),
-            graceReqs.Select(AuthService.MapGraceRequest).ToList());
+            graceReqs.Select(AuthService.MapGraceRequest).ToList(),
+            lab.IsPhoneVerified,
+            lab.IsEmailVerified,
+            lab.TermsAcceptedAtUtc,
+            lab.TermsVersion);
+    }
+
+    public async Task<TenantProfile360Dto> VerifyLabContactAsync(
+        Guid tenantId,
+        VerifyLabContactRequest request,
+        CancellationToken ct = default)
+    {
+        await EnsurePlatformPermissionAsync(p => p.CanManageTenants, "ليست لديك صلاحية توثيق بيانات المعامل.", ct);
+        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
+                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
+
+        lab.IsPhoneVerified = request.IsPhoneVerified;
+        lab.IsEmailVerified = request.IsEmailVerified;
+
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = lab.Id,
+            ActorUserId = currentUser.UserId,
+            ActorName = currentUser.FullName,
+            ActorRole = currentUser.Role ?? AppRoles.PlatformAdmin,
+            Action = "LabContactVerified",
+            EntityType = nameof(Laboratory),
+            EntityId = lab.Id.ToString(),
+            DetailsJson = $"{{\"phoneVerified\":{request.IsPhoneVerified.ToString().ToLowerInvariant()},\"emailVerified\":{request.IsEmailVerified.ToString().ToLowerInvariant()}}}",
+        });
+        await db.SaveChangesAsync(ct);
+        return await GetTenantProfile360Async(tenantId, ct);
+    }
+
+    public async Task<SystemHealthReportDto> GetSystemHealthAsync(CancellationToken ct = default)
+    {
+        if (currentUser.Role != AppRoles.PlatformAdmin)
+            throw new TenantViolationException("شاشة صحة النظام وسجل الأخطاء حصرية لصاحب المشروع (CEO) فقط.");
+
+        var sw = Stopwatch.StartNew();
+        var dbHealthy = await db.Database.CanConnectAsync(ct);
+        sw.Stop();
+
+        var now = DateTimeOffset.UtcNow;
+        var since24h = now.AddHours(-24);
+        var since7d = now.AddDays(-7);
+
+        var totalLabs = await db.Laboratories.AsNoTracking().CountAsync(ct);
+        var totalUsers = await db.Users.AsNoTracking().CountAsync(ct);
+        var totalCases = await db.DentalCases.IgnoreQueryFilters().AsNoTracking().LongCountAsync(ct);
+        var errors24h = await db.SystemErrorLogs.AsNoTracking().CountAsync(e => e.CreatedAtUtc >= since24h, ct);
+        var errors7d = await db.SystemErrorLogs.AsNoTracking().CountAsync(e => e.CreatedAtUtc >= since7d, ct);
+
+        var recentErrors = await db.SystemErrorLogs.AsNoTracking()
+            .OrderByDescending(e => e.CreatedAtUtc)
+            .Take(30)
+            .Select(e => new SystemErrorLogDto(
+                e.Id, e.CorrelationId, e.Path, e.Method, e.StatusCode,
+                e.TenantId, e.UserEmail, e.ExceptionType, e.Message, e.CreatedAtUtc))
+            .ToListAsync(ct);
+
+        var storageRoot = configuration["Storage:RootPath"]
+            ?? Path.Combine(hostEnvironment.ContentRootPath, "..", "..", "storage");
+        var resolvedStorage = Path.GetFullPath(storageRoot);
+
+        double diskFreeGb = 0;
+        double diskTotalGb = 0;
+        double storageUsedMb = 0;
+        try
+        {
+            var rootPath = Path.GetPathRoot(resolvedStorage);
+            if (!string.IsNullOrEmpty(rootPath))
+            {
+                var drive = new DriveInfo(rootPath);
+                if (drive.IsReady)
+                {
+                    diskFreeGb = Math.Round(drive.AvailableFreeSpace / (1024d * 1024d * 1024d), 2);
+                    diskTotalGb = Math.Round(drive.TotalSize / (1024d * 1024d * 1024d), 2);
+                }
+            }
+            if (Directory.Exists(resolvedStorage))
+            {
+                long bytes = 0;
+                foreach (var f in Directory.EnumerateFiles(resolvedStorage, "*", SearchOption.AllDirectories))
+                {
+                    try { bytes += new FileInfo(f).Length; } catch { /* ignore transient lock */ }
+                }
+                storageUsedMb = Math.Round(bytes / (1024d * 1024d), 2);
+            }
+        }
+        catch { /* non-fatal on restricted FS */ }
+
+        DateTimeOffset? lastBackupAt = null;
+        string? lastBackupFile = null;
+        long? lastBackupSize = null;
+        try
+        {
+            string[] candidates =
+            [
+                Path.Combine(resolvedStorage, "backups", "last-backup.json"),
+                Path.Combine(hostEnvironment.ContentRootPath, "..", "..", "deploy", "last-backup.json"),
+            ];
+            foreach (var path in candidates)
+            {
+                if (!File.Exists(path)) continue;
+                using var doc = JsonDocument.Parse(await File.ReadAllTextAsync(path, ct));
+                if (doc.RootElement.TryGetProperty("timestampUtc", out var ts) && DateTimeOffset.TryParse(ts.GetString(), out var parsedTs))
+                    lastBackupAt = parsedTs;
+                if (doc.RootElement.TryGetProperty("fileName", out var fn))
+                    lastBackupFile = fn.GetString();
+                if (doc.RootElement.TryGetProperty("sizeBytes", out var sz) && sz.TryGetInt64(out var parsedSz))
+                    lastBackupSize = parsedSz;
+                break;
+            }
+        }
+        catch { /* ignore malformed status file */ }
+
+        var secSummary = "JWT + Refresh Rotation + PBKDF2 + Rate Limiting + Security Headers + Multi-Tenant Global Filters + 50MB Magic-Byte Upload Guard";
+
+        return new SystemHealthReportDto(
+            hostEnvironment.EnvironmentName,
+            dbHealthy,
+            Math.Round(sw.Elapsed.TotalMilliseconds, 1),
+            diskFreeGb,
+            diskTotalGb,
+            storageUsedMb,
+            totalLabs,
+            totalUsers,
+            totalCases,
+            errors24h,
+            errors7d,
+            lastBackupAt,
+            lastBackupFile,
+            lastBackupSize,
+            secSummary,
+            recentErrors);
     }
 
     public async Task<PaymentReceiptDto> SubmitPaymentReceiptAsync(

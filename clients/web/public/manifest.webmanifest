@@ -1,0 +1,19 @@
+{
+  "name": "Dent ERP — نظام إدارة معامل الأسنان",
+  "short_name": "Dent ERP",
+  "description": "نظام إدارة معامل الأسنان السحابي المتكامل — حالات، خط إنتاج، 3D STL، فواتير، مخزن، محاسبة وعمولات الفنيين",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#303841",
+  "theme_color": "#76ABAE",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

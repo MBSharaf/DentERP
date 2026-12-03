@@ -212,6 +212,7 @@ public interface ICaseService
 {
     Task<PagedResult<CaseSummaryDto>> ListAsync(CaseFilterQuery query, CancellationToken ct = default);
     Task<CaseDetailDto> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<CaseDetailDto> GetByNumberAsync(string caseNumber, CancellationToken ct = default);
     Task<CaseDetailDto> CreateAsync(CreateCaseRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> UpdateAsync(Guid id, UpdateCaseRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> UpdateStageAsync(Guid caseId, Guid stageId, UpdateCaseStageRequest request, CancellationToken ct = default);

@@ -20,6 +20,7 @@ export interface RegisterLabInput {
   ownerFullName: string
   ownerEmail: string
   password: string
+  acceptTerms: boolean
 }
 
 interface AuthContextValue {

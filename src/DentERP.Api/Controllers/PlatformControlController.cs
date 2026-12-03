@@ -17,6 +17,20 @@ public sealed class PlatformControlController(IPlatformControlService platform) 
     public async Task<ActionResult<CeoDashboardDto>> GetCeoDashboard(CancellationToken ct) =>
         Ok(await platform.GetCeoDashboardAsync(ct));
 
+    [HttpGet("system-health")]
+    [Authorize(Policy = PermissionPolicies.PlatformAdminOnly)]
+    [ProducesResponseType(typeof(SystemHealthReportDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SystemHealthReportDto>> GetSystemHealth(CancellationToken ct) =>
+        Ok(await platform.GetSystemHealthAsync(ct));
+
+    [HttpPatch("tenants/{tenantId:guid}/verify-contact")]
+    [ProducesResponseType(typeof(TenantProfile360Dto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TenantProfile360Dto>> VerifyLabContact(
+        Guid tenantId,
+        [FromBody] VerifyLabContactRequest request,
+        CancellationToken ct) =>
+        Ok(await platform.VerifyLabContactAsync(tenantId, request, ct));
+
     [HttpGet("finance")]
     [ProducesResponseType(typeof(PlatformFinanceSummaryDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<PlatformFinanceSummaryDto>> GetFinance(

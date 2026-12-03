@@ -16,7 +16,8 @@ public sealed record CreateLabTenantRequest(
     string OwnerPassword,
     string SubscriptionPlan = "Dent ERP Monthly",
     int TrialDays = 30,
-    decimal MonthlyPriceEgp = 2000m);
+    decimal MonthlyPriceEgp = 2000m,
+    bool AcceptTerms = true);
 
 public sealed record LabTenantSummaryDto(
     Guid Id,

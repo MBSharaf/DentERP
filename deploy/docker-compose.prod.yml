@@ -1,0 +1,66 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: denterp-sql
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_SA_PASSWORD: "${SQL_SA_PASSWORD:?Set strong SQL_SA_PASSWORD in .env}"
+      TZ: "Africa/Cairo"
+    volumes:
+      - denterp_sql_data:/var/opt/mssql
+      - ./backups:/var/opt/mssql/backups
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  denterp-api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.api
+    container_name: denterp-api
+    restart: unless-stopped
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=DentErpProdDb;User Id=sa;Password=${SQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=True;Max Pool Size=200;"
+      Jwt__Issuer: "DentERP"
+      Jwt__Audience: "DentERP.Clients"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?Set >= 48-char random JWT_SIGNING_KEY in .env}"
+      Cors__AllowedOrigins__0: "${PROD_WEB_ORIGIN:?Set https://your-domain.com in .env}"
+      AllowedHosts: "${PROD_ALLOWED_HOSTS:-*}"
+      Database__AutoMigrateOnStartup: "true"
+      PlatformBootstrap__CeoEmail: "${CEO_EMAIL:?Set initial CEO email in .env}"
+      PlatformBootstrap__CeoPassword: "${CEO_PASSWORD:?Set strong initial CEO password in .env}"
+      PlatformBootstrap__CeoFullName: "${CEO_FULL_NAME:-صاحب المشروع (CEO)}"
+      PlatformBootstrap__CeoPhone: "${CEO_PHONE:-01000000000}"
+      Storage__RootPath: "/data/storage"
+    volumes:
+      - denterp_storage:/data/storage
+      - denterp_dataprotection:/data/dataprotection
+      - denterp_logs:/data/logs
+      - ./backups:/data/storage/backups:ro
+
+  denterp-web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.web
+      args:
+        VITE_API_BASE_URL: ""
+    container_name: denterp-web
+    restart: unless-stopped
+    depends_on:
+      - denterp-api
+    ports:
+      - "${HTTP_PORT:-80}:80"
+
+volumes:
+  denterp_sql_data:
+  denterp_storage:
+  denterp_dataprotection:
+  denterp_logs:

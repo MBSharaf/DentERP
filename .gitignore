@@ -491,3 +491,10 @@ clients/web/.vite/
 !config.example.env
 storage/
 .superpowers/
+
+# Dent ERP deployment artifacts & backups
+deploy/backups/
+deploy/out/
+deploy/last-backup.json
+*.bak
+*.trn

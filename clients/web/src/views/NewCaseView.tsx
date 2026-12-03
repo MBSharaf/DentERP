@@ -24,12 +24,14 @@ import {
   VITA_SHADES,
   fmtMoney,
 } from '../api/enums'
-import { DentalCrown3D } from '../components/DentalCrown3D'
 import { FdiOdontogram } from '../components/FdiOdontogram'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
+import { lazy, Suspense } from 'react'
+
+const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
 
 interface DoctorClinicDto {
   id: string
@@ -856,12 +858,14 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 </p>
               </div>
               <div className="h-[108px] w-[132px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
-                <DentalCrown3D
-                  compact
-                  stage={isMockup ? 0 : 3}
-                  shadeHex={VITA_SHADES.find((s) => s.code === shade)?.swatch}
-                  className="h-full w-full"
-                />
+                <Suspense fallback={<div className="flex h-full items-center justify-center text-[10px] text-white/60">3D</div>}>
+                  <DentalCrown3D
+                    compact
+                    stage={isMockup ? 0 : 3}
+                    shadeHex={VITA_SHADES.find((s) => s.code === shade)?.swatch}
+                    className="h-full w-full"
+                  />
+                </Suspense>
               </div>
             </div>
 

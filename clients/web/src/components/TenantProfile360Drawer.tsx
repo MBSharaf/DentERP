@@ -242,6 +242,45 @@ export function TenantProfile360Drawer({
                         {p.ownerEmail || p.email}
                       </div>
                     )}
+                    <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[10px]" style={{ borderColor: 'var(--border-hairline)' }}>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className={`rounded-md px-2 py-0.5 font-bold ${
+                            p.isPhoneVerified ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                          }`}
+                        >
+                          {p.isPhoneVerified
+                            ? lang === 'ar' ? 'الموبايل موثّق ✓' : 'Phone Verified ✓'
+                            : lang === 'ar' ? 'موبايل غير موثّق' : 'Phone Unverified'}
+                        </span>
+                        {p.termsAcceptedAtUtc && (
+                          <span className="rounded-md bg-slate-500/12 px-2 py-0.5 font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                            {lang === 'ar' ? `الشروط (${p.termsVersion ?? 'v1'}) ✓` : `Terms (${p.termsVersion ?? 'v1'}) ✓`}
+                          </span>
+                        )}
+                      </div>
+                      {canManageTenants && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await authedJson(`/api/v1/platform/tenants/${p.id}/verify-contact`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({
+                                isPhoneVerified: !p.isPhoneVerified,
+                                isEmailVerified: !p.isPhoneVerified,
+                              }),
+                            })
+                            refreshAll()
+                            setNotice(lang === 'ar' ? 'تم تحديث حالة التوثيق.' : 'Verification updated.')
+                          }}
+                          className="btn-surface cursor-pointer rounded-lg px-2 py-1 text-[10px] font-bold"
+                        >
+                          {p.isPhoneVerified
+                            ? lang === 'ar' ? 'إلغاء التوثيق' : 'Unverify'
+                            : lang === 'ar' ? 'توثيق الحساب ✓' : 'Verify Contact ✓'}
+                        </button>
+                      )}
+                    </div>
                   </div>
 
                   {/* Operational Telemetry + Storage Grid */}

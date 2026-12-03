@@ -17,16 +17,18 @@ import {
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { API_BASE_URL, authedJson, downloadAuthedFile } from '../api/client'
 import { fmtMoney } from '../api/enums'
-import { DentalCrown3D, type CrownStageIndex } from '../components/DentalCrown3D'
+import type { CrownStageIndex } from '../components/DentalCrown3D'
 import { KpiSparkline } from '../components/KpiSparkline'
 import { RestorationMixChart, type RestorationMixInput } from '../components/RestorationMixChart'
 import { RevenueAnalyticsChart, type PeriodKey, type RevenuePoint } from '../components/RevenueAnalyticsChart'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
+
+const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
 
 interface ExecutiveDashboardDto {
   monthlyRevenue: number
@@ -284,15 +286,17 @@ export function DashboardView({
                   <Package weight="duotone" size={15} className="text-[#8FC3C6]" />
                   <span>{t.navInventory}</span>
                 </button>
-                <a
-                  href={`${API_BASE_URL}/scalar`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
-                >
-                  <span>{t.openScalar}</span>
-                  <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
-                </a>
+                {import.meta.env.DEV && (
+                  <a
+                    href={`${API_BASE_URL}/scalar`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hidden sm:inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
+                  >
+                    <span>{t.openScalar}</span>
+                    <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
+                  </a>
+                )}
               </div>
             </div>
 
@@ -305,7 +309,9 @@ export function DashboardView({
                     'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.22) 0%, rgba(14, 17, 21, 0.45) 100%)',
                 }}
               >
-                <DentalCrown3D stage={crownStage} className="h-full w-full" />
+                <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-white/60">3D CAD</div>}>
+                  <DentalCrown3D stage={crownStage} className="h-full w-full" />
+                </Suspense>
                 <div className="pointer-events-none absolute bottom-2.5 inset-x-3 flex items-center justify-between text-[10px] text-white/65">
                   <span className="inline-flex items-center gap-1 rounded-full bg-black/35 px-2.5 py-0.5 backdrop-blur-md">
                     <HandGrabbing weight="duotone" size={12} className="text-[#8FC3C6]" />

@@ -9,6 +9,7 @@ using DentERP.Domain.Enums;
 using DentERP.Domain.Exceptions;
 using DentERP.Infrastructure.Identity;
 using DentERP.Infrastructure.Persistence;
+using DentERP.Infrastructure.Persistence.Seeders;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -64,9 +65,25 @@ public sealed partial class TenantOnboardingService(
 
         var nameEn = string.IsNullOrWhiteSpace(request.LabNameEn) ? request.LabNameAr.Trim() : request.LabNameEn.Trim();
 
+        var isSelfRegistration = currentUser.UserId is null;
+        if (isSelfRegistration && !request.AcceptTerms)
+            throw new DomainRuleException("يجب الموافقة على شروط الاستخدام وسياسة الخصوصية قبل التسجيل.", "terms_required");
+
         var normalizedEmail = request.OwnerEmail.Trim().ToUpperInvariant();
         if (await userManager.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, ct))
-            throw new ConflictException($"Email '{request.OwnerEmail}' is already registered.", "duplicate_email");
+            throw new ConflictException($"البريد الإلكتروني '{request.OwnerEmail}' مسجل بالفعل في معمل آخر.", "duplicate_email");
+
+        var normalizedPhone = EgyptianPhoneNormalizer.TryNormalize(request.PhonePrimary);
+        if (isSelfRegistration && !EgyptianPhoneNormalizer.IsValidEgyptianMobile(request.PhonePrimary))
+            throw new DomainRuleException("يرجى إدخال رقم موبايل مصري صحيح (مثال: 010xxxxxxxx أو 011 / 012 / 015).", "invalid_egyptian_phone");
+
+        if (!string.IsNullOrEmpty(normalizedPhone) &&
+            await db.Laboratories.AnyAsync(l => l.NormalizedPhonePrimary == normalizedPhone, ct))
+        {
+            throw new ConflictException(
+                "رقم الموبايل مسجل بالفعل لمعمل آخر (لا يمكن تكرار الفترة التجريبية المجانية بنفس رقم الموبايل).",
+                "duplicate_phone");
+        }
 
         var baseSlug = Slugify(nameEn);
         var slug = baseSlug;
@@ -89,6 +106,11 @@ public sealed partial class TenantOnboardingService(
             City = request.City.Trim(),
             Address = request.Address.Trim(),
             PhonePrimary = request.PhonePrimary.Trim(),
+            NormalizedPhonePrimary = normalizedPhone,
+            IsPhoneVerified = !isSelfRegistration,
+            IsEmailVerified = !isSelfRegistration,
+            TermsAcceptedAtUtc = request.AcceptTerms ? now : null,
+            TermsVersion = request.AcceptTerms ? "2026-12-v1" : null,
             Email = request.OwnerEmail.Trim(),
             SubscriptionPlanCode = SubscriptionPlanCatalog.TrialCode,
             SubscriptionPlan = "فترة تجريبية مجانية (شهر)",

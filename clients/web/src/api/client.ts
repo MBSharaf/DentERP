@@ -320,6 +320,10 @@ export interface TenantProfile360 {
   payments: SubscriptionPaymentRecord[]
   receipts: PaymentReceiptItem[]
   graceRequests: GraceRequestSummary[]
+  isPhoneVerified?: boolean
+  isEmailVerified?: boolean
+  termsAcceptedAtUtc?: string | null
+  termsVersion?: string | null
 }
 
 export interface SubscriptionPlan {

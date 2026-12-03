@@ -23,8 +23,8 @@ public sealed class SystemController(
 
         return Ok(new SystemInfoDto(
             Product: "Dent ERP",
-            Version: version,
-            Environment: environment.EnvironmentName,
+            Version: environment.IsDevelopment() ? version : "1.0",
+            Environment: environment.IsDevelopment() ? environment.EnvironmentName : "Production",
             DatabaseStatus: canConnect ? "Healthy" : "Unreachable",
             UtcNow: DateTimeOffset.UtcNow));
     }

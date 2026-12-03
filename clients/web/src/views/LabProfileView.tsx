@@ -221,6 +221,12 @@ export function LabProfileView({ lang }: { lang: Lang }) {
 
   // Edit Existing Staff Permissions modal
   const [editingStaff, setEditingStaff] = useState<StaffMemberDto | null>(null)
+  const [issuedResetCode, setIssuedResetCode] = useState<{
+    email: string
+    userFullName: string
+    oneTimeCode: string
+    instructionsAr: string
+  } | null>(null)
 
   const showToast = (m: string) => {
     setToast(m)
@@ -242,6 +248,36 @@ export function LabProfileView({ lang }: { lang: Lang }) {
     queryKey: ['lab-staff'],
     queryFn: () => authedJson<{ items: StaffMemberDto[] }>('/api/v1/lab/staff?pageSize=100'),
     enabled: tab === 'staff',
+  })
+
+  const resetRequestsQuery = useQuery({
+    queryKey: ['lab-reset-requests'],
+    queryFn: () =>
+      authedJson<
+        {
+          id: string
+          userFullName: string
+          userRole: string
+          email: string
+          requestedPhone: string
+          status: string
+          createdAtUtc: string
+        }[]
+      >('/api/v1/auth/reset-requests'),
+    enabled: tab === 'staff',
+  })
+
+  const issueResetCodeMutation = useMutation({
+    mutationFn: (id: string) =>
+      authedJson<{ email: string; userFullName: string; oneTimeCode: string; instructionsAr: string }>(
+        `/api/v1/auth/reset-requests/${id}/issue-code`,
+        { method: 'POST' },
+      ),
+    onSuccess: (res) => {
+      setIssuedResetCode(res)
+      void queryClient.invalidateQueries({ queryKey: ['lab-reset-requests'] })
+      showToast(lang === 'ar' ? `تم إصدار كود الاستعادة (${res.oneTimeCode}) بنجاح.` : `Reset code issued: ${res.oneTimeCode}`)
+    },
   })
 
   const auditQuery = useQuery({
@@ -1165,6 +1201,77 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 </tbody>
               </table>
             </div>
+          </SpotlightCard>
+
+          {/* Lab Staff Password Reset Requests (Supervised 6-Digit OTP) */}
+          <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
+            <div>
+              <h3 className="text-sm font-bold">
+                {lang === 'ar' ? 'طلبات استعادة كلمة مرور الفريق (كود مؤقت 6 أرقام)' : 'Staff Password Reset Requests'}
+              </h3>
+              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                {lang === 'ar'
+                  ? 'لو نسي أي فني أو موظف كلمة المرور، يظهر طلبه هنا وتقدر تصدر له كود استعادة مؤقت (صالح 30 دقيقة ولمرة واحدة).'
+                  : 'Issue a 30-min 6-digit one-time reset code when lab staff forget their password.'}
+              </p>
+            </div>
+            {issuedResetCode && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
+                <div>
+                  <p className="font-bold text-emerald-700 dark:text-emerald-300">
+                    {issuedResetCode.userFullName} ({issuedResetCode.email})
+                  </p>
+                  <bdi dir="ltr" className="font-mono-code text-xl font-black tracking-[0.25em] text-emerald-700 dark:text-emerald-300">
+                    {issuedResetCode.oneTimeCode}
+                  </bdi>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void navigator.clipboard.writeText(issuedResetCode.oneTimeCode)}
+                  className="btn-coral cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold"
+                >
+                  {lang === 'ar' ? 'نسخ الكود' : 'Copy Code'}
+                </button>
+              </div>
+            )}
+            {(resetRequestsQuery.data ?? []).length === 0 ? (
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                {lang === 'ar' ? 'لا توجد طلبات استعادة كلمة مرور للفريق حالياً.' : 'No staff password reset requests.'}
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {(resetRequestsQuery.data ?? []).map((req) => (
+                  <div
+                    key={req.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-xs"
+                    style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}
+                  >
+                    <div>
+                      <span className="font-bold">{req.userFullName}</span>{' '}
+                      <bdi dir="ltr" className="font-mono-code text-[11px]" style={{ color: 'var(--brand-teal-ink)' }}>
+                        ({req.email})
+                      </bdi>
+                      <span className="ms-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                        · {req.requestedPhone}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="rounded-md bg-slate-500/15 px-2 py-0.5 text-[10px] font-bold">{req.status}</span>
+                      {(req.status === 'PendingApproval' || req.status === 'CodeIssued') && (
+                        <button
+                          type="button"
+                          disabled={issueResetCodeMutation.isPending}
+                          onClick={() => issueResetCodeMutation.mutate(req.id)}
+                          className="btn-coral cursor-pointer rounded-lg px-3 py-1 text-[11px] font-bold"
+                        >
+                          {lang === 'ar' ? 'إصدار كود' : 'Issue Code'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </SpotlightCard>
         </div>
       )}

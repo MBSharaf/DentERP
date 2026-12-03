@@ -1,5 +1,6 @@
 import {
   ArrowCounterClockwise,
+  Barcode,
   CheckCircle,
   CloudArrowUp,
   CubeTransparent,
@@ -21,7 +22,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
 import {
   AttachmentCategory,
@@ -37,9 +38,13 @@ import {
   fmtMoney,
 } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
-import { StlViewerModal } from '../components/StlViewerModal'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
+
+const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
+const CaseStickerPrintModal = lazy(() =>
+  import('../components/CaseStickerPrintModal').then((m) => ({ default: m.CaseStickerPrintModal })),
+)
 
 interface CaseSummaryDto {
   id: string
@@ -197,6 +202,7 @@ export function CasesView({
   const [remakeOnly, setRemakeOnly] = useState(false)
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(initialCaseId ?? null)
   const [previewAttachment, setPreviewAttachment] = useState<CaseDetailDto['attachments'][number] | null>(null)
+  const [stickerOpen, setStickerOpen] = useState(false)
   const [remakeOpen, setRemakeOpen] = useState(false)
   const [remakeReason, setRemakeReason] = useState('')
   const [remakeFault, setRemakeFault] = useState<number>(RemakeFaultParty.LabFault)
@@ -874,6 +880,16 @@ export function CasesView({
                     {lang === 'ar' ? 'تذكرة المعمل (A5)' : 'A5 Job Ticket PDF'}
                   </button>
 
+                  <button
+                    type="button"
+                    onClick={() => setStickerOpen(true)}
+                    className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                    style={{ color: 'var(--brand-teal-ink)' }}
+                  >
+                    <Barcode weight="duotone" size={15} />
+                    {lang === 'ar' ? 'ستيكر علبة (باركود)' : 'Box Barcode Sticker'}
+                  </button>
+
                   {canManageInvoices && (
                     !detail.invoiceId ? (
                       <button
@@ -1108,10 +1124,16 @@ export function CasesView({
                             <button
                               type="button"
                               onClick={() => setPreviewAttachment(att)}
-                              className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                              className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
                             >
                               <CubeTransparent weight="duotone" size={13} style={{ color: 'var(--brand-teal-ink)' }} />
-                              {lang === 'ar' ? 'معاينة' : 'Preview'}
+                              {['.stl', '.obj', '.ply'].includes(att.extension.toLowerCase())
+                                ? lang === 'ar'
+                                  ? 'معاينة 3D'
+                                  : '3D View'
+                                : lang === 'ar'
+                                  ? 'معاينة'
+                                  : 'Preview'}
                             </button>
                             <button
                               type="button"
@@ -1227,14 +1249,39 @@ export function CasesView({
         </div>
       )}
 
-      {/* 3D STL/OBJ/Image/PDF Preview Modal */}
+      {/* 3D STL/OBJ/PLY/Image/PDF Preview Modal (Lazy Loaded — 0KB on initial load!) */}
       {previewAttachment && detail && (
-        <StlViewerModal
-          lang={lang}
-          caseId={detail.id}
-          attachment={previewAttachment}
-          onClose={() => setPreviewAttachment(null)}
-        />
+        <Suspense fallback={null}>
+          <StlViewerModal
+            lang={lang}
+            caseId={detail.id}
+            attachment={previewAttachment}
+            onClose={() => setPreviewAttachment(null)}
+          />
+        </Suspense>
+      )}
+
+      {/* Case Box Barcode/QR Sticker Print Modal (Lazy Loaded) */}
+      {stickerOpen && detail && (
+        <Suspense fallback={null}>
+          <CaseStickerPrintModal
+            lang={lang}
+            info={{
+              caseNumber: detail.caseNumber,
+              patientName: detail.patientName,
+              doctorNameAr: detail.doctorNameAr,
+              clinicName: detail.clinicName,
+              serviceSummary: detail.items.map((i) => i.serviceNameAr).join(' + '),
+              totalUnits: detail.items.reduce((acc, i) => acc + i.unitCount, 0),
+              shade: detail.items[0]?.shade || 'A2',
+              dueDateUtc: detail.dueDateUtc,
+              isUrgent: detail.isUrgent,
+              isRemake: Boolean(detail.parentCaseId) || detail.status === CaseStatus.Remake,
+              labNameAr: user?.labNameAr,
+            }}
+            onClose={() => setStickerOpen(false)}
+          />
+        </Suspense>
       )}
     </div>
   )

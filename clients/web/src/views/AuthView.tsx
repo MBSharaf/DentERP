@@ -1,7 +1,9 @@
 import {
   Buildings,
+  CheckCircle,
   CubeTransparent,
   EnvelopeSimple,
+  Key,
   LockKey,
   MoonStars,
   ShieldCheck,
@@ -12,12 +14,17 @@ import {
   UserPlus,
 } from '@phosphor-icons/react'
 import { motion } from 'framer-motion'
-import { useState, type FormEvent } from 'react'
+import { lazy, Suspense, useState, type FormEvent } from 'react'
+import { authedJson } from '../api/client'
 import { BrandMark } from '../components/BrandMark'
-import { DentalCrown3D } from '../components/DentalCrown3D'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import type { Lang, Theme } from '../i18n/translations'
+
+const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
+const LegalDocsModal = lazy(() => import('../components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
+
+const SHOW_DEV_DEMO = import.meta.env.DEV
 
 interface AuthViewProps {
   lang: Lang
@@ -28,24 +35,35 @@ interface AuthViewProps {
 
 export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewProps) {
   const { login, registerLab, expiredNotice, clearExpiredNotice } = useAuth()
-  const [mode, setMode] = useState<'login' | 'register'>('login')
-  const [email, setEmail] = useState('owner@nilelab.eg')
-  const [password, setPassword] = useState('DentErp@123')
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login')
+  const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request')
+  const [email, setEmail] = useState(SHOW_DEV_DEMO ? 'owner@nilelab.eg' : '')
+  const [password, setPassword] = useState(SHOW_DEV_DEMO ? 'DentErp@123' : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [infoMsg, setInfoMsg] = useState<string | null>(null)
+  const [legalTab, setLegalTab] = useState<'terms' | 'privacy' | null>(null)
 
   const [labNameAr, setLabNameAr] = useState('')
   const [labNameEn, setLabNameEn] = useState('')
   const [governorate, setGovernorate] = useState('القاهرة')
   const [city, setCity] = useState('مدينة نصر')
-  const [phonePrimary, setPhonePrimary] = useState('010')
+  const [phonePrimary, setPhonePrimary] = useState('')
   const [ownerFullName, setOwnerFullName] = useState('')
   const [ownerEmail, setOwnerEmail] = useState('')
   const [regPassword, setRegPassword] = useState('')
+  const [acceptTerms, setAcceptTerms] = useState(false)
+
+  // Forgot/Reset state
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotPhone, setForgotPhone] = useState('')
+  const [resetCode, setResetCode] = useState('')
+  const [newResetPassword, setNewResetPassword] = useState('')
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    setInfoMsg(null)
     setBusy(true)
     try {
       await login(email, password)
@@ -57,6 +75,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
   }
 
   const handleQuickDemoLogin = async (demoEmail: string) => {
+    if (!SHOW_DEV_DEMO) return
     setEmail(demoEmail)
     setPassword('DentErp@123')
     setError(null)
@@ -73,6 +92,10 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
   const handleRegister = async (e: FormEvent) => {
     e.preventDefault()
     setError(null)
+    if (!acceptTerms) {
+      setError(lang === 'ar' ? 'يجب الموافقة على شروط الاستخدام وسياسة الخصوصية أولاً.' : 'Please accept the Terms & Privacy Policy first.')
+      return
+    }
     setBusy(true)
     try {
       await registerLab({
@@ -84,9 +107,56 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
         ownerFullName,
         ownerEmail,
         password: regPassword,
+        acceptTerms: true,
       })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Registration failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleForgotSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setInfoMsg(null)
+    setBusy(true)
+    try {
+      const res = await authedJson<{ message: string }>('/api/v1/auth/forgot-password', {
+        method: 'POST',
+        body: JSON.stringify({ email: forgotEmail.trim(), phone: forgotPhone.trim() }),
+      })
+      setInfoMsg(res.message)
+      setForgotStep('reset')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Request failed')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleResetSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    setError(null)
+    setInfoMsg(null)
+    setBusy(true)
+    try {
+      await authedJson('/api/v1/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: forgotEmail.trim(),
+          code: resetCode.trim(),
+          newPassword: newResetPassword,
+        }),
+      })
+      setEmail(forgotEmail.trim())
+      setPassword('')
+      setResetCode('')
+      setNewResetPassword('')
+      setMode('login')
+      setInfoMsg(lang === 'ar' ? 'تم تغيير كلمة المرور بنجاح ✓ يمكنك تسجيل الدخول الآن.' : 'Password reset successful ✓ You can sign in now.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Reset failed')
     } finally {
       setBusy(false)
     }
@@ -174,11 +244,14 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.24) 0%, rgba(14, 17, 21, 0.45) 100%)',
               }}
             >
-              <DentalCrown3D stage={3} shadeHex="#F6F1E4" className="h-full w-full" />
+              <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-white/60">3D CAD</div>}>
+                <DentalCrown3D stage={3} shadeHex="#F6F1E4" className="h-full w-full" />
+              </Suspense>
             </div>
 
-            {/* Quick Role & Multi-Tenant Demo Switcher */}
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3.5">
+            {/* Quick Role & Multi-Tenant Demo Switcher — STRICTLY DEV-ONLY (never bundled into production UI) */}
+            {SHOW_DEV_DEMO && (
+              <div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-bold text-[#9FD0D3]">
                 <ShieldCheck weight="duotone" size={16} />
                 {lang === 'ar' ? 'دخول سريع لتجربة المعامل والصلاحيات:' : '1-Click Multi-Tenant & Role Demo Accounts:'}
@@ -265,7 +338,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   ))}
                 </div>
               </div>
-            </div>
+              </div>
+            )}
           </SpotlightCard>
 
           {/* Right Auth Form Column — Order 1 on mobile so Login is instant above the fold! */}
@@ -330,6 +404,13 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                 </button>
               </div>
 
+              {infoMsg && (
+                <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle weight="bold" size={16} className="shrink-0" />
+                  <span>{infoMsg}</span>
+                </div>
+              )}
+
               {error && (
                 <div
                   className="mb-4 rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
@@ -373,10 +454,26 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   </div>
 
                   <div>
-                    <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                      <LockKey weight="duotone" size={15} />
-                      {lang === 'ar' ? 'كلمة المرور' : 'Password'}
-                    </label>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                        <LockKey weight="duotone" size={15} />
+                        {lang === 'ar' ? 'كلمة المرور' : 'Password'}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('forgot')
+                          setForgotStep('request')
+                          setForgotEmail(email)
+                          setError(null)
+                          setInfoMsg(null)
+                        }}
+                        className="cursor-pointer text-[11px] font-bold underline"
+                        style={{ color: 'var(--brand-teal-ink)' }}
+                      >
+                        {lang === 'ar' ? 'نسيت كلمة المرور؟' : 'Forgot Password?'}
+                      </button>
+                    </div>
                     <input
                       type="password"
                       dir="ltr"
@@ -397,6 +494,141 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     {busy ? (lang === 'ar' ? 'جاري الدخول...' : 'Signing in...') : lang === 'ar' ? 'دخول إلى المعمل' : 'Enter Laboratory'}
                   </button>
                 </form>
+              ) : mode === 'forgot' ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="font-display flex items-center gap-2 text-lg font-bold">
+                      <Key weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+                      {lang === 'ar' ? 'استعادة كلمة المرور بكود أمان مؤقت' : 'Supervised Password Reset'}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode('login')
+                        setError(null)
+                      }}
+                      className="cursor-pointer text-xs font-bold underline"
+                      style={{ color: 'var(--brand-teal-ink)' }}
+                    >
+                      {lang === 'ar' ? 'رجوع للدخول' : 'Back to Login'}
+                    </button>
+                  </div>
+
+                  <div className="flex rounded-xl p-1 text-xs font-bold" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
+                    <button
+                      type="button"
+                      onClick={() => setForgotStep('request')}
+                      className="flex-1 cursor-pointer rounded-lg py-1.5"
+                      style={{
+                        backgroundColor: forgotStep === 'request' ? 'var(--bg-surface-solid)' : 'transparent',
+                        color: forgotStep === 'request' ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                      }}
+                    >
+                      {lang === 'ar' ? '1. إرسال طلب كود' : '1. Request Code'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForgotStep('reset')}
+                      className="flex-1 cursor-pointer rounded-lg py-1.5"
+                      style={{
+                        backgroundColor: forgotStep === 'reset' ? 'var(--bg-surface-solid)' : 'transparent',
+                        color: forgotStep === 'reset' ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                      }}
+                    >
+                      {lang === 'ar' ? '2. إدخال الكود وتعيين كلمة مرور' : '2. Enter 6-Digit Code'}
+                    </button>
+                  </div>
+
+                  {forgotStep === 'request' ? (
+                    <form onSubmit={handleForgotSubmit} className="space-y-3">
+                      <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                        {lang === 'ar'
+                          ? 'أدخل بريدك الإلكتروني ورقم موبايلك المسجل. سيصل طلب فوري لصاحب المعمل (للموظفين) أو لإدارة المنصة (لصاحب المعمل) لإصدار كود استعادة مؤقت من 6 أرقام صالح لمدة 30 دقيقة.'
+                          : 'Enter your registered email & phone. Your Lab Owner (for staff) or Platform Admin (for lab owners) will issue a 30-min 6-digit one-time code.'}
+                      </p>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}</label>
+                        <input
+                          type="email"
+                          dir="ltr"
+                          required
+                          value={forgotEmail}
+                          onChange={(e) => setForgotEmail(e.target.value)}
+                          className={inputCls}
+                          style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'رقم الموبايل المسجل' : 'Registered Phone'}</label>
+                        <input
+                          dir="ltr"
+                          required
+                          placeholder="010xxxxxxxx"
+                          value={forgotPhone}
+                          onChange={(e) => setForgotPhone(e.target.value)}
+                          className={inputCls}
+                          style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="btn-coral w-full cursor-pointer rounded-2xl py-2.5 text-sm font-bold disabled:opacity-60"
+                      >
+                        {busy ? (lang === 'ar' ? 'جاري الإرسال...' : 'Sending...') : lang === 'ar' ? 'إرسال طلب كود الاستعادة' : 'Send Reset Request'}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleResetSubmit} className="space-y-3">
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'البريد الإلكتروني' : 'Email'}</label>
+                        <input
+                          type="email"
+                          dir="ltr"
+                          required
+                          value={forgotEmail}
+                          onChange={(e) => setForgotEmail(e.target.value)}
+                          className={inputCls}
+                          style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'كود الاستعادة (6 أرقام)' : '6-Digit Code'}</label>
+                        <input
+                          dir="ltr"
+                          required
+                          maxLength={6}
+                          pattern="\d{6}"
+                          placeholder="123456"
+                          value={resetCode}
+                          onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          className={`${inputCls} font-mono-code text-center text-base font-black tracking-[0.3em]`}
+                          style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'كلمة المرور الجديدة' : 'New Password (8+ chars, Aa1)'}</label>
+                        <input
+                          type="password"
+                          dir="ltr"
+                          required
+                          minLength={8}
+                          value={newResetPassword}
+                          onChange={(e) => setNewResetPassword(e.target.value)}
+                          className={inputCls}
+                          style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="btn-coral w-full cursor-pointer rounded-2xl py-2.5 text-sm font-bold disabled:opacity-60"
+                      >
+                        {busy ? (lang === 'ar' ? 'جاري التحديث...' : 'Updating...') : lang === 'ar' ? 'تعيين كلمة المرور الجديدة' : 'Confirm New Password'}
+                      </button>
+                    </form>
+                  )}
+                </div>
               ) : (
                 <form onSubmit={handleRegister} className="space-y-3">
                   <div className="space-y-1.5">
@@ -409,8 +641,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
                     >
                       {lang === 'ar'
-                        ? 'فترة تجريبية مجانية لمدة 30 يوماً تبدأ فور إنشاء الحساب — وبعد انتهاء الشهر التجريبي الاشتراك 2,000 ج.م / شهرياً.'
-                        : '30-Day Free Trial starts immediately upon account creation — 2,000 EGP/month after trial.'}
+                        ? 'فترة تجريبية مجانية لمدة 30 يوماً تبدأ فور إنشاء الحساب (مرة واحدة لكل رقم موبايل مصري) — وبعدها الاشتراك 2,000 ج.م / شهرياً.'
+                        : '30-Day Free Trial (once per unique Egyptian mobile) — 2,000 EGP/month after trial.'}
                     </div>
                   </div>
 
@@ -432,8 +664,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       <input required value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'رقم هاتف المعمل' : 'Lab Phone'}</label>
-                      <input required dir="ltr" value={phonePrimary} onChange={(e) => setPhonePrimary(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
+                      <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'رقم موبايل مصري (فريد)' : 'Egyptian Mobile (Unique)'}</label>
+                      <input required dir="ltr" placeholder="010xxxxxxxx" value={phonePrimary} onChange={(e) => setPhonePrimary(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'اسم صاحب المعمل' : 'Owner Full Name'}</label>
@@ -449,10 +681,39 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     </div>
                   </div>
 
+                  <label className="flex cursor-pointer items-start gap-2 rounded-xl border px-3 py-2 text-xs" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                    <input
+                      type="checkbox"
+                      checked={acceptTerms}
+                      onChange={(e) => setAcceptTerms(e.target.checked)}
+                      className="mt-0.5 h-4 w-4 accent-[#76ABAE]"
+                    />
+                    <span>
+                      {lang === 'ar' ? 'أوافق على ' : 'I accept the '}
+                      <button
+                        type="button"
+                        onClick={() => setLegalTab('terms')}
+                        className="cursor-pointer font-bold underline"
+                        style={{ color: 'var(--brand-teal-ink)' }}
+                      >
+                        {lang === 'ar' ? 'شروط الاستخدام' : 'Terms of Service'}
+                      </button>
+                      {lang === 'ar' ? ' و' : ' & '}
+                      <button
+                        type="button"
+                        onClick={() => setLegalTab('privacy')}
+                        className="cursor-pointer font-bold underline"
+                        style={{ color: 'var(--brand-teal-ink)' }}
+                      >
+                        {lang === 'ar' ? 'سياسة الخصوصية وحماية بيانات المعامل' : 'Privacy Policy'}
+                      </button>
+                    </span>
+                  </label>
+
                   <button
                     type="submit"
-                    disabled={busy}
-                    className="btn-coral mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold disabled:opacity-60"
+                    disabled={busy || !acceptTerms}
+                    className="btn-coral mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold disabled:opacity-50"
                   >
                     <Sparkle weight="bold" size={16} />
                     {busy ? (lang === 'ar' ? 'جاري تجهيز المعمل...' : 'Provisioning Lab...') : lang === 'ar' ? 'إنشاء المعمل والدخول فوراً' : 'Create Lab & Sign In'}
@@ -461,14 +722,41 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
               )}
             </div>
 
-            <div className="mt-6 border-t pt-4 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
-              {lang === 'ar'
-                ? 'كلمة السر للحسابات التجريبية: DentErp@123 — جرب الدخول بحساب الفني لرؤية الحالات المخصصة له فقط!'
-                : 'Demo password: DentErp@123 — Sign in as Technician to verify strict per-technician scoped case visibility!'}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setLegalTab('terms')}
+                  className="cursor-pointer font-bold hover:underline"
+                  style={{ color: 'var(--brand-teal-ink)' }}
+                >
+                  {lang === 'ar' ? 'شروط الاستخدام' : 'Terms of Service'}
+                </button>
+                <span>·</span>
+                <button
+                  type="button"
+                  onClick={() => setLegalTab('privacy')}
+                  className="cursor-pointer font-bold hover:underline"
+                  style={{ color: 'var(--brand-teal-ink)' }}
+                >
+                  {lang === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
+                </button>
+              </div>
+              {SHOW_DEV_DEMO && (
+                <span>
+                  {lang === 'ar' ? 'بيئة تطوير · كلمة مرور التجربة: DentErp@123' : 'Dev Mode · Demo Password: DentErp@123'}
+                </span>
+              )}
             </div>
           </SpotlightCard>
         </div>
       </div>
+
+      {legalTab && (
+        <Suspense fallback={null}>
+          <LegalDocsModal lang={lang} initialTab={legalTab} onClose={() => setLegalTab(null)} />
+        </Suspense>
+      )}
     </div>
   )
 }

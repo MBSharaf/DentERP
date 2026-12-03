@@ -60,9 +60,23 @@ public static class FileSignatureValidator
                 $"File exceeds maximum allowed size ({maxBytes / (1024 * 1024)} MB).",
                 "file_too_large");
 
-        // Block Windows PE executables ("MZ") regardless of renamed extension
+        // Block Windows PE executables ("MZ"), Linux ELF ("\x7FELF"), Mach-O, and shell scripts ("#!") regardless of renamed extension
         if (headerBytes.Length >= 2 && headerBytes[0] == 0x4D && headerBytes[1] == 0x5A)
             throw new DomainRuleException("Executable files are strictly prohibited.", "malicious_file_signature");
+        if (headerBytes.Length >= 4 && headerBytes[0] == 0x7F && headerBytes[1] == 0x45 && headerBytes[2] == 0x4C && headerBytes[3] == 0x46)
+            throw new DomainRuleException("Executable ELF binaries are strictly prohibited.", "malicious_file_signature");
+        if (headerBytes.Length >= 2 && headerBytes[0] == 0x23 && headerBytes[1] == 0x21)
+            throw new DomainRuleException("Executable script files are strictly prohibited.", "malicious_file_signature");
+
+        if (isScan3d && headerBytes.Length >= 4)
+        {
+            var asciiProbe = global::System.Text.Encoding.ASCII.GetString(headerBytes).TrimStart().ToLowerInvariant();
+            if (asciiProbe.StartsWith("<script") || asciiProbe.StartsWith("<html") || asciiProbe.StartsWith("<!doctype")
+                || asciiProbe.StartsWith("<svg") || asciiProbe.StartsWith("<?php"))
+                throw new DomainRuleException("Script or HTML content is strictly prohibited in 3D scan files.", "malicious_file_signature");
+            if (ext == ".ply" && !asciiProbe.StartsWith("ply"))
+                throw new DomainRuleException("File contents do not match PLY 3D scan signature.", "invalid_file_signature");
+        }
 
         // Validate magic bytes for binary image/PDF formats
         switch (ext)

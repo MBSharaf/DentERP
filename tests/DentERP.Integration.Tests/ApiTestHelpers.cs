@@ -11,15 +11,17 @@ public static class ApiTestHelpers
         string prefix = "lab")
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
+        var uniquePhone = $"010{Random.Shared.Next(10000000, 99999999)}";
         var req = new RegisterLabRequest(
             LabNameAr: $"معمل {prefix} {tag}",
             LabNameEn: $"{prefix} Lab {tag}",
             Governorate: "Cairo",
             City: "Nasr City",
-            PhonePrimary: "01012345678",
+            PhonePrimary: uniquePhone,
             OwnerFullName: $"Owner {tag}",
             OwnerEmail: $"{prefix}.{tag}@denterp.test",
-            Password: "Password123!");
+            Password: "Password123!",
+            AcceptTerms: true);
 
         var res = await client.PostAsJsonAsync("/api/v1/auth/register-lab", req);
         res.EnsureSuccessStatusCode();

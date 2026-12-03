@@ -13,7 +13,8 @@ public sealed class InventoryService(
     AppDbContext db,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
-    IAccountingEngine accounting) : IInventoryService
+    IAccountingEngine accounting,
+    ITenantSequenceGenerator sequences) : IInventoryService
 {
     public async Task<InventoryOverviewDto> GetOverviewAsync(CancellationToken ct = default)
     {
@@ -250,11 +251,8 @@ public sealed class InventoryService(
             throw new DomainRuleException("Supplier company name is required.");
         }
 
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
         var purchaseDate = request.PurchaseDateUtc ?? DateTimeOffset.UtcNow;
-        var seq = lab.NextPurchaseNumber++;
+        var seq = await sequences.NextPurchaseAsync(tenantId, ct);
         var purchaseNumber = $"PO-{purchaseDate.Year}-{seq:D5}";
 
         var purchase = new MaterialPurchase
@@ -433,12 +431,9 @@ public sealed class InventoryService(
         var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == request.SupplierId, ct)
                        ?? throw new NotFoundException(nameof(Supplier), request.SupplierId);
 
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
         var payDate = request.PaymentDateUtc ?? DateTimeOffset.UtcNow;
         var amount = decimal.Round(request.Amount, 5, MidpointRounding.AwayFromZero);
-        var seq = lab.NextReceiptNumber++;
+        var seq = await sequences.NextReceiptAsync(tenantId, ct);
 
         var payment = new SupplierPayment
         {
