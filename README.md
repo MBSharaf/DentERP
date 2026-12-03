@@ -1,47 +1,74 @@
 # Dent ERP (`دنت إي آر بي`)
 
-Multi-tenant SaaS ERP for dental laboratories in Egypt built with Clean Architecture on `.NET 10`, SQL Server + EF Core 10, React + TypeScript + Three.js WebGL, WPF Fluent Desktop, and `.NET MAUI` Mobile.
+Production-ready multi-tenant SaaS ERP for dental laboratories in Egypt, built with Clean Architecture on **`.NET 10`**, **SQL Server + EF Core 10**, **React 19 + TypeScript + Tailwind v4 + Three.js WebGL (PWA)**, **WPF Fluent Desktop**, and **`.NET MAUI` Mobile**.
 
-## Solution Layout
+---
 
-- `src/DentERP.Domain` — Pure domain entities, FDI 32-tooth validator, pricing engine, domain exceptions.
-- `src/DentERP.Application` — Use-case contracts and DTOs across Auth, Lab Profile, Catalog, Doctors, Cases, Attachments, Invoices, Accounting, Dashboard, and Egypt ETA.
-- `src/DentERP.Infrastructure` — EF Core 10 + SQL Server (`DentErpDevDb`), multi-tenant global query filters & audit interceptor, QuestPDF branded invoice/job-ticket renderer, ClosedXML Excel exporter, Double-Entry Accounting engine, Egypt ETA v1.0 / v1.2 canonical serializer & encrypted config service, and dev demo seeder.
-- `src/DentERP.Api` — ASP.NET Core Web API (`net10.0`), OpenAPI `/openapi/v1.json`, Scalar `/scalar`, `/health`.
-- `src/DentERP.Client` — Shared typed C# SDK consumed by Desktop and Mobile.
-- `clients/web` — Bilingual (AR RTL / EN LTR), Light/Dark React 19 + Vite + Tailwind v4 + Recharts + Three.js 3D Web ERP.
-- `clients/desktop` — Windows WPF (`WPF-UI`) Fluent Desktop app with silent PDF printing, SQLite offline draft queue, and Windows X509/CAdES-BES USB e-Token ETA signer bridge.
-- `clients/mobile` — `.NET MAUI` mobile companion (`net10.0-android;net10.0-ios`). Requires `dotnet workload install maui` before compiling.
-- `tests/DentERP.Domain.Tests` & `tests/DentERP.Integration.Tests` — Unit + end-to-end integration test suites.
+## Core Modules & Capabilities
+
+- **Multi-Tenant Dental Lab Operations (`src/DentERP.*`, `clients/web`):**
+  - Exocad-style 32-tooth FDI odontogram, lab-managed restoration catalog, doctor profiles with multiple clinic branches & custom price lists, central incisor shade diagram canvas.
+  - **A5 Lab Job Tickets (PDF)** with QR + **Thermal Case Box Barcode/QR Stickers (`50×30mm`, `60×40mm`, `A4`)** + **Quick Barcode/QR Scanner** (USB handheld + mobile camera).
+  - **Built-in 3D CAD Viewer (`STL / OBJ / PLY`)** with dental materials (Zirconia, Stone, Wireframe, X-Ray), camera presets, and live `mm` dimensions HUD (max 50 MB upload with magic-byte validation).
+  - **Production Pipeline & Technician Dispatch (Drag & Drop):** per-technician scoped visibility, direct technician assignment on case intake, Remake fault attribution, and **Technician Productivity, Commissions & Quality Score (`Remake Rate`)** with 1-click Expense/Accounting posting and Arabic RTL Excel export.
+  - **Warehouse & Suppliers:** stock tracking, reorder alerts, supplier payables, cash/credit purchases, and Excel export.
+  - **Invoicing & Double-Entry Accounting:** single & consolidated lab-branded PDF invoices, payment allocation, expenses, Trial Balance, P&L, Doctor Statements, and Arabic RTL Excel exports across all financial views.
+- **SaaS Subscription & Platform Control Center:**
+  - 30-day free trial (1 per unique normalized Egyptian mobile number) + Monthly (`2,000 EGP`), Semi-Annual (`10,000 EGP`), and Annual (`20,000 EGP`) packages, auto-lockout paywall, 1-time 7-day grace request (CEO can grant exceptional grace > 7 days), and manual transfer receipt verification (InstaPay / Vodafone Cash / Bank) with 5–10 min SLA.
+  - **CEO Dashboard & Unified Platform Admin** (strictly no sales team), Platform Finance & Ledger, Tenant 360° Profile, Support Tickets Desk, Promo Codes, Broadcast Announcements, Persistent In-App Notifications, Universal Global Search (`Ctrl+K`), and **CEO System Health & Error Monitor**.
+- **Enterprise Security & Scale Hardening:**
+  - Strict Backend-first authorization, EF Core Multi-Tenant Global Query Filters, PBKDF2 password hashing, JWT + rotating refresh tokens, supervised 6-digit expiring OTP password resets, ASP.NET Core Rate Limiting (`429`), Security Headers (`HSTS`, `X-Frame-Options: DENY`, `nosniff`, `Permissions-Policy`), static SQL atomic sequence generator, SQL-side pagination (`AsSplitQuery`), and aggressive frontend `React.lazy` code splitting (~103 KB initial shell).
+
+---
+
+## Repository Layout
+
+| Path | Description |
+|---|---|
+| `src/DentERP.Domain` | Pure domain entities, enums, FDI tooth validator, pricing rules |
+| `src/DentERP.Application` | Use-case interfaces, DTOs, file signature validator |
+| `src/DentERP.Infrastructure` | EF Core 10 + SQL Server, migrations, Identity/JWT, atomic sequences, QuestPDF, ClosedXML, accounting engine |
+| `src/DentERP.Api` | ASP.NET Core Web API (`net10.0`), rate limiting, security headers, subscription guard, `/health` |
+| `src/DentERP.Client` | Shared typed C# SDK consumed by Desktop & Mobile |
+| `clients/web` | Bilingual (`AR RTL` / `EN LTR`), Light/Dark React 19 + Vite PWA |
+| `clients/desktop` | Windows WPF (`WPF-UI`) Fluent Desktop workstation |
+| `clients/mobile` | `.NET MAUI` mobile companion (`net10.0-android;net10.0-ios`) |
+| `deploy/` | Production Docker (`docker-compose.prod.yml`, Nginx), Windows IIS publisher, and automated SQL/Storage Backup & Restore scripts |
+| `tests/` | `DentERP.Domain.Tests` (10 unit tests) + `DentERP.Integration.Tests` (22 E2E, security & concurrency stress tests) |
+
+---
 
 ## Quick Start (Local Development)
 
 ```powershell
-# 1. Start Backend API (http://localhost:5280 — auto-migrates and seeds demo labs in Development)
+# 1. Start Backend API (http://localhost:5280 — auto-migrates and seeds demo labs in Development only)
 dotnet run --project src/DentERP.Api --launch-profile http
 
 # 2. Start React Web App (http://localhost:5173)
 Set-Location clients/web
-npm.cmd run dev
+npm install
+npm run dev
 
-# 3. Run WPF Desktop Workstation
-dotnet run --project clients/desktop/DentERP.Desktop.csproj
-
-# 4. Run All Tests
-dotnet test
+# 3. Run All Domain, Integration, Security & Concurrency Tests
+dotnet test DentERP.slnx
 ```
 
-## Development Demo Accounts (Multi-Tenant Verification)
+## Production Deployment (Docker or Windows IIS)
 
-| Tenant | Email | Password |
-|---|---|---|
-| Nile Digital Dental Lab (Lab 1) | `owner@nilelab.eg` | `DentErp@123` |
-| Cairo Precision CAD/CAM Lab (Lab 2) | `owner@cairolab.eg` | `DentErp@123` |
-| Platform SuperAdmin | `admin@denterp.eg` | `Admin@12345` |
+1. Copy [`config.example.env`](./config.example.env) to `deploy/.env` and fill strong production secrets (`SQL_SA_PASSWORD`, `JWT_SIGNING_KEY`, `PROD_WEB_ORIGIN`, `CEO_EMAIL`, `CEO_PASSWORD`).
+2. **Docker (Linux/Windows VPS):**
+   ```bash
+   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+   ```
+3. **Windows Server + IIS:**
+   ```powershell
+   .\deploy\publish-windows.ps1
+   ```
+4. **Automated Daily Backups:** Schedule [`deploy/backup-denterp.ps1`](./deploy/backup-denterp.ps1) (Windows Task Scheduler) or [`deploy/backup-denterp.sh`](./deploy/backup-denterp.sh) (Linux cron).
 
 ## Documentation
 
 - [DESIGN.md](./DESIGN.md) — Brand identity, 4-color Light/Dark tokens, typography, and component system.
-- [docs/prd.md](./docs/prd.md) — Full Product Requirements Document, ERD, RBAC matrix, and REST API specification.
-- [docs/plan.md](./docs/plan.md) — 10-phase modular implementation roadmap.
+- [docs/prd.md](./docs/prd.md) — Full Product Requirements Document, ERD, RBAC matrix, and API specification.
+- [docs/dec8-launch-plan.md](./docs/dec8-launch-plan.md) — Production launch hardening & feature architecture.
 - [docs/deployment-and-backups.md](./docs/deployment-and-backups.md) — Production deployment, secrets, SQL Server backups, and restore drill runbook.

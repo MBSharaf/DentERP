@@ -1,0 +1,71 @@
+name: Dent ERP CI — Build, Tests & Security Gate
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-build-and-unit-tests:
+    name: .NET 10 Backend Build & Domain Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore & Build Core Projects
+        run: |
+          dotnet restore src/DentERP.Api/DentERP.Api.csproj
+          dotnet build src/DentERP.Api/DentERP.Api.csproj -c Release --no-restore
+          dotnet build tests/DentERP.Domain.Tests/DentERP.Domain.Tests.csproj -c Release
+
+      - name: Run Domain Unit Tests
+        run: dotnet test tests/DentERP.Domain.Tests/DentERP.Domain.Tests.csproj -c Release --no-build --verbosity minimal
+
+      - name: Check Vulnerable NuGet Packages
+        run: dotnet list src/DentERP.Api/DentERP.Api.csproj package --vulnerable --include-transitive
+
+  frontend-build-and-security-gate:
+    name: React Web Production Build, Lint & Leak Gate
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/web
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: clients/web/package-lock.json
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Oxlint
+        run: npm run lint
+
+      - name: Production TypeScript & Vite Build
+        env:
+          VITE_API_BASE_URL: ""
+        run: npm run build
+
+      - name: Verify Zero Dev Demo Credentials in Production Bundle
+        run: |
+          if grep -rnE "DentErp@123|Admin@12345|owner@nilelab\.eg|ops@denterp\.eg|porcelain@nilelab\.eg" dist/assets/*.js; then
+            echo "SECURITY GATE FAILED: Dev demo credentials found in production bundle!"
+            exit 1
+          fi
+          echo "PASS: Zero dev demo credentials in production dist/assets/*.js"
+
+      - name: Audit Production npm Dependencies
+        run: npm audit --omit=dev
