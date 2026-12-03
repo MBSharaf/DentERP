@@ -1,5 +1,13 @@
-const CACHE_NAME = 'denterp-pwa-shell-v1'
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']
+const CACHE_NAME = 'denterp-pwa-shell-v2'
+const SCOPE_PATH = new URL(self.registration.scope).pathname.replace(/\/?$/, '/')
+const INDEX_URL = `${SCOPE_PATH}index.html`
+const APP_SHELL = [
+  SCOPE_PATH,
+  INDEX_URL,
+  `${SCOPE_PATH}manifest.webmanifest`,
+  `${SCOPE_PATH}icons/icon-192.png`,
+  `${SCOPE_PATH}icons/icon-512.png`,
+]
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -32,11 +40,11 @@ self.addEventListener('fetch', (event) => {
       fetch(req)
         .then((res) => {
           const clone = res.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', clone)).catch(() => {})
+          caches.open(CACHE_NAME).then((cache) => cache.put(INDEX_URL, clone)).catch(() => {})
           return res
         })
         .catch(async () => {
-          const cached = await caches.match('/index.html')
+          const cached = await caches.match(INDEX_URL)
           if (cached) return cached
           return new Response(
             '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dent ERP</title><style>body{font-family:system-ui,sans-serif;background:#303841;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}.card{background:#3A4750;border-radius:20px;padding:28px;max-width:360px}button{margin-top:16px;background:#FF5722;color:#fff;border:0;padding:10px 22px;border-radius:12px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h2>Dent ERP</h2><p>لا يوجد اتصال بالإنترنت حالياً. تأكد من الاتصال بالشبكة ثم أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>',
@@ -48,7 +56,7 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Static Vite hashed assets & icons: Stale-while-revalidate for instant mobile startup
-  if (url.pathname.startsWith('/assets/') || url.pathname.startsWith('/icons/')) {
+  if (url.pathname.includes('/assets/') || url.pathname.includes('/icons/')) {
     event.respondWith(
       caches.match(req).then((cached) => {
         const netFetch = fetch(req)

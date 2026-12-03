@@ -25,7 +25,8 @@ import type { Lang, Theme } from '../i18n/translations'
 const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
 const LegalDocsModal = lazy(() => import('../components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
 
-const SHOW_DEV_DEMO = import.meta.env.DEV
+const SHOW_DEV_DEMO = import.meta.env.DEV || import.meta.env.VITE_DEMO_PREVIEW === 'true'
+const IS_PREVIEW_MODE = import.meta.env.VITE_DEMO_PREVIEW === 'true'
 
 interface AuthViewProps {
   lang: Lang
@@ -746,7 +747,13 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
               </div>
               {SHOW_DEV_DEMO && (
                 <span>
-                  {lang === 'ar' ? 'بيئة تطوير · كلمة مرور التجربة: DentErp@123' : 'Dev Mode · Demo Password: DentErp@123'}
+                  {IS_PREVIEW_MODE
+                    ? lang === 'ar'
+                      ? 'وضع المعاينة التفاعلية · اضغط على أي حساب أعلاه للتجربة الفورية'
+                      : 'Interactive Preview · Click any role above to explore live'
+                    : lang === 'ar'
+                      ? 'بيئة تطوير · كلمة مرور التجربة: DentErp@123'
+                      : 'Dev Mode · Demo Password: DentErp@123'}
                 </span>
               )}
             </div>

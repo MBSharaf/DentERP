@@ -523,8 +523,27 @@ export function extractApiError(error: unknown, fallback = 'Request failed'): st
   return fallback
 }
 
+export const IS_DEMO_PREVIEW = import.meta.env.VITE_DEMO_PREVIEW === 'true'
+
+export async function resetDemoPreview(): Promise<void> {
+  if (import.meta.env.VITE_DEMO_PREVIEW === 'true') {
+    const { resetDemoPreviewDb } = await import('./demoPreviewServer')
+    resetDemoPreviewDb()
+  }
+}
+
 /** Authenticated fetch wrapper supporting automatic token refresh for JSON, FormData, and Blob streams. */
 export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  if (import.meta.env.VITE_DEMO_PREVIEW === 'true') {
+    const { handleDemoPreviewFetch } = await import('./demoPreviewServer')
+    const auth = loadStoredAuth()
+    const headers = new Headers(init.headers)
+    if (auth?.accessToken && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${auth.accessToken}`)
+    }
+    return handleDemoPreviewFetch(path, { ...init, headers })
+  }
+
   const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`
   const auth = loadStoredAuth()
   const headers = new Headers(init.headers)

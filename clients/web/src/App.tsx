@@ -39,6 +39,8 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
   authedJson,
+  IS_DEMO_PREVIEW,
+  resetDemoPreview,
   type AppNotificationItem,
   type PlatformAnnouncementItem,
   type PlatformGlobalSearchResult,
@@ -681,6 +683,43 @@ export function App() {
               </button>
             </div>
           </header>
+
+          {/* Interactive GitHub Pages Preview Notice — ONLY compiled when VITE_DEMO_PREVIEW=true */}
+          {IS_DEMO_PREVIEW && (
+            <div
+              className="bento-card flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 text-[11px]"
+              style={{
+                backgroundColor: 'var(--bg-teal-tint)',
+                borderColor: 'var(--brand-teal)',
+                color: 'var(--brand-teal-ink)',
+              }}
+            >
+              <span className="font-bold">
+                {lang === 'ar'
+                  ? 'معاينة تفاعلية كاملة (بيانات تجريبية داخل المتصفح) — جرّب كل الشاشات بحرية، ويمكنك الخروج للتبديل بين حسابات المعمل وصاحب المشروع.'
+                  : 'Full Interactive Preview (In-Browser Demo Data) — Explore all screens freely or sign out to switch roles.'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await resetDemoPreview()
+                    window.location.reload()
+                  }}
+                  className="btn-surface cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold"
+                >
+                  {lang === 'ar' ? 'إعادة ضبط البيانات' : 'Reset Demo Data'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="btn-coral cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold"
+                >
+                  {lang === 'ar' ? 'تبديل الدور / الحساب' : 'Switch Role'}
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Smart 1-Tap Mobile PWA Install Banner (Android Chrome + iOS Safari) */}
           <PwaInstallBanner lang={lang} />
