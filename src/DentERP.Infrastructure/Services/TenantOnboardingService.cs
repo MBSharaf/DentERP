@@ -19,6 +19,7 @@ public sealed partial class TenantOnboardingService(
     UserManager<AppUser> userManager,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
+    INotificationService notifications,
     IEnumerable<ITenantDataSeeder> seeders) : ITenantOnboardingService
 {
     private async Task<PlatformPermissionsDto> RequirePlatformPermissionsAsync(
@@ -299,13 +300,23 @@ public sealed partial class TenantOnboardingService(
         });
 
         await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyPlatformTeamAsync(
+            "Billing",
+            "Success",
+            $"تجديد اشتراك — {lab.NameAr}",
+            $"قام معمل «{lab.NameAr}» بتفعيل {plan.NameAr} بمبلغ {plan.PriceEgp:0} ج.م.",
+            "platform-finance",
+            lab.Id.ToString(),
+            ct);
+
         return await BuildSubscriptionDtoAsync(lab, ct);
     }
 
     public async Task<TenantSubscriptionDto> SubmitRenewalReferenceAsync(RenewSubscriptionRequest request, CancellationToken ct = default)
     {
         if (!AppRoles.CanViewSubscription(currentUser.Role))
-            throw new TenantViolationException("Only the Lab Owner or Manager/Supervisor can submit subscription renewal requests.");
+            throw new TenantViolationException("Only the Lab Owner or Manager can submit subscription renewal requests.");
 
         var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
         var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
@@ -392,6 +403,16 @@ public sealed partial class TenantOnboardingService(
         });
 
         await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyPlatformTeamAsync(
+            "Grace",
+            "Warning",
+            $"طلب مهلة جديد — {lab.NameAr}",
+            $"طلب معمل «{lab.NameAr}» مهلة دفع لمدة {request.RequestedDays} يوم: {request.Reason.Trim()}",
+            "platform-grace",
+            graceReq.Id.ToString(),
+            ct);
+
         return await BuildSubscriptionDtoAsync(lab, ct);
     }
 
@@ -433,18 +454,28 @@ public sealed partial class TenantOnboardingService(
 
         if (request.Approve)
         {
-            if (lab.GraceUsedInCurrentCycle)
+            var isCeo = currentUser.Role == AppRoles.PlatformAdmin;
+
+            // CEO (PlatformAdmin) can grant exceptional grace (>7 days, up to 365 days) even if normal cycle grace was used!
+            if (lab.GraceUsedInCurrentCycle && !isCeo)
                 throw new DomainRuleException("هذا المعمل استهلك مهلة الدعم الفني بالفعل في هذه الدورة.", "grace_already_used");
 
-            var approvedDays = Math.Clamp(request.ApprovedDays ?? graceReq.RequestedDays, 1, 7);
-            if (approvedDays > perms.MaxGraceApprovalDays)
+            var requestedApproved = request.ApprovedDays ?? graceReq.RequestedDays;
+            if (requestedApproved < 1)
+                throw new DomainRuleException("عدد أيام المهلة يجب أن يكون يوماً واحداً على الأقل.", "invalid_grace_days");
+
+            if (!isCeo && requestedApproved > 7)
+                throw new TenantViolationException("منح مهلة أطول من 7 أيام (استثناء خاص) مقصور على صاحب المشروع (CEO) فقط.");
+
+            var approvedDays = isCeo ? Math.Clamp(requestedApproved, 1, 365) : Math.Clamp(requestedApproved, 1, 7);
+            if (!isCeo && approvedDays > perms.MaxGraceApprovalDays)
                 throw new TenantViolationException(
-                    $"الحد الأقصى المصرح لك به لمنح مهلة هو {perms.MaxGraceApprovalDays} أيام فقط. يرجى تصعيد الطلب لمدير التشغيل أو صاحب المشروع.");
+                    $"الحد الأقصى المصرح لك به لمنح مهلة هو {perms.MaxGraceApprovalDays} أيام فقط. يرجى تصعيد الطلب للأدمن أو صاحب المشروع.");
 
             graceReq.Status = GraceRequestStatus.Approved;
             graceReq.ApprovedDays = approvedDays;
 
-            // Restore lab immediately at full operational capacity for the exact approved grace period (1..7 days)
+            // Restore lab immediately at full operational capacity for the exact approved grace period
             var baseTime = lab.SubscriptionEndsAtUtc > now ? lab.SubscriptionEndsAtUtc : now;
             lab.SubscriptionEndsAtUtc = baseTime.AddDays(approvedDays);
             lab.IsActive = true;
@@ -452,8 +483,10 @@ public sealed partial class TenantOnboardingService(
                 lab.SubscriptionStatus = SubscriptionStatus.PastDue;
             lab.IsInGracePeriod = true;
             lab.GraceDaysGranted = approvedDays;
-            lab.GraceUsedInCurrentCycle = true; // PERMANENTLY marks 1-time grace consumed for this cycle!
-            lab.LastRenewalReference = $"مهلة دعم فني: {approvedDays} يوم (معتمدة بتاريخ {now:yyyy-MM-dd})";
+            lab.GraceUsedInCurrentCycle = true;
+            lab.LastRenewalReference = approvedDays > 7
+                ? $"مهلة استثنائية من الـ CEO: {approvedDays} يوم ({now:yyyy-MM-dd})"
+                : $"مهلة دعم فني: {approvedDays} يوم (معتمدة بتاريخ {now:yyyy-MM-dd})";
         }
         else
         {
@@ -469,10 +502,26 @@ public sealed partial class TenantOnboardingService(
             Action = request.Approve ? "GracePeriodApproved" : "GracePeriodRejected",
             EntityType = nameof(SubscriptionGraceRequest),
             EntityId = graceReq.Id.ToString(),
-            DetailsJson = $"{{\"approvedDays\":{graceReq.ApprovedDays ?? 0}}}",
+            DetailsJson = $"{{\"approvedDays\":{graceReq.ApprovedDays ?? 0},\"ceoException\":{(graceReq.ApprovedDays > 7 ? "true" : "false")}}}",
         });
 
         await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyRoleAsync(
+            lab.Id,
+            AppRoles.LabOwner,
+            "Grace",
+            request.Approve ? "Success" : "Warning",
+            request.Approve
+                ? $"تمت الموافقة على مهلة {graceReq.ApprovedDays} يوم"
+                : "تم رفض طلب المهلة",
+            request.Approve
+                ? $"تمت الموافقة على منح معملك مهلة لمدة {graceReq.ApprovedDays} يوم وعاد النظام للعمل بكامل كفاءته."
+                : $"لم تتم الموافقة على طلب المهلة. {(string.IsNullOrWhiteSpace(request.AdminNotes) ? "يرجى تجديد الاشتراك للمتابعة." : request.AdminNotes)}",
+            "lab-billing",
+            graceReq.Id.ToString(),
+            ct);
+
         return AuthService.MapGraceRequest(graceReq);
     }
 

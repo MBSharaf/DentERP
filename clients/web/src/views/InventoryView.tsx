@@ -2,6 +2,7 @@ import {
   ArrowDown,
   Buildings,
   CurrencyDollar,
+  FileXls,
   Package,
   Plus,
   ShoppingCart,
@@ -11,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { authedJson } from '../api/client'
+import { authedJson, downloadAuthedFile } from '../api/client'
 import {
   PAYMENT_METHOD_LABELS,
   PURCHASE_STATUS_META,
@@ -318,8 +319,9 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
         </SpotlightCard>
       </div>
 
-      {/* Sub Navigation */}
-      <div className="flex flex-wrap gap-2">
+      {/* Sub Navigation + Excel Export */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
         {(
           [
             ['purchases', ShoppingCart, lang === 'ar' ? 'إضافة مشتريات خامات (وفواتير الموردين)' : 'Material Purchases'],
@@ -342,6 +344,16 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
             {label}
           </button>
         ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => void downloadAuthedFile('/api/v1/inventory/export-excel', `DentERP-Warehouse-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+          className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
+          style={{ color: 'var(--semantic-success)' }}
+        >
+          <FileXls weight="duotone" size={16} />
+          {lang === 'ar' ? 'تصدير المخزن والمشتريات Excel' : 'Export Warehouse Excel'}
+        </button>
       </div>
 
       {/* Tab 1: Record New Material Purchase + Purchase History */}

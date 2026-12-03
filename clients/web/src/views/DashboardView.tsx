@@ -10,6 +10,8 @@ import {
   Pulse,
   Stack,
   TrendUp,
+  UserCircle,
+  UsersThree,
   Wallet,
   WarningCircle,
 } from '@phosphor-icons/react'
@@ -78,6 +80,7 @@ interface DashboardViewProps {
   onOpenCase: (caseId: string) => void
   onOpenDoctor: (doctorId: string) => void
   onOpenInventory: () => void
+  onOpenDispatch?: () => void
 }
 
 const CROWN_STAGES: { idx: CrownStageIndex; code: string; ar: string; en: string; descAr: string; descEn: string }[] = [
@@ -103,12 +106,54 @@ export function DashboardView({
   onOpenCase,
   onOpenDoctor,
   onOpenInventory,
+  onOpenDispatch,
 }: DashboardViewProps) {
   const t = translations[lang]
   const { user } = useAuth()
   const [crownStage, setCrownStage] = useState<CrownStageIndex>(0)
   const [autoCycle, setAutoCycle] = useState(true)
   const [period, setPeriod] = useState<PeriodKey>('monthly')
+
+  const canSeeTechWorkload =
+    user?.role === 'LabOwner' ||
+    user?.role === 'LabManager' ||
+    user?.role === 'Supervisor' ||
+    Boolean(user?.permissions?.canAssignTechnicians)
+
+  const liveTechsQuery = useQuery({
+    queryKey: ['dashboard-live-techs'],
+    queryFn: () =>
+      authedJson<
+        {
+          id: string
+          fullName: string
+          role: string
+          specialtyLabel: string
+          activeAssignedStagesCount: number
+          completedStagesCount: number
+          remakesAttributedCount: number
+        }[]
+      >('/api/v1/lab/staff/technicians'),
+    enabled: canSeeTechWorkload,
+  })
+
+  const liveActiveCasesQuery = useQuery({
+    queryKey: ['dashboard-live-cases'],
+    queryFn: () =>
+      authedJson<{
+        items: {
+          id: string
+          caseNumber: string
+          patientName: string
+          primaryServiceAr: string
+          status: number
+          isRemake: boolean
+          assignedTechnicianId?: string | null
+          assignedTechnicianName?: string | null
+        }[]
+      }>('/api/v1/cases?pageSize=80'),
+    enabled: canSeeTechWorkload,
+  })
 
   useEffect(() => {
     if (!autoCycle) return
@@ -660,6 +705,108 @@ export function DashboardView({
           </SpotlightCard>
         </motion.div>
       </div>
+
+      {/* Live Technicians Workload & Assigned Cases Board (Visible to Supervisor, LabOwner & LabManager!) */}
+      {canSeeTechWorkload && (liveTechsQuery.data?.length ?? 0) > 0 && (
+        <motion.div initial="hidden" animate="show" custom={8} variants={fadeUp}>
+          <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <UsersThree weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+                <div>
+                  <h3 className="font-display text-sm font-bold">
+                    {lang === 'ar' ? 'الفنيين الشغالين وحالاتهم الجارية الآن' : 'Active Technicians & Live Assigned Cases'}
+                  </h3>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    {lang === 'ar'
+                      ? 'متابعة فورية لكل فني والحالات المعيّنة له حالياً مع انتقال سريع للوحة السحب والإفلات'
+                      : 'Real-time view of every technician and the exact cases they are working on right now'}
+                  </p>
+                </div>
+              </div>
+              {onOpenDispatch && (
+                <button
+                  type="button"
+                  onClick={onOpenDispatch}
+                  className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                >
+                  <UsersThree weight="bold" size={14} />
+                  {lang === 'ar' ? 'توزيع الحالات على الفنيين (Drag & Drop)' : 'Open Dispatch (Drag & Drop)'}
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+              {(liveTechsQuery.data ?? []).map((tech) => {
+                const assignedCases = (liveActiveCasesQuery.data?.items ?? []).filter(
+                  (c) => c.assignedTechnicianId === tech.id && c.status !== 3 && c.status !== 4 && c.status !== 7,
+                )
+                return (
+                  <div
+                    key={tech.id}
+                    className="rounded-2xl border p-3.5 space-y-2.5 text-xs"
+                    style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UserCircle weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-bold truncate">{tech.fullName}</p>
+                          <p className="text-[10px] truncate" style={{ color: 'var(--ink-muted)' }}>
+                            {tech.specialtyLabel || tech.role}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className="font-num shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: assignedCases.length > 0 ? 'var(--bg-teal-tint)' : 'var(--bg-surface-solid)',
+                          color: assignedCases.length > 0 ? 'var(--brand-teal-ink)' : 'var(--ink-muted)',
+                        }}
+                      >
+                        {assignedCases.length} {lang === 'ar' ? 'حالة جارية' : 'active'}
+                      </span>
+                    </div>
+
+                    {assignedCases.length === 0 ? (
+                      <p className="rounded-xl border border-dashed py-3 text-center text-[10px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-subtle)' }}>
+                        {lang === 'ar' ? 'متاح — لا توجد حالات نشطة معيّنة حالياً' : 'Available — no active cases'}
+                      </p>
+                    ) : (
+                      <div className="space-y-1.5">
+                        {assignedCases.slice(0, 4).map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => onOpenCase(c.id)}
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-2.5 py-1.5 text-start transition hover:border-[var(--brand-teal)]"
+                            style={{
+                              backgroundColor: 'var(--bg-surface-solid)',
+                              borderColor: c.isRemake ? 'var(--accent-coral)' : 'var(--border-hairline)',
+                            }}
+                          >
+                            <span className="min-w-0 truncate">
+                              <bdi dir="ltr" className="font-mono-code text-[10px] font-bold me-1.5" style={{ color: 'var(--brand-teal-ink)' }}>
+                                {c.caseNumber}
+                              </bdi>
+                              <strong className="text-[11px]">{c.patientName}</strong>
+                            </span>
+                            {c.isRemake && (
+                              <span className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                                Remake
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </SpotlightCard>
+        </motion.div>
+      )}
     </div>
   )
 }

@@ -3,6 +3,8 @@ import {
   CaretLeft,
   ChartBar,
   ChartLineUp,
+  Coins,
+  Crown,
   Eye,
   EyeSlash,
   FileText,
@@ -13,7 +15,6 @@ import {
   Megaphone,
   MoonStars,
   Package,
-  Palette,
   Plus,
   Receipt,
   ShieldCheck,
@@ -24,6 +25,7 @@ import {
   Stethoscope,
   SunHorizon,
   Tag,
+  Ticket,
   Translate,
   UsersThree,
   X,
@@ -32,9 +34,15 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import { authedJson, type PlatformAnnouncementItem } from './api/client'
+import {
+  authedJson,
+  type AppNotificationItem,
+  type PlatformAnnouncementItem,
+  type PlatformGlobalSearchResult,
+} from './api/client'
 import { isPlatformRole, ROLE_LABELS } from './api/enums'
 import { BrandMark } from './components/BrandMark'
+import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
@@ -44,13 +52,15 @@ import { AuthView } from './views/AuthView'
 import { CasesView } from './views/CasesView'
 import { CeoDashboardView } from './views/CeoDashboardView'
 import { DashboardView } from './views/DashboardView'
-import { DesignSystemView } from './views/DesignSystemView'
 import { DoctorsView } from './views/DoctorsView'
 import { InventoryView } from './views/InventoryView'
 import { InvoicesView } from './views/InvoicesView'
+import { LabBillingView } from './views/LabBillingView'
 import { LabProfileView } from './views/LabProfileView'
 import { NewCaseView } from './views/NewCaseView'
+import { PlatformFinanceView } from './views/PlatformFinanceView'
 import { ProductionBoardView } from './views/ProductionBoardView'
+import { SupportTicketsView } from './views/SupportTicketsView'
 
 interface SearchHit {
   id: string
@@ -60,10 +70,13 @@ interface SearchHit {
   badge?: string | null
 }
 
-interface GlobalSearchResult {
+interface LabGlobalSearchResult {
   cases: SearchHit[]
   doctors: SearchHit[]
   invoices: SearchHit[]
+  materials?: SearchHit[]
+  suppliers?: SearchHit[]
+  tickets?: SearchHit[]
 }
 
 export function App() {
@@ -78,6 +91,9 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [deepCaseId, setDeepCaseId] = useState<string | null>(null)
   const [deepDoctorId, setDeepDoctorId] = useState<string | null>(null)
+  const [deepTenantId, setDeepTenantId] = useState<string | null>(null)
+  const [prefillTicketSubject, setPrefillTicketSubject] = useState<string>('')
+  const [prefillTicketCategory, setPrefillTicketCategory] = useState<string>('Technical')
   const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>([])
 
   const t = translations[lang]
@@ -87,18 +103,24 @@ export function App() {
   const isCeo = user?.role === 'PlatformAdmin'
   const pPerms = user?.platformPermissions
   const canSeeCeoDash = isCeo || Boolean(pPerms?.canViewCeoAnalytics)
+  const canSeePlatformFinance = isCeo || Boolean(pPerms?.canViewFinance || pPerms?.canApprovePayments)
   const canSeeReceipts = isCeo || Boolean(pPerms?.canApprovePayments)
   const canSeeTenants =
     isCeo ||
     Boolean(pPerms?.canManageTenants || pPerms?.canApproveGraceRequests || pPerms?.canViewCeoAnalytics || pPerms?.canApprovePayments)
+  const canSeePlatformTickets = isCeo || Boolean(pPerms?.canManageSupportTickets || pPerms?.canManageTenants)
   const canSeeGrace = isCeo || Boolean(pPerms?.canApproveGraceRequests || pPerms?.canManageTenants)
   const canSeePromos = isCeo || Boolean(pPerms?.canManagePromoCodes)
   const canSeeBroadcasts = isCeo || Boolean(pPerms?.canSendBroadcasts)
   const canSeePlatformStaff = isCeo || Boolean(pPerms?.canManagePlatformStaff)
   const canSeePlatformAudit = isCeo || Boolean(pPerms?.canViewAuditLogs)
 
+  const isLabOwnerOnly = user?.role === 'LabOwner'
   const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
   const isScopedTech = user?.role === 'Technician' || Boolean(user?.permissions?.onlyAssignedCases)
+  const canAssignTech =
+    !isPlatformTeam &&
+    (isOwnerOrManager || user?.role === 'Supervisor' || Boolean(user?.permissions?.canAssignTechnicians))
   const canCreateCase =
     !isPlatformTeam &&
     (isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || Boolean(user?.permissions?.canCreateCases))
@@ -135,23 +157,23 @@ export function App() {
     if (!user) return
     if (isPlatformTeam) {
       if (canSeeCeoDash) setActiveNav('ceo-dashboard')
-      else if (canSeeReceipts && !pPerms?.canManageTenants) setActiveNav('platform-receipts')
-      else if (pPerms?.canManageTenants) setActiveNav('admin-tenants')
-      else if (canSeeGrace) setActiveNav('platform-grace')
-      else setActiveNav('admin-tenants')
+      else if (canSeeTenants) setActiveNav('admin-tenants')
+      else if (canSeeReceipts) setActiveNav('platform-receipts')
+      else if (canSeePlatformTickets) setActiveNav('platform-tickets')
+      else setActiveNav('platform-grace')
     } else if (isScopedTech) {
       setActiveNav('cases')
     } else {
       setActiveNav('dashboard')
     }
     setMobileDrawerOpen(false)
-  }, [user?.userId, isPlatformTeam, isScopedTech, canSeeCeoDash, canSeeReceipts, canSeeGrace, pPerms?.canManageTenants])
+  }, [user?.userId, isPlatformTeam, isScopedTech, canSeeCeoDash, canSeeTenants, canSeeReceipts, canSeePlatformTickets])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        if (isAuthenticated && !isPlatformTeam) setSearchOpen((prev) => !prev)
+        if (isAuthenticated) setSearchOpen((prev) => !prev)
       }
       if (e.key === 'Escape') {
         setSearchOpen(false)
@@ -160,12 +182,18 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isAuthenticated, isPlatformTeam])
+  }, [isAuthenticated])
 
-  const liveSearchQuery = useQuery({
-    queryKey: ['global-search', searchQuery],
-    queryFn: () => authedJson<GlobalSearchResult>(`/api/v1/cases/search?q=${encodeURIComponent(searchQuery.trim())}`),
+  const labSearchQuery = useQuery({
+    queryKey: ['global-search-lab', searchQuery],
+    queryFn: () => authedJson<LabGlobalSearchResult>(`/api/v1/cases/search?q=${encodeURIComponent(searchQuery.trim())}`),
     enabled: isAuthenticated && !isPlatformTeam && searchOpen && searchQuery.trim().length >= 1,
+  })
+
+  const platformSearchQuery = useQuery({
+    queryKey: ['global-search-platform', searchQuery],
+    queryFn: () => authedJson<PlatformGlobalSearchResult>(`/api/v1/platform/search?q=${encodeURIComponent(searchQuery.trim())}`),
+    enabled: isAuthenticated && isPlatformTeam && searchOpen && searchQuery.trim().length >= 1,
   })
 
   const labBroadcastsQuery = useQuery({
@@ -206,20 +234,42 @@ export function App() {
     setSearchOpen(false)
   }
 
+  const openTenant360 = (id: string) => {
+    setDeepTenantId(id)
+    navigateTo('admin-tenants')
+    setSearchOpen(false)
+  }
+
+  const handleNotificationClick = (n: AppNotificationItem) => {
+    if (n.category === 'Case' || n.category === 'Remake') {
+      if (n.entityId && n.actionRoute === 'cases') {
+        openCaseById(n.entityId)
+        return
+      }
+    }
+    if (isValidNavKey(n.actionRoute)) {
+      navigateTo(n.actionRoute)
+    }
+  }
+
   const pageTitleMap: Record<NavKey, string> = {
     dashboard: t.navDashboard,
     'new-case': t.navNewCase,
     cases: isScopedTech ? t.navMyTasks : t.navCases,
     production: t.navProduction,
+    dispatch: t.navDispatch,
     doctors: t.navDoctors,
     invoices: t.navInvoices,
     inventory: t.navInventory,
     accounting: t.navAccounting,
+    'lab-billing': t.navLabBilling,
+    'lab-support': t.navLabSupport,
     'lab-profile': t.navLabProfile,
-    'design-system': t.navDesignSystem,
     'ceo-dashboard': t.navCeoDashboard,
+    'platform-finance': t.navPlatformFinance,
     'platform-receipts': t.navPlatformReceipts,
     'admin-tenants': t.navAdminTenants,
+    'platform-tickets': t.navPlatformTickets,
     'platform-grace': t.navPlatformGrace,
     'platform-promos': t.navPlatformPromos,
     'platform-broadcasts': t.navPlatformBroadcasts,
@@ -238,7 +288,6 @@ export function App() {
   const roleMeta = user?.role ? ROLE_LABELS[user.role] : null
   const roleLabel = roleMeta ? (lang === 'ar' ? roleMeta.ar : roleMeta.en) : user?.role
 
-  // Shared navigation groups renderer (used in Desktop Sidebar AND Mobile/Tablet Slide-Over Drawer)
   const renderNavGroups = (collapsed: boolean, idSuffix: string) => (
     <>
       {isPlatformTeam ? (
@@ -246,17 +295,23 @@ export function App() {
           <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
             {!collapsed && (
               <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                {lang === 'ar' ? 'قيادة وإدارة المنصة' : 'Platform Control'}
+                {lang === 'ar' ? 'إدارة المنصة والمالية' : 'Platform & Finance'}
               </p>
             )}
             {canSeeCeoDash && (
               <SidebarButton active={activeNav === 'ceo-dashboard'} collapsed={collapsed} icon={ChartLineUp} label={t.navCeoDashboard} layoutGroup={idSuffix} onClick={() => navigateTo('ceo-dashboard')} />
+            )}
+            {canSeePlatformFinance && (
+              <SidebarButton active={activeNav === 'platform-finance'} collapsed={collapsed} icon={Coins} label={t.navPlatformFinance} layoutGroup={idSuffix} onClick={() => navigateTo('platform-finance')} />
             )}
             {canSeeReceipts && (
               <SidebarButton active={activeNav === 'platform-receipts'} collapsed={collapsed} icon={Receipt} label={t.navPlatformReceipts} layoutGroup={idSuffix} onClick={() => navigateTo('platform-receipts')} />
             )}
             {canSeeTenants && (
               <SidebarButton active={activeNav === 'admin-tenants'} collapsed={collapsed} icon={ShieldCheck} label={t.navAdminTenants} layoutGroup={idSuffix} onClick={() => navigateTo('admin-tenants')} />
+            )}
+            {canSeePlatformTickets && (
+              <SidebarButton active={activeNav === 'platform-tickets'} collapsed={collapsed} icon={Ticket} label={t.navPlatformTickets} layoutGroup={idSuffix} onClick={() => navigateTo('platform-tickets')} />
             )}
             {canSeeGrace && (
               <SidebarButton active={activeNav === 'platform-grace'} collapsed={collapsed} icon={Headset} label={t.navPlatformGrace} layoutGroup={idSuffix} onClick={() => navigateTo('platform-grace')} />
@@ -267,7 +322,7 @@ export function App() {
             <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
               {!collapsed && (
                 <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                  {lang === 'ar' ? 'العروض والرقابة والفريق' : 'Growth & Governance'}
+                  {lang === 'ar' ? 'العروض والرقابة والفريق' : 'Governance & Team'}
                 </p>
               )}
               {canSeePromos && (
@@ -301,6 +356,9 @@ export function App() {
             )}
             <SidebarButton active={activeNav === 'cases'} collapsed={collapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} layoutGroup={idSuffix} onClick={() => navigateTo('cases')} />
             <SidebarButton active={activeNav === 'production'} collapsed={collapsed} icon={Kanban} label={t.navProduction} layoutGroup={idSuffix} onClick={() => navigateTo('production')} />
+            {canAssignTech && (
+              <SidebarButton active={activeNav === 'dispatch'} collapsed={collapsed} icon={UsersThree} label={t.navDispatch} layoutGroup={idSuffix} onClick={() => navigateTo('dispatch')} />
+            )}
             {canSeeDoctors && (
               <SidebarButton active={activeNav === 'doctors'} collapsed={collapsed} icon={Stethoscope} label={t.navDoctors} layoutGroup={idSuffix} onClick={() => navigateTo('doctors')} />
             )}
@@ -325,21 +383,31 @@ export function App() {
             </nav>
           )}
 
-          {(canSeeLabSetup || !isScopedTech) && (
-            <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
-              {!collapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                  {t.navSetup}
-                </p>
-              )}
-              {canSeeLabSetup && (
-                <SidebarButton active={activeNav === 'lab-profile'} collapsed={collapsed} icon={Buildings} label={t.navLabProfile} layoutGroup={idSuffix} onClick={() => navigateTo('lab-profile')} />
-              )}
-              {!isScopedTech && (
-                <SidebarButton active={activeNav === 'design-system'} collapsed={collapsed} icon={Palette} label={t.navDesignSystem} layoutGroup={idSuffix} onClick={() => navigateTo('design-system')} />
-              )}
-            </nav>
-          )}
+          <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
+            {!collapsed && (
+              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                {t.navSetup}
+              </p>
+            )}
+            {isLabOwnerOnly && (
+              <SidebarButton active={activeNav === 'lab-billing'} collapsed={collapsed} icon={Crown} label={t.navLabBilling} layoutGroup={idSuffix} onClick={() => navigateTo('lab-billing')} />
+            )}
+            <SidebarButton
+              active={activeNav === 'lab-support'}
+              collapsed={collapsed}
+              icon={Headset}
+              label={t.navLabSupport}
+              layoutGroup={idSuffix}
+              onClick={() => {
+                setPrefillTicketSubject('')
+                setPrefillTicketCategory('Technical')
+                navigateTo('lab-support')
+              }}
+            />
+            {canSeeLabSetup && (
+              <SidebarButton active={activeNav === 'lab-profile'} collapsed={collapsed} icon={Buildings} label={t.navLabProfile} layoutGroup={idSuffix} onClick={() => navigateTo('lab-profile')} />
+            )}
+          </nav>
         </>
       )}
     </>
@@ -348,14 +416,13 @@ export function App() {
   return (
     <div className="min-h-screen p-2.5 pb-24 sm:p-4 sm:pb-6 lg:p-5">
       <div className="mx-auto flex max-w-[1560px] gap-4">
-        {/* Desktop Floating Glass Bento Sidebar — Perfect Expanded & Collapsed Rail Geometry */}
+        {/* Desktop Floating Glass Bento Sidebar */}
         <aside
           className={`bento-card sticky top-5 hidden h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between transition-[width,padding] duration-300 lg:flex ${
             railCollapsed ? 'w-[78px] px-2 py-4 items-center' : 'w-[264px] p-4'
           }`}
         >
           <div className={`w-full flex-1 overflow-y-auto no-scrollbar ${railCollapsed ? 'flex flex-col items-center space-y-3' : 'space-y-5 pe-0.5'}`}>
-            {/* Brand Header: Stacks vertically when collapsed so BrandMark & Toggle NEVER clip or squish! */}
             <div
               className={`flex w-full items-center ${
                 railCollapsed ? 'flex-col justify-center gap-2.5 pb-1' : 'justify-between gap-2 px-1'
@@ -378,7 +445,7 @@ export function App() {
                 type="button"
                 onClick={() => setRailCollapsed((prev) => !prev)}
                 aria-label={railCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                title={railCollapsed ? (lang === 'ar' ? 'توسيع القائمة' : 'Expand sidebar') : (lang === 'ar' ? 'تصغير القائمة' : 'Collapse sidebar')}
+                title={railCollapsed ? (lang === 'ar' ? 'توسيع القائمة' : 'Expand sidebar') : lang === 'ar' ? 'تصغير القائمة' : 'Collapse sidebar'}
                 className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl"
                 style={{ color: 'var(--ink-muted)' }}
               >
@@ -392,7 +459,6 @@ export function App() {
               </button>
             </div>
 
-            {/* Satin Coral CTA Button — Perfect centered 44x44 squircle when collapsed */}
             {canCreateCase && (
               <button
                 type="button"
@@ -408,11 +474,9 @@ export function App() {
               </button>
             )}
 
-            {/* Navigation Groups */}
             {renderNavGroups(railCollapsed, 'desktop')}
           </div>
 
-          {/* Active Lab Tenant Card + Logout — Clean centered icon when collapsed */}
           {railCollapsed ? (
             <div className="mt-3 flex flex-col items-center gap-2 border-t pt-3 w-full" style={{ borderColor: 'var(--border-hairline)' }}>
               <button
@@ -457,9 +521,8 @@ export function App() {
 
         {/* Main Content Workspace */}
         <div className="min-w-0 flex-1 space-y-3.5 sm:space-y-4">
-          {/* Responsive Top Utility Header (Clean Native Mobile Header + Rich Desktop Header) */}
-          <header className="bento-card flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
-            {/* Start: Mobile Menu Button + Title */}
+          {/* Responsive Top Utility Header with Universal Search + Live Notification Bell */}
+          <header className="bento-card relative z-20 flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
@@ -477,8 +540,8 @@ export function App() {
                 <p className="hidden truncate text-xs md:block" style={{ color: 'var(--ink-muted)' }}>
                   {isPlatformTeam
                     ? lang === 'ar'
-                      ? `${labDisplayName} — إدارة الاشتراكات والتحصيل والرقابة والصلاحيات`
-                      : `${labDisplayName} — SaaS Subscriptions, Collections, Governance & RBAC`
+                      ? `${labDisplayName} — إدارة المعامل والمالية والإيصالات وتذاكر الدعم`
+                      : `${labDisplayName} — SaaS Control, Finance, Receipts & Support Desk`
                     : `${labDisplayName} — ${isScopedTech && user?.specialtyLabel ? user.specialtyLabel : t.phaseBanner}`}
                 </p>
                 <p className="truncate text-[10px] md:hidden" style={{ color: 'var(--ink-muted)' }}>
@@ -487,40 +550,42 @@ export function App() {
               </div>
             </div>
 
-            {/* Center: Desktop/Tablet Search Bar */}
-            {!isPlatformTeam && (
+            {/* Universal Global Search Bar — Available for EVERY User (Platform & Labs)! */}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="btn-surface hidden min-w-[200px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-2 text-xs md:flex md:max-w-sm xl:max-w-md"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <span className="inline-flex items-center gap-2 truncate">
+                <MagnifyingGlass weight="duotone" size={17} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
+                <span className="truncate">
+                  {isPlatformTeam
+                    ? lang === 'ar' ? 'ابحث باسم المعمل، صاحب المعمل، إيصال، أو تذكرة...' : 'Search labs, owners, receipts, tickets...'
+                    : t.searchPlaceholder}
+                </span>
+              </span>
+              <kbd
+                dir="ltr"
+                className="font-mono-code hidden shrink-0 whitespace-nowrap rounded-lg border px-2 py-0.5 text-[10px] font-semibold lg:inline"
+                style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-surface-solid)' }}
+              >
+                Ctrl K
+              </kbd>
+            </button>
+
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
-                className="btn-surface hidden min-w-[200px] flex-1 cursor-pointer items-center justify-between gap-3 rounded-2xl px-4 py-2 text-xs md:flex md:max-w-sm xl:max-w-md"
-                style={{ color: 'var(--ink-muted)' }}
+                aria-label="Search"
+                className="btn-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl md:hidden"
               >
-                <span className="inline-flex items-center gap-2 truncate">
-                  <MagnifyingGlass weight="duotone" size={17} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
-                  <span className="truncate">{t.searchPlaceholder}</span>
-                </span>
-                <kbd
-                  dir="ltr"
-                  className="font-mono-code hidden shrink-0 whitespace-nowrap rounded-lg border px-2 py-0.5 text-[10px] font-semibold lg:inline"
-                  style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-surface-solid)' }}
-                >
-                  Ctrl K
-                </kbd>
+                <MagnifyingGlass weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
               </button>
-            )}
 
-            {/* End: Compact Responsive Utility Controls */}
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {!isPlatformTeam && (
-                <button
-                  type="button"
-                  onClick={() => setSearchOpen(true)}
-                  aria-label="Search"
-                  className="btn-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl md:hidden"
-                >
-                  <MagnifyingGlass weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
-                </button>
-              )}
+              {/* Universal Live Notifications Center */}
+              <NotificationBell lang={lang} onSelectNotification={handleNotificationClick} />
 
               {canSeePrices && !isPlatformTeam && (
                 <button
@@ -623,7 +688,7 @@ export function App() {
             </div>
           )}
 
-          {/* Live Subscription Countdown Strip — STRICTLY visible ONLY to LabOwner, LabManager & Supervisor */}
+          {/* Live Subscription Countdown Strip — STRICTLY visible ONLY to LabOwner & LabManager (NOT Supervisor!) */}
           {showSubscriptionCountdown && user?.subscription && (
             <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
           )}
@@ -646,6 +711,7 @@ export function App() {
                     onOpenCase={openCaseById}
                     onOpenDoctor={openDoctorById}
                     onOpenInventory={() => navigateTo('inventory')}
+                    onOpenDispatch={canAssignTech ? () => navigateTo('dispatch') : undefined}
                   />
                 )}
                 {activeNav === 'new-case' && canCreateCase && (
@@ -660,7 +726,12 @@ export function App() {
                     onOpenNewCase={() => navigateTo('new-case')}
                   />
                 )}
-                {activeNav === 'production' && !isPlatformTeam && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
+                {activeNav === 'production' && !isPlatformTeam && (
+                  <ProductionBoardView lang={lang} initialMode="stages" onOpenCase={openCaseById} />
+                )}
+                {activeNav === 'dispatch' && canAssignTech && (
+                  <ProductionBoardView lang={lang} initialMode="dispatch" onOpenCase={openCaseById} />
+                )}
                 {activeNav === 'doctors' && canSeeDoctors && (
                   <DoctorsView
                     lang={lang}
@@ -678,17 +749,46 @@ export function App() {
                 {activeNav === 'accounting' && canSeeAccounting && (
                   <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
+                {activeNav === 'lab-billing' && isLabOwnerOnly && (
+                  <LabBillingView
+                    lang={lang}
+                    onContactBillingSupport={(subject) => {
+                      setPrefillTicketSubject(subject)
+                      setPrefillTicketCategory('Billing')
+                      navigateTo('lab-support')
+                    }}
+                  />
+                )}
+                {activeNav === 'lab-support' && !isPlatformTeam && (
+                  <SupportTicketsView
+                    lang={lang}
+                    mode="lab"
+                    initialSubject={prefillTicketSubject}
+                    initialCategory={prefillTicketCategory}
+                  />
+                )}
                 {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} />}
 
-                {/* Platform CEO & Admin Control Center Views */}
+                {/* Platform CEO & Unified Admin Control Center Views */}
                 {activeNav === 'ceo-dashboard' && canSeeCeoDash && (
                   <CeoDashboardView lang={lang} onNavigate={navigateTo} />
+                )}
+                {activeNav === 'platform-finance' && canSeePlatformFinance && (
+                  <PlatformFinanceView lang={lang} />
                 )}
                 {activeNav === 'platform-receipts' && canSeeReceipts && (
                   <AdminTenantsView lang={lang} section="receipts" />
                 )}
                 {activeNav === 'admin-tenants' && canSeeTenants && (
-                  <AdminTenantsView lang={lang} section="tenants" />
+                  <AdminTenantsView
+                    lang={lang}
+                    section="tenants"
+                    initialTenantId={deepTenantId}
+                    onClearInitialTenant={() => setDeepTenantId(null)}
+                  />
+                )}
+                {activeNav === 'platform-tickets' && canSeePlatformTickets && (
+                  <SupportTicketsView lang={lang} mode="platform" />
                 )}
                 {activeNav === 'platform-grace' && canSeeGrace && (
                   <AdminTenantsView lang={lang} section="grace" />
@@ -705,8 +805,6 @@ export function App() {
                 {activeNav === 'platform-audit' && canSeePlatformAudit && (
                   <AdminTenantsView lang={lang} section="audit" />
                 )}
-
-                {activeNav === 'design-system' && <DesignSystemView lang={lang} />}
               </motion.div>
             </AnimatePresence>
           </main>
@@ -788,7 +886,7 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* Native iOS/Android Style Fixed Bottom Tab Bar on Mobile (<sm / <md) */}
+      {/* Native iOS/Android Style Fixed Bottom Tab Bar on Mobile (<sm) */}
       <nav
         aria-label="Mobile Bottom Navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t px-2 py-1.5 backdrop-blur-xl sm:hidden"
@@ -802,16 +900,16 @@ export function App() {
           {isPlatformTeam ? (
             <>
               {canSeeCeoDash && (
-                <BottomTab active={activeNav === 'ceo-dashboard'} icon={ChartLineUp} label={lang === 'ar' ? 'CEO' : 'CEO'} onClick={() => navigateTo('ceo-dashboard')} />
+                <BottomTab active={activeNav === 'ceo-dashboard'} icon={ChartLineUp} label="CEO" onClick={() => navigateTo('ceo-dashboard')} />
               )}
               {canSeeReceipts && (
                 <BottomTab active={activeNav === 'platform-receipts'} icon={Receipt} label={lang === 'ar' ? 'الإيصالات' : 'Receipts'} onClick={() => navigateTo('platform-receipts')} />
               )}
-              {canSeeTenants && (
-                <BottomTab active={activeNav === 'admin-tenants'} icon={ShieldCheck} label={lang === 'ar' ? 'المعامل' : 'Labs'} onClick={() => navigateTo('admin-tenants')} />
+              {canSeePlatformTickets && (
+                <BottomTab active={activeNav === 'platform-tickets'} icon={Ticket} label={lang === 'ar' ? 'الدعم' : 'Tickets'} onClick={() => navigateTo('platform-tickets')} />
               )}
-              {canSeeGrace && !canSeeCeoDash && (
-                <BottomTab active={activeNav === 'platform-grace'} icon={Headset} label={lang === 'ar' ? 'المهل' : 'Grace'} onClick={() => navigateTo('platform-grace')} />
+              {canSeeTenants && !canSeeCeoDash && (
+                <BottomTab active={activeNav === 'admin-tenants'} icon={ShieldCheck} label={lang === 'ar' ? 'المعامل' : 'Labs'} onClick={() => navigateTo('admin-tenants')} />
               )}
               <BottomTab active={mobileDrawerOpen} icon={List} label={lang === 'ar' ? 'المزيد' : 'More'} onClick={() => setMobileDrawerOpen(true)} />
             </>
@@ -831,14 +929,19 @@ export function App() {
                   <Plus weight="bold" size={22} />
                 </button>
               )}
-              <BottomTab active={activeNav === 'production'} icon={Kanban} label={lang === 'ar' ? 'الإنتاج' : 'Board'} onClick={() => navigateTo('production')} />
+              <BottomTab
+                active={activeNav === 'dispatch' || activeNav === 'production'}
+                icon={canAssignTech ? UsersThree : Kanban}
+                label={canAssignTech ? (lang === 'ar' ? 'التوزيع' : 'Dispatch') : lang === 'ar' ? 'الإنتاج' : 'Board'}
+                onClick={() => navigateTo(canAssignTech ? 'dispatch' : 'production')}
+              />
               <BottomTab active={mobileDrawerOpen} icon={List} label={lang === 'ar' ? 'المزيد' : 'More'} onClick={() => setMobileDrawerOpen(true)} />
             </>
           )}
         </div>
       </nav>
 
-      {/* Live Global Command Search Modal (Ctrl+K) */}
+      {/* Universal Live Global Command Search Modal (Ctrl+K — Platform & ALL Lab Users!) */}
       <AnimatePresence>
         {searchOpen && (
           <motion.div
@@ -862,7 +965,11 @@ export function App() {
                   autoFocus
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
+                  placeholder={
+                    isPlatformTeam
+                      ? lang === 'ar' ? 'ابحث باسم المعمل، صاحب المعمل، رقم إيصال، أو تذكرة دعم...' : 'Search lab, owner, receipt ref, ticket...'
+                      : t.searchPlaceholder
+                  }
                   className="w-full bg-transparent text-sm outline-none"
                 />
                 <button
@@ -877,87 +984,129 @@ export function App() {
               <div className="mt-3 max-h-[60vh] space-y-3 overflow-y-auto text-xs">
                 {searchQuery.trim().length === 0 ? (
                   <p style={{ color: 'var(--ink-muted)' }}>
-                    {lang === 'ar'
-                      ? 'اكتب اسم المريض أو اسم الدكتور أو رقم الحالة (مثال: NL- أو أحمد)...'
-                      : 'Type patient name, doctor name, or case # (e.g. NL- or Ahmed)...'}
+                    {isPlatformTeam
+                      ? lang === 'ar'
+                        ? 'اكتب اسم معمل، اسم صاحب المعمل، رقم إيصال تحويل (IPN-)، أو رقم تذكرة (TKT-)...'
+                        : 'Type a lab name, owner name, transfer ref, or ticket #...'
+                      : lang === 'ar'
+                        ? 'ابحث في الحالات، الـ Remake، الدكاترة، الفواتير، خامات المخزن، الموردين، وتذاكر الدعم...'
+                        : 'Search cases, Remakes, doctors, invoices, warehouse materials, suppliers, and support tickets...'}
                   </p>
-                ) : liveSearchQuery.isLoading ? (
+                ) : isPlatformTeam ? (
+                  platformSearchQuery.isLoading ? (
+                    <p style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'جاري البحث...' : 'Searching...'}</p>
+                  ) : (
+                    <>
+                      {(platformSearchQuery.data?.labs ?? []).length > 0 && (
+                        <SearchSection
+                          title={lang === 'ar' ? 'المعامل (ملف 360°)' : 'Laboratories (360°)'}
+                          hits={platformSearchQuery.data!.labs}
+                          onSelect={(hit) => openTenant360(hit.id)}
+                        />
+                      )}
+                      {(platformSearchQuery.data?.receipts ?? []).length > 0 && (
+                        <SearchSection
+                          title={lang === 'ar' ? 'إيصالات التحويل' : 'Transfer Receipts'}
+                          hits={platformSearchQuery.data!.receipts}
+                          onSelect={() => {
+                            navigateTo('platform-receipts')
+                            setSearchOpen(false)
+                          }}
+                        />
+                      )}
+                      {(platformSearchQuery.data?.tickets ?? []).length > 0 && (
+                        <SearchSection
+                          title={lang === 'ar' ? 'تذاكر الدعم الفني' : 'Support Tickets'}
+                          hits={platformSearchQuery.data!.tickets}
+                          onSelect={() => {
+                            navigateTo('platform-tickets')
+                            setSearchOpen(false)
+                          }}
+                        />
+                      )}
+                      {(platformSearchQuery.data?.staff ?? []).length > 0 && (
+                        <SearchSection
+                          title={lang === 'ar' ? 'فريق الإدارة' : 'Platform Staff'}
+                          hits={platformSearchQuery.data!.staff}
+                          onSelect={() => {
+                            navigateTo('platform-staff')
+                            setSearchOpen(false)
+                          }}
+                        />
+                      )}
+                      {(platformSearchQuery.data?.labs.length ?? 0) === 0 &&
+                        (platformSearchQuery.data?.receipts.length ?? 0) === 0 &&
+                        (platformSearchQuery.data?.tickets.length ?? 0) === 0 &&
+                        (platformSearchQuery.data?.staff.length ?? 0) === 0 && (
+                          <p style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'لا توجد نتائج مطابقة.' : 'No matching results.'}</p>
+                        )}
+                    </>
+                  )
+                ) : labSearchQuery.isLoading ? (
                   <p style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'جاري البحث...' : 'Searching...'}</p>
                 ) : (
                   <>
-                    {(liveSearchQuery.data?.cases ?? []).length > 0 && (
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
-                          {lang === 'ar' ? 'الحالات' : 'Cases'}
-                        </p>
-                        {liveSearchQuery.data!.cases.map((hit) => (
-                          <button
-                            key={hit.id}
-                            type="button"
-                            onClick={() => openCaseById(hit.id)}
-                            className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
-                          >
-                            <span>
-                              <strong className="block">{hit.title}</strong>
-                              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{hit.subtitle}</span>
-                            </span>
-                            {hit.badge && <span className="rounded-full px-2 py-0.5 text-[10px]" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>{hit.badge}</span>}
-                          </button>
-                        ))}
-                      </div>
+                    {(labSearchQuery.data?.cases ?? []).length > 0 && (
+                      <SearchSection
+                        title={lang === 'ar' ? 'الحالات والـ Remake' : 'Cases & Remakes'}
+                        hits={labSearchQuery.data!.cases}
+                        onSelect={(hit) => openCaseById(hit.id)}
+                      />
                     )}
-
-                    {canSeeDoctors && (liveSearchQuery.data?.doctors ?? []).length > 0 && (
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
-                          {lang === 'ar' ? 'الدكاترة' : 'Doctors'}
-                        </p>
-                        {liveSearchQuery.data!.doctors.map((hit) => (
-                          <button
-                            key={hit.id}
-                            type="button"
-                            onClick={() => openDoctorById(hit.id)}
-                            className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
-                          >
-                            <span>
-                              <strong className="block">{hit.title}</strong>
-                              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{hit.subtitle}</span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                    {canSeeDoctors && (labSearchQuery.data?.doctors ?? []).length > 0 && (
+                      <SearchSection
+                        title={lang === 'ar' ? 'الدكاترة والفروع' : 'Doctors'}
+                        hits={labSearchQuery.data!.doctors}
+                        onSelect={(hit) => openDoctorById(hit.id)}
+                      />
                     )}
-
-                    {canSeeInvoices && (liveSearchQuery.data?.invoices ?? []).length > 0 && (
-                      <div className="space-y-1">
-                        <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
-                          {lang === 'ar' ? 'الفواتير' : 'Invoices'}
-                        </p>
-                        {liveSearchQuery.data!.invoices.map((hit) => (
-                          <button
-                            key={hit.id}
-                            type="button"
-                            onClick={() => {
-                              navigateTo('invoices')
-                              setSearchOpen(false)
-                            }}
-                            className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
-                          >
-                            <span>
-                              <strong className="block">{hit.title}</strong>
-                              <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{hit.subtitle}</span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                    {canSeeInvoices && (labSearchQuery.data?.invoices ?? []).length > 0 && (
+                      <SearchSection
+                        title={lang === 'ar' ? 'الفواتير' : 'Invoices'}
+                        hits={labSearchQuery.data!.invoices}
+                        onSelect={() => {
+                          navigateTo('invoices')
+                          setSearchOpen(false)
+                        }}
+                      />
                     )}
-
-                    {(liveSearchQuery.data?.cases.length ?? 0) === 0 &&
-                      (liveSearchQuery.data?.doctors.length ?? 0) === 0 &&
-                      (liveSearchQuery.data?.invoices.length ?? 0) === 0 && (
-                        <p style={{ color: 'var(--ink-muted)' }}>
-                          {lang === 'ar' ? 'لا توجد نتائج مطابقة.' : 'No matching results found.'}
-                        </p>
+                    {canSeeInventory && (labSearchQuery.data?.materials ?? []).length > 0 && (
+                      <SearchSection
+                        title={lang === 'ar' ? 'خامات المخزن' : 'Warehouse Materials'}
+                        hits={labSearchQuery.data!.materials!}
+                        onSelect={() => {
+                          navigateTo('inventory')
+                          setSearchOpen(false)
+                        }}
+                      />
+                    )}
+                    {canSeeInventory && (labSearchQuery.data?.suppliers ?? []).length > 0 && (
+                      <SearchSection
+                        title={lang === 'ar' ? 'شركات الخامات والموردين' : 'Suppliers'}
+                        hits={labSearchQuery.data!.suppliers!}
+                        onSelect={() => {
+                          navigateTo('inventory')
+                          setSearchOpen(false)
+                        }}
+                      />
+                    )}
+                    {(labSearchQuery.data?.tickets ?? []).length > 0 && (
+                      <SearchSection
+                        title={lang === 'ar' ? 'تذاكر الدعم الفني' : 'Support Tickets'}
+                        hits={labSearchQuery.data!.tickets!}
+                        onSelect={() => {
+                          navigateTo('lab-support')
+                          setSearchOpen(false)
+                        }}
+                      />
+                    )}
+                    {(labSearchQuery.data?.cases.length ?? 0) === 0 &&
+                      (labSearchQuery.data?.doctors.length ?? 0) === 0 &&
+                      (labSearchQuery.data?.invoices.length ?? 0) === 0 &&
+                      (labSearchQuery.data?.materials?.length ?? 0) === 0 &&
+                      (labSearchQuery.data?.suppliers?.length ?? 0) === 0 &&
+                      (labSearchQuery.data?.tickets?.length ?? 0) === 0 && (
+                        <p style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'لا توجد نتائج مطابقة.' : 'No matching results found.'}</p>
                       )}
                   </>
                 )}
@@ -966,6 +1115,50 @@ export function App() {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  )
+}
+
+function SearchSection({
+  title,
+  hits,
+  onSelect,
+}: {
+  title: string
+  hits: SearchHit[]
+  onSelect: (hit: SearchHit) => void
+}) {
+  return (
+    <div className="space-y-1">
+      <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
+        {title}
+      </p>
+      {hits.map((hit) => (
+        <button
+          key={hit.id}
+          type="button"
+          onClick={() => onSelect(hit)}
+          className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2 text-start transition hover:bg-[var(--bg-surface-hover)]"
+        >
+          <span className="min-w-0">
+            <strong className="block truncate">{hit.title}</strong>
+            <span className="block truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              {hit.subtitle}
+            </span>
+          </span>
+          {hit.badge && (
+            <span
+              className="ms-2 shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold"
+              style={{
+                backgroundColor: hit.badge === 'Remake' ? 'var(--bg-coral-tint)' : 'var(--bg-teal-tint)',
+                color: hit.badge === 'Remake' ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)',
+              }}
+            >
+              {hit.badge}
+            </span>
+          )}
+        </button>
+      ))}
     </div>
   )
 }

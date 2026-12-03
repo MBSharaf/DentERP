@@ -48,6 +48,10 @@ public sealed class AppDbContext(
     public DbSet<SubscriptionPaymentReceipt> SubscriptionPaymentReceipts => Set<SubscriptionPaymentReceipt>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
     public DbSet<PlatformAnnouncement> PlatformAnnouncements => Set<PlatformAnnouncement>();
+    public DbSet<PlatformPaymentConfig> PlatformPaymentConfigs => Set<PlatformPaymentConfig>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportTicketReply> SupportTicketReplies => Set<SupportTicketReply>();
+    public DbSet<AppNotification> AppNotifications => Set<AppNotification>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -148,6 +152,63 @@ public sealed class AppDbContext(
             b.Property(x => x.Severity).HasMaxLength(20);
             b.Property(x => x.TargetLabNameAr).HasMaxLength(200);
             b.Property(x => x.CreatedByName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<PlatformPaymentConfig>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.Property(x => x.CompanyNameAr).HasMaxLength(200);
+            b.Property(x => x.InstaPayHandle).HasMaxLength(120);
+            b.Property(x => x.InstaPayAccountName).HasMaxLength(160);
+            b.Property(x => x.VodafoneCashNumber).HasMaxLength(40);
+            b.Property(x => x.BankName).HasMaxLength(160);
+            b.Property(x => x.BankAccountNumber).HasMaxLength(80);
+            b.Property(x => x.BankIban).HasMaxLength(80);
+            b.Property(x => x.ConfirmationSlaAr).HasMaxLength(400);
+            b.Property(x => x.SupportWhatsApp).HasMaxLength(40);
+        });
+
+        modelBuilder.Entity<SupportTicket>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.TicketNumber).IsUnique();
+            b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            b.HasIndex(x => new { x.Status, x.Priority });
+            b.Property(x => x.TicketNumber).HasMaxLength(32).IsRequired();
+            b.Property(x => x.LabNameAr).HasMaxLength(200).IsRequired();
+            b.Property(x => x.CreatedByName).HasMaxLength(160);
+            b.Property(x => x.CreatedByPhone).HasMaxLength(40);
+            b.Property(x => x.Category).HasMaxLength(40);
+            b.Property(x => x.Subject).HasMaxLength(220).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(2500).IsRequired();
+            b.Property(x => x.AttachmentStorageKey).HasMaxLength(320);
+            b.Property(x => x.AttachmentFileName).HasMaxLength(260);
+            b.Property(x => x.AttachmentContentType).HasMaxLength(120);
+            b.Property(x => x.AssignedToName).HasMaxLength(160);
+            b.HasMany(x => x.Replies).WithOne(r => r.Ticket).HasForeignKey(r => r.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<SupportTicketReply>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TicketId, x.CreatedAtUtc });
+            b.Property(x => x.AuthorName).HasMaxLength(160);
+            b.Property(x => x.AuthorRole).HasMaxLength(40);
+            b.Property(x => x.Message).HasMaxLength(2500).IsRequired();
+        });
+
+        modelBuilder.Entity<AppNotification>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.TargetUserId, x.IsRead, x.CreatedAtUtc });
+            b.HasIndex(x => new { x.TenantId, x.TargetRole, x.IsRead, x.CreatedAtUtc });
+            b.Property(x => x.TargetRole).HasMaxLength(40);
+            b.Property(x => x.Category).HasMaxLength(32);
+            b.Property(x => x.Severity).HasMaxLength(20);
+            b.Property(x => x.TitleAr).HasMaxLength(200).IsRequired();
+            b.Property(x => x.BodyAr).HasMaxLength(600);
+            b.Property(x => x.ActionRoute).HasMaxLength(80);
+            b.Property(x => x.EntityId).HasMaxLength(80);
         });
 
         modelBuilder.Entity<AppUser>(b =>

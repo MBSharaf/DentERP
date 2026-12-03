@@ -194,6 +194,7 @@ export function CasesView({
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [billingFilter, setBillingFilter] = useState<string>('all')
   const [urgentOnly, setUrgentOnly] = useState(false)
+  const [remakeOnly, setRemakeOnly] = useState(false)
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(initialCaseId ?? null)
   const [previewAttachment, setPreviewAttachment] = useState<CaseDetailDto['attachments'][number] | null>(null)
   const [remakeOpen, setRemakeOpen] = useState(false)
@@ -367,7 +368,9 @@ export function CasesView({
     showToast(lang === 'ar' ? 'تم حذف المرفق.' : 'Attachment removed.')
   }
 
-  const cases = casesQuery.data?.items ?? []
+  const allCases = casesQuery.data?.items ?? []
+  const remakeCasesCount = allCases.filter((c) => c.isRemake).length
+  const cases = remakeOnly ? allCases.filter((c) => c.isRemake) : allCases
   const detail = detailQuery.data
   const technicians = techniciansQuery.data ?? []
   const stageAttributions = parseAttribution(detail?.originalStageAttributionJson)
@@ -407,11 +410,23 @@ export function CasesView({
               </p>
             </div>
           </div>
-          {user?.allowedCategoriesCsv && (
-            <span className="rounded-full bg-white/70 px-3 py-1 text-[11px] font-bold text-[#303841]">
-              {lang === 'ar' ? `التخصص: ${user.allowedCategoriesCsv}` : `Specialty: ${user.allowedCategoriesCsv}`}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {remakeCasesCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setRemakeOnly((prev) => !prev)}
+                className="cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold text-white shadow-xs"
+                style={{ backgroundColor: 'var(--accent-coral)' }}
+              >
+                ⚡ {lang === 'ar' ? `لديك ${remakeCasesCount} حالة Remake (اضغط للعرض)` : `${remakeCasesCount} Remake(s) Assigned`}
+              </button>
+            )}
+            {user?.allowedCategoriesCsv && (
+              <span className="rounded-full bg-white/70 px-3 py-1 text-[11px] font-bold text-[#303841]">
+                {lang === 'ar' ? `التخصص: ${user.allowedCategoriesCsv}` : `Specialty: ${user.allowedCategoriesCsv}`}
+              </span>
+            )}
+          </div>
         </div>
       )}
 
@@ -469,6 +484,19 @@ export function CasesView({
               <input type="checkbox" checked={urgentOnly} onChange={(e) => setUrgentOnly(e.target.checked)} className="accent-[#FF5722]" />
               <Lightning weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
               {lang === 'ar' ? 'مستعجل' : 'Urgent'}
+            </label>
+
+            <label
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold"
+              style={{
+                borderColor: remakeOnly ? 'var(--accent-coral)' : 'var(--border-hairline)',
+                backgroundColor: remakeOnly ? 'var(--bg-coral-tint)' : 'var(--bg-surface-2)',
+                color: remakeOnly ? 'var(--accent-coral-ink)' : undefined,
+              }}
+            >
+              <input type="checkbox" checked={remakeOnly} onChange={(e) => setRemakeOnly(e.target.checked)} className="accent-[#FF5722]" />
+              <ArrowCounterClockwise weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
+              {lang === 'ar' ? `Remake (${remakeCasesCount})` : `Remake (${remakeCasesCount})`}
             </label>
           </div>
 

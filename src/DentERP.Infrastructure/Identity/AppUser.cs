@@ -109,25 +109,30 @@ public sealed class AppUser : IdentityUser<Guid>
             CanViewCeoAnalytics: true,
             CanApprovePayments: true,
             CanApproveGraceRequests: true,
-            MaxGraceApprovalDays: 7,
+            MaxGraceApprovalDays: 365,
             CanManageTenants: true,
             CanManagePromoCodes: true,
             CanSendBroadcasts: true,
             CanManagePlatformStaff: true,
             CanViewAuditLogs: true,
-            CanExportReports: true),
+            CanExportReports: true,
+            CanViewFinance: true,
+            CanManageSupportTickets: true),
 
+        // Unified Platform Admin ("الأدمن"): combines Operations + Billing/Finance + Support Tickets + Grace (max 7d) + Broadcasts
         AppRoles.PlatformOps => new PlatformPermissionsDto(
             CanViewCeoAnalytics: false,
-            CanApprovePayments: false,
+            CanApprovePayments: true,
             CanApproveGraceRequests: true,
-            MaxGraceApprovalDays: 5,
+            MaxGraceApprovalDays: 7,
             CanManageTenants: true,
             CanManagePromoCodes: false,
             CanSendBroadcasts: true,
             CanManagePlatformStaff: false,
             CanViewAuditLogs: true,
-            CanExportReports: false),
+            CanExportReports: true,
+            CanViewFinance: true,
+            CanManageSupportTickets: true),
 
         AppRoles.PlatformBilling => new PlatformPermissionsDto(
             CanViewCeoAnalytics: false,
@@ -139,7 +144,9 @@ public sealed class AppUser : IdentityUser<Guid>
             CanSendBroadcasts: false,
             CanManagePlatformStaff: false,
             CanViewAuditLogs: false,
-            CanExportReports: true),
+            CanExportReports: true,
+            CanViewFinance: true,
+            CanManageSupportTickets: false),
 
         AppRoles.PlatformSupport => new PlatformPermissionsDto(
             CanViewCeoAnalytics: false,
@@ -151,7 +158,9 @@ public sealed class AppUser : IdentityUser<Guid>
             CanSendBroadcasts: false,
             CanManagePlatformStaff: false,
             CanViewAuditLogs: false,
-            CanExportReports: false),
+            CanExportReports: false,
+            CanViewFinance: false,
+            CanManageSupportTickets: true),
 
         _ => new PlatformPermissionsDto(),
     };

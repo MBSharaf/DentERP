@@ -185,22 +185,33 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         var ownerSubRes = await ownerClient.GetAsync("/api/v1/lab/subscription");
         Assert.Equal(HttpStatusCode.OK, ownerSubRes.StatusCode);
 
-        // 2. Create Supervisor & Technician under this lab
+        // 2. Create LabManager, Supervisor & Technician under this lab
+        var mgrEmail = $"mgr-{Guid.NewGuid():N}@lab.eg";
         var supEmail = $"sup-{Guid.NewGuid():N}@lab.eg";
         var techEmail = $"tech-{Guid.NewGuid():N}@lab.eg";
         (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
-            "مسئول المعمل", supEmail, "01011122233", "Staff@123", AppRoles.Supervisor))).EnsureSuccessStatusCode();
+            "مدير المعمل", mgrEmail, "01011122230", "Staff@123", AppRoles.LabManager))).EnsureSuccessStatusCode();
+        (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
+            "مسئول توزيع الحالات", supEmail, "01011122233", "Staff@123", AppRoles.Supervisor))).EnsureSuccessStatusCode();
         (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
             "فني المعمل", techEmail, "01044455566", "Staff@123", AppRoles.Technician))).EnsureSuccessStatusCode();
 
-        // Supervisor CAN see countdown & subscription endpoint
+        // LabManager CAN see countdown & subscription endpoint
+        var mgrClient = factory.CreateClient();
+        var mgrLogin = await (await mgrClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(mgrEmail, "Staff@123")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(mgrLogin!.User.Subscription);
+        Assert.Equal(2000m, mgrLogin.User.Subscription!.MonthlyPriceEgp);
+        mgrClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrLogin.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, (await mgrClient.GetAsync("/api/v1/lab/subscription")).StatusCode);
+
+        // Dispatch Supervisor CANNOT see countdown (Subscription == null) and gets 403 on subscription endpoint!
         var supClient = factory.CreateClient();
         var supLogin = await (await supClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(supEmail, "Staff@123")))
             .Content.ReadFromJsonAsync<AuthResponse>();
-        Assert.NotNull(supLogin!.User.Subscription);
-        Assert.Equal(2000m, supLogin.User.Subscription!.MonthlyPriceEgp);
+        Assert.Null(supLogin!.User.Subscription);
         supClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", supLogin.AccessToken);
-        Assert.Equal(HttpStatusCode.OK, (await supClient.GetAsync("/api/v1/lab/subscription")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await supClient.GetAsync("/api/v1/lab/subscription")).StatusCode);
 
         // Technician CANNOT see countdown (Subscription == null) and gets 403 on subscription endpoint!
         var techClient = factory.CreateClient();
@@ -456,5 +467,128 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         var alerts = await ceoClient.GetFromJsonAsync<PagedResult<PlatformAuditLogItemDto>>(
             "/api/v1/platform/audit-logs?alertsOnly=true&pageSize=30");
         Assert.Contains(alerts!.Items, a => a.Action == "PlatformStaffRevoked" && a.IsAlert);
+    }
+
+    [Fact]
+    public async Task SupervisorDispatch_TechRemakes_CeoExceptionalGrace_Tickets_Notifications_And_ExcelExports_WorkEndToEnd()
+    {
+        using var ownerClient = factory.CreateClient();
+        var ownerAuth = await ApiTestHelpers.RegisterAndAuthenticateLabAsync(ownerClient, "fulltestlab");
+
+        // 1. Create Supervisor + Specialty Technician
+        var supEmail = $"sup2-{Guid.NewGuid():N}@lab.eg";
+        var techEmail = $"tech2-{Guid.NewGuid():N}@lab.eg";
+        (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
+            "مسئول التوزيع", supEmail, "01011100011", "Staff@123", AppRoles.Supervisor))).EnsureSuccessStatusCode();
+        var techDto = await (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
+            "فني بورسلين مختص", techEmail, "01011100022", "Staff@123", AppRoles.Technician, false,
+            SpecialtyLabel: "بورسلين", AllowedStagesCsv: "Layering,Glazing", AllowedCategoriesCsv: "بورسلين")))
+            .Content.ReadFromJsonAsync<StaffMemberDto>();
+
+        using var supClient = factory.CreateClient();
+        var supAuth = await (await supClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(supEmail, "Staff@123")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        supClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", supAuth!.AccessToken);
+
+        // Supervisor CAN now list technicians (previously 403 bug!)
+        var techsRes = await supClient.GetAsync("/api/v1/lab/staff/technicians");
+        Assert.Equal(HttpStatusCode.OK, techsRes.StatusCode);
+        var techs = await techsRes.Content.ReadFromJsonAsync<List<TechnicianSummaryDto>>();
+        Assert.Contains(techs!, t => t.Id == techDto!.Id);
+
+        // Supervisor creates a new case and DIRECTLY assigns InitialTechnicianId on creation
+        var services = await supClient.GetFromJsonAsync<List<LabServiceDto>>("/api/v1/lab/services");
+        var zirc = services!.First(s => s.NameEn.Contains("Zirconia"));
+        var doc = await (await supClient.PostAsJsonAsync("/api/v1/doctors", new UpsertDoctorRequest(
+            "د. شريف جمال", Phone: "01022233344", InitialClinicName: "عيادة الدقي", InitialClinicAddress: "الدقي")))
+            .Content.ReadFromJsonAsync<DoctorDetailDto>();
+
+        var directCase = await (await supClient.PostAsJsonAsync("/api/v1/cases", new CreateCaseRequest(
+            doc!.Id, doc.Clinics.First().Id, "مريض تعيين مباشر",
+            ImpressionMode.IntraoralDigitalScan, DeliveryMethod.LabCourier, "الدقي",
+            DateTimeOffset.UtcNow.AddDays(3), true, false, "تعيين مباشر من المسئول", 0m, 0m,
+            [new CaseItemInput(zirc.Id, "11", "A2")],
+            InitialTechnicianId: techDto!.Id))).Content.ReadFromJsonAsync<CaseDetailDto>();
+        Assert.Equal(techDto.Id, directCase!.Stages[0].AssignedTechnicianId);
+
+        // Create a Remake reassigned to the Porcelain technician (even on Zirconia Design stage!)
+        var remakeCase = await (await supClient.PostAsJsonAsync($"/api/v1/cases/{directCase.Id}/remake", new CreateRemakeRequest(
+            "تعديل لون الزيركون", RemakeFaultParty.LabFault, DateTimeOffset.UtcNow.AddDays(2),
+            ReassignToTechnicianId: techDto.Id))).Content.ReadFromJsonAsync<CaseDetailDto>();
+        Assert.NotNull(remakeCase);
+
+        // Technician logs in -> MUST see BOTH the direct case AND the Remake AND have real Notifications!
+        using var techClient = factory.CreateClient();
+        var techAuth = await (await techClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(techEmail, "Staff@123")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        techClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", techAuth!.AccessToken);
+
+        var techCases = await techClient.GetFromJsonAsync<PagedResult<CaseSummaryDto>>("/api/v1/cases");
+        Assert.Contains(techCases!.Items, c => c.Id == directCase.Id);
+        Assert.Contains(techCases.Items, c => c.Id == remakeCase!.Id && c.IsRemake);
+
+        var techNotifs = await techClient.GetFromJsonAsync<NotificationsFeedDto>("/api/v1/notifications");
+        Assert.True(techNotifs!.UnreadCount >= 2);
+        Assert.Contains(techNotifs.Items, n => n.Category == "Remake");
+
+        // 2. Lab Owner exports all 3 new Excel reports (Invoices, Inventory, Accounting)
+        var invExcel = await ownerClient.GetAsync("/api/v1/invoices/export-excel");
+        var whExcel = await ownerClient.GetAsync("/api/v1/inventory/export-excel");
+        var accExcel = await ownerClient.GetAsync("/api/v1/accounting/export-excel");
+        Assert.Equal(HttpStatusCode.OK, invExcel.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, whExcel.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, accExcel.StatusCode);
+
+        // 3. Support Tickets flow: Lab Owner opens ticket -> Platform Admin replies & resolves -> Lab Owner gets notification
+        using var ticketForm = new MultipartFormDataContent();
+        ticketForm.Add(new StringContent("مشكلة في طباعة الفاتورة"), "subject");
+        ticketForm.Add(new StringContent("نحتاج دعم فني عاجل"), "description");
+        ticketForm.Add(new StringContent("Technical"), "category");
+        ticketForm.Add(new StringContent("2"), "priority");
+        var createdTicketRes = await ownerClient.PostAsync("/api/v1/lab/support-tickets", ticketForm);
+        Assert.Equal(HttpStatusCode.Created, createdTicketRes.StatusCode);
+        var ticket = await createdTicketRes.Content.ReadFromJsonAsync<SupportTicketDetailDto>();
+
+        using var ceoClient = factory.CreateClient();
+        var ceoAuth = await (await ceoClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("admin@denterp.eg", "Admin@12345")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        ceoClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ceoAuth!.AccessToken);
+
+        var replyRes = await ceoClient.PostAsJsonAsync($"/api/v1/platform/tickets/{ticket!.Id}/reply",
+            new ReplySupportTicketRequest("تم حل المشكلة وتحديث الإعدادات.", SupportTicketStatus.Resolved));
+        Assert.Equal(HttpStatusCode.OK, replyRes.StatusCode);
+
+        var ownerNotifs = await ownerClient.GetFromJsonAsync<NotificationsFeedDto>("/api/v1/notifications");
+        Assert.Contains(ownerNotifs!.Items, n => n.Category == "Support");
+
+        // 4. CEO Exclusive Exceptional Grace (> 7 days) vs Unified Admin (capped at 7 days)
+        var gReqSub = await (await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/grace-request",
+            new RequestGracePeriodInput(7, "محتاج استثناء من صاحب المشروع"))).Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        var gReqId = gReqSub!.LatestGraceRequest!.Id;
+
+        using var adminClient = factory.CreateClient();
+        var adminAuth = await (await adminClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("ops@denterp.eg", "Admin@12345")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        adminClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", adminAuth!.AccessToken);
+
+        // Unified Admin CANNOT grant 15 days -> 403!
+        var adminOver7 = await adminClient.PostAsJsonAsync($"/api/v1/admin/grace-requests/{gReqId}/review",
+            new ReviewGracePeriodInput(Approve: true, ApprovedDays: 15, AdminNotes: "Trying 15d"));
+        Assert.Equal(HttpStatusCode.Forbidden, adminOver7.StatusCode);
+
+        // CEO CAN grant 15 days exceptional grace!
+        var ceo15Days = await ceoClient.PostAsJsonAsync($"/api/v1/admin/grace-requests/{gReqId}/review",
+            new ReviewGracePeriodInput(Approve: true, ApprovedDays: 15, AdminNotes: "استثناء خاص من CEO"));
+        Assert.Equal(HttpStatusCode.OK, ceo15Days.StatusCode);
+        var reviewedGrace = await ceo15Days.Content.ReadFromJsonAsync<GraceRequestSummaryDto>();
+        Assert.Equal(15, reviewedGrace!.ApprovedDays);
+
+        // 5. Unified Admin CAN access Platform Finance, Payment Config, Tenant 360 (with OwnerFullName), and Platform Global Search!
+        var finance = await adminClient.GetFromJsonAsync<PlatformFinanceSummaryDto>("/api/v1/platform/finance");
+        Assert.NotNull(finance);
+        var profile360 = await adminClient.GetFromJsonAsync<TenantProfile360Dto>($"/api/v1/platform/tenants/{ownerAuth.User.TenantId}/profile-360");
+        Assert.False(string.IsNullOrWhiteSpace(profile360!.OwnerFullName));
+        var pSearch = await adminClient.GetFromJsonAsync<PlatformGlobalSearchDto>("/api/v1/platform/search?q=fulltestlab");
+        Assert.NotEmpty(pSearch!.Labs);
     }
 }

@@ -76,6 +76,16 @@ public sealed class InvoicesController(
         var (bytes, fileName) = await documentExport.RenderInvoicePdfAsync(id, format, lang, ct);
         return File(bytes, "application/pdf", fileName);
     }
+
+    [HttpGet("export-excel")]
+    public async Task<IActionResult> ExportExcel(
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken ct = default)
+    {
+        var (bytes, fileName) = await documentExport.ExportInvoicesExcelAsync(from, to, ct);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
 }
 
 [ApiController]
@@ -143,7 +153,9 @@ public sealed class ExpensesController(IExpenseService expenseService) : Control
 [Route("api/v1/accounting")]
 [Authorize(Policy = PermissionPolicies.FinanceAccess)]
 [Produces("application/json")]
-public sealed class AccountingReportsController(IFinancialReportService reports) : ControllerBase
+public sealed class AccountingReportsController(
+    IFinancialReportService reports,
+    IDocumentExportService documentExport) : ControllerBase
 {
     [HttpGet("pnl")]
     [ProducesResponseType(typeof(ProfitAndLossDto), StatusCodes.Status200OK)]
@@ -162,6 +174,16 @@ public sealed class AccountingReportsController(IFinancialReportService reports)
     [ProducesResponseType(typeof(TrialBalanceDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<TrialBalanceDto>> TrialBalance(CancellationToken ct) =>
         Ok(await reports.GetTrialBalanceAsync(ct));
+
+    [HttpGet("export-excel")]
+    public async Task<IActionResult> ExportExcel(
+        [FromQuery] DateTimeOffset? from,
+        [FromQuery] DateTimeOffset? to,
+        CancellationToken ct = default)
+    {
+        var (bytes, fileName) = await documentExport.ExportAccountingExcelAsync(from, to, ct);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
 }
 
 [ApiController]

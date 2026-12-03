@@ -8,13 +8,15 @@ public sealed record PlatformPermissionsDto(
     bool CanViewCeoAnalytics = false,
     bool CanApprovePayments = false,
     bool CanApproveGraceRequests = false,
-    int MaxGraceApprovalDays = 3,
+    int MaxGraceApprovalDays = 7,
     bool CanManageTenants = false,
     bool CanManagePromoCodes = false,
     bool CanSendBroadcasts = false,
     bool CanManagePlatformStaff = false,
     bool CanViewAuditLogs = false,
-    bool CanExportReports = false);
+    bool CanExportReports = false,
+    bool CanViewFinance = false,
+    bool CanManageSupportTickets = false);
 
 public sealed record PlatformStaffDto(
     Guid Id,
@@ -109,6 +111,9 @@ public sealed record TenantProfile360Dto(
     string Address,
     string PhonePrimary,
     string? Email,
+    string OwnerFullName,
+    string? OwnerEmail,
+    string? OwnerPhone,
     string SubscriptionPlanCode,
     string SubscriptionPlan,
     string Status,
@@ -232,10 +237,168 @@ public sealed record PlatformAuditLogItemDto(
     bool IsAlert,
     DateTimeOffset CreatedAtUtc);
 
+public sealed record PlatformPaymentConfigDto(
+    string CompanyNameAr,
+    string InstaPayHandle,
+    string InstaPayAccountName,
+    string VodafoneCashNumber,
+    string BankName,
+    string BankAccountNumber,
+    string BankIban,
+    string ConfirmationSlaAr,
+    string SupportWhatsApp,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record UpdatePlatformPaymentConfigRequest(
+    string CompanyNameAr,
+    string InstaPayHandle,
+    string InstaPayAccountName,
+    string VodafoneCashNumber,
+    string BankName,
+    string BankAccountNumber,
+    string BankIban,
+    string ConfirmationSlaAr,
+    string SupportWhatsApp);
+
+public sealed record PlatformPaymentLedgerItemDto(
+    Guid Id,
+    Guid TenantId,
+    string LabNameAr,
+    string PlanCode,
+    string PlanNameAr,
+    decimal AmountEgp,
+    string PaymentMethod,
+    string ReferenceNumber,
+    bool WasEarlyRenewal,
+    DateTimeOffset PeriodStartsAtUtc,
+    DateTimeOffset PeriodEndsAtUtc,
+    string PaidByName,
+    DateTimeOffset PaidAtUtc);
+
+public sealed record PaymentMethodBreakdownDto(
+    string Method,
+    int Count,
+    decimal TotalEgp);
+
+public sealed record PlatformFinanceSummaryDto(
+    decimal MrrEgp,
+    decimal CashCollectedThisMonthEgp,
+    decimal CashCollectedQuarterEgp,
+    decimal CashCollectedAllTimeEgp,
+    decimal PendingReceiptsAmountEgp,
+    int PendingReceiptsCount,
+    decimal TotalPromoDiscountsGivenEgp,
+    int ConfirmedPaymentsCount,
+    IReadOnlyList<PaymentMethodBreakdownDto> MethodBreakdown,
+    IReadOnlyList<PlanBreakdownDto> PlanBreakdown,
+    IReadOnlyList<PlatformRevenueMonthDto> MonthlySeries,
+    IReadOnlyList<PlatformPaymentLedgerItemDto> Ledger);
+
+public sealed record SupportTicketReplyDto(
+    Guid Id,
+    string AuthorName,
+    string AuthorRole,
+    bool IsFromPlatform,
+    string Message,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record SupportTicketSummaryDto(
+    Guid Id,
+    string TicketNumber,
+    Guid TenantId,
+    string LabNameAr,
+    string CreatedByName,
+    string CreatedByPhone,
+    string Category,
+    SupportTicketPriority Priority,
+    string Subject,
+    SupportTicketStatus Status,
+    string? AssignedToName,
+    bool HasAttachment,
+    int RepliesCount,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc);
+
+public sealed record SupportTicketDetailDto(
+    Guid Id,
+    string TicketNumber,
+    Guid TenantId,
+    string LabNameAr,
+    string CreatedByName,
+    string CreatedByPhone,
+    string Category,
+    SupportTicketPriority Priority,
+    string Subject,
+    string Description,
+    bool HasAttachment,
+    string? AttachmentFileName,
+    SupportTicketStatus Status,
+    string? AssignedToName,
+    DateTimeOffset? ResolvedAtUtc,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset UpdatedAtUtc,
+    IReadOnlyList<SupportTicketReplyDto> Replies);
+
+public sealed record CreateSupportTicketInput(
+    string Subject,
+    string Description,
+    string Category = "Technical",
+    SupportTicketPriority Priority = SupportTicketPriority.Normal,
+    string? LabNameOverride = null);
+
+public sealed record ReplySupportTicketRequest(
+    string Message,
+    SupportTicketStatus? NewStatus = null);
+
+public sealed record UpdateTicketStatusRequest(SupportTicketStatus Status);
+
+public sealed record AppNotificationDto(
+    Guid Id,
+    string Category,
+    string Severity,
+    string TitleAr,
+    string BodyAr,
+    string ActionRoute,
+    string? EntityId,
+    bool IsRead,
+    DateTimeOffset CreatedAtUtc);
+
+public sealed record NotificationsFeedDto(
+    int UnreadCount,
+    IReadOnlyList<AppNotificationDto> Items);
+
+public sealed record PlatformSearchHitDto(
+    Guid Id,
+    string Title,
+    string Subtitle,
+    string Kind,
+    string? Badge = null);
+
+public sealed record PlatformGlobalSearchDto(
+    IReadOnlyList<PlatformSearchHitDto> Labs,
+    IReadOnlyList<PlatformSearchHitDto> Receipts,
+    IReadOnlyList<PlatformSearchHitDto> Tickets,
+    IReadOnlyList<PlatformSearchHitDto> Staff);
+
+public interface INotificationService
+{
+    Task NotifyUserAsync(Guid? tenantId, Guid targetUserId, string category, string severity, string titleAr, string bodyAr, string actionRoute, string? entityId = null, CancellationToken ct = default);
+    Task NotifyRoleAsync(Guid? tenantId, string targetRole, string category, string severity, string titleAr, string bodyAr, string actionRoute, string? entityId = null, CancellationToken ct = default);
+    Task NotifyPlatformTeamAsync(string category, string severity, string titleAr, string bodyAr, string actionRoute, string? entityId = null, CancellationToken ct = default);
+    Task<NotificationsFeedDto> GetMyNotificationsAsync(int take = 30, CancellationToken ct = default);
+    Task MarkReadAsync(Guid id, CancellationToken ct = default);
+    Task MarkAllReadAsync(CancellationToken ct = default);
+}
+
 public interface IPlatformControlService
 {
     Task<CeoDashboardDto> GetCeoDashboardAsync(CancellationToken ct = default);
+    Task<PlatformFinanceSummaryDto> GetPlatformFinanceAsync(DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, string? method = null, CancellationToken ct = default);
     Task<TenantProfile360Dto> GetTenantProfile360Async(Guid tenantId, CancellationToken ct = default);
+
+    // Company Payment Destination Settings (InstaPay / Vodafone Cash / Bank)
+    Task<PlatformPaymentConfigDto> GetPaymentConfigAsync(CancellationToken ct = default);
+    Task<PlatformPaymentConfigDto> UpdatePaymentConfigAsync(UpdatePlatformPaymentConfigRequest request, CancellationToken ct = default);
 
     // Payment Receipt Verification Queue
     Task<PaymentReceiptDto> SubmitPaymentReceiptAsync(
@@ -248,6 +411,20 @@ public interface IPlatformControlService
     Task<IReadOnlyList<PaymentReceiptDto>> ListMyPaymentReceiptsAsync(CancellationToken ct = default);
     Task<(Stream Content, string ContentType, string FileName)?> DownloadPaymentReceiptFileAsync(Guid receiptId, CancellationToken ct = default);
     Task<PaymentReceiptDto> ReviewPaymentReceiptAsync(Guid receiptId, ReviewPaymentReceiptRequest request, CancellationToken ct = default);
+
+    // Support Tickets Desk (Platform + Lab)
+    Task<SupportTicketDetailDto> CreateSupportTicketAsync(
+        CreateSupportTicketInput input,
+        Stream? attachmentStream,
+        string? fileName,
+        long? fileLength,
+        CancellationToken ct = default);
+    Task<IReadOnlyList<SupportTicketSummaryDto>> ListMyLabTicketsAsync(CancellationToken ct = default);
+    Task<IReadOnlyList<SupportTicketSummaryDto>> ListAllPlatformTicketsAsync(string? status = null, string? search = null, CancellationToken ct = default);
+    Task<SupportTicketDetailDto> GetSupportTicketAsync(Guid ticketId, CancellationToken ct = default);
+    Task<(Stream Content, string ContentType, string FileName)?> DownloadTicketAttachmentAsync(Guid ticketId, CancellationToken ct = default);
+    Task<SupportTicketDetailDto> ReplyToTicketAsync(Guid ticketId, ReplySupportTicketRequest request, CancellationToken ct = default);
+    Task<SupportTicketDetailDto> UpdateTicketStatusAsync(Guid ticketId, SupportTicketStatus status, CancellationToken ct = default);
 
     // Promo Codes
     Task<IReadOnlyList<PromoCodeDto>> ListPromoCodesAsync(CancellationToken ct = default);
@@ -268,11 +445,12 @@ public interface IPlatformControlService
     Task<PlatformStaffDto> UpdatePlatformStaffAsync(Guid userId, UpdatePlatformStaffRequest request, CancellationToken ct = default);
     Task RevokePlatformStaffSessionsAsync(Guid userId, bool deactivateAccount, CancellationToken ct = default);
 
-    // Immutable Platform Audit Log & Excel Export
+    // Immutable Platform Audit Log, Global Search & Excel Export
     Task<PagedResult<PlatformAuditLogItemDto>> ListPlatformAuditLogsAsync(
         PagedQuery query,
         bool alertsOnly = false,
         string? search = null,
         CancellationToken ct = default);
+    Task<PlatformGlobalSearchDto> GlobalSearchPlatformAsync(string query, CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> ExportCollectionsExcelAsync(CancellationToken ct = default);
 }

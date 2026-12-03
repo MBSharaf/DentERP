@@ -5,15 +5,19 @@ export type NavKey =
   | 'new-case'
   | 'cases'
   | 'production'
+  | 'dispatch'
   | 'doctors'
   | 'invoices'
   | 'inventory'
   | 'accounting'
+  | 'lab-billing'
+  | 'lab-support'
   | 'lab-profile'
-  | 'design-system'
   | 'ceo-dashboard'
+  | 'platform-finance'
   | 'platform-receipts'
   | 'admin-tenants'
+  | 'platform-tickets'
   | 'platform-grace'
   | 'platform-promos'
   | 'platform-broadcasts'
@@ -34,20 +38,24 @@ export const translations = {
     navNewCase: 'حالة جديدة',
     navCases: 'سجل الحالات',
     navMyTasks: 'مهامي (حالاتي)',
-    navProduction: 'خط الإنتاج وتوزيع الفنيين',
+    navProduction: 'خط الإنتاج (المراحل)',
+    navDispatch: 'توزيع الحالات على الفنيين',
     navDoctors: 'الدكاترة والفروع',
-    navInvoices: 'الفواتير (PDF)',
+    navInvoices: 'الفواتير (PDF & Excel)',
     navInventory: 'المخزن والمشتريات',
     navAccounting: 'المحاسبة والأرباح',
+    navLabBilling: 'الاشتراكات وسجل المدفوعات',
+    navLabSupport: 'الدعم الفني والشكاوى',
     navLabProfile: 'ملف المعمل والتركيبات والصلاحيات',
-    navDesignSystem: 'الهوية ونظام التصميم',
     navCeoDashboard: 'لوحة الـ CEO والأرباح',
+    navPlatformFinance: 'النظام المالي والتحصيلات',
     navPlatformReceipts: 'إيصالات الدفع والتحصيل',
     navAdminTenants: 'المعامل وملف 360°',
-    navPlatformGrace: 'طلبات المهلة (1–7 أيام)',
+    navPlatformTickets: 'تذاكر الدعم الفني',
+    navPlatformGrace: 'طلبات المهلة',
     navPlatformPromos: 'كوبونات الخصم',
     navPlatformBroadcasts: 'إشعارات المعامل',
-    navPlatformStaff: 'فريق المنصة والصلاحيات',
+    navPlatformStaff: 'فريق الإدارة والصلاحيات',
     navPlatformAudit: 'سجل الرقابة والتنبيهات',
     financeLockOn: 'الأرقام مخفية (قفل المالية)',
     financeLockOff: 'إخفاء الأرقام المالية',
@@ -144,20 +152,24 @@ export const translations = {
     navNewCase: 'New Case',
     navCases: 'All Cases',
     navMyTasks: 'My Assigned Cases',
-    navProduction: 'Production & Tech Dispatch',
+    navProduction: 'Production Stages',
+    navDispatch: 'Technician Dispatch',
     navDoctors: 'Doctors & Clinic Branches',
-    navInvoices: 'Invoices (PDF)',
+    navInvoices: 'Invoices (PDF & Excel)',
     navInventory: 'Warehouse & Materials',
     navAccounting: 'Accounting & P&L',
+    navLabBilling: 'Subscription & Payments',
+    navLabSupport: 'Technical Support',
     navLabProfile: 'Lab Profile, Services & Staff',
-    navDesignSystem: 'Brand & Design System',
     navCeoDashboard: 'CEO Dashboard & Revenue',
+    navPlatformFinance: 'Platform Finance & Ledger',
     navPlatformReceipts: 'Payment Receipt Approvals',
     navAdminTenants: 'Laboratories & 360°',
-    navPlatformGrace: 'Support Grace Queue',
+    navPlatformTickets: 'Support Tickets Desk',
+    navPlatformGrace: 'Grace Requests',
     navPlatformPromos: 'Promo Coupons',
     navPlatformBroadcasts: 'Broadcast Announcements',
-    navPlatformStaff: 'Platform Team & RBAC',
+    navPlatformStaff: 'Admin Team & RBAC',
     navPlatformAudit: 'Audit Log & Alerts',
     financeLockOn: 'Amounts Hidden (Finance Lock)',
     financeLockOff: 'Mask Financial Numbers',

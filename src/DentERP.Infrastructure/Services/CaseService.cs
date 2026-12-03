@@ -3,6 +3,7 @@ using DentERP.Application.Abstractions;
 using DentERP.Application.Cases;
 using DentERP.Application.Common;
 using DentERP.Application.Doctors;
+using DentERP.Application.Platform;
 using DentERP.Domain.Entities;
 using DentERP.Domain.Enums;
 using DentERP.Domain.Exceptions;
@@ -17,7 +18,8 @@ public sealed class CaseService(
     AppDbContext db,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
-    IPriceResolver priceResolver) : ICaseService
+    IPriceResolver priceResolver,
+    INotificationService notifications) : ICaseService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -78,27 +80,8 @@ public sealed class CaseService(
 
         var allMatching = await q.OrderByDescending(c => c.CreatedAtUtc).ToListAsync(ct);
 
-        // Apply optional specialty category/stage filter for scoped technicians (e.g., Porcelain tech sees only Porcelain cases)
-        if (userScope is not null && userScope.RestrictToOwnCases)
-        {
-            if (userScope.AllowedCategories.Count > 0)
-            {
-                allMatching = allMatching.Where(c =>
-                    c.Items.Any(i => userScope.AllowedCategories.Any(cat =>
-                        i.CategorySnapshot.Contains(cat, StringComparison.OrdinalIgnoreCase) ||
-                        i.ServiceNameSnapshotAr.Contains(cat, StringComparison.OrdinalIgnoreCase) ||
-                        i.ServiceNameSnapshotEn.Contains(cat, StringComparison.OrdinalIgnoreCase)))).ToList();
-            }
-
-            if (userScope.AllowedStages.Count > 0)
-            {
-                allMatching = allMatching.Where(c =>
-                    c.Stages.Any(s =>
-                        s.AssignedTechnicianId == userScope.UserId &&
-                        userScope.AllowedStages.Contains(s.Stage.ToString()))).ToList();
-            }
-        }
-
+        // NOTE: When a case (including any Remake!) is EXPLICITLY assigned to this technician on any stage,
+        // the technician MUST ALWAYS see it — never hide an assigned Remake or Drag-and-Drop task by specialty tags!
         var total = allMatching.Count;
         var pageItems = allMatching.Skip(query.Skip).Take(query.NormalizedPageSize).Select(MapSummary).ToList();
         return PagedResult<CaseSummaryDto>.Create(pageItems, query.NormalizedPage, query.NormalizedPageSize, total);
@@ -221,6 +204,13 @@ public sealed class CaseService(
                 ? request.Stages.Distinct().OrderBy(s => (int)s).ToList()
                 : [ProductionStage.Design, ProductionStage.Milling, ProductionStage.Layering, ProductionStage.Glazing, ProductionStage.QC]);
 
+        AppUser? initialTech = null;
+        if (request.InitialTechnicianId.HasValue && request.InitialTechnicianId.Value != Guid.Empty)
+        {
+            initialTech = await db.Users.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Id == request.InitialTechnicianId.Value && u.TenantId == tenantId && u.IsActive, ct);
+        }
+
         var entity = new DentalCase
         {
             TenantId = tenantId,
@@ -237,7 +227,7 @@ public sealed class CaseService(
             Notes = request.Notes?.Trim() ?? string.Empty,
             ShadeDiagramImageBase64 = request.ShadeDiagramImageBase64,
             ShadeDiagramNotesJson = request.ShadeDiagramNotesJson,
-            Status = CaseStatus.Received,
+            Status = initialTech is not null ? CaseStatus.InProduction : CaseStatus.Received,
             Subtotal = subtotal,
             DiscountAmount = discount,
             TotalAmount = total,
@@ -250,7 +240,10 @@ public sealed class CaseService(
                 TenantId = tenantId,
                 Stage = s,
                 SortOrder = idx + 1,
-                Status = StageStatus.NotStarted,
+                Status = idx == 0 && initialTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
+                AssignedTechnicianId = idx == 0 ? initialTech?.Id : null,
+                AssignedTechnicianName = idx == 0 ? initialTech?.FullName : null,
+                StartedAtUtc = idx == 0 && initialTech is not null ? DateTimeOffset.UtcNow : null,
             }).ToList(),
             History =
             [
@@ -260,13 +253,29 @@ public sealed class CaseService(
                     ActorUserId = currentUser.UserId ?? Guid.Empty,
                     ActorName = currentUser.FullName,
                     Action = "CaseCreated",
-                    Details = $"Registered {caseNumber} ({builtItems.Sum(i => i.UnitCount)} units)",
+                    Details = initialTech is not null
+                        ? $"Registered {caseNumber} ({builtItems.Sum(i => i.UnitCount)} units) — Assigned directly to {initialTech.FullName}"
+                        : $"Registered {caseNumber} ({builtItems.Sum(i => i.UnitCount)} units)",
                 },
             ],
         };
 
         db.DentalCases.Add(entity);
         await db.SaveChangesAsync(ct);
+
+        if (initialTech is not null)
+        {
+            await notifications.NotifyUserAsync(
+                tenantId,
+                initialTech.Id,
+                "Case",
+                entity.IsUrgent ? "Urgent" : "Info",
+                $"تم تعيين حالة جديدة لك: {entity.CaseNumber}",
+                $"المريض: {entity.PatientName} · {builtItems[0].ServiceNameSnapshotAr} ({builtItems.Sum(i => i.UnitCount)} وحدة) — بواسطة {currentUser.FullName}.",
+                "cases",
+                entity.Id.ToString(),
+                ct);
+        }
 
         return await GetByIdAsync(entity.Id, ct);
     }
@@ -374,6 +383,21 @@ public sealed class CaseService(
         });
 
         await db.SaveChangesAsync(ct);
+
+        if (request.Status == StageStatus.Completed)
+        {
+            await notifications.NotifyRoleAsync(
+                entity.TenantId,
+                "LabLeadership",
+                "Case",
+                "Success",
+                $"انتهاء مرحلة {stage.Stage} — {entity.CaseNumber}",
+                $"أنهى {currentUser.FullName} مرحلة {stage.Stage} لحالة المريض {entity.PatientName}.",
+                "production",
+                entity.Id.ToString(),
+                ct);
+        }
+
         return await GetByIdAsync(caseId, ct);
     }
 
@@ -431,6 +455,22 @@ public sealed class CaseService(
         });
 
         await db.SaveChangesAsync(ct);
+
+        if (stage.AssignedTechnicianId.HasValue)
+        {
+            var isRemake = entity.ParentCaseId.HasValue || entity.Status == CaseStatus.Remake;
+            await notifications.NotifyUserAsync(
+                entity.TenantId,
+                stage.AssignedTechnicianId.Value,
+                isRemake ? "Remake" : "Case",
+                isRemake || entity.IsUrgent ? "Urgent" : "Info",
+                isRemake ? $"⚡ حالة Remake موجهة لك: {entity.CaseNumber}" : $"تم تعيين حالة لك: {entity.CaseNumber}",
+                $"المريض: {entity.PatientName} — مرحلة {stage.Stage} — بواسطة {currentUser.FullName}.",
+                "cases",
+                entity.Id.ToString(),
+                ct);
+        }
+
         return await GetByIdAsync(caseId, ct);
     }
 
@@ -650,6 +690,31 @@ public sealed class CaseService(
 
         db.DentalCases.Add(remake);
         await db.SaveChangesAsync(ct);
+
+        if (reassignTech is not null)
+        {
+            await notifications.NotifyUserAsync(
+                tenantId,
+                reassignTech.Id,
+                "Remake",
+                "Urgent",
+                $"⚡ حالة Remake جديدة لك: {remake.CaseNumber}",
+                $"المريض: {remake.PatientName} · السبب: {remake.RemakeReason} · الفني الأصلي: {responsibleTechName ?? "غير محدد"}.",
+                "cases",
+                remake.Id.ToString(),
+                ct);
+        }
+        await notifications.NotifyRoleAsync(
+            tenantId,
+            "LabLeadership",
+            "Remake",
+            "Warning",
+            $"تم فتح حالة Remake — {remake.CaseNumber}",
+            $"أصل الحالة: {original.CaseNumber} · المريض: {remake.PatientName} · المسئول الأصلي: {responsibleTechName ?? "—"}.",
+            "dispatch",
+            remake.Id.ToString(),
+            ct);
+
         return await GetByIdAsync(remake.Id, ct);
     }
 
@@ -692,55 +757,100 @@ public sealed class CaseService(
     {
         var term = (query ?? string.Empty).Trim();
         if (term.Length == 0)
-            return new GlobalSearchResultDto([], [], []);
+            return new GlobalSearchResultDto([], [], [], [], [], []);
 
         var userScope = await ResolveCurrentUserScopeAsync(ct);
+        var role = currentUser.Role ?? string.Empty;
+        var tenantId = currentUser.TenantId;
+
         var casesQ = db.DentalCases.AsNoTracking()
             .Include(c => c.Doctor)
+            .Include(c => c.Clinic)
             .Include(c => c.Stages)
+            .Include(c => c.Items)
             .Where(c =>
                 c.CaseNumber.Contains(term) ||
                 c.PatientName.Contains(term) ||
-                (c.Doctor != null && (c.Doctor.FullNameAr.Contains(term) || c.Doctor.FullNameEn.Contains(term))));
+                c.Notes.Contains(term) ||
+                (c.RemakeReason != null && c.RemakeReason.Contains(term)) ||
+                (c.Clinic != null && c.Clinic.Name.Contains(term)) ||
+                (c.Doctor != null && (c.Doctor.FullNameAr.Contains(term) || c.Doctor.FullNameEn.Contains(term) || c.Doctor.Phone.Contains(term))) ||
+                c.Items.Any(i => i.ServiceNameSnapshotAr.Contains(term) || i.Shade.Contains(term)));
 
         if (userScope is not null && userScope.RestrictToOwnCases)
             casesQ = casesQ.Where(c => c.Stages.Any(s => s.AssignedTechnicianId == userScope.UserId));
 
         var cases = await casesQ
             .OrderByDescending(c => c.CreatedAtUtc)
-            .Take(8)
+            .Take(10)
             .Select(c => new GlobalSearchHit(
                 c.Id,
                 $"{c.CaseNumber} — {c.PatientName}",
                 c.Doctor != null ? c.Doctor.FullNameAr : string.Empty,
                 "case",
-                c.Status.ToString()))
+                c.ParentCaseId.HasValue || c.Status == CaseStatus.Remake ? "Remake" : c.Status.ToString()))
             .ToListAsync(ct);
+
+        var tickets = tenantId.HasValue
+            ? await db.SupportTickets.AsNoTracking()
+                .Where(t => t.TenantId == tenantId.Value && (t.TicketNumber.Contains(term) || t.Subject.Contains(term) || t.Description.Contains(term)))
+                .OrderByDescending(t => t.UpdatedAtUtc)
+                .Take(5)
+                .Select(t => new GlobalSearchHit(t.Id, $"{t.TicketNumber} — {t.Subject}", t.Category, "ticket", t.Status.ToString()))
+                .ToListAsync(ct)
+            : [];
 
         if (userScope is not null && userScope.RestrictToOwnCases)
-            return new GlobalSearchResultDto(cases, [], []);
+            return new GlobalSearchResultDto(cases, [], [], [], [], tickets);
 
-        var doctors = await db.Doctors.AsNoTracking()
-            .Where(d => d.FullNameAr.Contains(term) || d.FullNameEn.Contains(term) || d.Phone.Contains(term) || d.Code.Contains(term))
-            .OrderBy(d => d.FullNameAr)
-            .Take(6)
-            .Select(d => new GlobalSearchHit(d.Id, d.FullNameAr, $"{d.Code} · {d.Phone}", "doctor", null))
-            .ToListAsync(ct);
+        var canDoctors = role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Supervisor or AppRoles.Receptionist or AppRoles.Accountant;
+        var canInvoices = role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Accountant;
+        var canInventory = role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Supervisor or AppRoles.Accountant;
 
-        var invoices = await db.Invoices.AsNoTracking()
-            .Include(i => i.Doctor)
-            .Where(i => i.InvoiceNumber.Contains(term) || (i.Doctor != null && (i.Doctor.FullNameAr.Contains(term) || i.Doctor.FullNameEn.Contains(term))))
-            .OrderByDescending(i => i.IssueDateUtc)
-            .Take(6)
-            .Select(i => new GlobalSearchHit(
-                i.Id,
-                i.InvoiceNumber,
-                i.Doctor != null ? i.Doctor.FullNameAr : string.Empty,
-                "invoice",
-                i.Status.ToString()))
-            .ToListAsync(ct);
+        var doctors = canDoctors
+            ? await db.Doctors.AsNoTracking()
+                .Include(d => d.Clinics)
+                .Where(d => d.FullNameAr.Contains(term) || d.FullNameEn.Contains(term) || d.Phone.Contains(term) || d.Code.Contains(term) || d.Clinics.Any(c => c.Name.Contains(term)))
+                .OrderBy(d => d.FullNameAr)
+                .Take(6)
+                .Select(d => new GlobalSearchHit(d.Id, d.FullNameAr, $"{d.Code} · {d.Phone}", "doctor", null))
+                .ToListAsync(ct)
+            : [];
 
-        return new GlobalSearchResultDto(cases, doctors, invoices);
+        var invoices = canInvoices
+            ? await db.Invoices.AsNoTracking()
+                .Include(i => i.Doctor)
+                .Where(i => i.InvoiceNumber.Contains(term) || (i.Doctor != null && (i.Doctor.FullNameAr.Contains(term) || i.Doctor.FullNameEn.Contains(term))))
+                .OrderByDescending(i => i.IssueDateUtc)
+                .Take(6)
+                .Select(i => new GlobalSearchHit(
+                    i.Id,
+                    i.InvoiceNumber,
+                    i.Doctor != null ? i.Doctor.FullNameAr : string.Empty,
+                    "invoice",
+                    i.Status.ToString()))
+                .ToListAsync(ct)
+            : [];
+
+        var materials = canInventory
+            ? await db.InventoryItems.AsNoTracking()
+                .Where(m => m.Name.Contains(term) || m.Category.Contains(term) || (m.Sku != null && m.Sku.Contains(term)))
+                .OrderBy(m => m.Name)
+                .Take(6)
+                .Select(m => new GlobalSearchHit(m.Id, m.Name, $"{m.Category} · المتاح: {m.QuantityOnHand:0.##} {m.Unit}", "material", m.QuantityOnHand <= m.ReorderLevel ? "منخفض" : null))
+                .ToListAsync(ct)
+            : [];
+
+        var suppliers = canInventory
+            ? await db.Suppliers.AsNoTracking()
+                .Where(s => s.Name.Contains(term) || (s.Phone != null && s.Phone.Contains(term)))
+                .OrderBy(s => s.Name)
+                .Take(5)
+                .Select(s => new GlobalSearchHit(s.Id, s.Name, s.Phone ?? string.Empty, "supplier", null))
+                .ToListAsync(ct)
+            : [];
+
+        return new GlobalSearchResultDto(cases, doctors, invoices, materials, suppliers, tickets);
     }
 
     private static void RollUpCaseStatus(DentalCase entity)

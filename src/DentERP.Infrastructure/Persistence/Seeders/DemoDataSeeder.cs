@@ -63,14 +63,13 @@ public static class DemoDataSeeder
 
         var platformStaffSeeds = new[]
         {
-            (Email: "ops@denterp.eg", FullName: "م. طارق — مدير التشغيل (Ops)", Role: AppRoles.PlatformOps, Label: "إدارة المعامل والإشعارات والمهل"),
-            (Email: "billing@denterp.eg", FullName: "أ. منى — مسئول التحصيل والمالية", Role: AppRoles.PlatformBilling, Label: "مراجعة إيصالات الدفع وتصدير التحصيلات"),
-            (Email: "support@denterp.eg", FullName: "أ. كريم — الدعم الفني", Role: AppRoles.PlatformSupport, Label: "دعم المعامل ومهل حتى 3 أيام"),
+            (Email: "ops@denterp.eg", FullName: "م. طارق — أدمن المنصة (العمليات والتحصيل والدعم)", Role: AppRoles.PlatformOps, Label: "أدمن المنصة الموحد — المعامل والإيصالات والمالية والدعم"),
         };
 
         foreach (var seed in platformStaffSeeds)
         {
-            if (await userManager.FindByEmailAsync(seed.Email) is null)
+            var existing = await userManager.FindByEmailAsync(seed.Email);
+            if (existing is null)
             {
                 await userManager.CreateAsync(new AppUser
                 {
@@ -79,10 +78,17 @@ public static class DemoDataSeeder
                     FullName = seed.FullName,
                     Role = seed.Role,
                     SpecialtyLabel = seed.Label,
-                    CanViewPrices = seed.Role == AppRoles.PlatformBilling,
+                    CanViewPrices = true,
                     EmailConfirmed = true,
                     IsActive = true,
                 }, "Admin@12345");
+            }
+            else if (string.IsNullOrWhiteSpace(existing.PermissionsJson) || existing.FullName.Contains("مدير التشغيل"))
+            {
+                existing.FullName = seed.FullName;
+                existing.SpecialtyLabel = seed.Label;
+                existing.PermissionsJson = string.Empty; // Use unified PlatformOps defaults
+                await userManager.UpdateAsync(existing);
             }
         }
 
@@ -469,6 +475,141 @@ public static class DemoDataSeeder
                     CreatedByName = "صاحب المشروع (CEO)",
                 });
                 await db.SaveChangesAsync();
+            }
+
+            // 5b. Seed Company Payment Channels (InstaPay / Vodafone Cash / Bank)
+            if (!await db.PlatformPaymentConfigs.AnyAsync())
+            {
+                db.PlatformPaymentConfigs.Add(new PlatformPaymentConfig());
+                await db.SaveChangesAsync();
+            }
+
+            // 5c. Ensure any seeded Pending receipt has a REAL previewable PNG image file attached!
+            var fileStorage = scope.ServiceProvider.GetRequiredService<IFileStorageService>();
+            var receiptsMissingFile = await db.SubscriptionPaymentReceipts
+                .Where(r => r.Status == PaymentReceiptStatus.Pending && (r.ReceiptStorageKey == null || r.ReceiptStorageKey == ""))
+                .ToListAsync();
+            if (receiptsMissingFile.Count > 0)
+            {
+                using var qrGen = new QRCoder.QRCodeGenerator();
+                using var qrData = qrGen.CreateQrCode("DENTERP-INSTAPAY-RECEIPT:IPN-9942018:9500EGP", QRCoder.QRCodeGenerator.ECCLevel.M);
+                var pngBytes = new QRCoder.PngByteQRCode(qrData).GetGraphic(8);
+                foreach (var r in receiptsMissingFile)
+                {
+                    using var ms = new MemoryStream(pngBytes);
+                    var stored = await fileStorage.SaveAsync(r.TenantId, ".png", ms);
+                    r.ReceiptStorageKey = stored.StorageKey;
+                    r.ReceiptFileName = $"instapay-{r.TransferReference}.png";
+                    r.ReceiptContentType = "image/png";
+                }
+                await db.SaveChangesAsync();
+            }
+
+            // 5d. Ensure at least 1 Pending Grace Request exists for live CEO/Admin review
+            if (!await db.SubscriptionGraceRequests.AnyAsync(g => g.Status == GraceRequestStatus.Pending))
+            {
+                var lab2ForGrace = await db.Laboratories.AsNoTracking()
+                    .FirstOrDefaultAsync(l => l.Email == "owner@cairolab.eg");
+                if (lab2ForGrace is not null)
+                {
+                    var o2 = await userManager.FindByEmailAsync("owner@cairolab.eg");
+                    db.SubscriptionGraceRequests.Add(new SubscriptionGraceRequest
+                    {
+                        TenantId = lab2ForGrace.Id,
+                        LabNameAr = lab2ForGrace.NameAr,
+                        RequestedByUserId = o2?.Id ?? Guid.Empty,
+                        RequestedByName = o2?.FullName ?? "د. طارق الشريف",
+                        BillingCycleNumber = lab2ForGrace.BillingCycleNumber,
+                        RequestedDays = 5,
+                        Reason = "بانتظار تحصيل مستحقات العيادات وسيتم تحويل اشتراك الـ 6 شهور خلال 5 أيام.",
+                        Status = GraceRequestStatus.Pending,
+                    });
+                    await db.SaveChangesAsync();
+                }
+            }
+
+            // 5e. Seed 1 realistic Support Ticket from Lab 1 if empty
+            if (!await db.SupportTickets.AnyAsync())
+            {
+                var lab1Entity = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == lab1Id);
+                var owner1 = await userManager.FindByEmailAsync("owner@nilelab.eg");
+                if (lab1Entity is not null)
+                {
+                    db.SupportTickets.Add(new SupportTicket
+                    {
+                        TicketNumber = $"TKT-{DateTimeOffset.UtcNow:yyyyMM}-0001",
+                        TenantId = lab1Entity.Id,
+                        LabNameAr = lab1Entity.NameAr,
+                        CreatedByUserId = owner1?.Id ?? Guid.Empty,
+                        CreatedByName = owner1?.FullName ?? "م. كريم منصور",
+                        CreatedByPhone = lab1Entity.PhonePrimary,
+                        Category = "Technical",
+                        Priority = SupportTicketPriority.High,
+                        Subject = "استفسار حول ربط طابعة الباركود الحرارية بتذكرة المعمل A5",
+                        Description = "السلام عليكم، نحتاج مساعدة الدعم الفني لضبط مقاسات الطباعة السريعة لتذكرة المعمل A5 داخل غرفة الاستلام.",
+                        Status = SupportTicketStatus.Open,
+                    });
+                    await db.SaveChangesAsync();
+                }
+            }
+
+            // 5f. Seed initial Platform Notifications if empty
+            if (!await db.AppNotifications.AnyAsync(n => n.TenantId == null))
+            {
+                db.AppNotifications.AddRange(
+                    new AppNotification
+                    {
+                        TenantId = null,
+                        TargetRole = "PlatformTeam",
+                        Category = "Billing",
+                        Severity = "Urgent",
+                        TitleAr = "إيصال تحويل بانتظار المراجعة — معمل القاهرة الدقيق",
+                        BodyAr = "تم رفع إيصال InstaPay رقم IPN-9942018 بمبلغ 9,500 ج.م (باقة 6 شهور).",
+                        ActionRoute = "platform-receipts",
+                    },
+                    new AppNotification
+                    {
+                        TenantId = null,
+                        TargetRole = "PlatformTeam",
+                        Category = "Grace",
+                        Severity = "Warning",
+                        TitleAr = "طلب مهلة جديد (5 أيام) — معمل القاهرة الدقيق",
+                        BodyAr = "طلب المعمل مهلة دفع لمدة 5 أيام بانتظار قرار الإدارة.",
+                        ActionRoute = "platform-grace",
+                    },
+                    new AppNotification
+                    {
+                        TenantId = null,
+                        TargetRole = "PlatformTeam",
+                        Category = "Support",
+                        Severity = "Info",
+                        TitleAr = "تذكرة دعم فني جديدة — معمل النيل الرقمي",
+                        BodyAr = "استفسار حول ربط طابعة الباركود بتذكرة المعمل A5.",
+                        ActionRoute = "platform-tickets",
+                    });
+                await db.SaveChangesAsync();
+            }
+        }
+
+        // 5g. Ensure Lab 1 has at least 1 Remake case assigned to porcelain@nilelab.eg so technicians immediately see Remakes!
+        using (tenantContext.BeginScope(lab1Id, isPlatformAdmin: false))
+        {
+            var hasRemake = await db.DentalCases.AnyAsync(c => c.ParentCaseId != null || c.Status == CaseStatus.Remake);
+            var porcelainUser = await userManager.FindByEmailAsync("porcelain@nilelab.eg");
+            if (!hasRemake && porcelainUser is not null)
+            {
+                var firstCase = await db.DentalCases.OrderBy(c => c.CreatedAtUtc).FirstOrDefaultAsync();
+                if (firstCase is not null)
+                {
+                    var caseSvc = scope.ServiceProvider.GetRequiredService<ICaseService>();
+                    await caseSvc.CreateRemakeAsync(firstCase.Id, new CreateRemakeRequest(
+                        Reason: "تعديل شفافية الحافة القاطعة للبورسلين (A1)",
+                        FaultParty: RemakeFaultParty.LabFault,
+                        DueDateUtc: DateTimeOffset.UtcNow.AddDays(2),
+                        Notes: "أولوية قصوى — إعادة طبقة البورسلين والجليز",
+                        ResponsibleTechnicianId: porcelainUser.Id,
+                        ReassignToTechnicianId: porcelainUser.Id));
+                }
             }
         }
     }

@@ -211,8 +211,24 @@ export function TenantProfile360Drawer({
                     </p>
                   </div>
 
-                  {/* Contact Info */}
+                  {/* Contact Info + Lab Owner Name */}
                   <div className="grid grid-cols-1 gap-2 rounded-2xl border p-3 text-xs sm:grid-cols-2" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                    <div className="sm:col-span-2 flex items-center justify-between gap-2 border-b pb-2" style={{ borderColor: 'var(--border-hairline)' }}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <UsersThree weight="duotone" size={16} style={{ color: 'var(--accent-coral)' }} className="shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                            {lang === 'ar' ? 'صاحب المعمل' : 'Laboratory Owner'}
+                          </p>
+                          <p className="font-display text-sm font-bold truncate">{p.ownerFullName || '—'}</p>
+                        </div>
+                      </div>
+                      {p.ownerPhone && (
+                        <span dir="ltr" className="font-mono-code shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                          {p.ownerPhone}
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-center gap-2">
                       <Phone weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
                       <span dir="ltr" className="font-mono-code font-semibold">{p.phonePrimary}</span>
@@ -221,9 +237,9 @@ export function TenantProfile360Drawer({
                       <MapPin weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
                       <span className="truncate">{p.governorate} — {p.city}</span>
                     </div>
-                    {p.email && (
+                    {(p.ownerEmail || p.email) && (
                       <div className="sm:col-span-2 truncate text-[11px]" style={{ color: 'var(--ink-muted)' }} dir="ltr">
-                        {p.email}
+                        {p.ownerEmail || p.email}
                       </div>
                     )}
                   </div>

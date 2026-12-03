@@ -1,6 +1,7 @@
 using DentERP.Api.Authorization;
 using DentERP.Application.Common;
 using DentERP.Application.Inventory;
+using DentERP.Application.Invoices;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,12 +11,21 @@ namespace DentERP.Api.Controllers;
 [Route("api/v1/inventory")]
 [Authorize(Policy = PermissionPolicies.InventoryAccess)]
 [Produces("application/json")]
-public sealed class InventoryController(IInventoryService inventoryService) : ControllerBase
+public sealed class InventoryController(
+    IInventoryService inventoryService,
+    IDocumentExportService documentExport) : ControllerBase
 {
     [HttpGet("overview")]
     [ProducesResponseType(typeof(InventoryOverviewDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<InventoryOverviewDto>> Overview(CancellationToken ct) =>
         Ok(await inventoryService.GetOverviewAsync(ct));
+
+    [HttpGet("export-excel")]
+    public async Task<IActionResult> ExportExcel(CancellationToken ct)
+    {
+        var (bytes, fileName) = await documentExport.ExportInventoryExcelAsync(ct);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
 
     // ---- Suppliers ----
 

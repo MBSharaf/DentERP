@@ -80,17 +80,19 @@ const DEFAULT_ROLE_PERMS: Record<string, PlatformPermissions> = {
     canViewCeoAnalytics: true,
     canApprovePayments: true,
     canApproveGraceRequests: true,
-    maxGraceApprovalDays: 7,
+    maxGraceApprovalDays: 365,
     canManageTenants: true,
     canManagePromoCodes: true,
     canSendBroadcasts: true,
     canManagePlatformStaff: true,
     canViewAuditLogs: true,
     canExportReports: true,
+    canViewFinance: true,
+    canManageSupportTickets: true,
   },
   PlatformOps: {
     canViewCeoAnalytics: false,
-    canApprovePayments: false,
+    canApprovePayments: true,
     canApproveGraceRequests: true,
     maxGraceApprovalDays: 7,
     canManageTenants: true,
@@ -98,52 +100,108 @@ const DEFAULT_ROLE_PERMS: Record<string, PlatformPermissions> = {
     canSendBroadcasts: true,
     canManagePlatformStaff: false,
     canViewAuditLogs: true,
-    canExportReports: false,
-  },
-  PlatformBilling: {
-    canViewCeoAnalytics: false,
-    canApprovePayments: true,
-    canApproveGraceRequests: false,
-    maxGraceApprovalDays: 1,
-    canManageTenants: false,
-    canManagePromoCodes: false,
-    canSendBroadcasts: false,
-    canManagePlatformStaff: false,
-    canViewAuditLogs: false,
     canExportReports: true,
+    canViewFinance: true,
+    canManageSupportTickets: true,
   },
-  PlatformSupport: {
-    canViewCeoAnalytics: false,
-    canApprovePayments: false,
-    canApproveGraceRequests: true,
-    maxGraceApprovalDays: 3,
-    canManageTenants: false,
-    canManagePromoCodes: false,
-    canSendBroadcasts: false,
-    canManagePlatformStaff: false,
-    canViewAuditLogs: false,
-    canExportReports: false,
-  },
+}
+
+function InlineReceiptThumbnail({
+  receiptId,
+  fileName,
+  lang,
+  onZoom,
+}: {
+  receiptId: string
+  fileName?: string | null
+  lang: Lang
+  onZoom: () => void
+}) {
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null)
+  const [imgFailed, setImgFailed] = useState(false)
+  const isPdf = (fileName ?? '').toLowerCase().endsWith('.pdf')
+
+  useEffect(() => {
+    let active = true
+    let createdUrl: string | null = null
+    if (!isPdf) {
+      void fetchAuthedBlobUrl(`/api/v1/platform/payment-receipts/${receiptId}/file`).then((u) => {
+        if (active && u) {
+          createdUrl = u
+          setThumbUrl(u)
+        } else if (u) {
+          URL.revokeObjectURL(u)
+        }
+      })
+    }
+    return () => {
+      active = false
+      if (createdUrl) URL.revokeObjectURL(createdUrl)
+    }
+  }, [receiptId, isPdf])
+
+  return (
+    <button
+      type="button"
+      onClick={onZoom}
+      className="group relative flex h-24 w-28 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border transition hover:border-[var(--brand-teal)]"
+      style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-strong)' }}
+      title={lang === 'ar' ? 'اضغط لتكبير صورة إيصال التحويل' : 'Click to enlarge transfer receipt'}
+    >
+      {isPdf || imgFailed ? (
+        <div className="p-2 text-center">
+          <ImageIcon weight="duotone" size={24} className="mx-auto" style={{ color: 'var(--brand-teal-ink)' }} />
+          <span className="mt-1 block text-[9px] font-bold">
+            {isPdf ? 'PDF إيصال' : lang === 'ar' ? 'ملف إيصال' : 'Receipt File'}
+          </span>
+        </div>
+      ) : thumbUrl ? (
+        <>
+          <img
+            src={thumbUrl}
+            alt={fileName || 'Receipt'}
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover transition group-hover:scale-105"
+          />
+          <span className="absolute inset-x-0 bottom-0 bg-black/65 py-0.5 text-center text-[9px] font-bold text-white">
+            {lang === 'ar' ? 'تكبير الإيصال' : 'Zoom'}
+          </span>
+        </>
+      ) : (
+        <span className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>...</span>
+      )}
+    </button>
+  )
 }
 
 interface AdminTenantsViewProps {
   lang: Lang
   section?: PlatformControlSection
+  initialTenantId?: string | null
+  onClearInitialTenant?: () => void
 }
 
-export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsViewProps) {
+export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, onClearInitialTenant }: AdminTenantsViewProps) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
   const isCeo = user?.role === 'PlatformAdmin'
-  const perms: PlatformPermissions = user?.platformPermissions ?? DEFAULT_ROLE_PERMS[user?.role ?? 'PlatformSupport']
+  const perms: PlatformPermissions = user?.platformPermissions ?? DEFAULT_ROLE_PERMS[user?.role ?? 'PlatformOps'] ?? DEFAULT_ROLE_PERMS.PlatformOps
   const canManageTenants = isCeo || perms.canManageTenants
   const canExport = isCeo || perms.canExportReports
-  const maxGraceDays = isCeo ? 7 : Math.max(1, Math.min(7, perms.maxGraceApprovalDays || 3))
+  const maxGraceDays = isCeo ? 365 : Math.max(1, Math.min(7, perms.maxGraceApprovalDays || 7))
 
   const [toast, setToast] = useState<string | null>(null)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
-  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(null)
+  const [selectedTenantId, setSelectedTenantId] = useState<string | null>(initialTenantId ?? null)
+  const [graceStatusFilter, setGraceStatusFilter] = useState<string>('')
+
+  useEffect(() => {
+    if (initialTenantId) {
+      setSelectedTenantId(initialTenantId)
+      onClearInitialTenant?.()
+    }
+  }, [initialTenantId, onClearInitialTenant])
 
   // Tenants filters
   const [search, setSearch] = useState('')
@@ -811,16 +869,47 @@ export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsView
                     interactive={false}
                     className="p-4 space-y-3 text-xs"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-display text-sm font-bold">{r.labNameAr}</p>
-                        <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                          {r.planNameAr} ({r.durationDays} {lang === 'ar' ? 'يوم' : 'd'}) · {r.paymentMethod} ·{' '}
-                          <span dir="ltr" className="font-mono-code font-bold">{r.transferReference}</span>
-                        </p>
-                        <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                          {lang === 'ar' ? `بواسطة: ${r.submittedByName}` : `By: ${r.submittedByName}`} · {fmtDate(r.createdAtUtc)}
-                        </p>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-3 min-w-0">
+                        {r.hasReceiptImage ? (
+                          <InlineReceiptThumbnail
+                            receiptId={r.id}
+                            fileName={r.receiptFileName}
+                            lang={lang}
+                            onZoom={() => void openReceiptPreview(r)}
+                          />
+                        ) : (
+                          <div
+                            className="flex h-24 w-28 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed p-2 text-center"
+                            style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}
+                          >
+                            <WarningCircle weight="fill" size={20} />
+                            <span className="mt-1 text-[9px] font-bold leading-tight">
+                              {lang === 'ar' ? 'بدون صورة إيصال!' : 'No receipt image!'}
+                            </span>
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-display text-sm font-bold">{r.labNameAr}</p>
+                          <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                            {r.planNameAr} ({r.durationDays} {lang === 'ar' ? 'يوم' : 'd'}) · {r.paymentMethod} ·{' '}
+                            <span dir="ltr" className="font-mono-code font-bold">{r.transferReference}</span>
+                          </p>
+                          <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                            {lang === 'ar' ? `بواسطة: ${r.submittedByName}` : `By: ${r.submittedByName}`} · {fmtDate(r.createdAtUtc)}
+                          </p>
+                          <span
+                            className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+                            style={{
+                              backgroundColor: r.hasReceiptImage ? 'var(--semantic-success-bg)' : 'var(--bg-coral-tint)',
+                              color: r.hasReceiptImage ? 'var(--semantic-success)' : 'var(--accent-coral-ink)',
+                            }}
+                          >
+                            {r.hasReceiptImage
+                              ? lang === 'ar' ? '✓ تم إرفاق صورة إيصال التحويل — جاهز للمراجعة' : '✓ Transfer Receipt Attached'
+                              : lang === 'ar' ? '⚠ تحذير: لم يرفع العميل صورة إيصال — تحقق من التحويل قبل القبول!' : '⚠ Warning: No receipt uploaded!'}
+                          </span>
+                        </div>
                       </div>
                       <div className="text-end">
                         <p className="font-num text-base font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
@@ -947,22 +1036,42 @@ export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsView
                 </p>
               </div>
             </div>
-            <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-              {lang === 'ar' ? `صلاحيتك القصوى: حتى ${maxGraceDays} أيام` : `Your Cap: Max ${maxGraceDays} day(s)`}
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {(['', 'Pending', 'Approved', 'Rejected'] as const).map((st) => (
+                <button
+                  key={st || 'all'}
+                  type="button"
+                  onClick={() => setGraceStatusFilter(st)}
+                  className="cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-bold transition"
+                  style={{
+                    background: graceStatusFilter === st ? 'var(--nav-active-bg)' : 'var(--bg-surface-2)',
+                    color: graceStatusFilter === st ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
+                  }}
+                >
+                  {st === '' ? (lang === 'ar' ? 'الكل' : 'All') : st === 'Pending' ? (lang === 'ar' ? 'بانتظار القرار' : 'Pending') : st === 'Approved' ? (lang === 'ar' ? 'مقبول' : 'Approved') : lang === 'ar' ? 'مرفوض' : 'Rejected'}
+                </button>
+              ))}
+              <span className="rounded-full px-3 py-1 text-[11px] font-bold" style={{ backgroundColor: isCeo ? 'var(--bg-coral-tint)' : 'var(--bg-teal-tint)', color: isCeo ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }}>
+                {isCeo
+                  ? lang === 'ar' ? 'صلاحية CEO: استثناء مفتوح (+7 أيام)' : 'CEO: Unlimited Exception (>7d)'
+                  : lang === 'ar' ? `صلاحيتك القصوى: حتى ${maxGraceDays} أيام` : `Cap: Max ${maxGraceDays}d`}
+              </span>
+            </div>
           </div>
 
-          {graceRequests.length === 0 ? (
+          {graceRequests.filter((x) => !graceStatusFilter || x.status === graceStatusFilter).length === 0 ? (
             <p className="py-10 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {lang === 'ar' ? 'لا توجد طلبات مهلة من المعامل حالياً.' : 'No grace period requests yet.'}
+              {lang === 'ar' ? 'لا توجد طلبات مهلة مطابقة حالياً.' : 'No matching grace period requests.'}
             </p>
           ) : (
             <div className="space-y-3">
-              {graceRequests.map((g) => {
+              {graceRequests
+                .filter((x) => !graceStatusFilter || x.status === graceStatusFilter)
+                .map((g) => {
                 const isPending = g.status === 'Pending'
                 const clampedDefault = Math.min(g.requestedDays, maxGraceDays)
-                const daysChoice = Math.min(approvedDaysDraft[g.id] ?? clampedDefault, maxGraceDays)
-                const needsEscalation = g.requestedDays > maxGraceDays
+                const daysChoice = Math.max(1, Math.min(approvedDaysDraft[g.id] ?? clampedDefault, maxGraceDays))
+                const needsEscalation = !isCeo && g.requestedDays > maxGraceDays
                 return (
                   <div
                     key={g.id}
@@ -998,25 +1107,43 @@ export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsView
                     {isPending && needsEscalation && (
                       <p className="text-[11px] font-semibold" style={{ color: 'var(--semantic-warning)' }}>
                         {lang === 'ar'
-                          ? `تنبيه صلاحية: المعمل طلب ${g.requestedDays} أيام، وصلاحيتك حتى ${maxGraceDays} أيام فقط. يمكنك اعتماد حتى ${maxGraceDays} أيام أو تصعيد الطلب لمدير التشغيل / CEO.`
+                          ? `تنبيه صلاحية: المعمل طلب ${g.requestedDays} أيام، وصلاحيتك حتى ${maxGraceDays} أيام فقط. يمكنك اعتماد حتى ${maxGraceDays} أيام أو تصعيد الطلب لصاحب المشروع (CEO).`
                           : `Cap notice: lab requested ${g.requestedDays}d; your role can approve up to ${maxGraceDays}d.`}
                       </p>
                     )}
 
                     {isPending && (
                       <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <select
-                          value={daysChoice}
-                          onChange={(e) => setApprovedDaysDraft((prev) => ({ ...prev, [g.id]: Number(e.target.value) }))}
-                          className="rounded-xl border px-3 py-1.5 text-xs font-bold"
-                          style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
-                        >
-                          {Array.from({ length: maxGraceDays }, (_, idx) => idx + 1).map((d) => (
-                            <option key={d} value={d}>
-                              {lang === 'ar' ? `منح ${d} يوم` : `Grant ${d}d`}
-                            </option>
-                          ))}
-                        </select>
+                        {isCeo ? (
+                          <div className="flex items-center gap-1.5 rounded-xl border px-2.5 py-1" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--accent-coral)' }}>
+                            <span className="text-[10px] font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
+                              {lang === 'ar' ? 'مدة المهلة (استثناء CEO حتى 365 يوم):' : 'Days (CEO up to 365):'}
+                            </span>
+                            <input
+                              type="number"
+                              min={1}
+                              max={365}
+                              value={daysChoice}
+                              onChange={(e) => setApprovedDaysDraft((prev) => ({ ...prev, [g.id]: Math.max(1, Math.min(365, Number(e.target.value) || 1)) }))}
+                              className="font-num w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-bold outline-none"
+                              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                            />
+                            <span className="text-[10px] font-bold">{lang === 'ar' ? 'يوم' : 'd'}</span>
+                          </div>
+                        ) : (
+                          <select
+                            value={daysChoice}
+                            onChange={(e) => setApprovedDaysDraft((prev) => ({ ...prev, [g.id]: Number(e.target.value) }))}
+                            className="rounded-xl border px-3 py-1.5 text-xs font-bold"
+                            style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+                          >
+                            {Array.from({ length: Math.min(7, maxGraceDays) }, (_, idx) => idx + 1).map((d) => (
+                              <option key={d} value={d}>
+                                {lang === 'ar' ? `منح ${d} يوم` : `Grant ${d}d`}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         <input
                           value={adminNoteDraft[g.id] ?? ''}
                           onChange={(e) => setAdminNoteDraft((prev) => ({ ...prev, [g.id]: e.target.value }))}
@@ -1379,8 +1506,8 @@ export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsView
                 </h2>
                 <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {lang === 'ar'
-                    ? 'الأدوار المعتمدة: صاحب المشروع (CEO) · مدير التشغيل (Ops) · مسئول التحصيل (Billing) · الدعم الفني (Support) — مع طرد فوري للجلسات'
-                    : 'Roles: CEO, Ops Admin, Billing Admin, Support — with granular checkboxes & instant session revocation'}
+                    ? 'الأدوار الموحدة: صاحب المشروع (CEO) · أدمن المنصة الموحد (العمليات + التحصيل + المالية + الدعم) — مع تحكم دقيق بالصلاحيات وطرد الجلسات'
+                    : 'Unified roles: CEO & Platform Admin (Operations + Finance + Billing + Support) with granular RBAC'}
                 </p>
               </div>
             </div>
@@ -1429,9 +1556,11 @@ export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsView
                   <div className="flex flex-wrap gap-1">
                     {[
                       [m.permissions.canViewCeoAnalytics, lang === 'ar' ? 'لوحة الـ CEO' : 'CEO Analytics'],
+                      [m.permissions.canViewFinance, lang === 'ar' ? 'النظام المالي' : 'Finance'],
                       [m.permissions.canApprovePayments, lang === 'ar' ? 'اعتماد الإيصالات' : 'Approve Receipts'],
+                      [m.permissions.canManageSupportTickets, lang === 'ar' ? 'تذاكر الدعم الفني' : 'Support Tickets'],
                       [m.permissions.canManageTenants, lang === 'ar' ? 'إدارة المعامل' : 'Manage Labs'],
-                      [m.permissions.canApproveGraceRequests, lang === 'ar' ? `مهل حتى ${m.permissions.maxGraceApprovalDays} أيام` : `Grace ≤${m.permissions.maxGraceApprovalDays}d`],
+                      [m.permissions.canApproveGraceRequests, m.role === 'PlatformAdmin' ? (lang === 'ar' ? 'مهل مفتوحة (+7 أيام)' : 'Unlimited Grace') : lang === 'ar' ? `مهل حتى ${m.permissions.maxGraceApprovalDays} أيام` : `Grace ≤${m.permissions.maxGraceApprovalDays}d`],
                       [m.permissions.canManagePromoCodes, lang === 'ar' ? 'كوبونات الخصم' : 'Promos'],
                       [m.permissions.canSendBroadcasts, lang === 'ar' ? 'إشعارات المعامل' : 'Broadcasts'],
                       [m.permissions.canManagePlatformStaff, lang === 'ar' ? 'إدارة الفريق' : 'Staff RBAC'],
@@ -1649,9 +1778,7 @@ export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsView
                   className={inputCls}
                   style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                 >
-                  <option value="PlatformOps">{lang === 'ar' ? 'مدير التشغيل (Ops)' : 'Operations Admin'}</option>
-                  <option value="PlatformBilling">{lang === 'ar' ? 'مسئول التحصيل والمالية (Billing)' : 'Billing Admin'}</option>
-                  <option value="PlatformSupport">{lang === 'ar' ? 'الدعم الفني (Support)' : 'Support Specialist'}</option>
+                  <option value="PlatformOps">{lang === 'ar' ? 'أدمن المنصة الموحد (العمليات والتحصيل والدعم)' : 'Platform Admin (Unified)'}</option>
                   {isCeo && <option value="PlatformAdmin">{lang === 'ar' ? 'صاحب المشروع / CEO (صلاحية كاملة)' : 'Platform CEO (Full)'}</option>}
                 </select>
               </div>
@@ -1679,7 +1806,9 @@ export function AdminTenantsView({ lang, section = 'tenants' }: AdminTenantsView
                 {(
                   [
                     ['canViewCeoAnalytics', lang === 'ar' ? 'عرض لوحة الـ CEO والأرباح (MRR)' : 'View CEO Revenue & MRR'],
+                    ['canViewFinance', lang === 'ar' ? 'النظام المالي وحسابات التحصيل' : 'Platform Finance & Ledger'],
                     ['canApprovePayments', lang === 'ar' ? 'مراجعة وقبول إيصالات الدفع' : 'Approve Payment Receipts'],
+                    ['canManageSupportTickets', lang === 'ar' ? 'استقبال والرد على تذاكر الدعم الفني' : 'Manage Support Tickets'],
                     ['canManageTenants', lang === 'ar' ? 'إدارة المعامل (تفعيل / إيقاف)' : 'Manage Laboratories'],
                     ['canApproveGraceRequests', lang === 'ar' ? 'مراجعة طلبات المهلة (1–7 أيام)' : 'Approve Grace Requests'],
                     ['canManagePromoCodes', lang === 'ar' ? 'إدارة كوبونات الخصم' : 'Manage Promo Codes'],

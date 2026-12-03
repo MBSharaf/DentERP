@@ -117,6 +117,7 @@ public static class DependencyInjection
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IPlatformControlService, PlatformControlService>();
+        services.AddScoped<INotificationService, NotificationService>();
 
         return services;
     }

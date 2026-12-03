@@ -108,4 +108,7 @@ public interface IDocumentExportService
         string? billingState,
         string lang = "ar",
         CancellationToken ct = default);
+    Task<(byte[] Bytes, string FileName)> ExportInvoicesExcelAsync(DateTimeOffset? fromDate, DateTimeOffset? toDate, CancellationToken ct = default);
+    Task<(byte[] Bytes, string FileName)> ExportInventoryExcelAsync(CancellationToken ct = default);
+    Task<(byte[] Bytes, string FileName)> ExportAccountingExcelAsync(DateTimeOffset? fromDate, DateTimeOffset? toDate, CancellationToken ct = default);
 }

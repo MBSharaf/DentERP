@@ -33,7 +33,7 @@ public static class PermissionPolicies
         builder.AddPolicy(AuditAccess, p => p.RequireRole(
             AppRoles.PlatformAdmin, AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Accountant));
         builder.AddPolicy(SubscriptionVisibility, p => p.RequireRole(
-            AppRoles.PlatformAdmin, AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor));
+            AppRoles.PlatformAdmin, AppRoles.LabOwner, AppRoles.LabManager));
         return builder;
     }
 }

@@ -22,6 +22,8 @@ public sealed class SubscriptionGuardMiddleware(RequestDelegate next)
         "/api/v1/auth",
         "/api/v1/lab/subscription",
         "/api/v1/lab/announcements",
+        "/api/v1/lab/support-tickets",
+        "/api/v1/notifications",
         "/api/v1/admin",
         "/api/v1/platform",
     ];

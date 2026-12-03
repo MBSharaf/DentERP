@@ -1,6 +1,7 @@
 import {
   CurrencyDollar,
   FilePdf,
+  FileXls,
   MagnifyingGlass,
   Printer,
   Prohibit,
@@ -176,6 +177,16 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                 {lbl}
               </button>
             ))}
+
+            <button
+              type="button"
+              onClick={() => void downloadAuthedFile('/api/v1/invoices/export-excel', `DentERP-Invoices-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+              className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
+              style={{ color: 'var(--semantic-success)' }}
+            >
+              <FileXls weight="duotone" size={16} />
+              {lang === 'ar' ? 'تصدير Excel' : 'Export Excel'}
+            </button>
           </div>
         </div>
       </SpotlightCard>

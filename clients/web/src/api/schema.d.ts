@@ -1347,6 +1347,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/export-excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/suppliers": {
         parameters: {
             query?: never;
@@ -2085,6 +2120,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/export-excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments": {
         parameters: {
             query?: never;
@@ -2395,6 +2468,44 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["TrialBalanceDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/export-excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
                     };
                 };
             };
@@ -2821,6 +2932,340 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fromUtc?: string;
+                    toUtc?: string;
+                    method?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformFinanceSummaryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/payment-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformPaymentConfigDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdatePlatformPaymentConfigRequest"];
+                    "text/json": components["schemas"]["UpdatePlatformPaymentConfigRequest"];
+                    "application/*+json": components["schemas"]["UpdatePlatformPaymentConfigRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformPaymentConfigDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    q?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformGlobalSearchDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketSummaryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketDetailDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tickets/{ticketId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tickets/{ticketId}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplySupportTicketRequest"];
+                    "text/json": components["schemas"]["ReplySupportTicketRequest"];
+                    "application/*+json": components["schemas"]["ReplySupportTicketRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tickets/{ticketId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTicketStatusRequest"];
+                    "text/json": components["schemas"]["UpdateTicketStatusRequest"];
+                    "application/*+json": components["schemas"]["UpdateTicketStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketDetailDto"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/platform/tenants/{tenantId}/profile-360": {
@@ -3459,6 +3904,303 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/support-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketSummaryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        subject?: string;
+                    } & {
+                        description?: string;
+                    } & {
+                        category?: string;
+                    } & {
+                        /** Format: int32 */
+                        priority?: number | string;
+                    } & {
+                        labNameOverride?: string;
+                    } & {
+                        attachment?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/support-tickets/{ticketId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketDetailDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/support-tickets/{ticketId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/support-tickets/{ticketId}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    ticketId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplySupportTicketRequest"];
+                    "text/json": components["schemas"]["ReplySupportTicketRequest"];
+                    "application/*+json": components["schemas"]["ReplySupportTicketRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupportTicketDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    take?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationsFeedDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/staff": {
         parameters: {
             query?: never;
@@ -4033,6 +4775,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/subscription/payment-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformPaymentConfigDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/subscription/my-receipts": {
         parameters: {
             query?: never;
@@ -4056,6 +4833,43 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PaymentReceiptDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/subscription/my-receipts/{receiptId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
                     };
                 };
             };
@@ -4252,6 +5066,19 @@ export interface components {
             /** Format: double */
             totalReceivables: number | string;
             doctors: components["schemas"]["AgingDoctorBucketDto"][];
+        };
+        AppNotificationDto: {
+            /** Format: uuid */
+            id: string;
+            category: string;
+            severity: string;
+            titleAr: string;
+            bodyAr: string;
+            actionRoute: string;
+            entityId: null | string;
+            isRead: boolean;
+            /** Format: date-time */
+            createdAtUtc: string;
         };
         AssignStageRequest: {
             /** Format: uuid */
@@ -4559,6 +5386,8 @@ export interface components {
             stages?: null | components["schemas"]["ProductionStage"][];
             shadeDiagramImageBase64?: null | string;
             shadeDiagramNotesJson?: null | string;
+            /** Format: uuid */
+            initialTechnicianId?: null | string;
         };
         CreateLabTenantRequest: {
             labNameAr: string;
@@ -4821,6 +5650,9 @@ export interface components {
             cases: components["schemas"]["GlobalSearchHit"][];
             doctors: components["schemas"]["GlobalSearchHit"][];
             invoices: components["schemas"]["GlobalSearchHit"][];
+            materials?: null | components["schemas"]["GlobalSearchHit"][];
+            suppliers?: null | components["schemas"]["GlobalSearchHit"][];
+            tickets?: null | components["schemas"]["GlobalSearchHit"][];
         };
         GraceRequestSummaryDto: {
             /** Format: uuid */
@@ -5154,6 +5986,11 @@ export interface components {
             targetStage: number | string;
             notes?: null | string;
         };
+        NotificationsFeedDto: {
+            /** Format: int32 */
+            unreadCount: number | string;
+            items: components["schemas"]["AppNotificationDto"][];
+        };
         PagedResultOfAuditLogDto: {
             items: components["schemas"]["AuditLogDto"][];
             /** Format: int32 */
@@ -5361,6 +6198,13 @@ export interface components {
             details: string;
         };
         PaymentMethod: number;
+        PaymentMethodBreakdownDto: {
+            method: string;
+            /** Format: int32 */
+            count: number | string;
+            /** Format: double */
+            totalEgp: number | string;
+        };
         PaymentReceiptDto: {
             /** Format: uuid */
             id: string;
@@ -5443,6 +6287,68 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        PlatformFinanceSummaryDto: {
+            /** Format: double */
+            mrrEgp: number | string;
+            /** Format: double */
+            cashCollectedThisMonthEgp: number | string;
+            /** Format: double */
+            cashCollectedQuarterEgp: number | string;
+            /** Format: double */
+            cashCollectedAllTimeEgp: number | string;
+            /** Format: double */
+            pendingReceiptsAmountEgp: number | string;
+            /** Format: int32 */
+            pendingReceiptsCount: number | string;
+            /** Format: double */
+            totalPromoDiscountsGivenEgp: number | string;
+            /** Format: int32 */
+            confirmedPaymentsCount: number | string;
+            methodBreakdown: components["schemas"]["PaymentMethodBreakdownDto"][];
+            planBreakdown: components["schemas"]["PlanBreakdownDto"][];
+            monthlySeries: components["schemas"]["PlatformRevenueMonthDto"][];
+            ledger: components["schemas"]["PlatformPaymentLedgerItemDto"][];
+        };
+        PlatformGlobalSearchDto: {
+            labs: components["schemas"]["PlatformSearchHitDto"][];
+            receipts: components["schemas"]["PlatformSearchHitDto"][];
+            tickets: components["schemas"]["PlatformSearchHitDto"][];
+            staff: components["schemas"]["PlatformSearchHitDto"][];
+        };
+        PlatformPaymentConfigDto: {
+            companyNameAr: string;
+            instaPayHandle: string;
+            instaPayAccountName: string;
+            vodafoneCashNumber: string;
+            bankName: string;
+            bankAccountNumber: string;
+            bankIban: string;
+            confirmationSlaAr: string;
+            supportWhatsApp: string;
+            /** Format: date-time */
+            updatedAtUtc: string;
+        };
+        PlatformPaymentLedgerItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            labNameAr: string;
+            planCode: string;
+            planNameAr: string;
+            /** Format: double */
+            amountEgp: number | string;
+            paymentMethod: string;
+            referenceNumber: string;
+            wasEarlyRenewal: boolean;
+            /** Format: date-time */
+            periodStartsAtUtc: string;
+            /** Format: date-time */
+            periodEndsAtUtc: string;
+            paidByName: string;
+            /** Format: date-time */
+            paidAtUtc: string;
+        };
         PlatformPermissionsDto: {
             /** @default false */
             canViewCeoAnalytics: boolean;
@@ -5452,7 +6358,7 @@ export interface components {
             canApproveGraceRequests: boolean;
             /**
              * Format: int32
-             * @default 3
+             * @default 7
              */
             maxGraceApprovalDays: number | string;
             /** @default false */
@@ -5467,6 +6373,10 @@ export interface components {
             canViewAuditLogs: boolean;
             /** @default false */
             canExportReports: boolean;
+            /** @default false */
+            canViewFinance: boolean;
+            /** @default false */
+            canManageSupportTickets: boolean;
         };
         PlatformRevenueMonthDto: {
             labelAr: string;
@@ -5477,6 +6387,14 @@ export interface components {
             newLabsCount: number | string;
             /** Format: int32 */
             paymentsCount: number | string;
+        };
+        PlatformSearchHitDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            subtitle: string;
+            kind: string;
+            badge?: null | string;
         };
         PlatformStaffDto: {
             /** Format: uuid */
@@ -5614,6 +6532,10 @@ export interface components {
             paymentMethod: string;
             transferReference?: null | string;
             planCode?: null | string;
+        };
+        ReplySupportTicketRequest: {
+            message: string;
+            newStatus?: null | components["schemas"]["SupportTicketStatus"];
         };
         RequestGracePeriodInput: {
             /** Format: int32 */
@@ -5784,6 +6706,65 @@ export interface components {
             referenceNumber: null | string;
             notes: null | string;
         };
+        SupportTicketDetailDto: {
+            /** Format: uuid */
+            id: string;
+            ticketNumber: string;
+            /** Format: uuid */
+            tenantId: string;
+            labNameAr: string;
+            createdByName: string;
+            createdByPhone: string;
+            category: string;
+            priority: components["schemas"]["SupportTicketPriority"];
+            subject: string;
+            description: string;
+            hasAttachment: boolean;
+            attachmentFileName: null | string;
+            status: components["schemas"]["SupportTicketStatus"];
+            assignedToName: null | string;
+            /** Format: date-time */
+            resolvedAtUtc: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc: string;
+            replies: components["schemas"]["SupportTicketReplyDto"][];
+        };
+        SupportTicketPriority: number;
+        SupportTicketReplyDto: {
+            /** Format: uuid */
+            id: string;
+            authorName: string;
+            authorRole: string;
+            isFromPlatform: boolean;
+            message: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        SupportTicketStatus: number;
+        SupportTicketSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            ticketNumber: string;
+            /** Format: uuid */
+            tenantId: string;
+            labNameAr: string;
+            createdByName: string;
+            createdByPhone: string;
+            category: string;
+            priority: components["schemas"]["SupportTicketPriority"];
+            subject: string;
+            status: components["schemas"]["SupportTicketStatus"];
+            assignedToName: null | string;
+            hasAttachment: boolean;
+            /** Format: int32 */
+            repliesCount: number | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            updatedAtUtc: string;
+        };
         SystemInfoDto: {
             product: string;
             version: string;
@@ -5818,6 +6799,9 @@ export interface components {
             address: string;
             phonePrimary: string;
             email: null | string;
+            ownerFullName: string;
+            ownerEmail: null | string;
+            ownerPhone: null | string;
             subscriptionPlanCode: string;
             subscriptionPlan: string;
             status: string;
@@ -5975,6 +6959,17 @@ export interface components {
             customInvoiceFields: components["schemas"]["CustomInvoiceField"][];
             displayOptions: components["schemas"]["InvoiceDisplayOptions"];
         };
+        UpdatePlatformPaymentConfigRequest: {
+            companyNameAr: string;
+            instaPayHandle: string;
+            instaPayAccountName: string;
+            vodafoneCashNumber: string;
+            bankName: string;
+            bankAccountNumber: string;
+            bankIban: string;
+            confirmationSlaAr: string;
+            supportWhatsApp: string;
+        };
         UpdatePlatformStaffRequest: {
             fullName: string;
             phone: string;
@@ -6003,6 +6998,9 @@ export interface components {
             monthlyPriceEgp?: null | number | string;
             renewalReference?: null | string;
             subscriptionPlanCode?: null | string;
+        };
+        UpdateTicketStatusRequest: {
+            status: components["schemas"]["SupportTicketStatus"];
         };
         UpsertDoctorClinicRequest: {
             name: string;

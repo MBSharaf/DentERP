@@ -10,7 +10,7 @@ import {
   Warning,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { authedJson } from '../api/client'
 import { CaseStatus, ProductionStage, STAGE_META, StageStatus, fmtDate } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
@@ -56,6 +56,7 @@ interface TechnicianSummaryDto {
 
 interface ProductionBoardViewProps {
   lang: Lang
+  initialMode?: 'stages' | 'dispatch'
   onOpenCase: (caseId: string) => void
 }
 
@@ -68,7 +69,7 @@ const STAGE_COLUMNS = [
   { key: 'Ready', stage: 99, ar: 'جاهز للتسليم', en: 'Ready to Deliver', color: '#15803D' },
 ]
 
-export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewProps) {
+export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }: ProductionBoardViewProps) {
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const canAssign =
@@ -77,7 +78,11 @@ export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewPro
     user?.role === 'Supervisor' ||
     Boolean(user?.permissions?.canAssignTechnicians)
 
-  const [mode, setMode] = useState<'stages' | 'dispatch'>('stages')
+  const [mode, setMode] = useState<'stages' | 'dispatch'>(canAssign ? initialMode : 'stages')
+
+  useEffect(() => {
+    setMode(canAssign ? initialMode : 'stages')
+  }, [initialMode, canAssign])
   const [draggedCase, setDraggedCase] = useState<CaseSummaryDto | null>(null)
   const [hoverTarget, setHoverTarget] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -431,7 +436,18 @@ export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewPro
                   </div>
                   <div className="space-y-2.5">
                     {unassigned.map((c) => (
-                      <DispatchCaseCard key={c.id} c={c} lang={lang} onDragStart={() => setDraggedCase(c)} onOpen={() => onOpenCase(c.id)} />
+                      <DispatchCaseCard
+                        key={c.id}
+                        c={c}
+                        lang={lang}
+                        technicians={technicians}
+                        onQuickAssign={(techId) =>
+                          c.currentStageId &&
+                          assignTechMutation.mutate({ caseId: c.id, stageId: c.currentStageId, technicianId: techId })
+                        }
+                        onDragStart={() => setDraggedCase(c)}
+                        onOpen={() => onOpenCase(c.id)}
+                      />
                     ))}
                     {unassigned.length === 0 && (
                       <p className="py-10 text-center text-[11px]" style={{ color: 'var(--ink-subtle)' }}>
@@ -505,7 +521,18 @@ export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewPro
 
                   <div className="flex-1 space-y-2.5">
                     {techCases.map((c) => (
-                      <DispatchCaseCard key={c.id} c={c} lang={lang} onDragStart={() => setDraggedCase(c)} onOpen={() => onOpenCase(c.id)} />
+                      <DispatchCaseCard
+                        key={c.id}
+                        c={c}
+                        lang={lang}
+                        technicians={technicians}
+                        onQuickAssign={(techId) =>
+                          c.currentStageId &&
+                          assignTechMutation.mutate({ caseId: c.id, stageId: c.currentStageId, technicianId: techId })
+                        }
+                        onDragStart={() => setDraggedCase(c)}
+                        onOpen={() => onOpenCase(c.id)}
+                      />
                     ))}
                     <div
                       className="rounded-xl border border-dashed p-3 text-center text-[10px]"
@@ -530,11 +557,15 @@ export function ProductionBoardView({ lang, onOpenCase }: ProductionBoardViewPro
 function DispatchCaseCard({
   c,
   lang,
+  technicians,
+  onQuickAssign,
   onDragStart,
   onOpen,
 }: {
   c: CaseSummaryDto
   lang: Lang
+  technicians: TechnicianSummaryDto[]
+  onQuickAssign: (techId: string | null) => void
   onDragStart: () => void
   onOpen: () => void
 }) {
@@ -570,6 +601,24 @@ function DispatchCaseCard({
             ? `⚡ Remake — الفني الأصلي: ${c.originalResponsibleTechnicianName ?? 'غير محدد'}`
             : `⚡ Remake — Original: ${c.originalResponsibleTechnicianName ?? 'N/A'}`}
         </p>
+      )}
+      {technicians.length > 0 && (
+        <div className="mt-2 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }} onClick={(e) => e.stopPropagation()}>
+          <select
+            aria-label={lang === 'ar' ? 'توجيه سريع لفني' : 'Quick assign technician'}
+            value={c.assignedTechnicianId ?? ''}
+            onChange={(e) => onQuickAssign(e.target.value || null)}
+            className="w-full rounded-lg border px-2 py-1 text-[10px] font-bold outline-none"
+            style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+          >
+            <option value="">{lang === 'ar' ? '— غير معيّن (قائمة الانتظار) —' : '— Unassigned —'}</option>
+            {technicians.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.fullName}
+              </option>
+            ))}
+          </select>
+        </div>
       )}
     </div>
   )

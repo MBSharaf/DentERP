@@ -231,14 +231,12 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
               </div>
               <div className="space-y-1.5 border-t border-white/10 pt-2">
                 <p className="text-[10px] font-bold text-[#9FD0D3]">
-                  {lang === 'ar' ? 'مركز إدارة المنصة (صاحب المشروع وفريق الإدارة — بدون مبيعات):' : 'Platform Control Center (CEO & Team — No Sales):'}
+                  {lang === 'ar' ? 'مركز إدارة المنصة (صاحب المشروع + حساب الأدمن الموحد):' : 'Platform Control Center (CEO & Unified Admin):'}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
                     { email: 'admin@denterp.eg', ar: 'صاحب المشروع (CEO)', en: 'CEO (Full Control)', accent: '#FF8A65' },
-                    { email: 'ops@denterp.eg', ar: 'مدير التشغيل (Ops)', en: 'Operations Admin', accent: '#9FD0D3' },
-                    { email: 'billing@denterp.eg', ar: 'التحصيل (Billing)', en: 'Billing Admin', accent: '#A5D6A7' },
-                    { email: 'support@denterp.eg', ar: 'الدعم (حد 3 أيام)', en: 'Support (Max 3d)', accent: '#FFE082' },
+                    { email: 'ops@denterp.eg', ar: 'أدمن المنصة (الإدارة والتحصيل والدعم)', en: 'Platform Admin (Unified)', accent: '#9FD0D3' },
                   ].map((acct) => (
                     <button
                       key={acct.email}
@@ -257,7 +255,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                           setBusy(false)
                         }
                       }}
-                      className="flex cursor-pointer flex-col rounded-xl border border-[#76ABAE]/30 bg-[#76ABAE]/10 px-2.5 py-1.5 text-start transition hover:bg-[#76ABAE]/20 disabled:opacity-50"
+                      className="flex cursor-pointer flex-col rounded-xl border border-[#76ABAE]/30 bg-[#76ABAE]/10 px-2.5 py-2 text-start transition hover:bg-[#76ABAE]/20 disabled:opacity-50"
                     >
                       <span className="text-[11px] font-bold" style={{ color: acct.accent }}>
                         {lang === 'ar' ? acct.ar : acct.en}

@@ -11,11 +11,12 @@ namespace DentERP.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/lab/staff")]
-[Authorize(Policy = PermissionPolicies.LabManagement)]
+[Authorize]
 [Produces("application/json")]
 public sealed class StaffController(IStaffService staffService) : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
     [ProducesResponseType(typeof(PagedResult<StaffMemberDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<StaffMemberDto>>> List([FromQuery] PagedQuery query, CancellationToken ct) =>
         Ok(await staffService.ListAsync(query, ct));
@@ -27,6 +28,7 @@ public sealed class StaffController(IStaffService staffService) : ControllerBase
         Ok(await staffService.ListTechniciansAsync(ct));
 
     [HttpPost]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
     [ProducesResponseType(typeof(StaffMemberDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<StaffMemberDto>> Create([FromBody] CreateStaffMemberRequest request, CancellationToken ct)
     {
@@ -35,11 +37,13 @@ public sealed class StaffController(IStaffService staffService) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
     [ProducesResponseType(typeof(StaffMemberDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<StaffMemberDto>> Update(Guid id, [FromBody] UpdateStaffMemberRequest request, CancellationToken ct) =>
         Ok(await staffService.UpdateAsync(id, request, ct));
 
     [HttpDelete("{id:guid}")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
@@ -174,10 +178,22 @@ public sealed class LabSubscriptionController(
         }
     }
 
+    [HttpGet("payment-channels")]
+    [ProducesResponseType(typeof(PlatformPaymentConfigDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformPaymentConfigDto>> PaymentChannels(CancellationToken ct) =>
+        Ok(await platformControl.GetPaymentConfigAsync(ct));
+
     [HttpGet("my-receipts")]
     [ProducesResponseType(typeof(IReadOnlyList<PaymentReceiptDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<PaymentReceiptDto>>> MyReceipts(CancellationToken ct) =>
         Ok(await platformControl.ListMyPaymentReceiptsAsync(ct));
+
+    [HttpGet("my-receipts/{receiptId:guid}/file")]
+    public async Task<IActionResult> DownloadMyReceiptFile(Guid receiptId, CancellationToken ct)
+    {
+        var file = await platformControl.DownloadPaymentReceiptFileAsync(receiptId, ct);
+        return file is null ? NotFound() : File(file.Value.Content, file.Value.ContentType, file.Value.FileName);
+    }
 
     [HttpGet("validate-promo")]
     [ProducesResponseType(typeof(PromoValidationResultDto), StatusCodes.Status200OK)]

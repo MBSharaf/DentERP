@@ -17,6 +17,68 @@ public sealed class PlatformControlController(IPlatformControlService platform) 
     public async Task<ActionResult<CeoDashboardDto>> GetCeoDashboard(CancellationToken ct) =>
         Ok(await platform.GetCeoDashboardAsync(ct));
 
+    [HttpGet("finance")]
+    [ProducesResponseType(typeof(PlatformFinanceSummaryDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformFinanceSummaryDto>> GetFinance(
+        [FromQuery] DateTimeOffset? fromUtc,
+        [FromQuery] DateTimeOffset? toUtc,
+        [FromQuery] string? method,
+        CancellationToken ct) =>
+        Ok(await platform.GetPlatformFinanceAsync(fromUtc, toUtc, method, ct));
+
+    [HttpGet("payment-config")]
+    [ProducesResponseType(typeof(PlatformPaymentConfigDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformPaymentConfigDto>> GetPaymentConfig(CancellationToken ct) =>
+        Ok(await platform.GetPaymentConfigAsync(ct));
+
+    [HttpPut("payment-config")]
+    [ProducesResponseType(typeof(PlatformPaymentConfigDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformPaymentConfigDto>> UpdatePaymentConfig(
+        [FromBody] UpdatePlatformPaymentConfigRequest request,
+        CancellationToken ct) =>
+        Ok(await platform.UpdatePaymentConfigAsync(request, ct));
+
+    [HttpGet("search")]
+    [ProducesResponseType(typeof(PlatformGlobalSearchDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlatformGlobalSearchDto>> GlobalSearch([FromQuery] string q, CancellationToken ct) =>
+        Ok(await platform.GlobalSearchPlatformAsync(q, ct));
+
+    [HttpGet("tickets")]
+    [ProducesResponseType(typeof(IReadOnlyList<SupportTicketSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<SupportTicketSummaryDto>>> ListPlatformTickets(
+        [FromQuery] string? status,
+        [FromQuery] string? search,
+        CancellationToken ct) =>
+        Ok(await platform.ListAllPlatformTicketsAsync(status, search, ct));
+
+    [HttpGet("tickets/{ticketId:guid}")]
+    [ProducesResponseType(typeof(SupportTicketDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SupportTicketDetailDto>> GetPlatformTicket(Guid ticketId, CancellationToken ct) =>
+        Ok(await platform.GetSupportTicketAsync(ticketId, ct));
+
+    [HttpGet("tickets/{ticketId:guid}/attachment")]
+    public async Task<IActionResult> DownloadPlatformTicketAttachment(Guid ticketId, CancellationToken ct)
+    {
+        var file = await platform.DownloadTicketAttachmentAsync(ticketId, ct);
+        return file is null ? NotFound() : File(file.Value.Content, file.Value.ContentType, file.Value.FileName);
+    }
+
+    [HttpPost("tickets/{ticketId:guid}/reply")]
+    [ProducesResponseType(typeof(SupportTicketDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SupportTicketDetailDto>> ReplyPlatformTicket(
+        Guid ticketId,
+        [FromBody] ReplySupportTicketRequest request,
+        CancellationToken ct) =>
+        Ok(await platform.ReplyToTicketAsync(ticketId, request, ct));
+
+    [HttpPatch("tickets/{ticketId:guid}/status")]
+    [ProducesResponseType(typeof(SupportTicketDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SupportTicketDetailDto>> UpdatePlatformTicketStatus(
+        Guid ticketId,
+        [FromBody] UpdateTicketStatusRequest request,
+        CancellationToken ct) =>
+        Ok(await platform.UpdateTicketStatusAsync(ticketId, request.Status, ct));
+
     [HttpGet("tenants/{tenantId:guid}/profile-360")]
     [ProducesResponseType(typeof(TenantProfile360Dto), StatusCodes.Status200OK)]
     public async Task<ActionResult<TenantProfile360Dto>> GetTenantProfile360(Guid tenantId, CancellationToken ct) =>
@@ -155,4 +217,98 @@ public sealed class LabAnnouncementsController(IPlatformControlService platform)
     [ProducesResponseType(typeof(IReadOnlyList<PlatformAnnouncementDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<PlatformAnnouncementDto>>> GetActive(CancellationToken ct) =>
         Ok(await platform.ListActiveAnnouncementsForMyLabAsync(ct));
+}
+
+[ApiController]
+[Route("api/v1/lab/support-tickets")]
+[Authorize]
+[Produces("application/json")]
+public sealed class LabSupportTicketsController(IPlatformControlService platform) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(typeof(IReadOnlyList<SupportTicketSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<SupportTicketSummaryDto>>> ListMine(CancellationToken ct) =>
+        Ok(await platform.ListMyLabTicketsAsync(ct));
+
+    [HttpGet("{ticketId:guid}")]
+    [ProducesResponseType(typeof(SupportTicketDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SupportTicketDetailDto>> GetById(Guid ticketId, CancellationToken ct) =>
+        Ok(await platform.GetSupportTicketAsync(ticketId, ct));
+
+    [HttpGet("{ticketId:guid}/attachment")]
+    public async Task<IActionResult> DownloadAttachment(Guid ticketId, CancellationToken ct)
+    {
+        var file = await platform.DownloadTicketAttachmentAsync(ticketId, ct);
+        return file is null ? NotFound() : File(file.Value.Content, file.Value.ContentType, file.Value.FileName);
+    }
+
+    [HttpPost]
+    [RequestSizeLimit(52_428_800)]
+    [ProducesResponseType(typeof(SupportTicketDetailDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<SupportTicketDetailDto>> Create(
+        [FromForm] string subject,
+        [FromForm] string description,
+        [FromForm] string? category,
+        [FromForm] int priority,
+        [FromForm] string? labNameOverride,
+        IFormFile? attachment,
+        CancellationToken ct)
+    {
+        Stream? stream = null;
+        try
+        {
+            if (attachment is { Length: > 0 }) stream = attachment.OpenReadStream();
+            var parsedPriority = Enum.IsDefined(typeof(DentERP.Domain.Entities.SupportTicketPriority), priority)
+                ? (DentERP.Domain.Entities.SupportTicketPriority)priority
+                : DentERP.Domain.Entities.SupportTicketPriority.Normal;
+
+            var created = await platform.CreateSupportTicketAsync(
+                new CreateSupportTicketInput(subject, description, category ?? "Technical", parsedPriority, labNameOverride),
+                stream,
+                attachment?.FileName,
+                attachment?.Length,
+                ct);
+            return Created($"/api/v1/lab/support-tickets/{created.Id}", created);
+        }
+        finally
+        {
+            if (stream is not null) await stream.DisposeAsync();
+        }
+    }
+
+    [HttpPost("{ticketId:guid}/reply")]
+    [ProducesResponseType(typeof(SupportTicketDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SupportTicketDetailDto>> Reply(
+        Guid ticketId,
+        [FromBody] ReplySupportTicketRequest request,
+        CancellationToken ct) =>
+        Ok(await platform.ReplyToTicketAsync(ticketId, request, ct));
+}
+
+[ApiController]
+[Route("api/v1/notifications")]
+[Authorize]
+[Produces("application/json")]
+public sealed class NotificationsController(INotificationService notifications) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(typeof(NotificationsFeedDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<NotificationsFeedDto>> GetMine([FromQuery] int take = 30, CancellationToken ct = default) =>
+        Ok(await notifications.GetMyNotificationsAsync(take, ct));
+
+    [HttpPatch("{id:guid}/read")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MarkRead(Guid id, CancellationToken ct)
+    {
+        await notifications.MarkReadAsync(id, ct);
+        return NoContent();
+    }
+
+    [HttpPost("read-all")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> MarkAllRead(CancellationToken ct)
+    {
+        await notifications.MarkAllReadAsync(ct);
+        return NoContent();
+    }
 }

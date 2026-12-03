@@ -118,9 +118,9 @@ export function isPlatformRole(role?: string | null): boolean {
 
 export const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
   PlatformAdmin: { ar: 'صاحب المشروع (CEO)', en: 'Platform CEO' },
-  PlatformOps: { ar: 'مدير التشغيل (Ops)', en: 'Operations Admin' },
-  PlatformBilling: { ar: 'مسئول التحصيل والمالية', en: 'Billing Admin' },
-  PlatformSupport: { ar: 'الدعم الفني للمنصة', en: 'Platform Support' },
+  PlatformOps: { ar: 'أدمن المنصة (Admin)', en: 'Platform Admin' },
+  PlatformBilling: { ar: 'أدمن المنصة (تحصيل ومالية)', en: 'Platform Admin (Billing)' },
+  PlatformSupport: { ar: 'أدمن المنصة (دعم فني)', en: 'Platform Admin (Support)' },
   LabOwner: { ar: 'صاحب المعمل', en: 'Lab Owner' },
   LabManager: { ar: 'مدير المعمل', en: 'Lab Manager' },
   Supervisor: { ar: 'مسئول توزيع الحالات', en: 'Dispatch Supervisor' },

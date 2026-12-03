@@ -7,6 +7,7 @@ import {
   Plus,
   Printer,
   Sparkle,
+  UserCircle,
   UserPlus,
   X,
 } from '@phosphor-icons/react'
@@ -27,6 +28,7 @@ import { DentalCrown3D } from '../components/DentalCrown3D'
 import { FdiOdontogram } from '../components/FdiOdontogram'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
+import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
 
 interface DoctorClinicDto {
@@ -78,10 +80,13 @@ interface NewCaseViewProps {
 export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const t = translations[lang]
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const isSupervisor = user?.role === 'Supervisor'
 
   const defaultDue = new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10)
   const [doctorId, setDoctorId] = useState('')
   const [clinicId, setClinicId] = useState('')
+  const [initialTechId, setInitialTechId] = useState('')
   const [patientName, setPatientName] = useState('')
   const [dueDate, setDueDate] = useState(defaultDue)
   const [pickupAddress, setPickupAddress] = useState('')
@@ -139,6 +144,12 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     queryKey: ['doctor-prices', doctorId],
     queryFn: () => authedJson<DoctorPriceDto[]>(`/api/v1/doctors/${doctorId}/prices`),
     enabled: Boolean(doctorId),
+  })
+
+  const techsQuery = useQuery({
+    queryKey: ['technicians'],
+    queryFn: () => authedJson<{ id: string; fullName: string; specialtyLabel: string; role: string }[]>('/api/v1/lab/staff/technicians'),
+    enabled: isSupervisor,
   })
 
   const doctors = doctorsQuery.data?.items ?? []
@@ -294,6 +305,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           stages: selectedStages.length > 0 ? selectedStages : [ProductionStage.Design],
           shadeDiagramImageBase64: diagramImage,
           shadeDiagramNotesJson: diagramNotesJson || null,
+          initialTechnicianId: isSupervisor && initialTechId ? initialTechId : null,
         }),
       })
 
@@ -527,6 +539,36 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                   style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                 />
               </div>
+
+              {/* Optional Direct Technician Picker — Strictly shown ONLY for Dispatch Supervisor! */}
+              {isSupervisor && (
+                <div
+                  className="rounded-2xl border p-3.5 space-y-2"
+                  style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}
+                >
+                  <label className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                    <UserCircle weight="duotone" size={16} />
+                    {lang === 'ar'
+                      ? 'تعيين فني مباشر على الحالة الآن (اختياري — لمسئول توزيع الحالات)'
+                      : 'Assign Technician Directly (Optional — Dispatch Supervisor)'}
+                  </label>
+                  <select
+                    value={initialTechId}
+                    onChange={(e) => setInitialTechId(e.target.value)}
+                    className={fieldCls}
+                    style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                  >
+                    <option value="">
+                      {lang === 'ar' ? '— بدون تعيين مباشر (تذهب لقائمة التوزيع لاحقاً) —' : '— Leave unassigned for Dispatch Board —'}
+                    </option>
+                    {(techsQuery.data ?? []).map((tech) => (
+                      <option key={tech.id} value={tech.id}>
+                        {tech.fullName} {tech.specialtyLabel ? `(${tech.specialtyLabel})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <label
                 className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all duration-150 hover:-translate-y-0.5"

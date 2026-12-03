@@ -4,6 +4,7 @@ import {
   CheckCircle,
   ClockCountdown,
   CurrencyDollar,
+  FileXls,
   Plus,
   Scales,
   Trash,
@@ -11,7 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { authedJson } from '../api/client'
+import { authedJson, downloadAuthedFile } from '../api/client'
 import {
   EXPENSE_CATEGORY_LABELS,
   ExpenseCategory,
@@ -228,8 +229,9 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
         </div>
       )}
 
-      {/* Accounting Sub-Nav */}
-      <div className="flex flex-wrap gap-2">
+      {/* Accounting Sub-Nav + Excel Export */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
         {(
           [
             ['pnl', ChartBar, lang === 'ar' ? 'الأرباح والخسائر (P&L)' : 'Profit & Loss (P&L)'],
@@ -253,6 +255,16 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
             {label}
           </button>
         ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => void downloadAuthedFile('/api/v1/accounting/export-excel', `DentERP-Accounting-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+          className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
+          style={{ color: 'var(--semantic-success)' }}
+        >
+          <FileXls weight="duotone" size={16} />
+          {lang === 'ar' ? 'تصدير المحاسبة والأرباح Excel' : 'Export Accounting Excel'}
+        </button>
       </div>
 
       {/* Tab 1: Profit & Loss */}

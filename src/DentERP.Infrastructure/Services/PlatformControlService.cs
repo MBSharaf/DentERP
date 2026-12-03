@@ -19,7 +19,8 @@ public sealed class PlatformControlService(
     AppDbContext db,
     UserManager<AppUser> userManager,
     ICurrentUser currentUser,
-    IFileStorageService fileStorage) : IPlatformControlService
+    IFileStorageService fileStorage,
+    INotificationService notifications) : IPlatformControlService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -283,6 +284,11 @@ public sealed class PlatformControlService(
         var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                   ?? throw new NotFoundException(nameof(Laboratory), tenantId);
 
+        var ownerUser = await userManager.Users.AsNoTracking()
+            .Where(u => u.TenantId == tenantId && u.Role == AppRoles.LabOwner)
+            .OrderBy(u => u.CreatedAtUtc)
+            .FirstOrDefaultAsync(ct);
+
         var now = DateTimeOffset.UtcNow;
         var isExpired = !lab.IsActive || lab.SubscriptionStatus == SubscriptionStatus.Suspended || lab.SubscriptionEndsAtUtc <= now;
         var daysLeft = isExpired ? 0 : (int)Math.Ceiling((lab.SubscriptionEndsAtUtc - now).TotalDays);
@@ -336,7 +342,11 @@ public sealed class PlatformControlService(
 
         return new TenantProfile360Dto(
             lab.Id, lab.Slug, lab.NameAr, lab.NameEn, lab.Governorate, lab.City, lab.Address,
-            lab.PhonePrimary, lab.Email, planCode, planNameAr, status,
+            lab.PhonePrimary, lab.Email,
+            ownerUser?.FullName ?? "غير مسجل",
+            ownerUser?.Email ?? lab.Email,
+            ownerUser?.PhoneNumber ?? lab.PhonePrimary,
+            planCode, planNameAr, status,
             lab.MonthlySubscriptionPrice > 0 ? lab.MonthlySubscriptionPrice : 2000m,
             isExpired, lab.IsInGracePeriod && !isExpired, lab.GraceUsedInCurrentCycle, daysLeft,
             lab.TrialStartedAtUtc == default ? lab.CreatedAtUtc : lab.TrialStartedAtUtc,
@@ -383,24 +393,21 @@ public sealed class PlatformControlService(
             appliedPromo = promoRes.Code;
         }
 
-        string? storageKey = null;
-        string? savedFileName = null;
-        string? contentType = null;
-        if (receiptStream is not null && !string.IsNullOrWhiteSpace(fileName) && (fileLength ?? 0) > 0)
-        {
-            var header = new byte[Math.Min(512, (int)(fileLength ?? 512))];
-            var read = await receiptStream.ReadAsync(header, ct);
-            if (receiptStream.CanSeek) receiptStream.Position = 0;
+        if (receiptStream is null || string.IsNullOrWhiteSpace(fileName) || (fileLength ?? 0) <= 0)
+            throw new DomainRuleException("يرجى إرفاق صورة إيصال التحويل (PNG / JPG / WEBP / PDF) لتأكيد عملية الدفع ومراجعتها خلال 5–10 دقائق.", "receipt_file_required");
 
-            var (ext, mime) = FileSignatureValidator.Validate(fileName, header.AsSpan(0, read), fileLength ?? 0);
-            if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".pdf"))
-                throw new DomainRuleException("صيغة الإيصال المسموحة: PNG / JPG / WEBP / PDF فقط.", "invalid_receipt_file");
+        var header = new byte[Math.Min(512, (int)(fileLength ?? 512))];
+        var read = await receiptStream.ReadAsync(header, ct);
+        if (receiptStream.CanSeek) receiptStream.Position = 0;
 
-            var saved = await fileStorage.SaveAsync(tenantId, ext, receiptStream, ct);
-            storageKey = saved.StorageKey;
-            savedFileName = fileName;
-            contentType = mime;
-        }
+        var (ext, mime) = FileSignatureValidator.Validate(fileName, header.AsSpan(0, read), fileLength ?? 0);
+        if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".pdf"))
+            throw new DomainRuleException("صيغة الإيصال المسموحة: PNG / JPG / WEBP / PDF فقط.", "invalid_receipt_file");
+
+        var saved = await fileStorage.SaveAsync(tenantId, ext, receiptStream, ct);
+        var storageKey = saved.StorageKey;
+        var savedFileName = fileName;
+        var contentType = mime;
 
         var finalAmount = Math.Max(0m, plan.PriceEgp - discountEgp);
         var receipt = new SubscriptionPaymentReceipt
@@ -440,6 +447,16 @@ public sealed class PlatformControlService(
         });
 
         await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyPlatformTeamAsync(
+            "Billing",
+            "Urgent",
+            $"إيصال تحويل جديد للمراجعة — {lab.NameAr}",
+            $"رفع معمل «{lab.NameAr}» إيصال تحويل {receipt.PaymentMethod} بمبلغ {finalAmount:0} ج.م لباقة «{plan.NameAr}» (مرجع: {receipt.TransferReference}).",
+            "platform-receipts",
+            receipt.Id.ToString(),
+            ct);
+
         return MapReceipt(receipt);
     }
 
@@ -579,6 +596,22 @@ public sealed class PlatformControlService(
         });
 
         await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyRoleAsync(
+            lab.Id,
+            AppRoles.LabOwner,
+            "Billing",
+            request.Approve ? "Success" : "Warning",
+            request.Approve
+                ? $"تم تأكيد الدفع وتفعيل {receipt.PlanNameAr}"
+                : $"تم رفض إيصال التحويل ({receipt.TransferReference})",
+            request.Approve
+                ? $"تمت مراجعة إيصالك بنجاح وتفعيل «{receipt.PlanNameAr}» حتى {lab.SubscriptionEndsAtUtc:yyyy-MM-dd}."
+                : $"تم رفض الإيصال رقم {receipt.TransferReference}. السبب: {receipt.ReviewNotes ?? "يرجى مراجعة التحويل أو التواصل مع الدعم الفني."}",
+            "lab-billing",
+            receipt.Id.ToString(),
+            ct);
+
         return MapReceipt(receipt);
     }
 
@@ -1032,6 +1065,557 @@ public sealed class PlatformControlService(
         wb.SaveAs(ms);
         return (ms.ToArray(), $"DentERP-CEO-Collections-{DateTime.UtcNow:yyyyMMdd}.xlsx");
     }
+
+    // =========================================================================
+    // PLATFORM FINANCIAL SYSTEM & COMPANY PAYMENT CHANNELS
+    // =========================================================================
+    public async Task<PlatformFinanceSummaryDto> GetPlatformFinanceAsync(
+        DateTimeOffset? fromUtc = null,
+        DateTimeOffset? toUtc = null,
+        string? method = null,
+        CancellationToken ct = default)
+    {
+        await EnsurePlatformPermissionAsync(
+            p => p.CanViewFinance || p.CanApprovePayments || p.CanViewCeoAnalytics,
+            "ليس لديك صلاحية عرض النظام المالي وتحصيلات المنصة.",
+            ct);
+
+        var now = DateTimeOffset.UtcNow;
+        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var quarterStart = monthStart.AddMonths(-2);
+
+        var allPayments = await db.SubscriptionPayments.AsNoTracking()
+            .OrderByDescending(p => p.PaidAtUtc)
+            .ToListAsync(ct);
+        var labs = await db.Laboratories.AsNoTracking().ToListAsync(ct);
+        var labMap = labs.ToDictionary(l => l.Id, l => l.NameAr);
+
+        var pendingReceipts = await db.SubscriptionPaymentReceipts.AsNoTracking()
+            .Where(r => r.Status == PaymentReceiptStatus.Pending)
+            .ToListAsync(ct);
+        var totalDiscounts = await db.SubscriptionPaymentReceipts.AsNoTracking()
+            .Where(r => r.Status == PaymentReceiptStatus.Approved)
+            .Select(r => (decimal?)r.DiscountAmountEgp)
+            .SumAsync(ct) ?? 0m;
+
+        var filtered = allPayments.AsEnumerable();
+        if (fromUtc.HasValue) filtered = filtered.Where(p => p.PaidAtUtc >= fromUtc.Value);
+        if (toUtc.HasValue) filtered = filtered.Where(p => p.PaidAtUtc <= toUtc.Value);
+        if (!string.IsNullOrWhiteSpace(method))
+            filtered = filtered.Where(p => p.PaymentMethod.Contains(method.Trim(), StringComparison.OrdinalIgnoreCase));
+        var ledgerSource = filtered.ToList();
+
+        decimal mrr = 0m;
+        var planCounts = new Dictionary<string, (int Count, decimal Revenue)>(StringComparer.OrdinalIgnoreCase)
+        {
+            [SubscriptionPlanCatalog.MonthlyCode] = (0, 0m),
+            [SubscriptionPlanCatalog.SemiAnnualCode] = (0, 0m),
+            [SubscriptionPlanCatalog.AnnualCode] = (0, 0m),
+            [SubscriptionPlanCatalog.TrialCode] = (0, 0m),
+        };
+        foreach (var l in labs)
+        {
+            var isExpired = !l.IsActive || l.SubscriptionStatus == SubscriptionStatus.Suspended || l.SubscriptionEndsAtUtc <= now;
+            var code = string.IsNullOrWhiteSpace(l.SubscriptionPlanCode)
+                ? (l.SubscriptionStatus == SubscriptionStatus.Trial ? SubscriptionPlanCatalog.TrialCode : SubscriptionPlanCatalog.MonthlyCode)
+                : l.SubscriptionPlanCode;
+            if (!isExpired && l.SubscriptionStatus == SubscriptionStatus.Active)
+            {
+                mrr += code.ToUpperInvariant() switch
+                {
+                    SubscriptionPlanCatalog.AnnualCode => 20_000m / 12m,
+                    SubscriptionPlanCatalog.SemiAnnualCode => 10_000m / 6m,
+                    _ => l.MonthlySubscriptionPrice > 0 ? l.MonthlySubscriptionPrice : 2_000m,
+                };
+            }
+            var planRev = code.ToUpperInvariant() switch
+            {
+                SubscriptionPlanCatalog.AnnualCode => 20_000m,
+                SubscriptionPlanCatalog.SemiAnnualCode => 10_000m,
+                SubscriptionPlanCatalog.MonthlyCode => 2_000m,
+                _ => 0m,
+            };
+            if (!planCounts.ContainsKey(code)) planCounts[code] = (0, 0m);
+            var cur = planCounts[code];
+            planCounts[code] = (cur.Count + 1, cur.Revenue + planRev);
+        }
+
+        var methodBreakdown = ledgerSource
+            .GroupBy(p => string.IsNullOrWhiteSpace(p.PaymentMethod) ? "Other" : p.PaymentMethod)
+            .Select(g => new PaymentMethodBreakdownDto(g.Key, g.Count(), g.Sum(x => x.AmountEgp)))
+            .OrderByDescending(x => x.TotalEgp)
+            .ToList();
+
+        var planBreakdown = planCounts.Select(kv =>
+        {
+            var (nameAr, _, _) = SubscriptionPlanCatalog.DescribePlan(kv.Key, 2000m);
+            return new PlanBreakdownDto(kv.Key, nameAr, kv.Value.Count, kv.Value.Revenue);
+        }).ToList();
+
+        var arMonths = new CultureInfo("ar-EG");
+        var enMonths = new CultureInfo("en-US");
+        var series = new List<PlatformRevenueMonthDto>();
+        for (var i = 5; i >= 0; i--)
+        {
+            var msStart = monthStart.AddMonths(-i);
+            var msEnd = msStart.AddMonths(1);
+            var mPays = allPayments.Where(p => p.PaidAtUtc >= msStart && p.PaidAtUtc < msEnd).ToList();
+            var newLabs = labs.Count(l => l.CreatedAtUtc >= msStart && l.CreatedAtUtc < msEnd);
+            series.Add(new PlatformRevenueMonthDto(
+                msStart.ToString("MMM yyyy", arMonths),
+                msStart.ToString("MMM yyyy", enMonths),
+                mPays.Sum(p => p.AmountEgp),
+                newLabs,
+                mPays.Count));
+        }
+
+        var ledger = ledgerSource.Take(200).Select(p => new PlatformPaymentLedgerItemDto(
+            p.Id,
+            p.TenantId,
+            labMap.GetValueOrDefault(p.TenantId, "معمل غير معروف"),
+            p.PlanCode,
+            p.PlanNameAr,
+            p.AmountEgp,
+            p.PaymentMethod,
+            p.ReferenceNumber,
+            p.WasEarlyRenewal,
+            p.PeriodStartsAtUtc,
+            p.PeriodEndsAtUtc,
+            p.PaidByName,
+            p.PaidAtUtc)).ToList();
+
+        return new PlatformFinanceSummaryDto(
+            MrrEgp: Math.Round(mrr, 2),
+            CashCollectedThisMonthEgp: allPayments.Where(p => p.PaidAtUtc >= monthStart).Sum(p => p.AmountEgp),
+            CashCollectedQuarterEgp: allPayments.Where(p => p.PaidAtUtc >= quarterStart).Sum(p => p.AmountEgp),
+            CashCollectedAllTimeEgp: allPayments.Sum(p => p.AmountEgp),
+            PendingReceiptsAmountEgp: pendingReceipts.Sum(r => r.FinalAmountEgp),
+            PendingReceiptsCount: pendingReceipts.Count,
+            TotalPromoDiscountsGivenEgp: totalDiscounts,
+            ConfirmedPaymentsCount: ledgerSource.Count,
+            MethodBreakdown: methodBreakdown,
+            PlanBreakdown: planBreakdown,
+            MonthlySeries: series,
+            Ledger: ledger);
+    }
+
+    public async Task<PlatformPaymentConfigDto> GetPaymentConfigAsync(CancellationToken ct = default)
+    {
+        var cfg = await db.PlatformPaymentConfigs.AsNoTracking().FirstOrDefaultAsync(ct)
+                  ?? new PlatformPaymentConfig();
+
+        return new PlatformPaymentConfigDto(
+            cfg.CompanyNameAr,
+            cfg.InstaPayHandle,
+            cfg.InstaPayAccountName,
+            cfg.VodafoneCashNumber,
+            cfg.BankName,
+            cfg.BankAccountNumber,
+            cfg.BankIban,
+            cfg.ConfirmationSlaAr,
+            cfg.SupportWhatsApp,
+            cfg.UpdatedAtUtc);
+    }
+
+    public async Task<PlatformPaymentConfigDto> UpdatePaymentConfigAsync(UpdatePlatformPaymentConfigRequest request, CancellationToken ct = default)
+    {
+        await EnsurePlatformPermissionAsync(
+            p => p.CanViewCeoAnalytics || p.CanViewFinance,
+            "تعديل حسابات التحصيل (إنستاباي / المحفظة / البنك) مقصور على الـ CEO أو مسئول المالية.",
+            ct);
+
+        var cfg = await db.PlatformPaymentConfigs.FirstOrDefaultAsync(ct);
+        if (cfg is null)
+        {
+            cfg = new PlatformPaymentConfig();
+            db.PlatformPaymentConfigs.Add(cfg);
+        }
+
+        cfg.CompanyNameAr = string.IsNullOrWhiteSpace(request.CompanyNameAr) ? cfg.CompanyNameAr : request.CompanyNameAr.Trim();
+        cfg.InstaPayHandle = request.InstaPayHandle.Trim();
+        cfg.InstaPayAccountName = request.InstaPayAccountName.Trim();
+        cfg.VodafoneCashNumber = request.VodafoneCashNumber.Trim();
+        cfg.BankName = request.BankName.Trim();
+        cfg.BankAccountNumber = request.BankAccountNumber.Trim();
+        cfg.BankIban = request.BankIban.Trim();
+        cfg.ConfirmationSlaAr = string.IsNullOrWhiteSpace(request.ConfirmationSlaAr)
+            ? "يتم مراجعة إيصال التحويل وتأكيد عملية الدفع وتفعيل الباقة خلال 5 إلى 10 دقائق بحد أقصى."
+            : request.ConfirmationSlaAr.Trim();
+        cfg.SupportWhatsApp = request.SupportWhatsApp.Trim();
+        cfg.UpdatedAtUtc = DateTimeOffset.UtcNow;
+
+        db.AuditLogs.Add(new AuditLog
+        {
+            ActorUserId = currentUser.UserId,
+            ActorName = currentUser.FullName,
+            ActorRole = currentUser.Role ?? AppRoles.PlatformAdmin,
+            Action = "PlatformPaymentConfigUpdated",
+            EntityType = nameof(PlatformPaymentConfig),
+            EntityId = cfg.Id.ToString(),
+            DetailsJson = $"{{\"instapay\":\"{cfg.InstaPayHandle}\",\"wallet\":\"{cfg.VodafoneCashNumber}\"}}",
+        });
+
+        await db.SaveChangesAsync(ct);
+        return await GetPaymentConfigAsync(ct);
+    }
+
+    // =========================================================================
+    // SUPPORT TICKETS DESK (LAB SUBMISSION + PLATFORM ADMIN / CEO HANDLING)
+    // =========================================================================
+    public async Task<SupportTicketDetailDto> CreateSupportTicketAsync(
+        CreateSupportTicketInput input,
+        Stream? attachmentStream,
+        string? fileName,
+        long? fileLength,
+        CancellationToken ct = default)
+    {
+        var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
+        if (string.IsNullOrWhiteSpace(input.Subject) || string.IsNullOrWhiteSpace(input.Description))
+            throw new DomainRuleException("يرجى كتابة عنوان ووصف المشكلة أو الطلب للدعم الفني.");
+
+        var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, ct)
+                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
+
+        string? storageKey = null;
+        string? savedName = null;
+        string? mime = null;
+        if (attachmentStream is not null && !string.IsNullOrWhiteSpace(fileName) && (fileLength ?? 0) > 0)
+        {
+            var header = new byte[Math.Min(512, (int)(fileLength ?? 512))];
+            var read = await attachmentStream.ReadAsync(header, ct);
+            if (attachmentStream.CanSeek) attachmentStream.Position = 0;
+
+            var (ext, contentType) = FileSignatureValidator.Validate(fileName, header.AsSpan(0, read), fileLength ?? 0);
+            var stored = await fileStorage.SaveAsync(tenantId, ext, attachmentStream, ct);
+            storageKey = stored.StorageKey;
+            savedName = Path.GetFileName(fileName);
+            mime = contentType;
+        }
+
+        var count = await db.SupportTickets.CountAsync(ct);
+        var ticketNo = $"TKT-{DateTimeOffset.UtcNow:yyyyMM}-{(count + 1):D4}";
+        var sender = currentUser.UserId.HasValue
+            ? await userManager.FindByIdAsync(currentUser.UserId.Value.ToString())
+            : null;
+
+        var ticket = new SupportTicket
+        {
+            TicketNumber = ticketNo,
+            TenantId = lab.Id,
+            LabNameAr = string.IsNullOrWhiteSpace(input.LabNameOverride) ? lab.NameAr : input.LabNameOverride.Trim(),
+            CreatedByUserId = currentUser.UserId ?? Guid.Empty,
+            CreatedByName = currentUser.FullName,
+            CreatedByPhone = sender?.PhoneNumber ?? lab.PhonePrimary,
+            Category = string.IsNullOrWhiteSpace(input.Category) ? "Technical" : input.Category.Trim(),
+            Priority = input.Priority,
+            Subject = input.Subject.Trim(),
+            Description = input.Description.Trim(),
+            AttachmentStorageKey = storageKey,
+            AttachmentFileName = savedName,
+            AttachmentContentType = mime,
+            Status = SupportTicketStatus.Open,
+        };
+
+        db.SupportTickets.Add(ticket);
+        await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyPlatformTeamAsync(
+            "Support",
+            input.Priority == SupportTicketPriority.Urgent ? "Urgent" : "Warning",
+            $"تذكرة دعم جديدة {ticket.TicketNumber} — {ticket.LabNameAr}",
+            $"{ticket.Subject} (بواسطة {ticket.CreatedByName})",
+            "platform-tickets",
+            ticket.Id.ToString(),
+            ct);
+
+        return MapTicketDetail(ticket);
+    }
+
+    public async Task<IReadOnlyList<SupportTicketSummaryDto>> ListMyLabTicketsAsync(CancellationToken ct = default)
+    {
+        var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
+        var rows = await db.SupportTickets.AsNoTracking()
+            .Include(t => t.Replies)
+            .Where(t => t.TenantId == tenantId)
+            .OrderByDescending(t => t.UpdatedAtUtc)
+            .Take(100)
+            .ToListAsync(ct);
+
+        return rows.Select(MapTicketSummary).ToList();
+    }
+
+    public async Task<IReadOnlyList<SupportTicketSummaryDto>> ListAllPlatformTicketsAsync(string? status = null, string? search = null, CancellationToken ct = default)
+    {
+        await EnsurePlatformPermissionAsync(
+            p => p.CanManageSupportTickets || p.CanManageTenants || p.CanViewCeoAnalytics,
+            "ليس لديك صلاحية استعراض تذاكر الدعم الفني.",
+            ct);
+
+        var q = db.SupportTickets.AsNoTracking().Include(t => t.Replies).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<SupportTicketStatus>(status, true, out var parsed))
+            q = q.Where(t => t.Status == parsed);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            q = q.Where(t =>
+                t.TicketNumber.Contains(term) ||
+                t.LabNameAr.Contains(term) ||
+                t.Subject.Contains(term) ||
+                t.CreatedByName.Contains(term));
+        }
+
+        var rows = await q.OrderByDescending(t => t.UpdatedAtUtc).Take(150).ToListAsync(ct);
+        return rows.Select(MapTicketSummary).ToList();
+    }
+
+    public async Task<SupportTicketDetailDto> GetSupportTicketAsync(Guid ticketId, CancellationToken ct = default)
+    {
+        var ticket = await db.SupportTickets.AsNoTracking()
+                         .Include(t => t.Replies)
+                         .FirstOrDefaultAsync(t => t.Id == ticketId, ct)
+                     ?? throw new NotFoundException(nameof(SupportTicket), ticketId);
+
+        if (AppRoles.IsPlatformRole(currentUser.Role))
+        {
+            await EnsurePlatformPermissionAsync(p => p.CanManageSupportTickets || p.CanManageTenants || p.CanViewCeoAnalytics, "غير مصرح.", ct);
+        }
+        else if (currentUser.TenantId != ticket.TenantId)
+        {
+            throw new TenantViolationException("غير مصرح بالوصول لتذكرة معمل آخر.");
+        }
+
+        return MapTicketDetail(ticket);
+    }
+
+    public async Task<(Stream Content, string ContentType, string FileName)?> DownloadTicketAttachmentAsync(Guid ticketId, CancellationToken ct = default)
+    {
+        var ticket = await db.SupportTickets.AsNoTracking().FirstOrDefaultAsync(t => t.Id == ticketId, ct);
+        if (ticket is null || string.IsNullOrWhiteSpace(ticket.AttachmentStorageKey)) return null;
+
+        if (!AppRoles.IsPlatformRole(currentUser.Role) && currentUser.TenantId != ticket.TenantId)
+            throw new TenantViolationException("غير مصرح.");
+
+        var stream = await fileStorage.OpenReadAsync(ticket.AttachmentStorageKey, ct);
+        return stream is null ? null : (stream, ticket.AttachmentContentType ?? "application/octet-stream", ticket.AttachmentFileName ?? "attachment");
+    }
+
+    public async Task<SupportTicketDetailDto> ReplyToTicketAsync(Guid ticketId, ReplySupportTicketRequest request, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(request.Message))
+            throw new DomainRuleException("يرجى كتابة نص الرد.");
+
+        var ticket = await db.SupportTickets
+                         .Include(t => t.Replies)
+                         .FirstOrDefaultAsync(t => t.Id == ticketId, ct)
+                     ?? throw new NotFoundException(nameof(SupportTicket), ticketId);
+
+        var isPlatform = AppRoles.IsPlatformRole(currentUser.Role);
+        if (isPlatform)
+        {
+            await EnsurePlatformPermissionAsync(p => p.CanManageSupportTickets || p.CanManageTenants || p.CanViewCeoAnalytics, "غير مصرح بالرد على التذاكر.", ct);
+        }
+        else if (currentUser.TenantId != ticket.TenantId)
+        {
+            throw new TenantViolationException("غير مصرح بالرد على تذكرة معمل آخر.");
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        var reply = new SupportTicketReply
+        {
+            TicketId = ticket.Id,
+            AuthorUserId = currentUser.UserId ?? Guid.Empty,
+            AuthorName = currentUser.FullName,
+            AuthorRole = currentUser.Role ?? string.Empty,
+            IsFromPlatform = isPlatform,
+            Message = request.Message.Trim(),
+            CreatedAtUtc = now,
+        };
+        db.SupportTicketReplies.Add(reply);
+        ticket.Replies.Add(reply);
+        ticket.UpdatedAtUtc = now;
+
+        if (isPlatform)
+        {
+            ticket.AssignedToName ??= currentUser.FullName;
+            if (request.NewStatus.HasValue)
+            {
+                ticket.Status = request.NewStatus.Value;
+                if (ticket.Status is SupportTicketStatus.Resolved or SupportTicketStatus.Closed)
+                    ticket.ResolvedAtUtc = now;
+            }
+            else if (ticket.Status == SupportTicketStatus.Open)
+            {
+                ticket.Status = SupportTicketStatus.InProgress;
+            }
+        }
+        else if (ticket.Status is SupportTicketStatus.Resolved or SupportTicketStatus.Closed)
+        {
+            ticket.Status = SupportTicketStatus.Open;
+        }
+
+        await db.SaveChangesAsync(ct);
+
+        if (isPlatform)
+        {
+            await notifications.NotifyUserAsync(
+                ticket.TenantId,
+                ticket.CreatedByUserId,
+                "Support",
+                "Info",
+                $"رد من الدعم الفني على {ticket.TicketNumber}",
+                reply.Message,
+                "lab-support",
+                ticket.Id.ToString(),
+                ct);
+        }
+        else
+        {
+            await notifications.NotifyPlatformTeamAsync(
+                "Support",
+                "Info",
+                $"رد جديد من معمل «{ticket.LabNameAr}» على {ticket.TicketNumber}",
+                reply.Message,
+                "platform-tickets",
+                ticket.Id.ToString(),
+                ct);
+        }
+
+        return MapTicketDetail(ticket);
+    }
+
+    public async Task<SupportTicketDetailDto> UpdateTicketStatusAsync(Guid ticketId, SupportTicketStatus status, CancellationToken ct = default)
+    {
+        await EnsurePlatformPermissionAsync(p => p.CanManageSupportTickets || p.CanManageTenants || p.CanViewCeoAnalytics, "غير مصرح.", ct);
+
+        var ticket = await db.SupportTickets.Include(t => t.Replies).FirstOrDefaultAsync(t => t.Id == ticketId, ct)
+                     ?? throw new NotFoundException(nameof(SupportTicket), ticketId);
+
+        ticket.Status = status;
+        ticket.AssignedToName ??= currentUser.FullName;
+        ticket.UpdatedAtUtc = DateTimeOffset.UtcNow;
+        if (status is SupportTicketStatus.Resolved or SupportTicketStatus.Closed)
+            ticket.ResolvedAtUtc = DateTimeOffset.UtcNow;
+
+        await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyUserAsync(
+            ticket.TenantId,
+            ticket.CreatedByUserId,
+            "Support",
+            status == SupportTicketStatus.Resolved ? "Success" : "Info",
+            $"تحديث حالة التذكرة {ticket.TicketNumber}",
+            $"أصبحت حالة طلبك «{ticket.Subject}»: {status}",
+            "lab-support",
+            ticket.Id.ToString(),
+            ct);
+
+        return MapTicketDetail(ticket);
+    }
+
+    // =========================================================================
+    // PLATFORM GLOBAL SEARCH (STRICTLY RESPECTING PERMISSIONS)
+    // =========================================================================
+    public async Task<PlatformGlobalSearchDto> GlobalSearchPlatformAsync(string query, CancellationToken ct = default)
+    {
+        var perms = await GetCallerPlatformPermissionsAsync(ct);
+        var term = (query ?? string.Empty).Trim();
+        if (term.Length == 0)
+            return new PlatformGlobalSearchDto([], [], [], []);
+
+        var labs = new List<PlatformSearchHitDto>();
+        if (perms.CanManageTenants || perms.CanViewCeoAnalytics || perms.CanApproveGraceRequests || perms.CanApprovePayments || perms.CanManageSupportTickets)
+        {
+            var matchedOwners = await userManager.Users.AsNoTracking()
+                .Where(u => u.TenantId != null && u.Role == AppRoles.LabOwner && u.FullName.Contains(term))
+                .Select(u => u.TenantId!.Value)
+                .ToListAsync(ct);
+
+            labs = await db.Laboratories.AsNoTracking()
+                .Where(l =>
+                    l.NameAr.Contains(term) ||
+                    l.NameEn.Contains(term) ||
+                    l.PhonePrimary.Contains(term) ||
+                    l.Governorate.Contains(term) ||
+                    matchedOwners.Contains(l.Id))
+                .OrderByDescending(l => l.CreatedAtUtc)
+                .Take(8)
+                .Select(l => new PlatformSearchHitDto(
+                    l.Id,
+                    l.NameAr,
+                    $"{l.Governorate} · {l.PhonePrimary} · {l.SubscriptionPlan}",
+                    "lab",
+                    l.SubscriptionStatus.ToString()))
+                .ToListAsync(ct);
+        }
+
+        var receipts = new List<PlatformSearchHitDto>();
+        if (perms.CanApprovePayments || perms.CanViewFinance || perms.CanViewCeoAnalytics)
+        {
+            receipts = await db.SubscriptionPaymentReceipts.AsNoTracking()
+                .Where(r =>
+                    r.LabNameAr.Contains(term) ||
+                    r.TransferReference.Contains(term) ||
+                    (r.PromoCode != null && r.PromoCode.Contains(term)))
+                .OrderByDescending(r => r.CreatedAtUtc)
+                .Take(6)
+                .Select(r => new PlatformSearchHitDto(
+                    r.Id,
+                    $"{r.LabNameAr} — {r.TransferReference}",
+                    $"{r.PlanNameAr} · {r.FinalAmountEgp:0} ج.م · {r.PaymentMethod}",
+                    "receipt",
+                    r.Status.ToString()))
+                .ToListAsync(ct);
+        }
+
+        var tickets = new List<PlatformSearchHitDto>();
+        if (perms.CanManageSupportTickets || perms.CanManageTenants || perms.CanViewCeoAnalytics)
+        {
+            tickets = await db.SupportTickets.AsNoTracking()
+                .Where(t =>
+                    t.TicketNumber.Contains(term) ||
+                    t.Subject.Contains(term) ||
+                    t.LabNameAr.Contains(term) ||
+                    t.CreatedByName.Contains(term))
+                .OrderByDescending(t => t.UpdatedAtUtc)
+                .Take(6)
+                .Select(t => new PlatformSearchHitDto(
+                    t.Id,
+                    $"{t.TicketNumber} — {t.Subject}",
+                    $"{t.LabNameAr} · {t.CreatedByName}",
+                    "ticket",
+                    t.Status.ToString()))
+                .ToListAsync(ct);
+        }
+
+        var staff = new List<PlatformSearchHitDto>();
+        if (perms.CanManagePlatformStaff)
+        {
+            staff = await userManager.Users.AsNoTracking()
+                .Where(u => AppRoles.PlatformRoles.Contains(u.Role) &&
+                            (u.FullName.Contains(term) || (u.Email != null && u.Email.Contains(term))))
+                .Take(5)
+                .Select(u => new PlatformSearchHitDto(u.Id, u.FullName, u.Email ?? string.Empty, "staff", u.Role))
+                .ToListAsync(ct);
+        }
+
+        return new PlatformGlobalSearchDto(labs, receipts, tickets, staff);
+    }
+
+    private static SupportTicketSummaryDto MapTicketSummary(SupportTicket t) => new(
+        t.Id, t.TicketNumber, t.TenantId, t.LabNameAr, t.CreatedByName, t.CreatedByPhone,
+        t.Category, t.Priority, t.Subject, t.Status, t.AssignedToName,
+        !string.IsNullOrWhiteSpace(t.AttachmentStorageKey),
+        t.Replies?.Count ?? 0,
+        t.CreatedAtUtc, t.UpdatedAtUtc);
+
+    private static SupportTicketDetailDto MapTicketDetail(SupportTicket t) => new(
+        t.Id, t.TicketNumber, t.TenantId, t.LabNameAr, t.CreatedByName, t.CreatedByPhone,
+        t.Category, t.Priority, t.Subject, t.Description,
+        !string.IsNullOrWhiteSpace(t.AttachmentStorageKey), t.AttachmentFileName,
+        t.Status, t.AssignedToName, t.ResolvedAtUtc, t.CreatedAtUtc, t.UpdatedAtUtc,
+        (t.Replies ?? []).OrderBy(r => r.CreatedAtUtc)
+            .Select(r => new SupportTicketReplyDto(r.Id, r.AuthorName, r.AuthorRole, r.IsFromPlatform, r.Message, r.CreatedAtUtc))
+            .ToList());
 
     private static PaymentReceiptDto MapReceipt(SubscriptionPaymentReceipt r) => new(
         r.Id, r.TenantId, r.LabNameAr, r.SubmittedByName, r.PlanCode, r.PlanNameAr,

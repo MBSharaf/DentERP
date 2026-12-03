@@ -30,6 +30,116 @@ export interface PlatformPermissions {
   canManagePlatformStaff: boolean
   canViewAuditLogs: boolean
   canExportReports: boolean
+  canViewFinance: boolean
+  canManageSupportTickets: boolean
+}
+
+export interface PlatformPaymentConfig {
+  companyNameAr: string
+  instaPayHandle: string
+  instaPayAccountName: string
+  vodafoneCashNumber: string
+  bankName: string
+  bankAccountNumber: string
+  bankIban: string
+  confirmationSlaAr: string
+  supportWhatsApp: string
+  updatedAtUtc: string
+}
+
+export interface PlatformFinanceSummary {
+  mrrEgp: number
+  cashCollectedThisMonthEgp: number
+  cashCollectedQuarterEgp: number
+  cashCollectedAllTimeEgp: number
+  pendingReceiptsAmountEgp: number
+  pendingReceiptsCount: number
+  totalPromoDiscountsGivenEgp: number
+  confirmedPaymentsCount: number
+  methodBreakdown: { method: string; count: number; totalEgp: number }[]
+  planBreakdown: { planCode: string; planNameAr: string; labsCount: number; revenueEgp: number }[]
+  monthlySeries: { labelAr: string; labelEn: string; cashCollectedEgp: number; newLabsCount: number; paymentsCount: number }[]
+  ledger: {
+    id: string
+    tenantId: string
+    labNameAr: string
+    planCode: string
+    planNameAr: string
+    amountEgp: number
+    paymentMethod: string
+    referenceNumber: string
+    wasEarlyRenewal: boolean
+    periodStartsAtUtc: string
+    periodEndsAtUtc: string
+    paidByName: string
+    paidAtUtc: string
+  }[]
+}
+
+export interface SupportTicketReply {
+  id: string
+  authorName: string
+  authorRole: string
+  isFromPlatform: boolean
+  message: string
+  createdAtUtc: string
+}
+
+export interface SupportTicketSummary {
+  id: string
+  ticketNumber: string
+  tenantId: string
+  labNameAr: string
+  createdByName: string
+  createdByPhone: string
+  category: string
+  priority: number // 0=Normal, 1=High, 2=Urgent
+  subject: string
+  status: number // 0=Open, 1=InProgress, 2=Resolved, 3=Closed
+  assignedToName?: string | null
+  hasAttachment: boolean
+  repliesCount: number
+  createdAtUtc: string
+  updatedAtUtc: string
+}
+
+export interface SupportTicketDetail extends Omit<SupportTicketSummary, 'repliesCount'> {
+  description: string
+  attachmentFileName?: string | null
+  resolvedAtUtc?: string | null
+  replies: SupportTicketReply[]
+}
+
+export interface AppNotificationItem {
+  id: string
+  category: string
+  severity: string
+  titleAr: string
+  bodyAr: string
+  actionRoute: string
+  entityId?: string | null
+  isRead: boolean
+  createdAtUtc: string
+}
+
+export interface NotificationsFeed {
+  unreadCount: number
+  items: AppNotificationItem[]
+}
+
+export interface PlatformSearchHit {
+  id: string
+  title: string
+  subtitle: string
+  kind: string
+  badge?: string | null
+}
+
+export interface PlatformGlobalSearchResult {
+  labs: PlatformSearchHit[]
+  receipts: PlatformSearchHit[]
+  tickets: PlatformSearchHit[]
+  staff: PlatformSearchHit[]
 }
 
 export interface PlatformStaffItem {
@@ -183,6 +293,9 @@ export interface TenantProfile360 {
   address: string
   phonePrimary: string
   email?: string | null
+  ownerFullName: string
+  ownerEmail?: string | null
+  ownerPhone?: string | null
   subscriptionPlanCode: string
   subscriptionPlan: string
   status: string

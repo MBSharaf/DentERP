@@ -27,7 +27,8 @@ public sealed record CreateCaseRequest(
     IReadOnlyList<CaseItemInput> Items,
     IReadOnlyList<ProductionStage>? Stages = null,
     string? ShadeDiagramImageBase64 = null,
-    string? ShadeDiagramNotesJson = null);
+    string? ShadeDiagramNotesJson = null,
+    Guid? InitialTechnicianId = null);
 
 public sealed record UpdateCaseRequest(
     Guid? ClinicId,
@@ -202,7 +203,10 @@ public sealed record GlobalSearchHit(Guid Id, string Title, string Subtitle, str
 public sealed record GlobalSearchResultDto(
     IReadOnlyList<GlobalSearchHit> Cases,
     IReadOnlyList<GlobalSearchHit> Doctors,
-    IReadOnlyList<GlobalSearchHit> Invoices);
+    IReadOnlyList<GlobalSearchHit> Invoices,
+    IReadOnlyList<GlobalSearchHit>? Materials = null,
+    IReadOnlyList<GlobalSearchHit>? Suppliers = null,
+    IReadOnlyList<GlobalSearchHit>? Tickets = null);
 
 public interface ICaseService
 {
