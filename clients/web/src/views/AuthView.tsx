@@ -240,17 +240,19 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
               </p>
             </div>
 
-            <div
-              className="my-4 hidden h-[185px] w-full overflow-hidden rounded-2xl border border-white/10 sm:block"
-              style={{
-                background:
-                  'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.24) 0%, rgba(14, 17, 21, 0.45) 100%)',
-              }}
-            >
-              <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-white/60">3D CAD</div>}>
-                <DentalCrown3D stage={3} shadeHex="#F6F1E4" className="h-full w-full" />
-              </Suspense>
-            </div>
+            {typeof window !== 'undefined' && window.innerWidth >= 1024 && (
+              <div
+                className="my-4 hidden h-[185px] w-full overflow-hidden rounded-2xl border border-white/10 lg:block"
+                style={{
+                  background:
+                    'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.24) 0%, rgba(14, 17, 21, 0.45) 100%)',
+                }}
+              >
+                <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-white/60">3D CAD</div>}>
+                  <DentalCrown3D stage={3} shadeHex="#F6F1E4" className="h-full w-full" />
+                </Suspense>
+              </div>
+            )}
 
             {/* Quick Role & Multi-Tenant Demo Switcher — STRICTLY DEV-ONLY (never bundled into production UI) */}
             {SHOW_DEV_DEMO && (

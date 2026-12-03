@@ -52,6 +52,15 @@ public sealed class CasesController(
     public async Task<ActionResult<CaseDetailDto>> Update(Guid id, [FromBody] UpdateCaseRequest request, CancellationToken ct) =>
         Ok(await caseService.UpdateAsync(id, request, ct));
 
+    [HttpPatch("{id:guid}/shade-diagram")]
+    [Authorize(Policy = PermissionPolicies.ProductionAccess)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> UpdateShadeDiagram(
+        Guid id,
+        [FromBody] UpdateShadeDiagramRequest request,
+        CancellationToken ct) =>
+        Ok(await caseService.UpdateShadeDiagramAsync(id, request, ct));
+
     [HttpPatch("{id:guid}/stages/{stageId:guid}")]
     [Authorize(Policy = PermissionPolicies.ProductionAccess)]
     [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]

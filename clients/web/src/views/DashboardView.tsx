@@ -1,10 +1,8 @@
 import {
   ArrowUpRight,
   ClockCountdown,
-  CubeTransparent,
   Database,
   FileXls,
-  HandGrabbing,
   Package,
   Plus,
   Pulse,
@@ -16,19 +14,15 @@ import {
   WarningCircle,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { API_BASE_URL, authedJson, downloadAuthedFile } from '../api/client'
 import { fmtMoney } from '../api/enums'
-import type { CrownStageIndex } from '../components/DentalCrown3D'
 import { KpiSparkline } from '../components/KpiSparkline'
 import { RestorationMixChart, type RestorationMixInput } from '../components/RestorationMixChart'
 import { RevenueAnalyticsChart, type PeriodKey, type RevenuePoint } from '../components/RevenueAnalyticsChart'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
-
-const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
 
 interface ExecutiveDashboardDto {
   monthlyRevenue: number
@@ -85,22 +79,6 @@ interface DashboardViewProps {
   onOpenDispatch?: () => void
 }
 
-const CROWN_STAGES: { idx: CrownStageIndex; code: string; ar: string; en: string; descAr: string; descEn: string }[] = [
-  { idx: 0, code: '01', ar: 'التصميم CAD', en: 'CAD Design', descAr: 'شبكة ثلاثية الأبعاد + مسح ليزر رقمي', descEn: '3D wireframe mesh + laser scan' },
-  { idx: 1, code: '02', ar: 'التفريز CAM', en: 'CAM Milling', descAr: 'تفريز قرص الزيركون بمسارات CNC', descEn: '5-axis zirconia CNC toolpaths' },
-  { idx: 2, code: '03', ar: 'الطبقات', en: 'Layering', descAr: 'بناء طبقات البورسلين والشفافية', descEn: 'Porcelain dentin & translucency' },
-  { idx: 3, code: '04', ar: 'الجليز', en: 'Final Glaze', descAr: 'لمعة السيراميك النهائية جاهزة للتسليم', descEn: 'Mirror-gloss ceramic finish' },
-]
-
-const fadeUp = {
-  hidden: { opacity: 0, y: 12 },
-  show: (i: number) => ({
-    opacity: 1,
-    y: 0,
-    transition: { delay: i * 0.045, duration: 0.34, ease: [0.22, 1, 0.36, 1] as const },
-  }),
-}
-
 export function DashboardView({
   lang,
   financeLocked,
@@ -112,8 +90,6 @@ export function DashboardView({
 }: DashboardViewProps) {
   const t = translations[lang]
   const { user } = useAuth()
-  const [crownStage, setCrownStage] = useState<CrownStageIndex>(0)
-  const [autoCycle, setAutoCycle] = useState(true)
   const [period, setPeriod] = useState<PeriodKey>('monthly')
 
   const canSeeTechWorkload =
@@ -157,18 +133,10 @@ export function DashboardView({
     enabled: canSeeTechWorkload,
   })
 
-  useEffect(() => {
-    if (!autoCycle) return
-    const timer = window.setInterval(() => {
-      setCrownStage((prev) => ((prev + 1) % 4) as CrownStageIndex)
-    }, 4200)
-    return () => window.clearInterval(timer)
-  }, [autoCycle])
-
   const systemInfo = useQuery({
     queryKey: ['system-info'],
     queryFn: () => authedJson<{ databaseStatus: string; version: string }>('/api/v1/system/info'),
-    refetchInterval: 45_000,
+    refetchInterval: 60_000,
     retry: 1,
   })
 
@@ -178,7 +146,6 @@ export function DashboardView({
   })
 
   const d = dashboard.data
-  const activeStageMeta = CROWN_STAGES[crownStage]
   const labName =
     lang === 'ar'
       ? user?.labNameAr || t.labWorkspace
@@ -199,16 +166,16 @@ export function DashboardView({
   const colSpark = (d?.revenueSeries ?? []).map((p) => Math.max(1, p.collected))
 
   return (
-    <div className="space-y-5">
-      {/* Executive 3D CAD/CAM Studio Hero Banner */}
-      <motion.div initial="hidden" animate="show" custom={0} variants={fadeUp}>
+    <div className="space-y-4 sm:space-y-5">
+      {/* Clean Executive Hero Banner (Zero decorative stage steps / Zero heavy WebGL lag) */}
+      <div>
         <SpotlightCard variant="hero" className="p-4 sm:p-6">
-          <div className="grid grid-cols-1 items-center gap-4 sm:gap-5 lg:grid-cols-12">
-            <div className="space-y-3 sm:space-y-4 lg:col-span-7 xl:col-span-8">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5 text-[11px] sm:text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white backdrop-blur-sm">
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-semibold text-white">
                   <span
-                    className="h-2 w-2 animate-pulse rounded-full"
+                    className="h-2 w-2 rounded-full"
                     style={{
                       backgroundColor: systemInfo.isSuccess
                         ? '#4ADE80'
@@ -223,113 +190,57 @@ export function DashboardView({
                   <Database weight="duotone" size={14} className="text-[#8FC3C6]" />
                   SQL Server: <strong className="text-white">{systemInfo.data?.databaseStatus ?? '—'}</strong>
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#76ABAE]/20 px-2.5 py-1 text-[#9FD0D3]">
-                  <CubeTransparent weight="duotone" size={14} />
-                  {lang === 'ar' ? '3D Studio' : '3D Studio'}
-                </span>
               </div>
 
               <div>
-                <h2 className="font-display text-xl font-bold tracking-tight text-white sm:text-[28px]">
+                <h2 className="font-display text-xl font-bold tracking-tight text-white sm:text-[26px]">
                   {labName}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-white/75 sm:text-sm">
                   {lang === 'ar'
-                    ? `${activeStageMeta.ar} — ${activeStageMeta.descAr}. صافي ربح الشهر: ${financeLocked ? '••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · الدكاترة: ${d?.totalDoctorsCount ?? 0}`
-                    : `${activeStageMeta.en} — ${activeStageMeta.descEn}. Monthly net profit: ${financeLocked ? '••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Active doctors: ${d?.totalDoctorsCount ?? 0}`}
+                    ? `صافي ربح الشهر: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · الدكاترة النشطين: ${d?.totalDoctorsCount ?? 0} · الحالات الجارية: ${d?.activeCasesCount ?? 0}`
+                    : `Monthly net profit: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Active doctors: ${d?.totalDoctorsCount ?? 0} · Active cases: ${d?.activeCasesCount ?? 0}`}
                 </p>
-              </div>
-
-              {/* 4-Stage Interactive 3D Material Morph Controls (2x2 on mobile, inline flex on tablet/desktop) */}
-              <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-2">
-                {CROWN_STAGES.map((st) => {
-                  const isActive = crownStage === st.idx
-                  return (
-                    <button
-                      key={st.code}
-                      type="button"
-                      onClick={() => {
-                        setAutoCycle(false)
-                        setCrownStage(st.idx)
-                      }}
-                      className="relative cursor-pointer rounded-xl px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold transition-all duration-200 hover:-translate-y-0.5 text-center sm:text-start"
-                      style={{
-                        backgroundColor: isActive ? '#76ABAE' : 'rgba(255,255,255,0.08)',
-                        color: isActive ? '#0E1316' : 'rgba(245,245,245,0.82)',
-                        boxShadow: isActive ? '0 8px 20px -6px rgba(118,171,174,0.65)' : 'none',
-                      }}
-                    >
-                      <bdi dir="ltr" className="font-mono-code me-1 opacity-75">
-                        {st.code}
-                      </bdi>
-                      {lang === 'ar' ? st.ar : st.en}
-                    </button>
-                  )
-                })}
-              </div>
-
-              {/* Action Row */}
-              <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                <button
-                  type="button"
-                  onClick={onOpenNewCase}
-                  className="btn-coral inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
-                >
-                  <Plus weight="bold" size={14} />
-                  <span>{t.navNewCase}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onOpenInventory}
-                  className="inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
-                >
-                  <Package weight="duotone" size={15} className="text-[#8FC3C6]" />
-                  <span>{t.navInventory}</span>
-                </button>
-                {import.meta.env.DEV && (
-                  <a
-                    href={`${API_BASE_URL}/scalar`}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hidden sm:inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
-                  >
-                    <span>{t.openScalar}</span>
-                    <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
-                  </a>
-                )}
               </div>
             </div>
 
-            {/* Live WebGL 3D Morphing Dental Crown Stage */}
-            <div className="relative flex flex-col items-center justify-center lg:col-span-5 xl:col-span-4">
-              <div
-                className="relative h-[165px] sm:h-[205px] w-full overflow-hidden rounded-2xl border border-white/10"
-                style={{
-                  background:
-                    'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.22) 0%, rgba(14, 17, 21, 0.45) 100%)',
-                }}
+            {/* Action Row */}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={onOpenNewCase}
+                className="btn-coral inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
               >
-                <Suspense fallback={<div className="flex h-full items-center justify-center text-xs text-white/60">3D CAD</div>}>
-                  <DentalCrown3D stage={crownStage} className="h-full w-full" />
-                </Suspense>
-                <div className="pointer-events-none absolute bottom-2.5 inset-x-3 flex items-center justify-between text-[10px] text-white/65">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/35 px-2.5 py-0.5 backdrop-blur-md">
-                    <HandGrabbing weight="duotone" size={12} className="text-[#8FC3C6]" />
-                    {lang === 'ar' ? 'اسحب لتدوير 360°' : 'Drag to orbit 360°'}
-                  </span>
-                  <span className="font-mono-code rounded-full bg-black/35 px-2 py-0.5 text-[#FF8E6B] backdrop-blur-md">
-                    WebGL 3D
-                  </span>
-                </div>
-              </div>
+                <Plus weight="bold" size={14} />
+                <span>{t.navNewCase}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onOpenInventory}
+                className="inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:border-[#76ABAE] hover:bg-white/14"
+              >
+                <Package weight="duotone" size={15} className="text-[#8FC3C6]" />
+                <span>{t.navInventory}</span>
+              </button>
+              {import.meta.env.DEV && (
+                <a
+                  href={`${API_BASE_URL}/scalar`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:border-[#76ABAE] hover:bg-white/14"
+                >
+                  <span>{t.openScalar}</span>
+                  <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
+                </a>
+              )}
             </div>
           </div>
         </SpotlightCard>
-      </motion.div>
+      </div>
 
       {/* Row 1: 4 Live Bento KPI Stat Cards (Crisp 2x2 Mobile Bento Grid -> 4-col Desktop!) */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
-        <motion.div initial="hidden" animate="show" custom={1} variants={fadeUp}>
+        <div>
           <SpotlightCard variant="hero" tilt3d className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11 bg-white/12 text-[#8FC3C6]">
@@ -346,7 +257,7 @@ export function DashboardView({
                   {fmtMoney(d?.monthlyRevenue ?? 0, lang)}
                 </p>
                 <p className="mt-1.5 truncate text-[10px] sm:text-[11px] text-white/55">
-                  {lang === 'ar' ? `تحصيل: ${financeLocked ? '•••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}` : `Paid: ${financeLocked ? '•••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`}
+                  {lang === 'ar' ? `تحصيل: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}` : `Paid: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`}
                 </p>
               </div>
               <div className="hidden sm:block shrink-0">
@@ -354,9 +265,9 @@ export function DashboardView({
               </div>
             </div>
           </SpotlightCard>
-        </motion.div>
+        </div>
 
-        <motion.div initial="hidden" animate="show" custom={2} variants={fadeUp}>
+        <div>
           <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
@@ -379,9 +290,9 @@ export function DashboardView({
               </div>
             </div>
           </SpotlightCard>
-        </motion.div>
+        </div>
 
-        <motion.div initial="hidden" animate="show" custom={3} variants={fadeUp}>
+        <div>
           <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
@@ -404,16 +315,16 @@ export function DashboardView({
               </div>
             </div>
           </SpotlightCard>
-        </motion.div>
+        </div>
 
-        <motion.div initial="hidden" animate="show" custom={4} variants={fadeUp}>
+        <div>
           <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--ink-primary)' }}>
                 <TrendUp weight="duotone" size={20} />
               </span>
               <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}>
-                {lang === 'ar' ? `${collectionRate}%` : `${collectionRate}%`}
+                {`${collectionRate}%`}
               </span>
             </div>
             <div className="mt-3.5 sm:mt-5 flex items-end justify-between gap-2">
@@ -423,7 +334,7 @@ export function DashboardView({
                   {fmtMoney(d?.totalReceivables ?? 0, lang)}
                 </p>
                 <p className="mt-1.5 truncate text-[10px] sm:text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {lang === 'ar' ? `مصروفات: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}` : `Exp: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}`}
+                  {lang === 'ar' ? `مصروفات: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}` : `Exp: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}`}
                 </p>
               </div>
               <div className="hidden sm:block shrink-0">
@@ -431,83 +342,99 @@ export function DashboardView({
               </div>
             </div>
           </SpotlightCard>
-        </motion.div>
+        </div>
       </div>
 
-      {/* Warehouse Materials Spend & Supplier Debts Strip */}
-      <motion.div initial="hidden" animate="show" custom={4.5} variants={fadeUp}>
-        <SpotlightCard interactive={false} className="p-4">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
-              <div className="flex items-center gap-3 rounded-2xl border px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                  <Package weight="duotone" size={19} />
-                </span>
-                <div>
-                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    {lang === 'ar' ? 'مشتريات الخامات هذا الشهر' : 'Materials Spend (This Month)'}
-                  </p>
-                  <p className={`font-num text-sm font-bold ${financeLocked ? 'finance-blur' : ''}`}>
-                    {fmtMoney(d?.totalMaterialsSpendThisMonth ?? 0, lang)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-2xl border px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
-                  <Wallet weight="duotone" size={19} />
-                </span>
-                <div>
-                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    {t.kpiPayablesTitle}
-                  </p>
-                  <p className={`font-num text-sm font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: (d?.totalSupplierPayables ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
-                    {fmtMoney(d?.totalSupplierPayables ?? 0, lang)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 rounded-2xl border px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                <span
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{
-                    backgroundColor: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--bg-coral-tint)' : 'var(--semantic-success-bg)',
-                    color: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)',
-                  }}
-                >
-                  <WarningCircle weight="duotone" size={19} />
-                </span>
-                <div>
-                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    {lang === 'ar' ? 'تنبيهات نقص المخزون' : 'Low Stock Alerts'}
-                  </p>
-                  <p className="font-num text-sm font-bold">
-                    {d?.lowStockItemsCount ?? 0}{' '}
-                    <span className="text-xs font-normal" style={{ color: 'var(--ink-muted)' }}>
-                      {lang === 'ar' ? 'صنف' : 'items'}
-                    </span>
-                  </p>
-                </div>
-              </div>
+      {/* Warehouse Materials Spend & Supplier Debts Bento Card — Clean Header + Symmetrical 2+1 / 3-Col Grid */}
+      <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3.5">
+        <div className="flex items-center justify-between gap-2 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+              <Package weight="duotone" size={18} />
+            </span>
+            <div className="min-w-0">
+              <h3 className="font-display truncate text-xs sm:text-sm font-bold">
+                {lang === 'ar' ? 'ملخص المخزن والخامات والديون' : 'Warehouse, Materials & Payables'}
+              </h3>
             </div>
-
-            <button
-              type="button"
-              onClick={onOpenInventory}
-              className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
-              style={{ color: 'var(--brand-teal-ink)' }}
-            >
-              <Package weight="duotone" size={16} />
-              {lang === 'ar' ? 'إدارة المخزن والديون' : 'Open Warehouse'}
-              <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
-            </button>
           </div>
-        </SpotlightCard>
-      </motion.div>
+          <button
+            type="button"
+            onClick={onOpenInventory}
+            className="btn-surface inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] sm:text-xs font-bold"
+            style={{ color: 'var(--brand-teal-ink)' }}
+          >
+            <span>{lang === 'ar' ? 'إدارة المخزن' : 'Open Warehouse'}</span>
+            <ArrowUpRight weight="bold" size={13} className="rtl:-scale-x-100" />
+          </button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
+          <div className="flex flex-col justify-between gap-2 rounded-2xl border p-3.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-medium leading-snug" style={{ color: 'var(--ink-muted)' }}>
+                {lang === 'ar' ? 'مشتريات الخامات (الشهر)' : 'Materials Spend'}
+              </p>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                <Package weight="duotone" size={17} />
+              </span>
+            </div>
+            <p className={`font-num text-base sm:text-lg font-extrabold ${financeLocked ? 'finance-blur' : ''}`}>
+              {fmtMoney(d?.totalMaterialsSpendThisMonth ?? 0, lang)}
+            </p>
+          </div>
+
+          <div className="flex flex-col justify-between gap-2 rounded-2xl border p-3.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-medium leading-snug" style={{ color: 'var(--ink-muted)' }}>
+                {t.kpiPayablesTitle}
+              </p>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                <Wallet weight="duotone" size={17} />
+              </span>
+            </div>
+            <p
+              className={`font-num text-base sm:text-lg font-extrabold ${financeLocked ? 'finance-blur' : ''}`}
+              style={{ color: (d?.totalSupplierPayables ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}
+            >
+              {fmtMoney(d?.totalSupplierPayables ?? 0, lang)}
+            </p>
+          </div>
+
+          <div
+            className="col-span-2 flex items-center justify-between gap-3 rounded-2xl border p-3.5 sm:col-span-1 sm:flex-col sm:items-stretch sm:justify-between sm:gap-2"
+            style={{
+              backgroundColor: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--bg-coral-tint)' : 'var(--bg-surface-2)',
+              borderColor: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral)' : 'var(--border-hairline)',
+            }}
+          >
+            <div className="flex items-center gap-2.5 sm:flex-row-reverse sm:justify-between">
+              <span
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
+                style={{
+                  backgroundColor: (d?.lowStockItemsCount ?? 0) > 0 ? 'rgba(255,87,34,0.16)' : 'var(--semantic-success-bg)',
+                  color: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)',
+                }}
+              >
+                <WarningCircle weight="duotone" size={17} />
+              </span>
+              <p className="text-[11px] font-semibold" style={{ color: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--ink-muted)' }}>
+                {lang === 'ar' ? 'تنبيهات نقص المخزون' : 'Low Stock Alerts'}
+              </p>
+            </div>
+            <p className="font-num text-base sm:text-lg font-extrabold" style={{ color: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--ink-primary)' }}>
+              {d?.lowStockItemsCount ?? 0}{' '}
+              <span className="text-xs font-semibold opacity-80">
+                {lang === 'ar' ? 'صنف' : 'items'}
+              </span>
+            </p>
+          </div>
+        </div>
+      </SpotlightCard>
 
       {/* Row 2: Live Recharts Analytics Bento */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <motion.div initial="hidden" animate="show" custom={5} variants={fadeUp} className="xl:col-span-8">
+        <div className="xl:col-span-8">
           <SpotlightCard className="h-full">
             <RevenueAnalyticsChart
               lang={lang}
@@ -526,9 +453,9 @@ export function DashboardView({
               }}
             />
           </SpotlightCard>
-        </motion.div>
+        </div>
 
-        <motion.div initial="hidden" animate="show" custom={6} variants={fadeUp} className="xl:col-span-4">
+        <div className="xl:col-span-4">
           <SpotlightCard className="h-full">
             <RestorationMixChart
               lang={lang}
@@ -538,12 +465,12 @@ export function DashboardView({
               items={d?.restorationMix ?? []}
             />
           </SpotlightCard>
-        </motion.div>
+        </div>
       </div>
 
       {/* Row 3: Live Top Doctors (with 1-Click Excel!) + Live Upcoming / Urgent Cases */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        <motion.div initial="hidden" animate="show" custom={7} variants={fadeUp} className="xl:col-span-5">
+        <div className="xl:col-span-5">
           <SpotlightCard className="h-full p-5 sm:p-6">
             <div className="flex items-start justify-between">
               <div>
@@ -622,9 +549,9 @@ export function DashboardView({
               )}
             </div>
           </SpotlightCard>
-        </motion.div>
+        </div>
 
-        <motion.div initial="hidden" animate="show" custom={8} variants={fadeUp} className="xl:col-span-7">
+        <div className="xl:col-span-7">
           <SpotlightCard className="h-full p-5 sm:p-6">
             <div className="flex items-start justify-between">
               <div>
@@ -690,12 +617,10 @@ export function DashboardView({
                         <span className="font-num font-bold">{c.progressPercent}%</span>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-surface-subtle)' }}>
-                        <motion.div
-                          initial={{ width: 0 }}
-                          animate={{ width: `${c.progressPercent}%` }}
-                          transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
-                          className="h-full rounded-full"
+                        <div
+                          className="h-full rounded-full transition-[width] duration-300"
                           style={{
+                            width: `${c.progressPercent}%`,
                             background:
                               c.isUrgent || c.isOverdue
                                 ? 'linear-gradient(90deg, #FF5722, #FF8A65)'
@@ -709,12 +634,12 @@ export function DashboardView({
               </div>
             )}
           </SpotlightCard>
-        </motion.div>
+        </div>
       </div>
 
       {/* Live Technicians Workload & Assigned Cases Board (Visible to Supervisor, LabOwner & LabManager!) */}
       {canSeeTechWorkload && (liveTechsQuery.data?.length ?? 0) > 0 && (
-        <motion.div initial="hidden" animate="show" custom={8} variants={fadeUp}>
+        <div>
           <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -811,7 +736,7 @@ export function DashboardView({
               })}
             </div>
           </SpotlightCard>
-        </motion.div>
+        </div>
       )}
     </div>
   )

@@ -2,7 +2,6 @@ import {
   Buildings,
   CheckCircle,
   CloudArrowUp,
-  CubeTransparent,
   Lightning,
   Plus,
   Printer,
@@ -12,9 +11,8 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { motion } from 'framer-motion'
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
+import { authedFetch, authedJson } from '../api/client'
 import {
   AttachmentCategory,
   DeliveryMethod,
@@ -24,14 +22,16 @@ import {
   VITA_SHADES,
   fmtMoney,
 } from '../api/enums'
+import type { StickerCaseInfo } from '../components/CaseStickerPrintModal'
 import { FdiOdontogram } from '../components/FdiOdontogram'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
-import { lazy, Suspense } from 'react'
 
-const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
+const CaseStickerPrintModal = lazy(() =>
+  import('../components/CaseStickerPrintModal').then((m) => ({ default: m.CaseStickerPrintModal })),
+)
 
 interface DoctorClinicDto {
   id: string
@@ -96,6 +96,8 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const [notes, setNotes] = useState('')
   const [diagramImage, setDiagramImage] = useState<string | null>(null)
   const [diagramNotesJson, setDiagramNotesJson] = useState<string>('')
+  const [diagramResetKey, setDiagramResetKey] = useState(0)
+  const [createdTicketInfo, setCreatedTicketInfo] = useState<{ caseId: string; info: StickerCaseInfo } | null>(null)
   const [serviceId, setServiceId] = useState('')
   const [isMockup, setIsMockup] = useState(false)
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>(['11', '12', '21'])
@@ -325,13 +327,47 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         await authedFetch(`/api/v1/cases/${created.id}/attachments`, { method: 'POST', body: fd })
       }
 
-      if (printTicket) {
-        await downloadAuthedFile(`/api/v1/cases/${created.id}/job-ticket.pdf?lang=${lang}`, `${created.caseNumber}-A5-ticket.pdf`)
+      const selectedDoc = doctors.find((d) => d.id === doctorId)
+      const selectedClinic = selectedDoc?.clinics?.find((c) => c.id === clinicId) ?? selectedDoc?.clinics?.[0]
+      const assignedTech = isSupervisor && initialTechId ? (techsQuery.data ?? []).find((t) => t.id === initialTechId) : null
+
+      const ticketSnapshot: StickerCaseInfo = {
+        caseNumber: created.caseNumber,
+        patientName: patientName.trim(),
+        doctorNameAr: selectedDoc?.fullNameAr ?? '',
+        doctorPhone: selectedDoc?.phone ?? null,
+        clinicName: selectedClinic?.name ?? selectedDoc?.defaultClinicName ?? null,
+        pickupAddress: pickupAddress.trim() || null,
+        serviceSummary: activeService.nameAr,
+        toothNumbersSummary: selectedTeeth.join(', '),
+        totalUnits: selectedTeeth.length,
+        shade,
+        dueDateUtc: new Date(`${dueDate}T12:00:00Z`).toISOString(),
+        createdAtUtc: new Date().toISOString(),
+        isUrgent,
+        isRemake: false,
+        notes: notes.trim() || null,
+        shadeDiagramImageBase64: diagramImage,
+        shadeDiagramNotesJson: diagramNotesJson || null,
+        items: [
+          {
+            serviceNameAr: activeService.nameAr,
+            serviceNameEn: activeService.nameEn,
+            toothNumbersCsv: selectedTeeth.join(', '),
+            unitCount: selectedTeeth.length,
+            shade,
+          },
+        ],
+        stages: (selectedStages.length > 0 ? selectedStages : [ProductionStage.Design]).map((st, idx) => ({
+          stage: st,
+          assignedTechnicianName: idx === 0 && assignedTech ? assignedTech.fullName : null,
+        })),
+        labNameAr: user?.labNameAr ?? null,
       }
 
-      return created
+      return { created, printTicket, ticketSnapshot }
     },
-    onSuccess: (created) => {
+    onSuccess: ({ created, printTicket, ticketSnapshot }) => {
       void queryClient.invalidateQueries({ queryKey: ['cases'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
       void queryClient.invalidateQueries({ queryKey: ['doctors'] })
@@ -339,15 +375,22 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         kind: 'ok',
         text:
           lang === 'ar'
-            ? `تم تسجيل الحالة ${created.caseNumber} بنجاح (تذكرة A5 جاهزة)!`
-            : `Case ${created.caseNumber} registered cleanly (A5 ticket ready)!`,
+            ? `تم تسجيل الحالة ${created.caseNumber} وحفظ المخطط والملاحظات بنجاح ✓`
+            : `Case ${created.caseNumber} saved with notes & diagram ✓`,
       })
       setPatientName('')
       setNotes('')
+      setDiagramImage(null)
+      setDiagramNotesJson('')
+      setDiagramResetKey((k) => k + 1)
       setStagedFiles([])
       setDeposit(0)
       setDiscount(0)
-      setTimeout(() => onCaseCreated(created.id), 900)
+      if (printTicket) {
+        setCreatedTicketInfo({ caseId: created.id, info: ticketSnapshot })
+      } else {
+        setTimeout(() => onCaseCreated(created.id), 750)
+      }
     },
     onError: (err) => {
       setStatusMessage({
@@ -406,9 +449,9 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         </span>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Start Column (7 cols) */}
-        <SpotlightCard interactive={false} className="p-5 sm:p-6 lg:col-span-7">
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
+        {/* Card 1 (Top-Start / 1st on Mobile): Patient, Doctor, Clinic Branch & Due Date */}
+        <SpotlightCard interactive={false} className="p-4 sm:p-6 lg:col-span-7">
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
               <h2 className="font-display text-lg font-bold">{t.caseTitle}</h2>
@@ -417,8 +460,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               </span>
             </div>
 
-            {/* Box 1: Patient, Doctor, Clinic Branch (No Delivery Dropdown!) & Due Date */}
-            <div className="space-y-3.5 rounded-2xl border p-4" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+            <div className="space-y-3.5 rounded-2xl border p-3.5 sm:p-4" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
               <div>
                 <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
                   {t.patientLabel} *
@@ -471,7 +513,6 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 </select>
               </div>
 
-              {/* Clinic Branches Selector + Due Date */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
@@ -542,7 +583,6 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 />
               </div>
 
-              {/* Optional Direct Technician Picker — Strictly shown ONLY for Dispatch Supervisor! */}
               {isSupervisor && (
                 <div
                   className="rounded-2xl border p-3.5 space-y-2"
@@ -573,7 +613,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               )}
 
               <label
-                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-all duration-150 hover:-translate-y-0.5"
+                className="inline-flex cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors"
                 style={{
                   backgroundColor: isUrgent ? 'var(--bg-coral-tint)' : 'var(--bg-surface-solid)',
                   borderColor: isUrgent ? 'var(--accent-coral)' : 'var(--border-hairline)',
@@ -585,71 +625,120 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 <span>{t.urgentLabel}</span>
               </label>
             </div>
+          </div>
+        </SpotlightCard>
 
-            {/* Box 2: Technical Notes + Central Incisor Annotated Diagram + 50MB Attachments */}
-            <div className="space-y-3 rounded-2xl border p-4" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                  {t.notesLabel}
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder={t.notesPlaceholder}
-                  className={`resize-none ${fieldCls}`}
-                  style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                />
-              </div>
-
-              {/* Subtle Central Incisor Interactive Diagram (Write & Draw directly on tooth!) */}
-              <ToothShadeDiagramCanvas lang={lang} onChange={handleDiagramChange} />
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <label className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold">
-                  <CloudArrowUp weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
-                  {t.attachBtn}
-                  <input
-                    type="file"
-                    multiple
-                    accept=".stl,.ply,.obj,.dcm,.png,.jpg,.jpeg,.webp,.pdf"
-                    className="hidden"
-                    onChange={(e) => {
-                      handleFileSelect(e.target.files)
-                      e.target.value = ''
-                    }}
-                  />
-                </label>
-                <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {t.attachHint}
-                </span>
-              </div>
-
-              {stagedFiles.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {stagedFiles.map((file, idx) => (
-                    <span
-                      key={`${file.name}-${idx}`}
-                      className="inline-flex items-center gap-2 rounded-xl border px-3 py-1 text-xs font-semibold"
-                      style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'transparent', color: 'var(--brand-teal-ink)' }}
-                    >
-                      <bdi dir="ltr" className="font-mono-code">
-                        {file.name}
-                      </bdi>
-                      <button
-                        type="button"
-                        onClick={() => setStagedFiles((prev) => prev.filter((_, i) => i !== idx))}
-                        className="cursor-pointer rounded-full p-0.5 opacity-70 hover:bg-black/10 hover:opacity-100"
-                      >
-                        <X weight="bold" size={12} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              )}
+        {/* Card 2 (End Column on Desktop / 2nd on Mobile — DIRECTLY ABOVE Price Calculation & Production Stages!) */}
+        <SpotlightCard interactive={false} className="p-4 sm:p-6 lg:col-span-5 lg:row-span-2">
+          <div className="space-y-4">
+            <div className="border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
+              <h2 className="font-display text-lg font-bold">{t.teethSectionTitle}</h2>
             </div>
 
-            {/* Box 3: Live Financial Summary Card */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <label className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {t.restorationLabel}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setQuickSvcOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold"
+                  style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
+                >
+                  <Plus weight="bold" size={12} />
+                  {lang === 'ar' ? 'إضافة نوع تركيبة' : 'Add Restoration'}
+                </button>
+              </div>
+              <select
+                value={serviceId}
+                disabled={isMockup}
+                onChange={(e) => setServiceId(e.target.value)}
+                className={`${fieldCls} disabled:opacity-50`}
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+              >
+                {services
+                  .filter((s) => !s.isMockupService)
+                  .map((sv) => (
+                    <option key={sv.id} value={sv.id}>
+                      {lang === 'ar' ? sv.nameAr : sv.nameEn} — {fmtMoney(sv.defaultPrice, lang)}
+                    </option>
+                  ))}
+              </select>
+            </div>
+
+            <label
+              className="flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-colors hover:border-[var(--brand-teal)]"
+              style={{
+                backgroundColor: isMockup ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
+                borderColor: isMockup ? 'var(--brand-teal)' : 'var(--border-hairline)',
+              }}
+            >
+              <input type="checkbox" checked={isMockup} onChange={(e) => setIsMockup(e.target.checked)} className="mt-1 h-4 w-4 accent-[#3A7578]" />
+              <span>
+                <strong className="block text-xs font-bold">{t.mockupTitle}</strong>
+                <small className="block text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                  {t.mockupDesc}
+                </small>
+              </span>
+            </label>
+
+            <FdiOdontogram
+              lang={lang}
+              selected={selectedTeeth}
+              onToggle={toggleTooth}
+              onSelectPreset={setSelectedTeeth}
+              labels={{
+                hint: t.odontogramHint,
+                quickCentrals: t.quickCentrals,
+                quickUpperAnt: t.quickUpperAnt,
+                quickLowerAnt: t.quickLowerAnt,
+                quickClear: t.quickClear,
+              }}
+            />
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.shadeLabel}</label>
+                <div className="flex items-center gap-2">
+                  <span
+                    className="h-10 w-10 shrink-0 rounded-xl border shadow-inner transition-colors"
+                    style={{ backgroundColor: VITA_SHADES.find((s) => s.code === shade)?.swatch ?? '#EFE6CE', borderColor: 'var(--border-strong)' }}
+                  />
+                  <select
+                    value={shade}
+                    onChange={(e) => setShade(e.target.value)}
+                    className={`font-num font-semibold ${fieldCls}`}
+                    style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                  >
+                    {VITA_SHADES.map((s) => (
+                      <option key={s.code} value={s.code}>{s.code}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.impressionLabel}</label>
+                <select
+                  value={impression}
+                  onChange={(e) => setImpression(Number(e.target.value))}
+                  className={fieldCls}
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                >
+                  {IMPRESSION_LABELS.map((imp) => (
+                    <option key={imp.value} value={imp.value}>{lang === 'ar' ? imp.ar : imp.en}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+        </SpotlightCard>
+
+        {/* Card 3 (Directly BELOW Teeth Chart on Mobile & Below Box 1 on Desktop): Tooth Price Calc -> Stages -> Shade Diagram & Notes -> Submit */}
+        <SpotlightCard interactive={false} className="p-4 sm:p-6 lg:col-span-7">
+          <div className="space-y-4">
+            {/* Live Tooth & Price Calculation Summary */}
             <div aria-live="polite" className="rounded-2xl border p-4" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div className="rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
@@ -707,7 +796,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               </div>
             </div>
 
-            {/* Box 4: Production Stages */}
+            {/* Production Stages */}
             <div>
               <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.stagesLabel}</p>
               <div className="flex flex-wrap gap-2">
@@ -724,7 +813,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                       key={st.key}
                       type="button"
                       onClick={() => toggleStage(st.key)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all duration-150 hover:-translate-y-0.5"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
                       style={{
                         backgroundColor: active ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
                         borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
@@ -739,7 +828,69 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               </div>
             </div>
 
-            {/* Action CTAs */}
+            {/* Technical Notes + Central Incisor Editable Diagram + 50MB Attachments */}
+            <div className="space-y-3 rounded-2xl border p-3.5 sm:p-4" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {t.notesLabel}
+                </label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder={t.notesPlaceholder}
+                  className={`resize-none ${fieldCls}`}
+                  style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                />
+              </div>
+
+              <ToothShadeDiagramCanvas key={diagramResetKey} lang={lang} onChange={handleDiagramChange} />
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <label className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold">
+                  <CloudArrowUp weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+                  {t.attachBtn}
+                  <input
+                    type="file"
+                    multiple
+                    accept=".stl,.ply,.obj,.dcm,.png,.jpg,.jpeg,.webp,.pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleFileSelect(e.target.files)
+                      e.target.value = ''
+                    }}
+                  />
+                </label>
+                <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {t.attachHint}
+                </span>
+              </div>
+
+              {stagedFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {stagedFiles.map((file, idx) => (
+                    <span
+                      key={`${file.name}-${idx}`}
+                      className="inline-flex items-center gap-2 rounded-xl border px-3 py-1 text-xs font-semibold"
+                      style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'transparent', color: 'var(--brand-teal-ink)' }}
+                    >
+                      <bdi dir="ltr" className="font-mono-code">
+                        {file.name}
+                      </bdi>
+                      <button
+                        type="button"
+                        onClick={() => setStagedFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        className="cursor-pointer rounded-full p-0.5 opacity-70 hover:bg-black/10 hover:opacity-100"
+                      >
+                        <X weight="bold" size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Action CTAs — Unified A5 QR Ticket Print! */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button type="submit" disabled={createCaseMutation.isPending} className="btn-coral flex-1 cursor-pointer rounded-2xl px-5 py-3 text-sm font-bold disabled:opacity-60">
                 {createCaseMutation.isPending ? (lang === 'ar' ? 'جاري الحفظ...' : 'Saving...') : t.submitCaseBtn}
@@ -756,9 +907,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
             </div>
 
             {statusMessage && (
-              <motion.div
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
+              <div
                 className="rounded-xl px-4 py-2.5 text-xs font-semibold"
                 style={{
                   backgroundColor: statusMessage.kind === 'ok' ? 'var(--semantic-success-bg)' : 'var(--bg-coral-tint)',
@@ -766,147 +915,26 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 }}
               >
                 {statusMessage.text}
-              </motion.div>
+              </div>
             )}
           </div>
         </SpotlightCard>
-
-        {/* End Column (5 cols): Restoration Type (Lab Managed + Quick Add), Mockup, FDI Odontogram, 3D Shade */}
-        <SpotlightCard interactive={false} className="p-5 sm:p-6 lg:col-span-5">
-          <div className="space-y-4">
-            <div className="border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-              <h2 className="font-display text-lg font-bold">{t.teethSectionTitle}</h2>
-            </div>
-
-            <div>
-              <div className="mb-1.5 flex items-center justify-between">
-                <label className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
-                  {t.restorationLabel}
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setQuickSvcOpen(true)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold"
-                  style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
-                >
-                  <Plus weight="bold" size={12} />
-                  {lang === 'ar' ? 'إضافة نوع تركيبة' : 'Add Restoration'}
-                </button>
-              </div>
-              <select
-                value={serviceId}
-                disabled={isMockup}
-                onChange={(e) => setServiceId(e.target.value)}
-                className={`${fieldCls} disabled:opacity-50`}
-                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-              >
-                {services
-                  .filter((s) => !s.isMockupService)
-                  .map((sv) => (
-                    <option key={sv.id} value={sv.id}>
-                      {lang === 'ar' ? sv.nameAr : sv.nameEn} — {fmtMoney(sv.defaultPrice, lang)}
-                    </option>
-                  ))}
-              </select>
-            </div>
-
-            <label
-              className="flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 transition-all duration-150 hover:border-[var(--brand-teal)]"
-              style={{
-                backgroundColor: isMockup ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
-                borderColor: isMockup ? 'var(--brand-teal)' : 'var(--border-hairline)',
-              }}
-            >
-              <input type="checkbox" checked={isMockup} onChange={(e) => setIsMockup(e.target.checked)} className="mt-1 h-4 w-4 accent-[#3A7578]" />
-              <span>
-                <strong className="block text-xs font-bold">{t.mockupTitle}</strong>
-                <small className="block text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                  {t.mockupDesc}
-                </small>
-              </span>
-            </label>
-
-            <FdiOdontogram
-              lang={lang}
-              selected={selectedTeeth}
-              onToggle={toggleTooth}
-              onSelectPreset={setSelectedTeeth}
-              labels={{
-                hint: t.odontogramHint,
-                quickCentrals: t.quickCentrals,
-                quickUpperAnt: t.quickUpperAnt,
-                quickLowerAnt: t.quickLowerAnt,
-                quickClear: t.quickClear,
-              }}
-            />
-
-            <div className="bento-hero flex items-center justify-between gap-3 overflow-hidden p-3.5">
-              <div className="space-y-1">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-semibold text-[#9FD0D3]">
-                  <CubeTransparent weight="duotone" size={13} />
-                  {lang === 'ar' ? 'معاينة 3D حية للون' : 'Live 3D Shade Preview'}
-                </span>
-                <p className="text-xs font-bold text-white">
-                  {isMockup
-                    ? lang === 'ar'
-                      ? 'وضع التصميم الرقمي (CAD)'
-                      : 'Digital Mockup (CAD Mesh)'
-                    : `${lang === 'ar' ? 'لون السيراميك' : 'Ceramic Shade'}: ${shade}`}
-                </p>
-                <p className="text-[11px] text-white/65">
-                  {lang === 'ar' ? 'غيّر اللون أو Mockup واسحب التاج لتدويره' : 'Switch Shade or Mockup and drag to spin'}
-                </p>
-              </div>
-              <div className="h-[108px] w-[132px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/25">
-                <Suspense fallback={<div className="flex h-full items-center justify-center text-[10px] text-white/60">3D</div>}>
-                  <DentalCrown3D
-                    compact
-                    stage={isMockup ? 0 : 3}
-                    shadeHex={VITA_SHADES.find((s) => s.code === shade)?.swatch}
-                    className="h-full w-full"
-                  />
-                </Suspense>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.shadeLabel}</label>
-                <div className="flex items-center gap-2">
-                  <span
-                    className="h-10 w-10 shrink-0 rounded-xl border shadow-inner transition-colors"
-                    style={{ backgroundColor: VITA_SHADES.find((s) => s.code === shade)?.swatch ?? '#EFE6CE', borderColor: 'var(--border-strong)' }}
-                  />
-                  <select
-                    value={shade}
-                    onChange={(e) => setShade(e.target.value)}
-                    className={`font-num font-semibold ${fieldCls}`}
-                    style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                  >
-                    {VITA_SHADES.map((s) => (
-                      <option key={s.code} value={s.code}>{s.code}</option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.impressionLabel}</label>
-                <select
-                  value={impression}
-                  onChange={(e) => setImpression(Number(e.target.value))}
-                  className={fieldCls}
-                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                >
-                  {IMPRESSION_LABELS.map((imp) => (
-                    <option key={imp.value} value={imp.value}>{lang === 'ar' ? imp.ar : imp.en}</option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          </div>
-        </SpotlightCard>
       </form>
+
+      {/* Unified A5 QR Ticket Modal opened immediately on "Save & Print A5 QR Ticket" */}
+      {createdTicketInfo && (
+        <Suspense fallback={null}>
+          <CaseStickerPrintModal
+            lang={lang}
+            info={createdTicketInfo.info}
+            onClose={() => {
+              const id = createdTicketInfo.caseId
+              setCreatedTicketInfo(null)
+              onCaseCreated(id)
+            }}
+          />
+        </Suspense>
+      )}
 
       {/* Quick Add Doctor Modal (Arabic Name + Clinic Name + Phone + Address — NO English name!) */}
       {quickDocOpen && (

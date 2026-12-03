@@ -7,10 +7,12 @@ import {
   DownloadSimple,
   Eye,
   FilePdf,
+  FloppyDisk,
   Lightning,
   MagnifyingGlass,
   MapPin,
   Paperclip,
+  PencilSimple,
   Play,
   Plus,
   Printer,
@@ -22,7 +24,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
 import {
   AttachmentCategory,
@@ -38,6 +40,7 @@ import {
   fmtMoney,
 } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
+import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
@@ -203,6 +206,10 @@ export function CasesView({
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(initialCaseId ?? null)
   const [previewAttachment, setPreviewAttachment] = useState<CaseDetailDto['attachments'][number] | null>(null)
   const [stickerOpen, setStickerOpen] = useState(false)
+  const [editingDiagram, setEditingDiagram] = useState(false)
+  const [draftNotes, setDraftNotes] = useState('')
+  const [draftDiagramImg, setDraftDiagramImg] = useState<string | null>(null)
+  const [draftDiagramJson, setDraftDiagramJson] = useState<string>('')
   const [remakeOpen, setRemakeOpen] = useState(false)
   const [remakeReason, setRemakeReason] = useState('')
   const [remakeFault, setRemakeFault] = useState<number>(RemakeFaultParty.LabFault)
@@ -219,6 +226,15 @@ export function CasesView({
   useEffect(() => {
     if (initialCaseId) setSelectedCaseId(initialCaseId)
   }, [initialCaseId])
+
+  useEffect(() => {
+    setEditingDiagram(false)
+  }, [selectedCaseId])
+
+  const handleDraftDiagramChange = useCallback((img: string | null, notesStr: string) => {
+    setDraftDiagramImg(img)
+    setDraftDiagramJson(notesStr)
+  }, [])
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -367,6 +383,24 @@ export function CasesView({
     invalidateAll()
     showToast(lang === 'ar' ? `تم رفع الملف ${file.name}` : `Uploaded ${file.name}`)
   }
+
+  const saveDiagramMutation = useMutation({
+    mutationFn: (caseId: string) =>
+      authedJson<CaseDetailDto>(`/api/v1/cases/${caseId}/shade-diagram`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          shadeDiagramImageBase64: draftDiagramImg,
+          shadeDiagramNotesJson: draftDiagramJson || null,
+          notes: draftNotes,
+        }),
+      }),
+    onSuccess: () => {
+      invalidateAll()
+      setEditingDiagram(false)
+      showToast(lang === 'ar' ? 'تم حفظ مخطط السنة السنترال والملاحظات في السيرفر ✓' : 'Shade diagram & notes saved ✓')
+    },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Save error'),
+  })
 
   const deleteAttachment = async (caseId: string, attId: string) => {
     await authedJson(`/api/v1/cases/${caseId}/attachments/${attId}`, { method: 'DELETE' })
@@ -609,10 +643,14 @@ export function CasesView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => void downloadAuthedFile(`/api/v1/cases/${c.id}/job-ticket.pdf?lang=${lang}`, `${c.caseNumber}-A5-ticket.pdf`)}
+                      onClick={() => {
+                        setSelectedCaseId(c.id)
+                        setStickerOpen(true)
+                      }}
                       className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+                      style={{ color: 'var(--brand-teal-ink)' }}
                     >
-                      <Printer weight="duotone" size={14} /> A5
+                      <Barcode weight="duotone" size={14} /> A5 QR
                     </button>
                   </div>
                 </div>
@@ -748,9 +786,13 @@ export function CasesView({
                           </button>
                           <button
                             type="button"
-                            title={lang === 'ar' ? 'تحميل تذكرة المعمل (A5)' : 'Download A5 Lab Job Ticket'}
-                            onClick={() => void downloadAuthedFile(`/api/v1/cases/${c.id}/job-ticket.pdf?lang=${lang}`, `${c.caseNumber}-A5-ticket.pdf`)}
+                            title={lang === 'ar' ? 'طباعة تذكرة المعمل A5 + QR / ستيكر' : 'Print Unified A5 QR Ticket / Sticker'}
+                            onClick={() => {
+                              setSelectedCaseId(c.id)
+                              setStickerOpen(true)
+                            }}
                             className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                            style={{ color: 'var(--brand-teal-ink)' }}
                           >
                             <Printer weight="duotone" size={14} />
                           </button>
@@ -869,25 +911,16 @@ export function CasesView({
                   </div>
                 )}
 
-                {/* Action Bar */}
+                {/* Action Bar — Unified A5 QR Lab Ticket (Old separate Job Ticket PDF removed!) */}
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void downloadAuthedFile(`/api/v1/cases/${detail.id}/job-ticket.pdf?lang=${lang}`, `${detail.caseNumber}-A5-ticket.pdf`)}
-                    className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
-                  >
-                    <Printer weight="duotone" size={15} />
-                    {lang === 'ar' ? 'تذكرة المعمل (A5)' : 'A5 Job Ticket PDF'}
-                  </button>
-
                   <button
                     type="button"
                     onClick={() => setStickerOpen(true)}
                     className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
-                    <Barcode weight="duotone" size={15} />
-                    {lang === 'ar' ? 'ستيكر علبة (باركود)' : 'Box Barcode Sticker'}
+                    <Barcode weight="duotone" size={16} />
+                    {lang === 'ar' ? 'تذكرة المعمل A5 + QR / ستيكر' : 'A5 QR Ticket & Box Sticker'}
                   </button>
 
                   {canManageInvoices && (
@@ -956,28 +989,118 @@ export function CasesView({
                       )}
                     </div>
                   ))}
-                  {detail.notes && (
-                    <p className="text-xs italic" style={{ color: 'var(--ink-muted)' }}>
-                      {lang === 'ar' ? 'ملاحظات فنية: ' : 'Technical Notes: '}
-                      {detail.notes}
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--border-hairline)' }}>
+                    <p className="text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                      {lang === 'ar' ? 'الملاحظات الفنية ومخطط السنة السنترال' : 'Technical Notes & Central Incisor Diagram'}
                     </p>
-                  )}
-                  {detail.shadeDiagramImageBase64 && (
-                    <div className="pt-2">
-                      <p className="mb-1.5 text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                        {lang === 'ar' ? 'مخطط السنة السنترال (خريطة اللون والملاحظات)' : 'Central Incisor Shade & Notes Diagram'}
-                      </p>
-                      <img
-                        src={
-                          detail.shadeDiagramImageBase64.startsWith('data:')
-                            ? detail.shadeDiagramImageBase64
-                            : `data:image/png;base64,${detail.shadeDiagramImageBase64}`
-                        }
-                        alt="Central Incisor Shade Diagram"
-                        className="max-h-56 w-auto rounded-xl border bg-white p-2 shadow-sm"
-                        style={{ borderColor: 'var(--border-hairline)' }}
+                    {!editingDiagram ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDraftNotes(detail.notes ?? '')
+                          setDraftDiagramImg(detail.shadeDiagramImageBase64 ?? null)
+                          setDraftDiagramJson(detail.shadeDiagramNotesJson ?? '')
+                          setEditingDiagram(true)
+                        }}
+                        className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold"
+                        style={{ color: 'var(--brand-teal-ink)' }}
+                      >
+                        <PencilSimple weight="bold" size={13} />
+                        {detail.shadeDiagramImageBase64 || detail.notes
+                          ? lang === 'ar'
+                            ? 'تعديل المخطط والملاحظات'
+                            : 'Edit Diagram & Notes'
+                          : lang === 'ar'
+                            ? '+ إضافة ملاحظات ومخطط لون'
+                            : '+ Add Shade Diagram & Notes'}
+                      </button>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setEditingDiagram(false)}
+                          className="btn-surface cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-semibold"
+                        >
+                          {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saveDiagramMutation.isPending}
+                          onClick={() => saveDiagramMutation.mutate(detail.id)}
+                          className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1 text-[11px] font-bold disabled:opacity-50"
+                        >
+                          <FloppyDisk weight="bold" size={13} />
+                          {saveDiagramMutation.isPending
+                            ? lang === 'ar'
+                              ? 'جاري الحفظ...'
+                              : 'Saving...'
+                            : lang === 'ar'
+                              ? 'حفظ التعديلات'
+                              : 'Save Changes'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {editingDiagram ? (
+                    <div className="space-y-2.5 pt-1">
+                      <textarea
+                        rows={2}
+                        value={draftNotes}
+                        onChange={(e) => setDraftNotes(e.target.value)}
+                        placeholder={lang === 'ar' ? 'اكتب الملاحظات الفنية للمعمل هنا...' : 'Write technical notes here...'}
+                        className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]"
+                        style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                      />
+                      <ToothShadeDiagramCanvas
+                        key={`edit-${detail.id}`}
+                        lang={lang}
+                        initialNotesJson={detail.shadeDiagramNotesJson}
+                        onChange={handleDraftDiagramChange}
                       />
                     </div>
+                  ) : (
+                    <>
+                      {detail.notes ? (
+                        <p className="rounded-xl border px-3 py-2 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-secondary)' }}>
+                          {detail.notes}
+                        </p>
+                      ) : (
+                        <p className="text-[11px] italic" style={{ color: 'var(--ink-muted)' }}>
+                          {lang === 'ar' ? 'لا توجد ملاحظات مكتوبة — اضغط «إضافة ملاحظات ومخطط لون» للكتابة.' : 'No notes yet.'}
+                        </p>
+                      )}
+                      {(() => {
+                        const savedPins = parseShadeDiagramJson(detail.shadeDiagramNotesJson).pins
+                        return savedPins.length > 0 ? (
+                          <div className="flex flex-wrap gap-1.5">
+                            {savedPins.map((p) => (
+                              <span
+                                key={p.id}
+                                className="rounded-lg border px-2 py-0.5 text-[10px] font-bold"
+                                style={{ borderColor: p.color, color: p.color, backgroundColor: 'var(--bg-surface-solid)' }}
+                              >
+                                {p.text}
+                              </span>
+                            ))}
+                          </div>
+                        ) : null
+                      })()}
+                      {detail.shadeDiagramImageBase64 && (
+                        <div className="pt-1">
+                          <img
+                            src={
+                              detail.shadeDiagramImageBase64.startsWith('data:')
+                                ? detail.shadeDiagramImageBase64
+                                : `data:image/png;base64,${detail.shadeDiagramImageBase64}`
+                            }
+                            alt="Central Incisor Shade Diagram"
+                            className="max-h-56 w-auto rounded-xl border bg-white p-2 shadow-sm"
+                            style={{ borderColor: 'var(--border-hairline)' }}
+                          />
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
 
@@ -1261,7 +1384,7 @@ export function CasesView({
         </Suspense>
       )}
 
-      {/* Case Box Barcode/QR Sticker Print Modal (Lazy Loaded) */}
+      {/* Unified A5 QR Lab Ticket & Box Sticker Print Modal (Lazy Loaded) */}
       {stickerOpen && detail && (
         <Suspense fallback={null}>
           <CaseStickerPrintModal
@@ -1270,13 +1393,23 @@ export function CasesView({
               caseNumber: detail.caseNumber,
               patientName: detail.patientName,
               doctorNameAr: detail.doctorNameAr,
+              doctorPhone: detail.doctorPhone,
               clinicName: detail.clinicName,
+              pickupAddress: detail.pickupAddress,
               serviceSummary: detail.items.map((i) => i.serviceNameAr).join(' + '),
+              toothNumbersSummary: detail.items.map((i) => i.toothNumbersCsv).join(' · '),
               totalUnits: detail.items.reduce((acc, i) => acc + i.unitCount, 0),
               shade: detail.items[0]?.shade || 'A2',
               dueDateUtc: detail.dueDateUtc,
+              createdAtUtc: detail.createdAtUtc,
               isUrgent: detail.isUrgent,
               isRemake: Boolean(detail.parentCaseId) || detail.status === CaseStatus.Remake,
+              remakeReason: detail.remakeReason,
+              notes: detail.notes,
+              shadeDiagramImageBase64: detail.shadeDiagramImageBase64,
+              shadeDiagramNotesJson: detail.shadeDiagramNotesJson,
+              items: detail.items,
+              stages: detail.stages,
               labNameAr: user?.labNameAr,
             }}
             onClose={() => setStickerOpen(false)}

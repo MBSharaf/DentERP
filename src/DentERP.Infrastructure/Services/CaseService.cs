@@ -362,6 +362,37 @@ public sealed class CaseService(
         return await GetByIdAsync(id, ct);
     }
 
+    public async Task<CaseDetailDto> UpdateShadeDiagramAsync(
+        Guid id,
+        UpdateShadeDiagramRequest request,
+        CancellationToken ct = default)
+    {
+        var entity = await db.DentalCases.FirstOrDefaultAsync(c => c.Id == id, ct)
+                     ?? throw new NotFoundException(nameof(DentalCase), id);
+
+        entity.ShadeDiagramImageBase64 = string.IsNullOrWhiteSpace(request.ShadeDiagramImageBase64)
+            ? null
+            : request.ShadeDiagramImageBase64;
+        entity.ShadeDiagramNotesJson = string.IsNullOrWhiteSpace(request.ShadeDiagramNotesJson)
+            ? null
+            : request.ShadeDiagramNotesJson;
+        if (request.Notes is not null)
+            entity.Notes = request.Notes.Trim();
+
+        db.CaseHistories.Add(new CaseHistory
+        {
+            TenantId = entity.TenantId,
+            CaseId = entity.Id,
+            ActorUserId = currentUser.UserId ?? Guid.Empty,
+            ActorName = currentUser.FullName,
+            Action = "ShadeDiagramUpdated",
+            Details = "Updated central incisor shade diagram & technical notes",
+        });
+
+        await db.SaveChangesAsync(ct);
+        return await GetByIdAsync(id, ct);
+    }
+
     public async Task<CaseDetailDto> UpdateStageAsync(
         Guid caseId,
         Guid stageId,

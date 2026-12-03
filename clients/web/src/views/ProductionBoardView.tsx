@@ -2,6 +2,7 @@ import {
   ArrowCounterClockwise,
   CheckCircle,
   DotsSixVertical,
+  HandGrabbing,
   Kanban,
   Lightning,
   Truck,
@@ -10,7 +11,8 @@ import {
   Warning,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { authedJson } from '../api/client'
 import { CaseStatus, ProductionStage, STAGE_META, StageStatus, fmtDate } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
@@ -63,11 +65,19 @@ interface ProductionBoardViewProps {
 const STAGE_COLUMNS = [
   { key: 'Design', stage: ProductionStage.Design, ar: 'التصميم CAD', en: 'CAD Design', color: '#76ABAE' },
   { key: 'Milling', stage: ProductionStage.Milling, ar: 'التفريز CAM', en: 'CAM Milling', color: '#4E8C90' },
-  { key: 'Layering', stage: ProductionStage.Layering, ar: 'الطبقات / البورسلين', en: 'Layering / Porcelain', color: '#3A7578' },
+  { key: 'Layering', stage: ProductionStage.Layering, ar: 'الطبقات / البورسلين', en: 'Layering', color: '#3A7578' },
   { key: 'Glazing', stage: ProductionStage.Glazing, ar: 'الجليز', en: 'Glazing', color: '#303841' },
   { key: 'QC', stage: ProductionStage.QC, ar: 'الجودة QC', en: 'Quality QC', color: '#FF5722' },
-  { key: 'Ready', stage: 99, ar: 'جاهز للتسليم', en: 'Ready to Deliver', color: '#15803D' },
+  { key: 'Ready', stage: 99, ar: 'جاهز للتسليم', en: 'Ready', color: '#15803D' },
 ]
+
+interface PointerDragState {
+  caseItem: CaseSummaryDto
+  kind: 'stages' | 'dispatch'
+  x: number
+  y: number
+  activeTarget: string | null
+}
 
 export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }: ProductionBoardViewProps) {
   const queryClient = useQueryClient()
@@ -79,13 +89,17 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
     Boolean(user?.permissions?.canAssignTechnicians)
 
   const [mode, setMode] = useState<'stages' | 'dispatch'>(canAssign ? initialMode : 'stages')
+  const [mobileFilterCol, setMobileFilterCol] = useState<string>('all')
+  const [draggedCase, setDraggedCase] = useState<CaseSummaryDto | null>(null)
+  const [hoverTarget, setHoverTarget] = useState<string | null>(null)
+  const [pointerDrag, setPointerDrag] = useState<PointerDragState | null>(null)
+  const pointerDragRef = useRef<PointerDragState | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
 
   useEffect(() => {
     setMode(canAssign ? initialMode : 'stages')
+    setMobileFilterCol('all')
   }, [initialMode, canAssign])
-  const [draggedCase, setDraggedCase] = useState<CaseSummaryDto | null>(null)
-  const [hoverTarget, setHoverTarget] = useState<string | null>(null)
-  const [toast, setToast] = useState<string | null>(null)
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -107,9 +121,10 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
     void queryClient.invalidateQueries({ queryKey: ['cases'] })
     void queryClient.invalidateQueries({ queryKey: ['technicians'] })
     void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-live-techs'] })
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-live-cases'] })
   }
 
-  // Drag-and-Drop Stage Move (Forward OR Backward, persisted in SQL Server!)
   const moveStageMutation = useMutation({
     mutationFn: ({ caseId, targetStage }: { caseId: string; targetStage: number }) =>
       authedJson(`/api/v1/cases/${caseId}/move-stage`, {
@@ -121,14 +136,13 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
       const col = STAGE_COLUMNS.find((c) => c.stage === vars.targetStage)
       showToast(
         lang === 'ar'
-          ? `تم نقل الحالة إلى مرحلة «${col?.ar ?? vars.targetStage}» وحفظها في السيرفر.`
-          : `Moved case to ${col?.en ?? vars.targetStage} and synced to server.`,
+          ? `تم نقل الحالة إلى مرحلة «${col?.ar ?? vars.targetStage}» وحفظها بنجاح ✓`
+          : `Moved case to ${col?.en ?? vars.targetStage} ✓`,
       )
     },
     onError: (e) => showToast(e instanceof Error ? e.message : 'Move failed'),
   })
 
-  // Drag-and-Drop Technician Assignment / Reassignment
   const assignTechMutation = useMutation({
     mutationFn: ({ caseId, stageId, technicianId }: { caseId: string; stageId: string; technicianId: string | null }) =>
       authedJson(`/api/v1/cases/${caseId}/stages/${stageId}/assign`, {
@@ -140,14 +154,13 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
       const tech = (techsQuery.data ?? []).find((t) => t.id === vars.technicianId)
       showToast(
         lang === 'ar'
-          ? `تم تعيين الحالة بنجاح للفني: ${tech?.fullName ?? 'غير معيّن'}`
-          : `Assigned case to ${tech?.fullName ?? 'Unassigned'}`,
+          ? `تم تعيين الحالة بنجاح للفني: ${tech?.fullName ?? 'قائمة الانتظار'} ✓`
+          : `Assigned case to ${tech?.fullName ?? 'Unassigned'} ✓`,
       )
     },
     onError: (e) => showToast(e instanceof Error ? e.message : 'Assignment failed'),
   })
 
-  // Technician 1-Click Complete Own Stage
   const completeStageMutation = useMutation({
     mutationFn: async (c: CaseSummaryDto) => {
       if (c.status === CaseStatus.ReadyForDelivery) {
@@ -164,10 +177,91 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
     },
     onSuccess: () => {
       invalidate()
-      showToast(lang === 'ar' ? 'تم تسجيل إنهاء المرحلة بنجاح!' : 'Stage marked completed!')
+      showToast(lang === 'ar' ? 'تم تسجيل إنهاء المرحلة بنجاح ✓' : 'Stage marked completed ✓')
     },
     onError: (e) => showToast(e instanceof Error ? e.message : 'Action failed'),
   })
+
+  // Unified Touch + Mouse Pointer Drag & Drop (works seamlessly on Mobile Android/iOS AND Desktop!)
+  const startPointerDrag = (e: React.PointerEvent, caseItem: CaseSummaryDto, kind: 'stages' | 'dispatch') => {
+    if (!canAssign) return
+    e.preventDefault()
+    e.stopPropagation()
+
+    const initial: PointerDragState = {
+      caseItem,
+      kind,
+      x: e.clientX,
+      y: e.clientY,
+      activeTarget: null,
+    }
+    pointerDragRef.current = initial
+    setPointerDrag(initial)
+    document.body.style.userSelect = 'none'
+
+    const attr = kind === 'stages' ? 'data-drop-stage' : 'data-drop-tech'
+
+    const resolveTarget = (clientX: number, clientY: number): string | null => {
+      const els = document.elementsFromPoint(clientX, clientY)
+      for (const el of els) {
+        const hit = el.closest(`[${attr}]`)
+        if (hit) return hit.getAttribute(attr)
+      }
+      return null
+    }
+
+    const onMove = (ev: PointerEvent) => {
+      ev.preventDefault()
+      const target = resolveTarget(ev.clientX, ev.clientY)
+      const next: PointerDragState = {
+        caseItem,
+        kind,
+        x: ev.clientX,
+        y: ev.clientY,
+        activeTarget: target,
+      }
+      pointerDragRef.current = next
+      setPointerDrag(next)
+      setHoverTarget(target)
+
+      // Gentle vertical edge auto-scroll when dragging near top/bottom on mobile
+      if (ev.clientY < 80) window.scrollBy(0, -10)
+      else if (ev.clientY > window.innerHeight - 90) window.scrollBy(0, 10)
+    }
+
+    const onEnd = () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onEnd)
+      window.removeEventListener('pointercancel', onEnd)
+      document.body.style.userSelect = ''
+
+      const finalState = pointerDragRef.current
+      pointerDragRef.current = null
+      setPointerDrag(null)
+      setHoverTarget(null)
+
+      if (!finalState?.activeTarget) return
+      if (finalState.kind === 'stages') {
+        const targetStage = Number(finalState.activeTarget)
+        if (!Number.isNaN(targetStage)) {
+          moveStageMutation.mutate({ caseId: finalState.caseItem.id, targetStage })
+        }
+      } else if (finalState.caseItem.currentStageId) {
+        const techId = finalState.activeTarget === 'unassigned' ? null : finalState.activeTarget
+        if (techId !== (finalState.caseItem.assignedTechnicianId ?? null)) {
+          assignTechMutation.mutate({
+            caseId: finalState.caseItem.id,
+            stageId: finalState.caseItem.currentStageId,
+            technicianId: techId,
+          })
+        }
+      }
+    }
+
+    window.addEventListener('pointermove', onMove, { passive: false })
+    window.addEventListener('pointerup', onEnd)
+    window.addEventListener('pointercancel', onEnd)
+  }
 
   const activeCases = (casesQuery.data?.items ?? []).filter(
     (c) =>
@@ -178,9 +272,10 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
   )
 
   const technicians = techsQuery.data ?? []
+  const unassignedCases = activeCases.filter((c) => !c.assignedTechnicianId && c.currentStageId)
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3.5">
       {toast && (
         <div
           className="rounded-2xl border px-4 py-2.5 text-xs font-semibold"
@@ -190,68 +285,217 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
         </div>
       )}
 
-      {/* Mode Switcher + Drag-and-Drop Hint */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      {/* Mode Switcher */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
           <button
             type="button"
-            onClick={() => setMode('stages')}
-            className="inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition"
+            onClick={() => {
+              setMode('stages')
+              setMobileFilterCol('all')
+            }}
+            className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition"
             style={{
               background: mode === 'stages' ? 'var(--nav-active-bg)' : 'var(--bg-surface-1)',
               color: mode === 'stages' ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
             }}
           >
             <Kanban weight="duotone" size={16} />
-            {lang === 'ar' ? 'خط المراحل (سحب وإفلات أمام/خلف)' : 'Production Stages (Drag & Drop)'}
+            {lang === 'ar' ? 'خط المراحل (سحب وإفلات)' : 'Production Stages'}
           </button>
 
           {canAssign && (
             <button
               type="button"
-              onClick={() => setMode('dispatch')}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition"
+              onClick={() => {
+                setMode('dispatch')
+                setMobileFilterCol('all')
+              }}
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition"
               style={{
                 background: mode === 'dispatch' ? 'var(--nav-active-bg)' : 'var(--bg-surface-1)',
                 color: mode === 'dispatch' ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
               }}
             >
               <UsersThree weight="duotone" size={16} />
-              {lang === 'ar' ? 'توزيع الحالات والـ Remake على الفنيين (Drag & Drop)' : 'Technician Dispatch & Remakes (Drag & Drop)'}
+              {lang === 'ar' ? 'توزيع الحالات والـ Remake على الفنيين' : 'Technician Dispatch & Remakes'}
             </button>
           )}
         </div>
 
-        <span className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
+        <span className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
+          <HandGrabbing weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
           {mode === 'stages'
             ? lang === 'ar'
-              ? 'اسحب أي بطاقة حالة وأفلتها في المرحلة التالية أو السابقة لتحديثها مباشرة في قاعدة البيانات'
-              : 'Drag any case card forward or backward into any stage column to persist instantly'
+              ? 'اسحب الحالة من مقبض (⋮⋮) وأفلتها فوق أي مرحلة بالأعلى أو في العمود (يعمل باللمس والماوس)'
+              : 'Grab the (⋮⋮) handle and drop onto any stage pill or column (Touch & Mouse)'
             : lang === 'ar'
-              ? 'اسحب أي حالة (أو حالة Remake) وأفلتها فوق عمود الفني لتعيينها أو تحويلها لفني آخر'
-              : 'Drag any case or Remake card onto a technician column to assign or reassign immediately'}
+              ? 'اسحب أي حالة من مقبض (⋮⋮) وأفلتها فوق اسم الفني بالأعلى أو داخل عموده (يعمل على الموبايل والكمبيوتر)'
+              : 'Grab (⋮⋮) handle and drop onto any technician pill at the top or column (Touch & Mouse)'}
         </span>
       </div>
 
-      {/* MODE 1: Stage-to-Stage Drag & Drop Kanban (Snap Swipe on Mobile/Tablet + Full Grid on Desktop!) */}
+      {/* STICKY TOUCH DROP-TARGET & QUICK FILTER BAR (Makes mobile 1-thumb Drag & Drop effortless!) */}
+      {canAssign && (
+        <div
+          className="sticky top-2 z-20 rounded-2xl border p-2 shadow-sm"
+          style={{
+            backgroundColor: 'var(--bg-surface-solid)',
+            borderColor: pointerDrag ? 'var(--brand-teal)' : 'var(--border-hairline)',
+          }}
+        >
+          {pointerDrag && (
+            <p className="mb-1.5 px-1 text-[10px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+              {mode === 'stages'
+                ? lang === 'ar'
+                  ? `↓ أفلت «${pointerDrag.caseItem.caseNumber}» فوق المرحلة المطلوبة:`
+                  : `↓ Drop ${pointerDrag.caseItem.caseNumber} onto a stage:`
+                : lang === 'ar'
+                  ? `↓ أفلت «${pointerDrag.caseItem.caseNumber}» فوق الفني المطلوب تعيينه:`
+                  : `↓ Drop ${pointerDrag.caseItem.caseNumber} onto a technician:`}
+            </p>
+          )}
+
+          {mode === 'stages' ? (
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {!pointerDrag && (
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterCol('all')}
+                  className="shrink-0 cursor-pointer rounded-xl border px-2.5 py-1.5 text-[11px] font-bold xl:hidden"
+                  style={{
+                    backgroundColor: mobileFilterCol === 'all' ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
+                    borderColor: mobileFilterCol === 'all' ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                    color: mobileFilterCol === 'all' ? '#fff' : 'var(--ink-secondary)',
+                  }}
+                >
+                  {lang === 'ar' ? `الكل (${activeCases.length})` : `All (${activeCases.length})`}
+                </button>
+              )}
+              {STAGE_COLUMNS.map((col) => {
+                const count = activeCases.filter((c) => {
+                  if (col.stage === 99) return c.status === CaseStatus.ReadyForDelivery
+                  if (c.status === CaseStatus.ReadyForDelivery) return false
+                  return (c.currentStage ?? ProductionStage.Design) === col.stage
+                }).length
+                const isHit = hoverTarget === String(col.stage)
+                const isSelected = mobileFilterCol === col.key
+                return (
+                  <button
+                    key={col.key}
+                    type="button"
+                    data-drop-stage={String(col.stage)}
+                    onClick={() => setMobileFilterCol((prev) => (prev === col.key ? 'all' : col.key))}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-all"
+                    style={{
+                      backgroundColor: isHit
+                        ? col.color
+                        : isSelected
+                          ? 'var(--bg-teal-tint)'
+                          : 'var(--bg-surface-2)',
+                      borderColor: isHit || isSelected ? col.color : 'var(--border-hairline)',
+                      color: isHit ? '#ffffff' : 'var(--ink-primary)',
+                      transform: isHit ? 'scale(1.06)' : undefined,
+                    }}
+                  >
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: isHit ? '#fff' : col.color }} />
+                    <span>{lang === 'ar' ? col.ar : col.en}</span>
+                    <span className="font-num rounded-full bg-black/10 px-1.5 text-[10px]">{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {!pointerDrag && (
+                <button
+                  type="button"
+                  onClick={() => setMobileFilterCol('all')}
+                  className="shrink-0 cursor-pointer rounded-xl border px-2.5 py-1.5 text-[11px] font-bold md:hidden"
+                  style={{
+                    backgroundColor: mobileFilterCol === 'all' ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
+                    borderColor: mobileFilterCol === 'all' ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                    color: mobileFilterCol === 'all' ? '#fff' : 'var(--ink-secondary)',
+                  }}
+                >
+                  {lang === 'ar' ? 'الكل' : 'All'}
+                </button>
+              )}
+              <button
+                type="button"
+                data-drop-tech="unassigned"
+                onClick={() => setMobileFilterCol((prev) => (prev === 'unassigned' ? 'all' : 'unassigned'))}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-all"
+                style={{
+                  backgroundColor:
+                    hoverTarget === 'unassigned'
+                      ? '#FF5722'
+                      : mobileFilterCol === 'unassigned'
+                        ? 'var(--bg-coral-tint)'
+                        : 'var(--bg-surface-2)',
+                  borderColor:
+                    hoverTarget === 'unassigned' || mobileFilterCol === 'unassigned'
+                      ? '#FF5722'
+                      : 'var(--border-hairline)',
+                  color: hoverTarget === 'unassigned' ? '#fff' : 'var(--accent-coral-ink)',
+                  transform: hoverTarget === 'unassigned' ? 'scale(1.06)' : undefined,
+                }}
+              >
+                <span>{lang === 'ar' ? 'انتظار غير معيّن' : 'Unassigned'}</span>
+                <span className="font-num rounded-full bg-black/10 px-1.5 text-[10px]">{unassignedCases.length}</span>
+              </button>
+              {technicians.map((tech) => {
+                const count = activeCases.filter((c) => c.assignedTechnicianId === tech.id).length
+                const isHit = hoverTarget === tech.id
+                const isSelected = mobileFilterCol === tech.id
+                return (
+                  <button
+                    key={tech.id}
+                    type="button"
+                    data-drop-tech={tech.id}
+                    onClick={() => setMobileFilterCol((prev) => (prev === tech.id ? 'all' : tech.id))}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-all"
+                    style={{
+                      backgroundColor: isHit
+                        ? '#3A7578'
+                        : isSelected
+                          ? 'var(--bg-teal-tint)'
+                          : 'var(--bg-surface-2)',
+                      borderColor: isHit || isSelected ? '#3A7578' : 'var(--border-hairline)',
+                      color: isHit ? '#ffffff' : 'var(--ink-primary)',
+                      transform: isHit ? 'scale(1.06)' : undefined,
+                    }}
+                  >
+                    <UserCircle weight="duotone" size={14} style={{ color: isHit ? '#fff' : 'var(--brand-teal-ink)' }} />
+                    <span>{tech.fullName}</span>
+                    <span className="font-num rounded-full bg-black/10 px-1.5 text-[10px]">{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* MODE 1: Stage-to-Stage Drag & Drop Kanban */}
       {mode === 'stages' ? (
-        <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 xl:grid xl:grid-cols-3 2xl:grid-cols-6 xl:overflow-visible xl:pb-0">
-          {STAGE_COLUMNS.map((col) => {
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
+          {STAGE_COLUMNS.filter((col) => mobileFilterCol === 'all' || mobileFilterCol === col.key).map((col) => {
             const items = activeCases.filter((c) => {
               if (col.stage === 99) return c.status === CaseStatus.ReadyForDelivery
               if (c.status === CaseStatus.ReadyForDelivery) return false
               return (c.currentStage ?? ProductionStage.Design) === col.stage
             })
-            const isOver = hoverTarget === col.key
+            const isOver = hoverTarget === String(col.stage)
 
             return (
               <div
                 key={col.key}
-                className="w-[84vw] max-w-[330px] shrink-0 snap-center sm:w-[300px] xl:w-auto xl:max-w-none"
+                data-drop-stage={String(col.stage)}
                 onDragOver={(e) => {
                   if (!canAssign) return
                   e.preventDefault()
-                  setHoverTarget(col.key)
+                  setHoverTarget(String(col.stage))
                 }}
                 onDragLeave={() => setHoverTarget(null)}
                 onDrop={(e) => {
@@ -264,10 +508,10 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
               >
                 <SpotlightCard
                   interactive={false}
-                  className="flex min-h-[380px] flex-col p-3.5 transition-all"
+                  className="flex min-h-[180px] xl:min-h-[380px] flex-col p-3.5 transition-all"
                   style={{
                     borderColor: isOver ? col.color : undefined,
-                    boxShadow: isOver ? `0 0 0 2px ${col.color}55` : undefined,
+                    boxShadow: isOver ? `0 0 0 2px ${col.color}66` : undefined,
                   }}
                 >
                   <div className="mb-3 flex items-center justify-between border-b pb-2.5" style={{ borderColor: 'var(--border-hairline)' }}>
@@ -283,10 +527,10 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                   <div className="flex-1 space-y-2.5">
                     {items.length === 0 ? (
                       <div
-                        className="flex h-28 items-center justify-center rounded-2xl border border-dashed text-[11px]"
+                        className="flex h-20 items-center justify-center rounded-2xl border border-dashed text-[11px]"
                         style={{ borderColor: isOver ? col.color : 'var(--border-hairline)', color: 'var(--ink-subtle)' }}
                       >
-                        {isOver ? (lang === 'ar' ? 'أفلت الحالة هنا' : 'Drop here') : lang === 'ar' ? 'اسحب حالة هنا' : 'Drop case here'}
+                        {isOver ? (lang === 'ar' ? 'أفلت الحالة هنا' : 'Drop here') : lang === 'ar' ? 'لا توجد حالات — اسحب هنا' : 'Drop case here'}
                       </div>
                     ) : (
                       items.map((c) => (
@@ -299,15 +543,33 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                             setHoverTarget(null)
                           }}
                           onClick={() => onOpenCase(c.id)}
-                          className="group cursor-grab rounded-2xl border p-3 transition-all duration-150 hover:-translate-y-0.5 hover:border-[var(--brand-teal)] active:cursor-grabbing"
+                          className={`group rounded-2xl border p-3 transition-all duration-150 hover:border-[var(--brand-teal)] ${
+                            pointerDrag?.caseItem.id === c.id ? 'opacity-40' : ''
+                          }`}
                           style={{
                             backgroundColor: 'var(--bg-surface-2)',
                             borderColor: c.isRemake || c.isUrgent ? 'var(--accent-coral)' : 'var(--border-hairline)',
                           }}
                         >
                           <div className="flex items-center justify-between gap-1">
-                            <span className="inline-flex items-center gap-1">
-                              {canAssign && <DotsSixVertical size={13} style={{ color: 'var(--ink-subtle)' }} />}
+                            <span className="inline-flex items-center gap-1.5">
+                              {canAssign && (
+                                <button
+                                  type="button"
+                                  aria-label={lang === 'ar' ? 'اسحب لنقل الحالة' : 'Drag case'}
+                                  onClick={(e) => e.stopPropagation()}
+                                  onPointerDown={(e) => startPointerDrag(e, c, 'stages')}
+                                  className="inline-flex cursor-grab touch-none items-center gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold active:cursor-grabbing"
+                                  style={{
+                                    backgroundColor: 'var(--bg-surface-solid)',
+                                    borderColor: 'var(--border-strong)',
+                                    color: 'var(--brand-teal-ink)',
+                                  }}
+                                >
+                                  <DotsSixVertical weight="bold" size={14} />
+                                  <span className="xl:hidden">{lang === 'ar' ? 'سحب' : 'Drag'}</span>
+                                </button>
+                              )}
                               <bdi dir="ltr" className="font-mono-code text-[10px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
                                 {c.caseNumber}
                               </bdi>
@@ -322,7 +584,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                             </span>
                           </div>
 
-                          <p className="mt-1 text-xs font-bold">{c.patientName}</p>
+                          <p className="mt-1.5 text-xs font-bold">{c.patientName}</p>
                           <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                             {c.doctorNameAr}
                           </p>
@@ -386,7 +648,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                                 ) : (
                                   <>
                                     <CheckCircle weight="fill" size={11} />
-                                    {lang === 'ar' ? 'إنهاء المرحلة' : 'Complete'}
+                                    {lang === 'ar' ? 'إنهاء' : 'Done'}
                                   </>
                                 )}
                               </button>
@@ -402,14 +664,14 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
           })}
         </div>
       ) : (
-        /* MODE 2: Technician Dispatch & Remake Tracking Drag-and-Drop Board */
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        /* MODE 2: Technician Dispatch & Remake Tracking Drag-and-Drop Board (Mobile-Optimized + Touch Drag & Drop!) */
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-4">
           {/* Unassigned Queue Column */}
-          {(() => {
-            const unassigned = activeCases.filter((c) => !c.assignedTechnicianId && c.currentStageId)
+          {(mobileFilterCol === 'all' || mobileFilterCol === 'unassigned') && (() => {
             const isOver = hoverTarget === 'unassigned'
             return (
               <div
+                data-drop-tech="unassigned"
                 onDragOver={(e) => {
                   e.preventDefault()
                   setHoverTarget('unassigned')
@@ -425,33 +687,38 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
               >
                 <SpotlightCard
                   interactive={false}
-                  className="flex min-h-[420px] flex-col p-4"
-                  style={{ borderColor: isOver ? '#FF5722' : undefined }}
+                  className="flex min-h-[180px] md:min-h-[380px] flex-col p-3.5 sm:p-4"
+                  style={{
+                    borderColor: isOver ? '#FF5722' : undefined,
+                    boxShadow: isOver ? '0 0 0 2px rgba(255,87,34,0.45)' : undefined,
+                  }}
                 >
                   <div className="mb-3 flex items-center justify-between border-b pb-2.5" style={{ borderColor: 'var(--border-hairline)' }}>
                     <span className="text-xs font-bold">{lang === 'ar' ? 'حالات غير معيّنة لفني' : 'Unassigned Queue'}</span>
                     <span className="font-num rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
-                      {unassigned.length}
+                      {unassignedCases.length}
                     </span>
                   </div>
                   <div className="space-y-2.5">
-                    {unassigned.map((c) => (
+                    {unassignedCases.map((c) => (
                       <DispatchCaseCard
                         key={c.id}
                         c={c}
                         lang={lang}
                         technicians={technicians}
+                        isDragging={pointerDrag?.caseItem.id === c.id}
                         onQuickAssign={(techId) =>
                           c.currentStageId &&
                           assignTechMutation.mutate({ caseId: c.id, stageId: c.currentStageId, technicianId: techId })
                         }
                         onDragStart={() => setDraggedCase(c)}
+                        onPointerDragStart={(e) => startPointerDrag(e, c, 'dispatch')}
                         onOpen={() => onOpenCase(c.id)}
                       />
                     ))}
-                    {unassigned.length === 0 && (
-                      <p className="py-10 text-center text-[11px]" style={{ color: 'var(--ink-subtle)' }}>
-                        {lang === 'ar' ? 'كل الحالات النشطة معيّنة للفنيين.' : 'All active cases are assigned.'}
+                    {unassignedCases.length === 0 && (
+                      <p className="py-6 text-center text-[11px]" style={{ color: 'var(--ink-subtle)' }}>
+                        {lang === 'ar' ? 'كل الحالات النشطة معيّنة للفنيين ✓' : 'All active cases are assigned ✓'}
                       </p>
                     )}
                   </div>
@@ -461,95 +728,133 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
           })()}
 
           {/* Technician Columns (Drop Target per Technician!) */}
-          {technicians.map((tech) => {
-            const techCases = activeCases.filter((c) => c.assignedTechnicianId === tech.id)
-            const isOver = hoverTarget === tech.id
-            return (
-              <div
-                key={tech.id}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setHoverTarget(tech.id)
-                }}
-                onDragLeave={() => setHoverTarget(null)}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  setHoverTarget(null)
-                  if (!draggedCase?.currentStageId) return
-                  assignTechMutation.mutate({
-                    caseId: draggedCase.id,
-                    stageId: draggedCase.currentStageId,
-                    technicianId: tech.id,
-                  })
-                  setDraggedCase(null)
-                }}
-              >
-                <SpotlightCard
-                  interactive={false}
-                  className="flex min-h-[420px] flex-col p-4 transition-all"
-                  style={{
-                    borderColor: isOver ? '#76ABAE' : undefined,
-                    boxShadow: isOver ? '0 0 0 2px rgba(118,171,174,0.45)' : undefined,
+          {technicians
+            .filter((tech) => mobileFilterCol === 'all' || mobileFilterCol === tech.id)
+            .map((tech) => {
+              const techCases = activeCases.filter((c) => c.assignedTechnicianId === tech.id)
+              const isOver = hoverTarget === tech.id
+              return (
+                <div
+                  key={tech.id}
+                  data-drop-tech={tech.id}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setHoverTarget(tech.id)
+                  }}
+                  onDragLeave={() => setHoverTarget(null)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setHoverTarget(null)
+                    if (!draggedCase?.currentStageId) return
+                    assignTechMutation.mutate({
+                      caseId: draggedCase.id,
+                      stageId: draggedCase.currentStageId,
+                      technicianId: tech.id,
+                    })
+                    setDraggedCase(null)
                   }}
                 >
-                  <div className="mb-3 space-y-1 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-xs font-bold">{tech.fullName}</p>
-                      <span className="font-num shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                        {techCases.length} {lang === 'ar' ? 'نشط' : 'active'}
-                      </span>
+                  <SpotlightCard
+                    interactive={false}
+                    className="flex min-h-[160px] md:min-h-[380px] flex-col p-3.5 sm:p-4 transition-all"
+                    style={{
+                      borderColor: isOver ? '#76ABAE' : undefined,
+                      boxShadow: isOver ? '0 0 0 2px rgba(118,171,174,0.55)' : undefined,
+                    }}
+                  >
+                    <div className="mb-3 space-y-1 border-b pb-2.5" style={{ borderColor: 'var(--border-hairline)' }}>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate text-xs font-bold">{tech.fullName}</p>
+                        <span className="font-num shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                          {techCases.length} {lang === 'ar' ? 'نشط' : 'active'}
+                        </span>
+                      </div>
+                      <p className="truncate text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                        {tech.specialtyLabel || tech.role}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 text-[10px]">
+                        <span className="rounded-md px-1.5 py-0.5 font-semibold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
+                          ✓ {tech.completedStagesCount} {lang === 'ar' ? 'مكتمل' : 'done'}
+                        </span>
+                        <span
+                          className="rounded-md px-1.5 py-0.5 font-semibold"
+                          style={{
+                            backgroundColor: tech.remakesAttributedCount > 0 ? 'var(--bg-coral-tint)' : 'var(--bg-surface-2)',
+                            color: tech.remakesAttributedCount > 0 ? 'var(--accent-coral-ink)' : 'var(--ink-muted)',
+                          }}
+                        >
+                          Remakes: {tech.remakesAttributedCount}
+                        </span>
+                      </div>
                     </div>
-                    <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                      {tech.specialtyLabel || tech.role}
-                      {tech.allowedStagesCsv ? ` · ${tech.allowedStagesCsv}` : ''}
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 text-[10px]">
-                      <span className="rounded-md px-1.5 py-0.5 font-semibold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
-                        ✓ {tech.completedStagesCount} {lang === 'ar' ? 'مكتمل' : 'done'}
-                      </span>
-                      <span
-                        className="rounded-md px-1.5 py-0.5 font-semibold"
+
+                    <div className="flex-1 space-y-2.5">
+                      {techCases.map((c) => (
+                        <DispatchCaseCard
+                          key={c.id}
+                          c={c}
+                          lang={lang}
+                          technicians={technicians}
+                          isDragging={pointerDrag?.caseItem.id === c.id}
+                          onQuickAssign={(techId) =>
+                            c.currentStageId &&
+                            assignTechMutation.mutate({ caseId: c.id, stageId: c.currentStageId, technicianId: techId })
+                          }
+                          onDragStart={() => setDraggedCase(c)}
+                          onPointerDragStart={(e) => startPointerDrag(e, c, 'dispatch')}
+                          onOpen={() => onOpenCase(c.id)}
+                        />
+                      ))}
+                      <div
+                        className="rounded-xl border border-dashed p-2.5 text-center text-[10px]"
                         style={{
-                          backgroundColor: tech.remakesAttributedCount > 0 ? 'var(--bg-coral-tint)' : 'var(--bg-surface-2)',
-                          color: tech.remakesAttributedCount > 0 ? 'var(--accent-coral-ink)' : 'var(--ink-muted)',
+                          borderColor: isOver ? '#76ABAE' : 'var(--border-hairline)',
+                          color: isOver ? 'var(--brand-teal-ink)' : 'var(--ink-subtle)',
                         }}
                       >
-                        Remakes: {tech.remakesAttributedCount}
-                      </span>
+                        {lang === 'ar' ? 'أفلت حالة هنا لتعيينها لهذا الفني' : 'Drop case here to assign'}
+                      </div>
                     </div>
-                  </div>
-
-                  <div className="flex-1 space-y-2.5">
-                    {techCases.map((c) => (
-                      <DispatchCaseCard
-                        key={c.id}
-                        c={c}
-                        lang={lang}
-                        technicians={technicians}
-                        onQuickAssign={(techId) =>
-                          c.currentStageId &&
-                          assignTechMutation.mutate({ caseId: c.id, stageId: c.currentStageId, technicianId: techId })
-                        }
-                        onDragStart={() => setDraggedCase(c)}
-                        onOpen={() => onOpenCase(c.id)}
-                      />
-                    ))}
-                    <div
-                      className="rounded-xl border border-dashed p-3 text-center text-[10px]"
-                      style={{
-                        borderColor: isOver ? '#76ABAE' : 'var(--border-hairline)',
-                        color: isOver ? 'var(--brand-teal-ink)' : 'var(--ink-subtle)',
-                      }}
-                    >
-                      {lang === 'ar' ? 'أفلت حالة هنا لتعيينها لهذا الفني' : 'Drop case here to assign'}
-                    </div>
-                  </div>
-                </SpotlightCard>
-              </div>
-            )
-          })}
+                  </SpotlightCard>
+                </div>
+              )
+            })}
         </div>
       )}
+
+      {/* Floating Touch/Mouse Drag Ghost Overlay */}
+      {pointerDrag &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            style={{
+              position: 'fixed',
+              left: pointerDrag.x,
+              top: pointerDrag.y,
+              transform: 'translate(-50%, -65%) scale(1.03)',
+              zIndex: 10000,
+              pointerEvents: 'none',
+              backgroundColor: 'var(--bg-surface-solid)',
+              borderColor: 'var(--brand-teal)',
+              boxShadow: '0 22px 44px -10px rgba(14, 20, 26, 0.42)',
+            }}
+            className="w-60 rounded-2xl border-2 p-3 text-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <bdi dir="ltr" className="font-mono-code text-[11px] font-extrabold" style={{ color: 'var(--brand-teal-ink)' }}>
+                {pointerDrag.caseItem.caseNumber}
+              </bdi>
+              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold text-white" style={{ backgroundColor: 'var(--accent-coral)' }}>
+                {lang === 'ar' ? 'جاري النقل...' : 'Moving...'}
+              </span>
+            </div>
+            <p className="mt-1 truncate font-bold">{pointerDrag.caseItem.patientName}</p>
+            <p className="truncate text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+              {pointerDrag.caseItem.primaryServiceAr} ({pointerDrag.caseItem.totalUnits}u · {pointerDrag.caseItem.primaryShade})
+            </p>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
@@ -558,15 +863,19 @@ function DispatchCaseCard({
   c,
   lang,
   technicians,
+  isDragging,
   onQuickAssign,
   onDragStart,
+  onPointerDragStart,
   onOpen,
 }: {
   c: CaseSummaryDto
   lang: Lang
   technicians: TechnicianSummaryDto[]
+  isDragging: boolean
   onQuickAssign: (techId: string | null) => void
   onDragStart: () => void
+  onPointerDragStart: (e: React.PointerEvent) => void
   onOpen: () => void
 }) {
   return (
@@ -574,15 +883,29 @@ function DispatchCaseCard({
       draggable
       onDragStart={onDragStart}
       onClick={onOpen}
-      className="cursor-grab rounded-2xl border p-3 transition hover:-translate-y-0.5 hover:border-[var(--brand-teal)] active:cursor-grabbing"
+      className={`rounded-2xl border p-3 transition hover:border-[var(--brand-teal)] ${isDragging ? 'opacity-40' : ''}`}
       style={{
         backgroundColor: 'var(--bg-surface-2)',
         borderColor: c.isRemake ? 'var(--accent-coral)' : 'var(--border-hairline)',
       }}
     >
-      <div className="flex items-center justify-between gap-1">
-        <span className="inline-flex items-center gap-1">
-          <DotsSixVertical size={13} style={{ color: 'var(--ink-subtle)' }} />
+      <div className="flex items-center justify-between gap-1.5">
+        <span className="inline-flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label={lang === 'ar' ? 'اسحب لتعيين الفني' : 'Drag to assign'}
+            onClick={(e) => e.stopPropagation()}
+            onPointerDown={onPointerDragStart}
+            className="inline-flex cursor-grab touch-none items-center gap-0.5 rounded-lg border px-1.5 py-1 text-[10px] font-bold active:cursor-grabbing"
+            style={{
+              backgroundColor: 'var(--bg-surface-solid)',
+              borderColor: 'var(--border-strong)',
+              color: 'var(--brand-teal-ink)',
+            }}
+          >
+            <DotsSixVertical weight="bold" size={14} />
+            <span className="md:hidden">{lang === 'ar' ? 'اسحب' : 'Drag'}</span>
+          </button>
           <bdi dir="ltr" className="font-mono-code text-[10px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
             {c.caseNumber}
           </bdi>
@@ -591,7 +914,7 @@ function DispatchCaseCard({
           {c.currentStage ? (lang === 'ar' ? STAGE_META[c.currentStage]?.ar : STAGE_META[c.currentStage]?.en) : '—'}
         </span>
       </div>
-      <p className="mt-1 text-xs font-bold">{c.patientName}</p>
+      <p className="mt-1.5 text-xs font-bold">{c.patientName}</p>
       <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
         {c.primaryServiceAr} ({c.totalUnits}u · {c.primaryShade})
       </p>
@@ -603,13 +926,13 @@ function DispatchCaseCard({
         </p>
       )}
       {technicians.length > 0 && (
-        <div className="mt-2 pt-2 border-t" style={{ borderColor: 'var(--border-hairline)' }} onClick={(e) => e.stopPropagation()}>
+        <div className="mt-2 border-t pt-2" style={{ borderColor: 'var(--border-hairline)' }} onClick={(e) => e.stopPropagation()}>
           <select
             aria-label={lang === 'ar' ? 'توجيه سريع لفني' : 'Quick assign technician'}
             value={c.assignedTechnicianId ?? ''}
             onChange={(e) => onQuickAssign(e.target.value || null)}
-            className="w-full rounded-lg border px-2 py-1 text-[10px] font-bold outline-none"
-            style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+            className="w-full rounded-lg border px-2 py-1.5 text-[11px] font-bold outline-none"
+            style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
           >
             <option value="">{lang === 'ar' ? '— غير معيّن (قائمة الانتظار) —' : '— Unassigned —'}</option>
             {technicians.map((t) => (

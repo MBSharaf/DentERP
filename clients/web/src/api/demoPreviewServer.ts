@@ -3587,8 +3587,9 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const c = db.cases.find((x) => x.id === caseStageAssignMatch[1] && x.tenantId === tenantId)
     const st = c?.stages.find((s) => s.id === caseStageAssignMatch[2])
     if (!c || !st) return errRes('المرحلة غير موجودة', 404)
-    const { technicianUserId } = getJsonBody<{ technicianUserId?: string | null }>(init)
-    const tech = technicianUserId ? db.users.find((u) => u.id === technicianUserId) : null
+    const body = getJsonBody<{ technicianId?: string | null; technicianUserId?: string | null }>(init)
+    const targetTechId = body.technicianId !== undefined ? body.technicianId : body.technicianUserId
+    const tech = targetTechId ? db.users.find((u) => u.id === targetTechId) : null
     st.assignedTechnicianId = tech?.id ?? null
     st.assignedTechnicianName = tech?.fullName ?? null
     if (st.status === StageStatus.NotStarted && tech) st.status = StageStatus.InProgress
@@ -3624,6 +3625,19 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     c.status = CaseStatus.Delivered
     c.stages.forEach((s) => { if (s.status !== StageStatus.Completed) s.status = StageStatus.Completed })
     c.history.unshift({ id: uid('h'), actorName: me?.fullName ?? 'المعمل', action: 'تسليم الحالة للعيادة', details: 'تم التسليم بنجاح ✓', createdAtUtc: new Date().toISOString() })
+    saveDb(db)
+    return jsonRes(detailCase(db, c, canViewPrices))
+  }
+
+  const caseShadeMatch = /^\/api\/v1\/cases\/([^/]+)\/shade-diagram$/.exec(pathname)
+  if (caseShadeMatch && (method === 'PATCH' || method === 'PUT')) {
+    const c = db.cases.find((x) => x.id === caseShadeMatch[1] && x.tenantId === tenantId)
+    if (!c) return errRes('الحالة غير موجودة', 404)
+    const body = getJsonBody<{ shadeDiagramImageBase64?: string | null; shadeDiagramNotesJson?: string | null; notes?: string | null }>(init)
+    c.shadeDiagramImageBase64 = body.shadeDiagramImageBase64 || null
+    c.shadeDiagramNotesJson = body.shadeDiagramNotesJson || null
+    if (body.notes !== undefined && body.notes !== null) c.notes = body.notes.trim()
+    c.history.unshift({ id: uid('h'), actorName: me?.fullName ?? 'المعمل', action: 'تحديث مخطط السنة والملاحظات', details: c.notes || 'تم حفظ مخطط اللون', createdAtUtc: new Date().toISOString() })
     saveDb(db)
     return jsonRes(detailCase(db, c, canViewPrices))
   }

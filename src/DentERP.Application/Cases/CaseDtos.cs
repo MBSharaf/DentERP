@@ -56,6 +56,11 @@ public sealed record AssignStageRequest(
 /// <summary>Moves a case via Kanban Drag-and-Drop to any production stage (1..5) or 99 for ReadyForDelivery.</summary>
 public sealed record MoveCaseStageRequest(int TargetStage, string? Notes = null);
 
+public sealed record UpdateShadeDiagramRequest(
+    string? ShadeDiagramImageBase64,
+    string? ShadeDiagramNotesJson,
+    string? Notes = null);
+
 public sealed record CreateRemakeRequest(
     string Reason,
     RemakeFaultParty FaultParty,
@@ -215,6 +220,7 @@ public interface ICaseService
     Task<CaseDetailDto> GetByNumberAsync(string caseNumber, CancellationToken ct = default);
     Task<CaseDetailDto> CreateAsync(CreateCaseRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> UpdateAsync(Guid id, UpdateCaseRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> UpdateShadeDiagramAsync(Guid id, UpdateShadeDiagramRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> UpdateStageAsync(Guid caseId, Guid stageId, UpdateCaseStageRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> AssignStageAsync(Guid caseId, Guid stageId, AssignStageRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> MoveStageAsync(Guid caseId, MoveCaseStageRequest request, CancellationToken ct = default);

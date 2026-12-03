@@ -645,22 +645,13 @@ export function App() {
             </button>
 
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <button
-                type="button"
-                onClick={() => setSearchOpen(true)}
-                aria-label="Search"
-                className="btn-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl md:hidden"
-              >
-                <MagnifyingGlass weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
-              </button>
-
-              {/* Quick Barcode/QR Scanner Button (Lab Users Only) */}
+              {/* Quick Barcode/QR Scanner Button — Desktop Header (moved into Mobile Sidebar on <lg) */}
               {!isPlatformTeam && (
                 <button
                   type="button"
                   onClick={() => setQuickScanOpen(true)}
                   title={lang === 'ar' ? 'مسح باركود / QR علبة الحالة' : 'Quick Barcode / QR Scan'}
-                  className="btn-surface inline-flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl sm:px-3 text-xs font-bold"
+                  className="btn-surface hidden lg:inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold"
                 >
                   <Barcode weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
                   <span className="hidden xl:inline">{lang === 'ar' ? 'مسح باركود' : 'Quick Scan'}</span>
@@ -681,7 +672,7 @@ export function App() {
                     }
                   }}
                   title={financeLocked ? t.financeLockOn : t.financeLockOff}
-                  className="btn-surface inline-flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl sm:px-3 text-xs font-semibold"
+                  className="btn-surface hidden lg:inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-semibold"
                   style={{
                     backgroundColor: financeLocked ? 'var(--bg-coral-tint)' : undefined,
                     borderColor: financeLocked ? 'var(--accent-coral)' : undefined,
@@ -696,7 +687,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
-                className="btn-surface inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-xl sm:rounded-2xl px-2.5 sm:px-3.5 text-xs font-bold"
+                className="btn-surface hidden lg:inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-2xl px-3.5 text-xs font-bold"
               >
                 <Translate weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                 <span>{t.langSwitch}</span>
@@ -706,17 +697,17 @@ export function App() {
                 type="button"
                 onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
                 aria-label="Toggle theme"
-                className="btn-surface inline-flex h-9 w-9 sm:w-auto cursor-pointer items-center justify-center gap-1.5 rounded-xl sm:rounded-2xl sm:px-3.5 text-xs font-semibold"
+                className="btn-surface hidden lg:inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold"
               >
                 {theme === 'light' ? (
                   <>
                     <MoonStars weight="duotone" size={17} />
-                    <span className="hidden sm:inline">{t.themeDark}</span>
+                    <span>{t.themeDark}</span>
                   </>
                 ) : (
                   <>
                     <SunHorizon weight="duotone" size={17} className="text-[#FF7043]" />
-                    <span className="hidden sm:inline">{t.themeLight}</span>
+                    <span>{t.themeLight}</span>
                   </>
                 )}
               </button>
@@ -822,17 +813,10 @@ export function App() {
             <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
           )}
 
-          {/* Animated Page Transition Container */}
+          {/* Fast Zero-Lag Page Container */}
           <main className="min-w-0">
             <Suspense fallback={<ViewLoadingFallback />}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={activeNav}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-              >
+              <div key={activeNav}>
                 {activeNav === 'dashboard' && canSeeDashboard && (
                   <DashboardView
                     lang={lang}
@@ -941,8 +925,7 @@ export function App() {
                 {activeNav === 'platform-health' && isCeo && (
                   <SystemHealthView lang={lang} />
                 )}
-              </motion.div>
-            </AnimatePresence>
+              </div>
             </Suspense>
 
             {/* Compact Legal Footer */}
@@ -1012,6 +995,90 @@ export function App() {
                 )}
 
                 {renderNavGroups(false, 'mobile-drawer')}
+
+                {/* Quick Tools & App Settings inside Mobile Sidebar Drawer */}
+                <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <p className="px-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                    {lang === 'ar' ? 'الأدوات السريعة والإعدادات' : 'Quick Tools & Preferences'}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileDrawerOpen(false)
+                        setSearchOpen(true)
+                      }}
+                      className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
+                    >
+                      <MagnifyingGlass weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <span>{lang === 'ar' ? 'بحث شامل' : 'Search'}</span>
+                    </button>
+
+                    {!isPlatformTeam && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMobileDrawerOpen(false)
+                          setQuickScanOpen(true)
+                        }}
+                        className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
+                      >
+                        <Barcode weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                        <span>{lang === 'ar' ? 'مسح باركود' : 'Scan QR'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
+                      className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
+                    >
+                      <Translate weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <span>{lang === 'ar' ? 'English (EN)' : 'العربية'}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+                      className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
+                    >
+                      {theme === 'light' ? (
+                        <>
+                          <MoonStars weight="duotone" size={16} />
+                          <span>{t.themeDark}</span>
+                        </>
+                      ) : (
+                        <>
+                          <SunHorizon weight="duotone" size={16} className="text-[#FF7043]" />
+                          <span>{t.themeLight}</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {canToggleFinancePrivacy && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileDrawerOpen(false)
+                        if (financeLocked) {
+                          setFinanceUnlockOpen(true)
+                        } else {
+                          setPersistedFinanceLocked(true)
+                        }
+                      }}
+                      className="btn-surface flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-bold"
+                      style={{
+                        backgroundColor: financeLocked ? 'var(--bg-coral-tint)' : undefined,
+                        borderColor: financeLocked ? 'var(--accent-coral)' : undefined,
+                        color: financeLocked ? 'var(--accent-coral-ink)' : undefined,
+                      }}
+                    >
+                      {financeLocked ? <EyeSlash weight="duotone" size={17} /> : <Eye weight="duotone" size={17} />}
+                      <span>{financeLocked ? t.financeLockOn : t.financeLockOff}</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div
@@ -1037,12 +1104,12 @@ export function App() {
         )}
       </AnimatePresence>
 
-      {/* Native iOS/Android Style Fixed Bottom Tab Bar on Mobile (<sm) */}
+      {/* Native iOS/Android Style Fixed Bottom Tab Bar on Mobile (<sm) — Solid surface (no heavy blur repaint) */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t px-2 py-1.5 backdrop-blur-xl sm:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t px-2 py-1.5 shadow-lg sm:hidden"
         style={{
-          backgroundColor: 'var(--bg-surface-1)',
+          backgroundColor: 'var(--bg-surface-solid)',
           borderColor: 'var(--border-hairline)',
           paddingBottom: 'max(0.45rem, env(safe-area-inset-bottom))',
         }}

@@ -47,6 +47,19 @@
   scrollbar-width: none;
 }
 
+@media (max-width: 1023px), (pointer: coarse) {
+  html,
+  body {
+    background-attachment: scroll;
+  }
+
+  .bento-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--bg-surface-solid);
+  }
+}
+
 @media (max-width: 639px) {
   .bento-card,
   .bento-hero {
