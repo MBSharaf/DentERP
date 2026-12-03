@@ -46,6 +46,7 @@ import {
 import { isPlatformRole, ROLE_LABELS } from './api/enums'
 import { BrandMark } from './components/BrandMark'
 import { isValidNavKey, NotificationBell } from './components/NotificationBell'
+import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
@@ -680,6 +681,9 @@ export function App() {
               </button>
             </div>
           </header>
+
+          {/* Smart 1-Tap Mobile PWA Install Banner (Android Chrome + iOS Safari) */}
+          <PwaInstallBanner lang={lang} />
 
           {/* Platform Broadcast Announcements Banner for Labs */}
           {!isPlatformTeam && visibleBroadcasts.length > 0 && (

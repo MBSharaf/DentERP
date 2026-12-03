@@ -5,8 +5,43 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
+    host: true,
     port: 5173,
     strictPort: true,
+    allowedHosts: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5280',
+        changeOrigin: true,
+      },
+      '/health': {
+        target: 'http://localhost:5280',
+        changeOrigin: true,
+      },
+      '/scalar': {
+        target: 'http://localhost:5280',
+        changeOrigin: true,
+      },
+      '/openapi': {
+        target: 'http://localhost:5280',
+        changeOrigin: true,
+      },
+    },
+  },
+  preview: {
+    host: true,
+    port: 4173,
+    allowedHosts: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:5280',
+        changeOrigin: true,
+      },
+      '/health': {
+        target: 'http://localhost:5280',
+        changeOrigin: true,
+      },
+    },
   },
   build: {
     target: 'es2022',

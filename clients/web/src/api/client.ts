@@ -1,8 +1,9 @@
 import createClient, { type Middleware } from 'openapi-fetch'
 import type { paths } from './schema'
 
-export const API_BASE_URL =
-  import.meta.env.VITE_API_URL?.replace(/\/+$/, '') || 'http://localhost:5280'
+// Same-origin relative `/api/...` by default (works seamlessly via Vite proxy on Desktop/Mobile LAN/HTTPS AND Nginx/IIS in Production!)
+const configuredApiUrl = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '').trim()
+export const API_BASE_URL = configuredApiUrl.replace(/\/+$/, '')
 
 const STORAGE_KEY = 'denterp_auth_v1'
 

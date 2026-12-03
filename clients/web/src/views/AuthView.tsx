@@ -17,6 +17,7 @@ import { motion } from 'framer-motion'
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { authedJson } from '../api/client'
 import { BrandMark } from '../components/BrandMark'
+import { PwaInstallBanner } from '../components/PwaInstallBanner'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import type { Lang, Theme } from '../i18n/translations'
@@ -168,6 +169,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-[1160px]">
+        <PwaInstallBanner lang={lang} />
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BrandMark size={40} />

@@ -18,6 +18,15 @@ const queryClient = new QueryClient({
   },
 })
 
+// Register PWA Service Worker for full-screen mobile installation & fast shell caching
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+      // Non-fatal in restricted or insecure contexts
+    })
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
