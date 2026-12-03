@@ -34,7 +34,6 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Register fields
   const [labNameAr, setLabNameAr] = useState('')
   const [labNameEn, setLabNameEn] = useState('')
   const [governorate, setGovernorate] = useState('القاهرة')
@@ -78,7 +77,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
     try {
       await registerLab({
         labNameAr,
-        labNameEn,
+        labNameEn: labNameEn.trim() || labNameAr.trim(),
         governorate,
         city,
         phonePrimary,
@@ -98,8 +97,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
 
   return (
     <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-[1140px]">
-        {/* Top Utility Strip */}
+      <div className="w-full max-w-[1160px]">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <BrandMark size={40} />
@@ -133,27 +131,27 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
         </div>
 
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-          {/* Left Hero Column with Live 3D Crown */}
+          {/* Left Hero Column */}
           <SpotlightCard variant="hero" className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6">
-            <div className="space-y-4">
+            <div className="space-y-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-[#9FD0D3]">
                 <CubeTransparent weight="duotone" size={15} />
                 {lang === 'ar' ? 'معزول بالكامل لكل معمل · Multi-Tenant' : 'Strict Per-Lab Multi-Tenant Isolation'}
               </span>
               <h1 className="font-display text-2xl font-bold leading-snug text-white sm:text-3xl">
                 {lang === 'ar'
-                  ? 'كل حالات معملك، فواتيرك بهويتك، وحساباتك في مكان واحد.'
-                  : 'Every dental case, branded lab invoice, and double-entry ledger in one workspace.'}
+                  ? 'حالات معملك، فنيّينك، مخزنك، وحساباتك في مكان واحد.'
+                  : 'Your dental cases, technicians, warehouse, and accounting in one workspace.'}
               </h1>
               <p className="text-xs leading-relaxed text-white/75 sm:text-sm">
                 {lang === 'ar'
-                  ? 'سجّل الدخول بحساب معملك لإدارة حالات الأسنان بخريطة FDI التفاعلية، تصدير شيتات Excel للدكاترة، إصدار فواتير مفردة أو مجمّعة باسم وبيانات معملك، ومتابعة الأرباح والضرائب المصرية ETA.'
-                  : 'Sign in with your laboratory account for interactive FDI case intake, per-doctor Excel exports, single & consolidated branded PDF invoices, double-entry accounting, and Egyptian ETA e-invoicing.'}
+                  ? 'إدخال الحالات بخريطة FDI ومخطط السنترال، تذاكر A5، توزيع الحالات على الفنيين بـ Drag & Drop، المخزن وديون شركات الخامات، الفواتير المجمّعة وExcel، ومحاسبة القيد المزدوج.'
+                  : 'FDI intake with central incisor diagram, A5 tickets, Drag & Drop technician dispatch, materials warehouse & supplier payables, consolidated PDF/Excel billing, and double-entry accounting.'}
               </p>
             </div>
 
             <div
-              className="my-5 h-[220px] w-full overflow-hidden rounded-2xl border border-white/10"
+              className="my-4 h-[195px] w-full overflow-hidden rounded-2xl border border-white/10"
               style={{
                 background:
                   'radial-gradient(65% 65% at 50% 48%, rgba(118, 171, 174, 0.24) 0%, rgba(14, 17, 21, 0.45) 100%)',
@@ -162,38 +160,56 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
               <DentalCrown3D stage={3} shadeHex="#F6F1E4" className="h-full w-full" />
             </div>
 
-            {/* Quick Multi-Tenant Demo Lab Switcher */}
-            <div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-4">
+            {/* Quick Role & Multi-Tenant Demo Switcher */}
+            <div className="space-y-2 rounded-2xl border border-white/10 bg-black/20 p-3.5">
               <p className="flex items-center gap-1.5 text-xs font-bold text-[#9FD0D3]">
                 <ShieldCheck weight="duotone" size={16} />
-                {lang === 'ar' ? 'دخول سريع لتجربة عزل المعامل (Demo Labs):' : '1-Click Multi-Tenant Demo Laboratories:'}
+                {lang === 'ar' ? 'دخول سريع لتجربة المعامل والصلاحيات:' : '1-Click Multi-Tenant & Role Demo Accounts:'}
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleQuickDemoLogin('owner@nilelab.eg')}
-                  className="flex cursor-pointer flex-col rounded-xl border border-white/15 bg-white/8 p-2.5 text-start transition hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14 disabled:opacity-50"
+                  className="flex cursor-pointer flex-col rounded-xl border border-white/15 bg-white/8 p-2 text-start transition hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14 disabled:opacity-50"
                 >
                   <span className="text-xs font-bold text-white">
-                    {lang === 'ar' ? 'معمل النيل الرقمي (Lab 1)' : 'Nile Digital Lab (Lab 1)'}
+                    {lang === 'ar' ? 'معمل النيل الرقمي (مدير)' : 'Nile Digital Lab (Owner)'}
                   </span>
-                  <span dir="ltr" className="font-mono-code mt-0.5 text-[10px] text-white/65">
-                    owner@nilelab.eg
-                  </span>
+                  <span dir="ltr" className="font-mono-code text-[10px] text-white/65">owner@nilelab.eg</span>
                 </button>
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() => handleQuickDemoLogin('owner@cairolab.eg')}
-                  className="flex cursor-pointer flex-col rounded-xl border border-white/15 bg-white/8 p-2.5 text-start transition hover:-translate-y-0.5 hover:border-[#FF5722] hover:bg-white/14 disabled:opacity-50"
+                  className="flex cursor-pointer flex-col rounded-xl border border-white/15 bg-white/8 p-2 text-start transition hover:-translate-y-0.5 hover:border-[#FF5722] hover:bg-white/14 disabled:opacity-50"
                 >
                   <span className="text-xs font-bold text-white">
                     {lang === 'ar' ? 'معمل القاهرة الدقيق (Lab 2)' : 'Cairo Precision Lab (Lab 2)'}
                   </span>
-                  <span dir="ltr" className="font-mono-code mt-0.5 text-[10px] text-white/65">
-                    owner@cairolab.eg
+                  <span dir="ltr" className="font-mono-code text-[10px] text-white/65">owner@cairolab.eg</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleQuickDemoLogin('supervisor@nilelab.eg')}
+                  className="flex cursor-pointer flex-col rounded-xl border border-white/15 bg-white/8 p-2 text-start transition hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14 disabled:opacity-50"
+                >
+                  <span className="text-xs font-bold text-[#9FD0D3]">
+                    {lang === 'ar' ? 'مسئول توزيع الحالات (Supervisor)' : 'Dispatch Supervisor'}
                   </span>
+                  <span dir="ltr" className="font-mono-code text-[10px] text-white/65">supervisor@nilelab.eg</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleQuickDemoLogin('porcelain@nilelab.eg')}
+                  className="flex cursor-pointer flex-col rounded-xl border border-white/15 bg-white/8 p-2 text-start transition hover:-translate-y-0.5 hover:border-[#FF8A65] hover:bg-white/14 disabled:opacity-50"
+                >
+                  <span className="text-xs font-bold text-[#FFAB91]">
+                    {lang === 'ar' ? 'فني بورسلين (حالاته فقط)' : 'Porcelain Tech (Scoped)'}
+                  </span>
+                  <span dir="ltr" className="font-mono-code text-[10px] text-white/65">porcelain@nilelab.eg</span>
                 </button>
               </div>
             </div>
@@ -202,7 +218,6 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
           {/* Right Auth Form Column */}
           <SpotlightCard interactive={false} className="flex flex-col justify-between p-6 sm:p-8 lg:col-span-6">
             <div>
-              {/* Segmented Tabs */}
               <div
                 className="mb-6 grid grid-cols-2 rounded-2xl border p-1"
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
@@ -268,8 +283,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     </h2>
                     <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
                       {lang === 'ar'
-                        ? 'ادخل ببيانات معملك لتظهر لك حالاتك ودكاترتك وفواتيرك فقط.'
-                        : 'Sign in to access your laboratory’s isolated cases, doctors, and invoices.'}
+                        ? 'ادخل ببيانات حسابك (مدير معمل، مسئول توزيع، محاسب، أو فني).'
+                        : 'Sign in as Lab Owner, Manager, Dispatch Supervisor, Accountant, or Technician.'}
                     </p>
                   </div>
 
@@ -311,13 +326,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold disabled:opacity-60"
                   >
                     <SignIn weight="bold" size={17} />
-                    {busy
-                      ? lang === 'ar'
-                        ? 'جاري الدخول...'
-                        : 'Signing in...'
-                      : lang === 'ar'
-                        ? 'دخول إلى المعمل'
-                        : 'Enter Laboratory'}
+                    {busy ? (lang === 'ar' ? 'جاري الدخول...' : 'Signing in...') : lang === 'ar' ? 'دخول إلى المعمل' : 'Enter Laboratory'}
                   </button>
                 </form>
               ) : (
@@ -327,102 +336,40 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       <Buildings weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
                       {lang === 'ar' ? 'إنشاء مساحة معمل أسنان جديد' : 'Create a New Dental Lab Tenant'}
                     </h2>
-                    <p className="mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                      {lang === 'ar'
-                        ? 'سيتم تجهيز كتالوج التركيبات ودليل الحسابات تلقائياً لمعملك فوراً.'
-                        : 'Automatically provisions your isolated tenant, dental catalog, and chart of accounts.'}
-                    </p>
                   </div>
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'اسم المعمل (عربي)' : 'Lab Name (Arabic)'}</label>
-                      <input
-                        required
-                        value={labNameAr}
-                        onChange={(e) => setLabNameAr(e.target.value)}
-                        placeholder="معمل إيليت دنتال"
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <input required value={labNameAr} onChange={(e) => setLabNameAr(e.target.value)} placeholder="معمل إيليت دنتال" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
-                      <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'اسم المعمل (إنجليزي)' : 'Lab Name (English)'}</label>
-                      <input
-                        required
-                        dir="ltr"
-                        value={labNameEn}
-                        onChange={(e) => setLabNameEn(e.target.value)}
-                        placeholder="Elite Dental Lab"
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'اسم المعمل (إنجليزي - اختياري)' : 'Lab Name (English - optional)'}</label>
+                      <input dir="ltr" value={labNameEn} onChange={(e) => setLabNameEn(e.target.value)} placeholder="Elite Dental Lab" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'المحافظة' : 'Governorate'}</label>
-                      <input
-                        required
-                        value={governorate}
-                        onChange={(e) => setGovernorate(e.target.value)}
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <input required value={governorate} onChange={(e) => setGovernorate(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'المدينة / المنطقة' : 'City / Area'}</label>
-                      <input
-                        required
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <input required value={city} onChange={(e) => setCity(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'رقم هاتف المعمل' : 'Lab Phone'}</label>
-                      <input
-                        required
-                        dir="ltr"
-                        value={phonePrimary}
-                        onChange={(e) => setPhonePrimary(e.target.value)}
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <input required dir="ltr" value={phonePrimary} onChange={(e) => setPhonePrimary(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'اسم صاحب المعمل' : 'Owner Full Name'}</label>
-                      <input
-                        required
-                        value={ownerFullName}
-                        onChange={(e) => setOwnerFullName(e.target.value)}
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <input required value={ownerFullName} onChange={(e) => setOwnerFullName(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'البريد الإلكتروني' : 'Owner Email'}</label>
-                      <input
-                        type="email"
-                        required
-                        dir="ltr"
-                        value={ownerEmail}
-                        onChange={(e) => setOwnerEmail(e.target.value)}
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <input type="email" required dir="ltr" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-semibold">{lang === 'ar' ? 'كلمة المرور' : 'Password (8+ chars, Aa1)'}</label>
-                      <input
-                        type="password"
-                        required
-                        minLength={8}
-                        dir="ltr"
-                        value={regPassword}
-                        onChange={(e) => setRegPassword(e.target.value)}
-                        className={inputCls}
-                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                      />
+                      <input type="password" required minLength={8} dir="ltr" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }} />
                     </div>
                   </div>
 
@@ -432,13 +379,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     className="btn-coral mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3 text-sm font-bold disabled:opacity-60"
                   >
                     <Sparkle weight="bold" size={16} />
-                    {busy
-                      ? lang === 'ar'
-                        ? 'جاري تجهيز المعمل...'
-                        : 'Provisioning Lab...'
-                      : lang === 'ar'
-                        ? 'إنشاء المعمل والدخول فوراً'
-                        : 'Create Lab & Sign In'}
+                    {busy ? (lang === 'ar' ? 'جاري تجهيز المعمل...' : 'Provisioning Lab...') : lang === 'ar' ? 'إنشاء المعمل والدخول فوراً' : 'Create Lab & Sign In'}
                   </button>
                 </form>
               )}
@@ -446,8 +387,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
 
             <div className="mt-6 border-t pt-4 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
               {lang === 'ar'
-                ? 'كلمة السر للحسابات التجريبية: DentErp@123 — كل معمل يطبع فواتيره ببياناته ولوجو المعمل الخاص به.'
-                : 'Demo password: DentErp@123 — Every lab tenant prints invoices with its own branding and strict data isolation.'}
+                ? 'كلمة السر للحسابات التجريبية: DentErp@123 — جرب الدخول بحساب الفني لرؤية الحالات المخصصة له فقط!'
+                : 'Demo password: DentErp@123 — Sign in as Technician to verify strict per-technician scoped case visibility!'}
             </div>
           </SpotlightCard>
         </div>

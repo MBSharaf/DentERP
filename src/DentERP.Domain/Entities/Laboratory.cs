@@ -24,11 +24,9 @@ public sealed class Laboratory : BaseEntity
     public string? Email { get; set; }
     public string? Website { get; set; }
 
-    // Egypt Tax / ETA registration details
+    // Tax & registration details printed on lab invoices
     public string? TaxRegistrationNumber { get; set; }
     public string? CommercialRegister { get; set; }
-    public string? EtaActivityCode { get; set; } = "8690";
-    public string EtaBranchCode { get; set; } = "0";
     public decimal DefaultVatRate { get; set; } = 0m;
     public string CurrencyCode { get; set; } = "EGP";
 
@@ -39,6 +37,7 @@ public sealed class Laboratory : BaseEntity
     public int NextCaseNumber { get; set; } = 1;
     public int NextReceiptNumber { get; set; } = 1;
     public int NextJournalNumber { get; set; } = 1;
+    public int NextPurchaseNumber { get; set; } = 1;
 
     // Customizable Lab Invoice Branding (serialized JSON arrays/objects — freely editable/deletable by lab owner)
     public string? InvoiceFooterAr { get; set; }

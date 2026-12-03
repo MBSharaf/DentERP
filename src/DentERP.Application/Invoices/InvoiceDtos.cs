@@ -52,8 +52,7 @@ public sealed record InvoiceSummaryDto(
     decimal TotalAmount,
     decimal PaidAmount,
     decimal BalanceDue,
-    int LineCount,
-    string? EtaStatus);
+    int LineCount);
 
 public sealed record InvoiceDetailDto(
     Guid Id,
@@ -77,9 +76,6 @@ public sealed record InvoiceDetailDto(
     string LabProfileSnapshotJson,
     string? Notes,
     string? VoidReason,
-    string? EtaStatus,
-    string? EtaDocumentUuid,
-    string? EtaQrPayload,
     IReadOnlyList<InvoiceLineDto> Lines);
 
 public sealed class InvoiceFilterQuery : PagedQuery

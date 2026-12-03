@@ -13,9 +13,6 @@ public sealed class LabServiceConfig : IEntityTypeConfiguration<LabService>
         b.Property(x => x.NameAr).HasMaxLength(160).IsRequired();
         b.Property(x => x.NameEn).HasMaxLength(160).IsRequired();
         b.Property(x => x.DefaultStagesCsv).HasMaxLength(160);
-        b.Property(x => x.EtaItemType).HasMaxLength(16);
-        b.Property(x => x.EtaItemCode).HasMaxLength(64);
-        b.Property(x => x.EtaUnitCode).HasMaxLength(16);
     }
 }
 
@@ -31,7 +28,6 @@ public sealed class DoctorConfig : IEntityTypeConfiguration<Doctor>
         b.Property(x => x.FullNameAr).HasMaxLength(160).IsRequired();
         b.Property(x => x.FullNameEn).HasMaxLength(160).IsRequired();
         b.Property(x => x.Phone).HasMaxLength(40).IsRequired();
-        b.Property(x => x.EtaReceiverType).HasMaxLength(4);
         b.Property(x => x.DefaultDiscountPercent).HasPrecision(5, 2);
     }
 }
@@ -70,6 +66,7 @@ public sealed class DentalCaseConfig : IEntityTypeConfiguration<DentalCase>
         b.Property(x => x.PatientName).HasMaxLength(160).IsRequired();
         b.Property(x => x.PickupAddress).HasMaxLength(300);
         b.Property(x => x.RemakeReason).HasMaxLength(400);
+        b.Property(x => x.OriginalResponsibleTechnicianName).HasMaxLength(160);
         b.HasOne(x => x.Doctor).WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Clinic).WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.SetNull);
         b.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.SetNull);
@@ -83,9 +80,9 @@ public sealed class CaseItemConfig : IEntityTypeConfiguration<CaseItem>
         b.HasIndex(x => new { x.TenantId, x.CaseId });
         b.Property(x => x.ServiceNameSnapshotAr).HasMaxLength(160);
         b.Property(x => x.ServiceNameSnapshotEn).HasMaxLength(160);
+        b.Property(x => x.CategorySnapshot).HasMaxLength(100);
         b.Property(x => x.ToothNumbersCsv).HasMaxLength(200);
         b.Property(x => x.Shade).HasMaxLength(24);
-        b.Property(x => x.EtaItemCodeSnapshot).HasMaxLength(64);
         b.HasOne(x => x.Case).WithMany(c => c.Items).HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.LabService).WithMany().HasForeignKey(x => x.LabServiceId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -96,7 +93,9 @@ public sealed class CaseStageConfig : IEntityTypeConfiguration<CaseStage>
     public void Configure(EntityTypeBuilder<CaseStage> b)
     {
         b.HasIndex(x => new { x.TenantId, x.CaseId, x.Stage }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.AssignedTechnicianId });
         b.Property(x => x.AssignedTechnicianName).HasMaxLength(160);
+        b.Property(x => x.CompletedByUserName).HasMaxLength(160);
         b.HasOne(x => x.Case).WithMany(c => c.Stages).HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Cascade);
     }
 }
@@ -214,28 +213,70 @@ public sealed class AccountingConfigs :
     }
 }
 
-public sealed class EtaConfigs :
-    IEntityTypeConfiguration<EtaConfiguration>,
-    IEntityTypeConfiguration<EtaDocument>
+public sealed class InventoryConfigs :
+    IEntityTypeConfiguration<Supplier>,
+    IEntityTypeConfiguration<InventoryItem>,
+    IEntityTypeConfiguration<MaterialPurchase>,
+    IEntityTypeConfiguration<MaterialPurchaseLine>,
+    IEntityTypeConfiguration<SupplierPayment>,
+    IEntityTypeConfiguration<StockMovement>
 {
-    public void Configure(EntityTypeBuilder<EtaConfiguration> b)
+    public void Configure(EntityTypeBuilder<Supplier> b)
     {
-        b.HasIndex(x => x.TenantId).IsUnique();
-        b.Property(x => x.DefaultDocumentType).HasMaxLength(4);
-        b.Property(x => x.PosSerial).HasMaxLength(100);
-        b.Property(x => x.PosOsVersion).HasMaxLength(64);
+        b.HasIndex(x => new { x.TenantId, x.Name });
+        b.Property(x => x.Name).HasMaxLength(160).IsRequired();
+        b.Property(x => x.Phone).HasMaxLength(40);
+        b.Property(x => x.Address).HasMaxLength(300);
     }
 
-    public void Configure(EntityTypeBuilder<EtaDocument> b)
+    public void Configure(EntityTypeBuilder<InventoryItem> b)
     {
-        b.HasIndex(x => new { x.TenantId, x.InternalId }).IsUnique();
-        b.HasIndex(x => x.InvoiceId).IsUnique();
-        b.Property(x => x.InternalId).HasMaxLength(64).IsRequired();
-        b.Property(x => x.DocumentType).HasMaxLength(4);
-        b.Property(x => x.SubmissionUuid).HasMaxLength(100);
-        b.Property(x => x.DocumentUuid).HasMaxLength(100);
-        b.Property(x => x.LongId).HasMaxLength(120);
-        b.Property(x => x.CanonicalSha256Hex).HasMaxLength(64);
-        b.HasOne(x => x.Invoice).WithOne(i => i.EtaDocument).HasForeignKey<EtaDocument>(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
+        b.HasIndex(x => new { x.TenantId, x.Name });
+        b.HasIndex(x => new { x.TenantId, x.Category });
+        b.Property(x => x.Name).HasMaxLength(180).IsRequired();
+        b.Property(x => x.Category).HasMaxLength(80);
+        b.Property(x => x.Sku).HasMaxLength(64);
+        b.Property(x => x.Unit).HasMaxLength(40);
+        b.Property(x => x.SupplierNameSnapshot).HasMaxLength(160);
+        b.Property(x => x.ShadeOrSpec).HasMaxLength(80);
+        b.Property(x => x.BatchNumber).HasMaxLength(80);
+        b.HasOne(x => x.Supplier).WithMany(s => s.Items).HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.SetNull);
+    }
+
+    public void Configure(EntityTypeBuilder<MaterialPurchase> b)
+    {
+        b.HasIndex(x => new { x.TenantId, x.PurchaseNumber }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SupplierId, x.PurchaseDateUtc });
+        b.Property(x => x.PurchaseNumber).HasMaxLength(40).IsRequired();
+        b.Property(x => x.SupplierNameSnapshot).HasMaxLength(160);
+        b.Property(x => x.SupplierInvoiceRef).HasMaxLength(80);
+        b.HasOne(x => x.Supplier).WithMany(s => s.Purchases).HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<MaterialPurchaseLine> b)
+    {
+        b.HasIndex(x => new { x.TenantId, x.MaterialPurchaseId });
+        b.Property(x => x.ProductNameSnapshot).HasMaxLength(180);
+        b.Property(x => x.UnitSnapshot).HasMaxLength(40);
+        b.HasOne(x => x.MaterialPurchase).WithMany(p => p.Lines).HasForeignKey(x => x.MaterialPurchaseId).OnDelete(DeleteBehavior.Cascade);
+        b.HasOne(x => x.InventoryItem).WithMany().HasForeignKey(x => x.InventoryItemId).OnDelete(DeleteBehavior.Restrict);
+    }
+
+    public void Configure(EntityTypeBuilder<SupplierPayment> b)
+    {
+        b.HasIndex(x => new { x.TenantId, x.ReceiptNumber }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.SupplierId, x.PaymentDateUtc });
+        b.Property(x => x.ReceiptNumber).HasMaxLength(40).IsRequired();
+        b.Property(x => x.ReferenceNumber).HasMaxLength(120);
+        b.HasOne(x => x.Supplier).WithMany(s => s.Payments).HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.MaterialPurchase).WithMany().HasForeignKey(x => x.MaterialPurchaseId).OnDelete(DeleteBehavior.SetNull);
+    }
+
+    public void Configure(EntityTypeBuilder<StockMovement> b)
+    {
+        b.HasIndex(x => new { x.TenantId, x.InventoryItemId, x.CreatedAtUtc });
+        b.Property(x => x.Reference).HasMaxLength(100);
+        b.Property(x => x.ActorName).HasMaxLength(160);
+        b.HasOne(x => x.InventoryItem).WithMany(i => i.Movements).HasForeignKey(x => x.InventoryItemId).OnDelete(DeleteBehavior.Cascade);
     }
 }

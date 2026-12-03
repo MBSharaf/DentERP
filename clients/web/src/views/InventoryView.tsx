@@ -1,0 +1,679 @@
+import {
+  ArrowDown,
+  Buildings,
+  CurrencyDollar,
+  Package,
+  Plus,
+  ShoppingCart,
+  Trash,
+  Warning,
+  X,
+} from '@phosphor-icons/react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { authedJson } from '../api/client'
+import {
+  PAYMENT_METHOD_LABELS,
+  PURCHASE_STATUS_META,
+  PaymentMethod,
+  StockMovementType,
+  fmtDate,
+  fmtMoney,
+} from '../api/enums'
+import { SpotlightCard } from '../components/SpotlightCard'
+import type { Lang } from '../i18n/translations'
+
+interface InventoryOverviewDto {
+  totalProducts: number
+  lowStockCount: number
+  totalStockValue: number
+  totalMaterialsPurchasedThisMonth: number
+  totalSupplierPayables: number
+  suppliersCount: number
+}
+
+interface SupplierDto {
+  id: string
+  name: string
+  phone?: string | null
+  address?: string | null
+  openingBalance: number
+  totalPurchased: number
+  totalPaid: number
+  balanceOwed: number
+  itemsCount: number
+}
+
+interface InventoryItemDto {
+  id: string
+  name: string
+  category: string
+  unit: string
+  supplierName: string
+  unitCost: number
+  quantityOnHand: number
+  stockValue: number
+  reorderLevel: number
+  isLowStock: boolean
+  shadeOrSpec?: string | null
+  batchNumber?: string | null
+}
+
+interface MaterialPurchaseDto {
+  id: string
+  purchaseNumber: string
+  supplierId: string
+  supplierName: string
+  purchaseDateUtc: string
+  supplierInvoiceRef?: string | null
+  totalAmount: number
+  paidAmount: number
+  balanceDue: number
+  paymentMethod: number
+  paymentStatus: number
+  notes?: string | null
+  lines: { id: string; productName: string; unit: string; quantity: number; unitPrice: number; lineTotal: number }[]
+}
+
+interface StockMovementDto {
+  id: string
+  productName: string
+  movementType: number
+  quantityDelta: number
+  unitCost: number
+  reference?: string | null
+  notes?: string | null
+  actorName: string
+  createdAtUtc: string
+}
+
+export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLocked: boolean }) {
+  const queryClient = useQueryClient()
+  const [tab, setTab] = useState<'purchases' | 'stock' | 'suppliers' | 'movements'>('purchases')
+  const [toast, setToast] = useState<string | null>(null)
+
+  // Material Purchase Form (Adds product to Warehouse + Posts Expenses 5100 + Supplier Payables 2300!)
+  const [supplierName, setSupplierName] = useState('')
+  const [supplierPhone, setSupplierPhone] = useState('')
+  const [invoiceRef, setInvoiceRef] = useState('')
+  const [prodName, setProdName] = useState('')
+  const [prodCat, setProdCat] = useState('خامات زيركون')
+  const [prodUnit, setProdUnit] = useState('قرص')
+  const [prodQty, setProdQty] = useState('1')
+  const [prodPrice, setProdPrice] = useState('')
+  const [prodSpec, setProdSpec] = useState('')
+  const [prodBatch, setProdBatch] = useState('')
+  const [paidNow, setPaidNow] = useState('')
+  const [payMethod, setPayMethod] = useState<number>(PaymentMethod.Cash)
+  const [purNotes, setPurNotes] = useState('')
+
+  // Supplier Pay Debt Modal
+  const [paySupplierTarget, setPaySupplierTarget] = useState<SupplierDto | null>(null)
+  const [supPayAmt, setSupPayAmt] = useState('')
+  const [supPayMethod, setSupPayMethod] = useState<number>(PaymentMethod.InstaPay)
+  const [supPayRef, setSupPayRef] = useState('')
+
+  // Consume Stock Modal
+  const [consumeTarget, setConsumeTarget] = useState<InventoryItemDto | null>(null)
+  const [consumeQty, setConsumeQty] = useState('1')
+  const [consumeNote, setConsumeNote] = useState('')
+
+  const showToast = (m: string) => {
+    setToast(m)
+    setTimeout(() => setToast(null), 3500)
+  }
+
+  const overviewQuery = useQuery({
+    queryKey: ['inventory-overview'],
+    queryFn: () => authedJson<InventoryOverviewDto>('/api/v1/inventory/overview'),
+  })
+
+  const suppliersQuery = useQuery({
+    queryKey: ['inventory-suppliers'],
+    queryFn: () => authedJson<SupplierDto[]>('/api/v1/inventory/suppliers'),
+  })
+
+  const itemsQuery = useQuery({
+    queryKey: ['inventory-items'],
+    queryFn: () => authedJson<{ items: InventoryItemDto[] }>('/api/v1/inventory/items?pageSize=100'),
+  })
+
+  const purchasesQuery = useQuery({
+    queryKey: ['inventory-purchases'],
+    queryFn: () => authedJson<{ items: MaterialPurchaseDto[] }>('/api/v1/inventory/purchases?pageSize=50'),
+  })
+
+  const movementsQuery = useQuery({
+    queryKey: ['inventory-movements'],
+    queryFn: () => authedJson<{ items: StockMovementDto[] }>('/api/v1/inventory/movements?pageSize=60'),
+    enabled: tab === 'movements',
+  })
+
+  const invalidateAll = () => {
+    void queryClient.invalidateQueries({ queryKey: ['inventory-overview'] })
+    void queryClient.invalidateQueries({ queryKey: ['inventory-suppliers'] })
+    void queryClient.invalidateQueries({ queryKey: ['inventory-items'] })
+    void queryClient.invalidateQueries({ queryKey: ['inventory-purchases'] })
+    void queryClient.invalidateQueries({ queryKey: ['inventory-movements'] })
+    void queryClient.invalidateQueries({ queryKey: ['accounting-pnl'] })
+    void queryClient.invalidateQueries({ queryKey: ['accounting-trial'] })
+    void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
+  }
+
+  const lineTotal = (Number(prodQty) || 0) * (Number(prodPrice) || 0)
+  const paidNum = paidNow.trim() === '' ? lineTotal : Math.min(lineTotal, Math.max(0, Number(paidNow) || 0))
+  const remainingDebt = Math.max(0, lineTotal - paidNum)
+
+  const recordPurchaseMutation = useMutation({
+    mutationFn: () =>
+      authedJson<MaterialPurchaseDto>('/api/v1/inventory/purchases', {
+        method: 'POST',
+        body: JSON.stringify({
+          supplierId: null,
+          supplierName: supplierName.trim(),
+          supplierPhone: supplierPhone.trim() || null,
+          supplierInvoiceRef: invoiceRef.trim() || null,
+          paidAmount: paidNum,
+          paymentMethod: payMethod,
+          notes: purNotes.trim() || null,
+          lines: [
+            {
+              inventoryItemId: null,
+              productName: prodName.trim(),
+              category: prodCat.trim() || 'خامات معمل',
+              unit: prodUnit.trim() || 'قطعة',
+              quantity: Number(prodQty) || 1,
+              unitPrice: Number(prodPrice) || 0,
+              shadeOrSpec: prodSpec.trim() || null,
+              batchNumber: prodBatch.trim() || null,
+            },
+          ],
+        }),
+      }),
+    onSuccess: (created) => {
+      setProdName('')
+      setProdQty('1')
+      setProdPrice('')
+      setProdSpec('')
+      setProdBatch('')
+      setPaidNow('')
+      setInvoiceRef('')
+      setPurNotes('')
+      invalidateAll()
+      showToast(
+        lang === 'ar'
+          ? `تم تسجيل فاتورة شراء ${created.purchaseNumber} وإضافة الكمية للمخزن وترحيل المصروفات والدائن/المدين تلقائياً!`
+          : `Purchase ${created.purchaseNumber} recorded, stock updated & double-entry journal posted!`,
+      )
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Purchase failed'),
+  })
+
+  const paySupplierMutation = useMutation({
+    mutationFn: () =>
+      authedJson('/api/v1/inventory/supplier-payments', {
+        method: 'POST',
+        body: JSON.stringify({
+          supplierId: paySupplierTarget!.id,
+          amount: Number(supPayAmt),
+          method: supPayMethod,
+          referenceNumber: supPayRef.trim() || null,
+        }),
+      }),
+    onSuccess: () => {
+      setPaySupplierTarget(null)
+      setSupPayAmt('')
+      setSupPayRef('')
+      invalidateAll()
+      showToast(lang === 'ar' ? 'تم سداد الدفعة للشركة وتحديث رصيد الديون في المحاسبة!' : 'Supplier payment recorded & payables reduced!')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Payment error'),
+  })
+
+  const consumeMutation = useMutation({
+    mutationFn: () =>
+      authedJson('/api/v1/inventory/movements', {
+        method: 'POST',
+        body: JSON.stringify({
+          inventoryItemId: consumeTarget!.id,
+          movementType: StockMovementType.LabConsumptionOut,
+          quantity: Number(consumeQty) || 1,
+          notes: consumeNote.trim() || 'استخدام داخل المعمل',
+        }),
+      }),
+    onSuccess: () => {
+      setConsumeTarget(null)
+      setConsumeQty('1')
+      setConsumeNote('')
+      invalidateAll()
+      showToast(lang === 'ar' ? 'تم خصم الكمية المستخدمة من المخزن.' : 'Stock consumption recorded.')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Stock error'),
+  })
+
+  const deleteItemMutation = useMutation({
+    mutationFn: (id: string) => authedJson(`/api/v1/inventory/items/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      invalidateAll()
+      showToast(lang === 'ar' ? 'تم حذف الصنف من المخزن.' : 'Product removed.')
+    },
+  })
+
+  const ov = overviewQuery.data
+  const suppliers = suppliersQuery.data ?? []
+  const items = itemsQuery.data?.items ?? []
+  const purchases = purchasesQuery.data?.items ?? []
+
+  const fieldCls =
+    'w-full rounded-xl border px-3 py-2 text-xs outline-none transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
+
+  return (
+    <div className="space-y-4">
+      {toast && (
+        <div className="rounded-2xl border px-4 py-2.5 text-xs font-semibold" style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}>
+          {toast}
+        </div>
+      )}
+
+      {/* Top KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <SpotlightCard variant="hero" tilt3d className="p-5">
+          <p className="text-xs text-white/70">{lang === 'ar' ? 'قيمة المخزون الحالي' : 'Current Stock Value'}</p>
+          <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+            {fmtMoney(ov?.totalStockValue ?? 0, lang)}
+          </p>
+          <p className="mt-1 text-[11px] text-white/60">
+            {ov?.totalProducts ?? 0} {lang === 'ar' ? 'منتج/خامة في المخزن' : 'products in stock'}
+          </p>
+        </SpotlightCard>
+
+        <SpotlightCard tilt3d className="p-5">
+          <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'مشتريات الخامات هذا الشهر' : 'Materials Bought (Month)'}</p>
+          <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+            {fmtMoney(ov?.totalMaterialsPurchasedThisMonth ?? 0, lang)}
+          </p>
+          <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+            {lang === 'ar' ? 'مُرحّلة تلقائياً على حساب 5100' : 'Auto-posted to Ledger 5100'}
+          </p>
+        </SpotlightCard>
+
+        <SpotlightCard tilt3d className="p-5">
+          <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'الديون اللي علينا للشركات' : 'Supplier Debts Owed'}</p>
+          <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: (ov?.totalSupplierPayables ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
+            {fmtMoney(ov?.totalSupplierPayables ?? 0, lang)}
+          </p>
+          <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+            {ov?.suppliersCount ?? 0} {lang === 'ar' ? 'شركة موردة (حساب 2300)' : 'suppliers (Ledger 2300)'}
+          </p>
+        </SpotlightCard>
+
+        <SpotlightCard tilt3d className="p-5">
+          <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'أصناف قاربت على النفاد' : 'Low Stock Alerts'}</p>
+          <p className="font-num mt-2 text-2xl font-bold" style={{ color: (ov?.lowStockCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }}>
+            {ov?.lowStockCount ?? 0}
+          </p>
+          <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+            {lang === 'ar' ? 'تحتاج إعادة طلب من المورد' : 'Below reorder threshold'}
+          </p>
+        </SpotlightCard>
+      </div>
+
+      {/* Sub Navigation */}
+      <div className="flex flex-wrap gap-2">
+        {(
+          [
+            ['purchases', ShoppingCart, lang === 'ar' ? 'إضافة مشتريات خامات (وفواتير الموردين)' : 'Material Purchases'],
+            ['stock', Package, lang === 'ar' ? `جرد المخزن (${items.length})` : `Warehouse Stock (${items.length})`],
+            ['suppliers', Buildings, lang === 'ar' ? `الشركات والديون اللي علينا (${suppliers.length})` : `Suppliers & Debts (${suppliers.length})`],
+            ['movements', ArrowDown, lang === 'ar' ? 'حركة المخزن (وارد ومنصرف)' : 'Stock Ledger'],
+          ] as const
+        ).map(([key, Icon, label]) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() => setTab(key)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold transition"
+            style={{
+              background: tab === key ? 'var(--nav-active-bg)' : 'var(--bg-surface-1)',
+              color: tab === key ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
+            }}
+          >
+            <Icon weight="duotone" size={16} />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Tab 1: Record New Material Purchase + Purchase History */}
+      {tab === 'purchases' && (
+        <div className="space-y-4">
+          <SpotlightCard interactive={false} className="p-5 space-y-4">
+            <div>
+              <h3 className="font-display text-base font-bold">
+                {lang === 'ar' ? 'تسجيل شراء خامة / منتج جديد للمخزن' : 'Record New Material Purchase'}
+              </h3>
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                {lang === 'ar'
+                  ? 'يضيف المنتج للمخزن ويضبط تلقائياً المصروفات (5100) والدائن والمدين والديون اللي علينا للشركة (2300).'
+                  : 'Adds stock immediately and automatically posts Materials Expense (5100), Cash/Bank, and Supplier Payables (2300).'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'اسم المنتج / الخامة *' : 'Product / Material Name *'}</label>
+                <input value={prodName} onChange={(e) => setProdName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: قرص زيركون 98mm A2' : 'e.g. Zirconia Disc 98mm A2'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'اسم الشركة المورّدة *' : 'Supplier Company *'}</label>
+                <input
+                  list="dent-suppliers-list"
+                  value={supplierName}
+                  onChange={(e) => setSupplierName(e.target.value)}
+                  placeholder={lang === 'ar' ? 'اختر أو اكتب اسم الشركة...' : 'Select or type company...'}
+                  className={fieldCls}
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                />
+                <datalist id="dent-suppliers-list">
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.name} />
+                  ))}
+                </datalist>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'التصنيف' : 'Category'}</label>
+                <input value={prodCat} onChange={(e) => setProdCat(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الوحدة (قرص / علبة / عبوة)' : 'Unit'}</label>
+                <input value={prodUnit} onChange={(e) => setProdUnit(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الكمية المشتراة *' : 'Quantity *'}</label>
+                <input type="number" min={0.1} step="any" value={prodQty} onChange={(e) => setProdQty(e.target.value)} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'سعر الوحدة (ج.م) *' : 'Unit Price (EGP) *'}</label>
+                <input type="number" min={0} step="any" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="1450" className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'المدفوع الآن (اتركه فارغاً للسداد الكامل، أو 0 للآجل)' : 'Paid Now (0 for full credit)'}</label>
+                <input type="number" min={0} max={lineTotal} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder={String(lineTotal || 0)} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'طريقة الدفع' : 'Payment Method'}</label>
+                <select value={payMethod} onChange={(e) => setPayMethod(Number(e.target.value))} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>{lang === 'ar' ? v.ar : v.en}</option>
+                  ))}
+                </select>
+              </div>
+              <input value={prodSpec} onChange={(e) => setProdSpec(e.target.value)} placeholder={lang === 'ar' ? 'المواصفات / اللون (مثال: A2 · 16mm)' : 'Shade / Spec'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input value={prodBatch} onChange={(e) => setProdBatch(e.target.value)} placeholder={lang === 'ar' ? 'رقم التشغيلة Batch (اختياري)' : 'Batch #'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} placeholder={lang === 'ar' ? 'رقم فاتورة الشركة (اختياري)' : 'Supplier Invoice #'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} placeholder={lang === 'ar' ? 'هاتف الشركة (إن كانت جديدة)' : 'Supplier Phone'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+              <div className="flex flex-wrap gap-5">
+                <span>
+                  {lang === 'ar' ? 'إجمالي الفاتورة: ' : 'Total: '}
+                  <strong className="font-num">{fmtMoney(lineTotal, lang)}</strong>
+                </span>
+                <span>
+                  {lang === 'ar' ? 'مدفوع الآن: ' : 'Paid Now: '}
+                  <strong className="font-num" style={{ color: 'var(--semantic-success)' }}>{fmtMoney(paidNum, lang)}</strong>
+                </span>
+                <span>
+                  {lang === 'ar' ? 'دين متبقي علينا للشركة: ' : 'Remaining Debt Owed: '}
+                  <strong className="font-num" style={{ color: remainingDebt > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
+                    {fmtMoney(remainingDebt, lang)}
+                  </strong>
+                </span>
+              </div>
+
+              <button
+                type="button"
+                disabled={!prodName.trim() || !supplierName.trim() || !Number(prodPrice) || recordPurchaseMutation.isPending}
+                onClick={() => recordPurchaseMutation.mutate()}
+                className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold disabled:opacity-50"
+              >
+                <Plus weight="bold" size={14} />
+                {lang === 'ar' ? 'حفظ في المخزن وترحيل الحسابات' : 'Save Purchase & Post Ledger'}
+              </button>
+            </div>
+          </SpotlightCard>
+
+          <SpotlightCard interactive={false} className="overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-start text-xs">
+                <thead>
+                  <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                    <th className="px-4 py-3 text-start">{lang === 'ar' ? 'رقم الشراء' : 'PO #'}</th>
+                    <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الشركة المورّدة' : 'Supplier'}</th>
+                    <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الأصناف' : 'Items'}</th>
+                    <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                    <th className="px-4 py-3 text-end">{lang === 'ar' ? 'الإجمالي' : 'Total'}</th>
+                    <th className="px-4 py-3 text-end">{lang === 'ar' ? 'المدفوع' : 'Paid'}</th>
+                    <th className="px-4 py-3 text-end">{lang === 'ar' ? 'المتبقي علينا' : 'Debt Owed'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {purchases.map((p) => {
+                    const st = PURCHASE_STATUS_META[p.paymentStatus] ?? PURCHASE_STATUS_META[0]
+                    return (
+                      <tr key={p.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+                        <td className="px-4 py-3">
+                          <bdi dir="ltr" className="font-mono-code font-bold" style={{ color: 'var(--brand-teal-ink)' }}>{p.purchaseNumber}</bdi>
+                          <p className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>{fmtDate(p.purchaseDateUtc)}</p>
+                        </td>
+                        <td className="px-4 py-3 font-bold">{p.supplierName}</td>
+                        <td className="px-4 py-3">
+                          {p.lines.map((l) => `${l.productName} (${l.quantity} ${l.unit})`).join(' · ')}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
+                            {lang === 'ar' ? st.ar : st.en}
+                          </span>
+                        </td>
+                        <td className={`px-4 py-3 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(p.totalAmount, lang)}</td>
+                        <td className={`px-4 py-3 text-end font-num ${financeLocked ? 'finance-blur' : ''}`} style={{ color: 'var(--semantic-success)' }}>{fmtMoney(p.paidAmount, lang)}</td>
+                        <td className={`px-4 py-3 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: p.balanceDue > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>{fmtMoney(p.balanceDue, lang)}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </SpotlightCard>
+        </div>
+      )}
+
+      {/* Tab 2: Stock Products Table */}
+      {tab === 'stock' && (
+        <SpotlightCard interactive={false} className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'المنتج / الخامة' : 'Product'}</th>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الشركة المورّدة' : 'Supplier'}</th>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'التصنيف / المواصفات' : 'Category / Spec'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'الرصيد المتاح' : 'Qty On Hand'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'سعر الوحدة' : 'Unit Cost'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'القيمة' : 'Value'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'إجراء' : 'Actions'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((item) => (
+                  <tr key={item.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+                    <td className="px-4 py-3 font-bold">
+                      {item.name}
+                      {item.isLowStock && (
+                        <span className="ms-2 inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[10px]" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                          <Warning size={11} /> {lang === 'ar' ? 'قارب على النفاد' : 'Low'}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">{item.supplierName || '—'}</td>
+                    <td className="px-4 py-3">
+                      {item.category} {item.shadeOrSpec ? `· ${item.shadeOrSpec}` : ''}
+                    </td>
+                    <td className="px-4 py-3 text-end font-num font-bold">
+                      {item.quantityOnHand} {item.unit}
+                    </td>
+                    <td className={`px-4 py-3 text-end font-num ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(item.unitCost, lang)}</td>
+                    <td className={`px-4 py-3 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(item.stockValue, lang)}</td>
+                    <td className="px-4 py-3 text-end">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setConsumeTarget(item)}
+                          className="btn-surface cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold"
+                          style={{ color: 'var(--brand-teal-ink)' }}
+                        >
+                          {lang === 'ar' ? 'سحب للاستخدام' : 'Consume'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => deleteItemMutation.mutate(item.id)}
+                          className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                          style={{ color: 'var(--accent-coral-ink)' }}
+                        >
+                          <Trash size={13} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SpotlightCard>
+      )}
+
+      {/* Tab 3: Suppliers & Debts Owed */}
+      {tab === 'suppliers' && (
+        <SpotlightCard interactive={false} className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-start text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الشركة المورّدة' : 'Supplier Company'}</th>
+                  <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الهاتف / العنوان' : 'Contact'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'إجمالي المشتريات' : 'Purchased'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'إجمالي المدفوع' : 'Paid'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'الديون المتبقية علينا' : 'Debt Owed'}</th>
+                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'سداد' : 'Pay'}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {suppliers.map((s) => (
+                  <tr key={s.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+                    <td className="px-4 py-3 font-bold">{s.name}</td>
+                    <td className="px-4 py-3" style={{ color: 'var(--ink-muted)' }}>{s.phone || '—'} {s.address ? `· ${s.address}` : ''}</td>
+                    <td className={`px-4 py-3 text-end font-num ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(s.totalPurchased, lang)}</td>
+                    <td className={`px-4 py-3 text-end font-num ${financeLocked ? 'finance-blur' : ''}`} style={{ color: 'var(--semantic-success)' }}>{fmtMoney(s.totalPaid, lang)}</td>
+                    <td className={`px-4 py-3 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: s.balanceOwed > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
+                      {fmtMoney(s.balanceOwed, lang)}
+                    </td>
+                    <td className="px-4 py-3 text-end">
+                      {s.balanceOwed > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPaySupplierTarget(s)
+                            setSupPayAmt(String(s.balanceOwed))
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[10px] font-bold text-white"
+                          style={{ backgroundColor: 'var(--brand-teal-solid)' }}
+                        >
+                          <CurrencyDollar weight="bold" size={12} />
+                          {lang === 'ar' ? 'سداد دفعة' : 'Pay Debt'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </SpotlightCard>
+      )}
+
+      {/* Tab 4: Stock Movements Ledger */}
+      {tab === 'movements' && (
+        <SpotlightCard interactive={false} className="overflow-hidden">
+          <table className="w-full text-start text-xs">
+            <thead>
+              <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
+                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'المنتج' : 'Product'}</th>
+                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'النوع' : 'Type'}</th>
+                <th className="px-4 py-2.5 text-end">{lang === 'ar' ? 'الكمية' : 'Delta'}</th>
+                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'بواسطة / ملاحظات' : 'Actor / Notes'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(movementsQuery.data?.items ?? []).map((m) => (
+                <tr key={m.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <td className="px-4 py-2.5 font-num">{fmtDate(m.createdAtUtc)}</td>
+                  <td className="px-4 py-2.5 font-bold">{m.productName}</td>
+                  <td className="px-4 py-2.5">
+                    {m.movementType === StockMovementType.PurchaseIn
+                      ? lang === 'ar' ? 'وارد شراء' : 'Purchase In'
+                      : lang === 'ar' ? 'منصرف للاستخدام' : 'Lab Used Out'}
+                  </td>
+                  <td className="px-4 py-2.5 text-end font-num font-bold" style={{ color: m.quantityDelta >= 0 ? 'var(--semantic-success)' : 'var(--accent-coral-ink)' }}>
+                    <bdi dir="ltr">{m.quantityDelta > 0 ? `+${m.quantityDelta}` : m.quantityDelta}</bdi>
+                  </td>
+                  <td className="px-4 py-2.5">{m.actorName} {m.notes ? `— ${m.notes}` : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </SpotlightCard>
+      )}
+
+      {/* Pay Supplier Modal */}
+      {paySupplierTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setPaySupplierTarget(null)}>
+          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-bold">
+                {lang === 'ar' ? `سداد دين — ${paySupplierTarget.name}` : `Pay Supplier — ${paySupplierTarget.name}`}
+              </h3>
+              <button type="button" onClick={() => setPaySupplierTarget(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
+            </div>
+            <input type="number" min={1} value={supPayAmt} onChange={(e) => setSupPayAmt(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount'} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            <select value={supPayMethod} onChange={(e) => setSupPayMethod(Number(e.target.value))} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => <option key={k} value={k}>{lang === 'ar' ? v.ar : v.en}</option>)}
+            </select>
+            <input value={supPayRef} onChange={(e) => setSupPayRef(e.target.value)} placeholder={lang === 'ar' ? 'مرجع التحويل (اختياري)' : 'Reference #'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            <button type="button" disabled={!Number(supPayAmt) || paySupplierMutation.isPending} onClick={() => paySupplierMutation.mutate()} className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
+              {lang === 'ar' ? 'تأكيد السداد وتقليل الدين' : 'Confirm Supplier Payment'}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Consume Stock Modal */}
+      {consumeTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setConsumeTarget(null)}>
+          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base font-bold">{lang === 'ar' ? `سحب من المخزن — ${consumeTarget.name}` : `Consume — ${consumeTarget.name}`}</h3>
+              <button type="button" onClick={() => setConsumeTarget(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
+            </div>
+            <input type="number" min={0.1} max={consumeTarget.quantityOnHand} step="any" value={consumeQty} onChange={(e) => setConsumeQty(e.target.value)} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            <input value={consumeNote} onChange={(e) => setConsumeNote(e.target.value)} placeholder={lang === 'ar' ? 'ملاحظة (مثال: تفريز حالات اليوم)' : 'Usage notes'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            <button type="button" disabled={!Number(consumeQty) || consumeMutation.isPending} onClick={() => consumeMutation.mutate()} className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
+              {lang === 'ar' ? 'تأكيد الخصم من المخزن' : 'Confirm Withdrawal'}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

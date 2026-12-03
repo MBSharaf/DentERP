@@ -8,6 +8,7 @@ import {
   FilePdf,
   Lightning,
   MagnifyingGlass,
+  MapPin,
   Paperclip,
   Play,
   Plus,
@@ -15,6 +16,8 @@ import {
   Receipt,
   Trash,
   Truck,
+  UserCircle,
+  WarningCircle,
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,6 +27,7 @@ import {
   AttachmentCategory,
   CASE_STATUS_META,
   CaseStatus,
+  MAX_UPLOAD_BYTES,
   RemakeFaultParty,
   STAGE_META,
   STAGE_STATUS_META,
@@ -34,6 +38,7 @@ import {
 } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { StlViewerModal } from '../components/StlViewerModal'
+import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
 interface CaseSummaryDto {
@@ -42,7 +47,9 @@ interface CaseSummaryDto {
   doctorId: string
   doctorNameAr: string
   doctorNameEn: string
+  clinicName?: string | null
   patientName: string
+  primaryCategory?: string
   primaryServiceAr: string
   primaryServiceEn: string
   toothNumbersSummary: string
@@ -50,9 +57,14 @@ interface CaseSummaryDto {
   primaryShade: string
   status: number
   currentStage?: number | null
+  currentStageId?: string | null
+  assignedTechnicianId?: string | null
+  assignedTechnicianName?: string | null
   progressPercent: number
   isUrgent: boolean
   isMockup: boolean
+  isRemake?: boolean
+  originalResponsibleTechnicianName?: string | null
   dueDateUtc: string
   createdAtUtc: string
   totalAmount?: number | null
@@ -68,6 +80,7 @@ interface CaseDetailDto {
   doctorNameAr: string
   doctorNameEn: string
   doctorPhone: string
+  clinicId?: string | null
   clinicName?: string | null
   patientName: string
   pickupAddress: string
@@ -75,6 +88,8 @@ interface CaseDetailDto {
   isUrgent: boolean
   isMockup: boolean
   notes: string
+  shadeDiagramImageBase64?: string | null
+  shadeDiagramNotesJson?: string | null
   status: number
   subtotal?: number | null
   discountAmount?: number | null
@@ -82,7 +97,11 @@ interface CaseDetailDto {
   advanceDepositAmount?: number | null
   invoiceId?: string | null
   invoiceNumber?: string | null
+  parentCaseId?: string | null
   remakeReason?: string | null
+  originalResponsibleTechnicianId?: string | null
+  originalResponsibleTechnicianName?: string | null
+  originalStageAttributionJson?: string | null
   createdAtUtc: string
   items: {
     id: string
@@ -99,7 +118,9 @@ interface CaseDetailDto {
     stage: number
     sortOrder: number
     status: number
+    assignedTechnicianId?: string | null
     assignedTechnicianName?: string | null
+    completedByUserName?: string | null
     notes: string
     completedAtUtc?: string | null
   }[]
@@ -121,12 +142,43 @@ interface CaseDetailDto {
   }[]
 }
 
+interface TechnicianSummaryDto {
+  id: string
+  fullName: string
+  role: string
+  specialtyLabel: string
+  allowedStagesCsv: string
+  allowedCategoriesCsv: string
+  activeAssignedStagesCount: number
+  completedStagesCount: number
+  remakesAttributedCount: number
+}
+
+interface StageAttributionEntry {
+  Stage?: string
+  stage?: string
+  TechnicianName?: string
+  technicianName?: string
+  CompletedAtUtc?: string
+  completedAtUtc?: string
+}
+
 interface CasesViewProps {
   lang: Lang
   financeLocked: boolean
   initialCaseId?: string | null
   onClearInitialCase?: () => void
   onOpenNewCase: () => void
+}
+
+function parseAttribution(json?: string | null): StageAttributionEntry[] {
+  if (!json) return []
+  try {
+    const parsed = JSON.parse(json)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
 }
 
 export function CasesView({
@@ -137,6 +189,7 @@ export function CasesView({
   onOpenNewCase,
 }: CasesViewProps) {
   const queryClient = useQueryClient()
+  const { user } = useAuth()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [billingFilter, setBillingFilter] = useState<string>('all')
@@ -146,7 +199,15 @@ export function CasesView({
   const [remakeOpen, setRemakeOpen] = useState(false)
   const [remakeReason, setRemakeReason] = useState('')
   const [remakeFault, setRemakeFault] = useState<number>(RemakeFaultParty.LabFault)
+  const [remakeReassignTechId, setRemakeReassignTechId] = useState<string>('')
   const [toast, setToast] = useState<string | null>(null)
+
+  const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
+  const canAssign = isOwnerOrManager || user?.role === 'Supervisor' || Boolean(user?.permissions?.canAssignTechnicians)
+  const canManageInvoices = isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInvoices)
+  const canCreate = isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || Boolean(user?.permissions?.canCreateCases)
+  const isScopedTech = user?.role === 'Technician' || Boolean(user?.permissions?.onlyAssignedCases)
+  const canSeePrices = isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
 
   useEffect(() => {
     if (initialCaseId) setSelectedCaseId(initialCaseId)
@@ -154,7 +215,7 @@ export function CasesView({
 
   const showToast = (msg: string) => {
     setToast(msg)
-    setTimeout(() => setToast(null), 3200)
+    setTimeout(() => setToast(null), 3500)
   }
 
   const queryParams = new URLSearchParams({ pageSize: '50' })
@@ -174,8 +235,16 @@ export function CasesView({
     enabled: Boolean(selectedCaseId),
   })
 
+  const techniciansQuery = useQuery({
+    queryKey: ['lab-technicians'],
+    queryFn: () => authedJson<TechnicianSummaryDto[]>('/api/v1/lab/staff/technicians'),
+    enabled: canAssign,
+  })
+
   const invalidateAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['cases'] })
+    void queryClient.invalidateQueries({ queryKey: ['production-cases'] })
+    void queryClient.invalidateQueries({ queryKey: ['lab-technicians'] })
     void queryClient.invalidateQueries({ queryKey: ['case-detail', selectedCaseId] })
     void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
     void queryClient.invalidateQueries({ queryKey: ['invoices'] })
@@ -190,8 +259,22 @@ export function CasesView({
       }),
     onSuccess: () => {
       invalidateAll()
-      showToast(lang === 'ar' ? 'تم تحديث مرحلة التصنيع.' : 'Production stage updated.')
+      showToast(lang === 'ar' ? 'تم تحديث مرحلة التصنيع بنجاح.' : 'Production stage updated.')
     },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Error'),
+  })
+
+  const assignStageMutation = useMutation({
+    mutationFn: ({ caseId, stageId, technicianId }: { caseId: string; stageId: string; technicianId: string | null }) =>
+      authedJson<CaseDetailDto>(`/api/v1/cases/${caseId}/stages/${stageId}/assign`, {
+        method: 'PATCH',
+        body: JSON.stringify({ technicianId }),
+      }),
+    onSuccess: () => {
+      invalidateAll()
+      showToast(lang === 'ar' ? 'تم تعيين الفني على المرحلة بنجاح.' : 'Technician assigned to stage.')
+    },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Assign error'),
   })
 
   const deliverMutation = useMutation({
@@ -232,22 +315,33 @@ export function CasesView({
           reason: remakeReason.trim(),
           faultParty: remakeFault,
           dueDateUtc: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+          reassignToTechnicianId: remakeReassignTechId || null,
         }),
       }),
     onSuccess: (created) => {
       invalidateAll()
       setRemakeOpen(false)
       setRemakeReason('')
+      setRemakeReassignTechId('')
       setSelectedCaseId(created.id)
       showToast(
         lang === 'ar'
-          ? `تم إنشاء حالة إعادة التصنيع ${created.caseNumber}.`
-          : `Remake case ${created.caseNumber} created.`,
+          ? `تم إنشاء حالة إعادة التصنيع ${created.caseNumber} مع توثيق الفني الأصلي.`
+          : `Remake case ${created.caseNumber} created with technician attribution.`,
       )
     },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Remake error'),
   })
 
   const uploadAttachment = async (caseId: string, file: File) => {
+    if (file.size > MAX_UPLOAD_BYTES) {
+      showToast(
+        lang === 'ar'
+          ? `الملف "${file.name}" يتجاوز الحد الأقصى المسموح به (50 MB).`
+          : `File "${file.name}" exceeds the strict 50 MB upload limit.`,
+      )
+      return
+    }
     const fd = new FormData()
     fd.append('file', file)
     const lower = file.name.toLowerCase()
@@ -260,7 +354,7 @@ export function CasesView({
     fd.append('category', String(cat))
     const res = await authedFetch(`/api/v1/cases/${caseId}/attachments`, { method: 'POST', body: fd })
     if (!res.ok) {
-      showToast(lang === 'ar' ? 'فشل رفع الملف — تحقق من النوع والحجم.' : 'Upload failed — check file type/size.')
+      showToast(lang === 'ar' ? 'فشل رفع الملف — تحقق من النوع والحجم (حد أقصى 50MB).' : 'Upload failed — check type and 50MB limit.')
       return
     }
     invalidateAll()
@@ -275,6 +369,8 @@ export function CasesView({
 
   const cases = casesQuery.data?.items ?? []
   const detail = detailQuery.data
+  const technicians = techniciansQuery.data ?? []
+  const stageAttributions = parseAttribution(detail?.originalStageAttributionJson)
 
   const inputCls =
     'rounded-xl border px-3 py-2 text-xs outline-none transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
@@ -287,6 +383,35 @@ export function CasesView({
           style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
         >
           {toast}
+        </div>
+      )}
+
+      {/* Scoped Technician Banner */}
+      {isScopedTech && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-xs"
+          style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
+        >
+          <div className="flex items-center gap-2">
+            <UserCircle weight="duotone" size={20} />
+            <div>
+              <p className="font-bold">
+                {lang === 'ar'
+                  ? `مساحة عمل الفني: ${user?.fullName}${user?.specialtyLabel ? ` (${user.specialtyLabel})` : ''}`
+                  : `Technician Workspace: ${user?.fullName}${user?.specialtyLabel ? ` (${user.specialtyLabel})` : ''}`}
+              </p>
+              <p className="text-[11px] opacity-85">
+                {lang === 'ar'
+                  ? 'تظهر لك هنا الحالات المعيّنة لك فقط حسب تخصصك — افتح أي حالة واضغط "إنهاء المرحلة" فور الانتهاء.'
+                  : 'Showing only cases assigned to you for your specialty — open any case and click Complete Stage when done.'}
+              </p>
+            </div>
+          </div>
+          {user?.allowedCategoriesCsv && (
+            <span className="rounded-full bg-white/70 px-3 py-1 text-[11px] font-bold text-[#303841]">
+              {lang === 'ar' ? `التخصص: ${user.allowedCategoriesCsv}` : `Specialty: ${user.allowedCategoriesCsv}`}
+            </span>
+          )}
         </div>
       )}
 
@@ -321,32 +446,42 @@ export function CasesView({
               ))}
             </select>
 
-            <select
-              value={billingFilter}
-              onChange={(e) => setBillingFilter(e.target.value)}
-              className={inputCls}
-              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-            >
-              <option value="all">{lang === 'ar' ? 'الفوترة: الكل' : 'Billing: All'}</option>
-              <option value="uninvoiced">{lang === 'ar' ? 'غير مفوترة فقط' : 'Uninvoiced Only'}</option>
-              <option value="invoiced">{lang === 'ar' ? 'مفوترة فقط' : 'Invoiced Only'}</option>
-            </select>
+            {canSeePrices && (
+              <select
+                value={billingFilter}
+                onChange={(e) => setBillingFilter(e.target.value)}
+                className={inputCls}
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+              >
+                <option value="all">{lang === 'ar' ? 'الفوترة: الكل' : 'Billing: All'}</option>
+                <option value="uninvoiced">{lang === 'ar' ? 'غير مفوترة فقط' : 'Uninvoiced Only'}</option>
+                <option value="invoiced">{lang === 'ar' ? 'مفوترة فقط' : 'Invoiced Only'}</option>
+              </select>
+            )}
 
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold" style={{ borderColor: urgentOnly ? 'var(--accent-coral)' : 'var(--border-hairline)', backgroundColor: urgentOnly ? 'var(--bg-coral-tint)' : 'var(--bg-surface-2)' }}>
+            <label
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold"
+              style={{
+                borderColor: urgentOnly ? 'var(--accent-coral)' : 'var(--border-hairline)',
+                backgroundColor: urgentOnly ? 'var(--bg-coral-tint)' : 'var(--bg-surface-2)',
+              }}
+            >
               <input type="checkbox" checked={urgentOnly} onChange={(e) => setUrgentOnly(e.target.checked)} className="accent-[#FF5722]" />
               <Lightning weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
               {lang === 'ar' ? 'مستعجل' : 'Urgent'}
             </label>
           </div>
 
-          <button
-            type="button"
-            onClick={onOpenNewCase}
-            className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
-          >
-            <Plus weight="bold" size={14} />
-            {lang === 'ar' ? 'حالة جديدة' : 'New Case'}
-          </button>
+          {canCreate && (
+            <button
+              type="button"
+              onClick={onOpenNewCase}
+              className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
+            >
+              <Plus weight="bold" size={14} />
+              {lang === 'ar' ? 'حالة جديدة' : 'New Case'}
+            </button>
+          )}
         </div>
       </SpotlightCard>
 
@@ -357,25 +492,31 @@ export function CasesView({
             <thead>
               <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
                 <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'رقم الحالة' : 'Case #'}</th>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'المريض / الدكتور' : 'Patient / Doctor'}</th>
+                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'المريض / الدكتور والفرع' : 'Patient / Doctor & Branch'}</th>
                 <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'التركيبة والأسنان' : 'Restoration & Teeth'}</th>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'الحالة والتقدم' : 'Status & Progress'}</th>
+                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'الحالة والفني المعيّن' : 'Status & Assigned Tech'}</th>
                 <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'التسليم' : 'Due'}</th>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'القيمة / الفاتورة' : 'Total / Billing'}</th>
+                {canSeePrices && <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'القيمة / الفاتورة' : 'Total / Billing'}</th>}
                 <th className="px-4 py-3 text-end font-bold">{lang === 'ar' ? 'إجراءات' : 'Actions'}</th>
               </tr>
             </thead>
             <tbody>
               {casesQuery.isLoading ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center" style={{ color: 'var(--ink-muted)' }}>
+                  <td colSpan={canSeePrices ? 7 : 6} className="px-4 py-10 text-center" style={{ color: 'var(--ink-muted)' }}>
                     {lang === 'ar' ? 'جاري تحميل الحالات...' : 'Loading cases...'}
                   </td>
                 </tr>
               ) : cases.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center" style={{ color: 'var(--ink-muted)' }}>
-                    {lang === 'ar' ? 'لا توجد حالات مطابقة للبحث.' : 'No cases match the current filters.'}
+                  <td colSpan={canSeePrices ? 7 : 6} className="px-4 py-10 text-center" style={{ color: 'var(--ink-muted)' }}>
+                    {isScopedTech
+                      ? lang === 'ar'
+                        ? 'لا توجد حالات معيّنة لك حالياً.'
+                        : 'No cases currently assigned to you.'
+                      : lang === 'ar'
+                        ? 'لا توجد حالات مطابقة للبحث.'
+                        : 'No cases match the current filters.'}
                   </td>
                 </tr>
               ) : (
@@ -395,6 +536,12 @@ export function CasesView({
                           </bdi>
                           {c.isUrgent && <Lightning weight="fill" size={13} style={{ color: 'var(--accent-coral)' }} />}
                         </div>
+                        {c.isRemake && (
+                          <span className="mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                            {lang === 'ar' ? 'إعادة' : 'Remake'}
+                            {c.originalResponsibleTechnicianName ? ` · ${c.originalResponsibleTechnicianName}` : ''}
+                          </span>
+                        )}
                         {c.attachmentCount > 0 && (
                           <span className="mt-0.5 inline-flex items-center gap-1 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                             <Paperclip size={11} /> {c.attachmentCount}
@@ -404,7 +551,8 @@ export function CasesView({
                       <td className="px-4 py-3">
                         <p className="font-bold">{c.patientName}</p>
                         <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                          {lang === 'ar' ? c.doctorNameAr : c.doctorNameEn}
+                          {c.doctorNameAr}
+                          {c.clinicName ? ` · ${c.clinicName}` : ''}
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -416,9 +564,17 @@ export function CasesView({
                         </p>
                       </td>
                       <td className="px-4 py-3">
-                        <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
-                          {lang === 'ar' ? st.ar : st.en}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
+                            {lang === 'ar' ? st.ar : st.en}
+                          </span>
+                          {c.assignedTechnicianName && (
+                            <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold" style={{ backgroundColor: 'var(--bg-surface-2)', color: 'var(--ink-secondary)' }}>
+                              <UserCircle size={11} />
+                              {c.assignedTechnicianName}
+                            </span>
+                          )}
+                        </div>
                         <div className="mt-1.5 flex items-center gap-2">
                           <div className="h-1.5 w-16 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-surface-subtle)' }}>
                             <div className="h-full rounded-full" style={{ width: `${c.progressPercent}%`, backgroundColor: 'var(--brand-teal)' }} />
@@ -427,20 +583,22 @@ export function CasesView({
                         </div>
                       </td>
                       <td className="px-4 py-3 font-num">{fmtDate(c.dueDateUtc)}</td>
-                      <td className="px-4 py-3">
-                        <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
-                          {c.totalAmount != null ? fmtMoney(c.totalAmount, lang) : '—'}
-                        </p>
-                        {c.invoiceNumber ? (
-                          <bdi dir="ltr" className="font-mono-code text-[10px] font-semibold" style={{ color: 'var(--semantic-success)' }}>
-                            {c.invoiceNumber}
-                          </bdi>
-                        ) : (
-                          <span className="text-[10px]" style={{ color: 'var(--accent-coral-ink)' }}>
-                            {lang === 'ar' ? 'غير مفوترة' : 'Uninvoiced'}
-                          </span>
-                        )}
-                      </td>
+                      {canSeePrices && (
+                        <td className="px-4 py-3">
+                          <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                            {c.totalAmount != null ? fmtMoney(c.totalAmount, lang) : '—'}
+                          </p>
+                          {c.invoiceNumber ? (
+                            <bdi dir="ltr" className="font-mono-code text-[10px] font-semibold" style={{ color: 'var(--semantic-success)' }}>
+                              {c.invoiceNumber}
+                            </bdi>
+                          ) : (
+                            <span className="text-[10px]" style={{ color: 'var(--accent-coral-ink)' }}>
+                              {lang === 'ar' ? 'غير مفوترة' : 'Uninvoiced'}
+                            </span>
+                          )}
+                        </td>
+                      )}
                       <td className="px-4 py-3 text-end" onClick={(e) => e.stopPropagation()}>
                         <div className="inline-flex items-center gap-1.5">
                           <button
@@ -453,8 +611,8 @@ export function CasesView({
                           </button>
                           <button
                             type="button"
-                            title={lang === 'ar' ? 'تحميل تذكرة المعمل PDF' : 'Download Job Ticket PDF'}
-                            onClick={() => void downloadAuthedFile(`/api/v1/cases/${c.id}/job-ticket.pdf?lang=${lang}`, `${c.caseNumber}-ticket.pdf`)}
+                            title={lang === 'ar' ? 'تحميل تذكرة المعمل (A5)' : 'Download A5 Lab Job Ticket'}
+                            onClick={() => void downloadAuthedFile(`/api/v1/cases/${c.id}/job-ticket.pdf?lang=${lang}`, `${c.caseNumber}-A5-ticket.pdf`)}
                             className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                           >
                             <Printer weight="duotone" size={14} />
@@ -515,8 +673,15 @@ export function CasesView({
                     </div>
                     <h3 className="font-display mt-1 text-xl font-bold">{detail.patientName}</h3>
                     <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                      {lang === 'ar' ? detail.doctorNameAr : detail.doctorNameEn} · {detail.doctorPhone}
+                      {detail.doctorNameAr} · {detail.doctorPhone}
                     </p>
+                    {(detail.clinicName || detail.pickupAddress) && (
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--brand-teal-ink)' }}>
+                        <MapPin weight="duotone" size={13} />
+                        {detail.clinicName ? `${detail.clinicName} — ` : ''}
+                        {detail.pickupAddress}
+                      </p>
+                    )}
                   </div>
                   <button
                     type="button"
@@ -530,40 +695,79 @@ export function CasesView({
                   </button>
                 </div>
 
+                {/* Remake Attribution Banner (Requirement #7) */}
+                {(detail.parentCaseId || detail.originalResponsibleTechnicianName || detail.remakeReason) && (
+                  <div
+                    className="rounded-2xl border p-4 space-y-2 text-xs"
+                    style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)' }}
+                  >
+                    <div className="flex items-center gap-2 font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
+                      <WarningCircle weight="fill" size={18} />
+                      <span>{lang === 'ar' ? 'تتبّع إعادة التصنيع (Remake Attribution)' : 'Remake Attribution Tracking'}</span>
+                    </div>
+                    {detail.originalResponsibleTechnicianName && (
+                      <p className="font-bold">
+                        {lang === 'ar' ? 'الفني المسئول عن الحالة الأصلية: ' : 'Original Responsible Technician: '}
+                        <span style={{ color: 'var(--accent-coral-ink)' }}>{detail.originalResponsibleTechnicianName}</span>
+                      </p>
+                    )}
+                    {detail.remakeReason && (
+                      <p>
+                        <strong>{lang === 'ar' ? 'سبب الإعادة: ' : 'Remake Reason: '}</strong>
+                        {detail.remakeReason}
+                      </p>
+                    )}
+                    {stageAttributions.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {stageAttributions.map((a, idx) => (
+                          <span
+                            key={idx}
+                            className="rounded-lg bg-white/80 px-2 py-0.5 text-[10px] font-semibold text-[#303841]"
+                          >
+                            {a.Stage ?? a.stage}: {a.TechnicianName ?? a.technicianName}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Action Bar */}
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => void downloadAuthedFile(`/api/v1/cases/${detail.id}/job-ticket.pdf?lang=${lang}`, `${detail.caseNumber}-ticket.pdf`)}
+                    onClick={() => void downloadAuthedFile(`/api/v1/cases/${detail.id}/job-ticket.pdf?lang=${lang}`, `${detail.caseNumber}-A5-ticket.pdf`)}
                     className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
                   >
                     <Printer weight="duotone" size={15} />
-                    {lang === 'ar' ? 'تذكرة المعمل PDF' : 'Job Ticket PDF'}
+                    {lang === 'ar' ? 'تذكرة المعمل (A5)' : 'A5 Job Ticket PDF'}
                   </button>
 
-                  {!detail.invoiceId ? (
-                    <button
-                      type="button"
-                      disabled={invoiceMutation.isPending}
-                      onClick={() => invoiceMutation.mutate(detail.id)}
-                      className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
-                    >
-                      <Receipt weight="duotone" size={15} />
-                      {lang === 'ar' ? 'إصدار فاتورة للحالة (PDF)' : 'Issue Single Invoice (PDF)'}
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=a4&lang=${lang}`, `${detail.invoiceNumber}.pdf`)}
-                      className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
-                      style={{ color: 'var(--semantic-success)' }}
-                    >
-                      <FilePdf weight="duotone" size={15} />
-                      {lang === 'ar' ? `تحميل الفاتورة ${detail.invoiceNumber}` : `Download ${detail.invoiceNumber}`}
-                    </button>
+                  {canManageInvoices && (
+                    !detail.invoiceId ? (
+                      <button
+                        type="button"
+                        disabled={invoiceMutation.isPending}
+                        onClick={() => invoiceMutation.mutate(detail.id)}
+                        className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                      >
+                        <Receipt weight="duotone" size={15} />
+                        {lang === 'ar' ? 'إصدار فاتورة للحالة (PDF)' : 'Issue Single Invoice (PDF)'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=a4&lang=${lang}`, `${detail.invoiceNumber}.pdf`)}
+                        className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                        style={{ color: 'var(--semantic-success)' }}
+                      >
+                        <FilePdf weight="duotone" size={15} />
+                        {lang === 'ar' ? `تحميل الفاتورة ${detail.invoiceNumber}` : `Download ${detail.invoiceNumber}`}
+                      </button>
+                    )
                   )}
 
-                  {detail.status < CaseStatus.Delivered && (
+                  {canAssign && detail.status < CaseStatus.Delivered && (
                     <button
                       type="button"
                       disabled={deliverMutation.isPending}
@@ -575,17 +779,19 @@ export function CasesView({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    onClick={() => setRemakeOpen(true)}
-                    className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
-                  >
-                    <ArrowCounterClockwise weight="duotone" size={15} style={{ color: 'var(--accent-coral)' }} />
-                    {lang === 'ar' ? 'إعادة تصنيع (Remake)' : 'Create Remake'}
-                  </button>
+                  {canAssign && (
+                    <button
+                      type="button"
+                      onClick={() => setRemakeOpen(true)}
+                      className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+                    >
+                      <ArrowCounterClockwise weight="duotone" size={15} style={{ color: 'var(--accent-coral)' }} />
+                      {lang === 'ar' ? 'إعادة تصنيع (Remake)' : 'Create Remake'}
+                    </button>
+                  )}
                 </div>
 
-                {/* Items & Financials */}
+                {/* Items, Notes & Central Incisor Shade Diagram */}
                 <div className="rounded-2xl border p-4 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                   <p className="text-xs font-bold">{lang === 'ar' ? 'التركيبات والأسنان (FDI)' : 'Restorations & FDI Teeth'}</p>
                   {detail.items.map((item) => (
@@ -596,72 +802,148 @@ export function CasesView({
                           FDI: {item.toothNumbersCsv} · {item.unitCount}u · Shade {item.shade}
                         </p>
                       </div>
-                      <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
-                        {item.lineTotal != null ? fmtMoney(item.lineTotal, lang) : '—'}
-                      </p>
+                      {canSeePrices && (
+                        <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                          {item.lineTotal != null ? fmtMoney(item.lineTotal, lang) : '—'}
+                        </p>
+                      )}
                     </div>
                   ))}
                   {detail.notes && (
                     <p className="text-xs italic" style={{ color: 'var(--ink-muted)' }}>
-                      {lang === 'ar' ? 'ملاحظات: ' : 'Notes: '}
+                      {lang === 'ar' ? 'ملاحظات فنية: ' : 'Technical Notes: '}
                       {detail.notes}
                     </p>
                   )}
+                  {detail.shadeDiagramImageBase64 && (
+                    <div className="pt-2">
+                      <p className="mb-1.5 text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                        {lang === 'ar' ? 'مخطط السنة السنترال (خريطة اللون والملاحظات)' : 'Central Incisor Shade & Notes Diagram'}
+                      </p>
+                      <img
+                        src={
+                          detail.shadeDiagramImageBase64.startsWith('data:')
+                            ? detail.shadeDiagramImageBase64
+                            : `data:image/png;base64,${detail.shadeDiagramImageBase64}`
+                        }
+                        alt="Central Incisor Shade Diagram"
+                        className="max-h-56 w-auto rounded-xl border bg-white p-2 shadow-sm"
+                        style={{ borderColor: 'var(--border-hairline)' }}
+                      />
+                    </div>
+                  )}
                 </div>
 
-                {/* Production Stages Pipeline */}
+                {/* Production Stages Pipeline (With Technician Assignment & 1-Click Complete Stage) */}
                 <div className="rounded-2xl border p-4 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                  <p className="text-xs font-bold">{lang === 'ar' ? 'مراحل التصنيع (تحديث بضغطة واحدة)' : 'Production Stages (1-Click Update)'}</p>
+                  <p className="text-xs font-bold">
+                    {lang === 'ar' ? 'مراحل التصنيع وتوزيع الفنيين' : 'Production Stages & Technician Assignment'}
+                  </p>
                   <div className="space-y-2">
                     {detail.stages.map((st) => {
                       const meta = STAGE_META[st.stage] ?? { ar: `مرحلة ${st.stage}`, en: `Stage ${st.stage}`, code: '' }
                       const statusMeta = STAGE_STATUS_META[st.status] ?? STAGE_STATUS_META[0]
+                      const isAssignedToMe = Boolean(user?.userId && st.assignedTechnicianId === user.userId)
+                      const canActOnStage = canAssign || isAssignedToMe || !isScopedTech
                       return (
-                        <div key={st.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
-                          <div className="flex items-center gap-2.5">
-                            <span className="font-bold">{lang === 'ar' ? meta.ar : meta.en}</span>
-                            <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: statusMeta.bg, color: statusMeta.fg }}>
-                              {lang === 'ar' ? statusMeta.ar : statusMeta.en}
-                            </span>
+                        <div
+                          key={st.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs"
+                          style={{
+                            backgroundColor: isAssignedToMe ? 'var(--bg-teal-tint)' : 'var(--bg-surface-solid)',
+                            borderColor: isAssignedToMe ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                          }}
+                        >
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold">{lang === 'ar' ? meta.ar : meta.en}</span>
+                              <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: statusMeta.bg, color: statusMeta.fg }}>
+                                {lang === 'ar' ? statusMeta.ar : statusMeta.en}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                              {canAssign ? (
+                                <select
+                                  value={st.assignedTechnicianId ?? ''}
+                                  onChange={(e) =>
+                                    assignStageMutation.mutate({
+                                      caseId: detail.id,
+                                      stageId: st.id,
+                                      technicianId: e.target.value || null,
+                                    })
+                                  }
+                                  className="rounded-lg border px-2 py-0.5 text-[11px] font-semibold outline-none"
+                                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                                >
+                                  <option value="">{lang === 'ar' ? '— تعيين فني —' : '— Assign Technician —'}</option>
+                                  {technicians.map((tech) => (
+                                    <option key={tech.id} value={tech.id}>
+                                      {tech.fullName} {tech.specialtyLabel ? `(${tech.specialtyLabel})` : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                st.assignedTechnicianName && (
+                                  <span>
+                                    {lang === 'ar' ? `الفني: ${st.assignedTechnicianName}` : `Tech: ${st.assignedTechnicianName}`}
+                                  </span>
+                                )
+                              )}
+                              {st.completedByUserName && (
+                                <span style={{ color: 'var(--semantic-success)' }}>
+                                  ✓ {lang === 'ar' ? `أنهى المرحلة: ${st.completedByUserName}` : `Completed by: ${st.completedByUserName}`}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            {st.status !== StageStatus.InProgress && st.status !== StageStatus.Completed && (
-                              <button
-                                type="button"
-                                onClick={() => stageMutation.mutate({ caseId: detail.id, stageId: st.id, status: StageStatus.InProgress })}
-                                className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-                              >
-                                <Play weight="fill" size={11} style={{ color: 'var(--brand-teal-ink)' }} />
-                                {lang === 'ar' ? 'ابدأ' : 'Start'}
-                              </button>
-                            )}
-                            {st.status !== StageStatus.Completed && (
-                              <button
-                                type="button"
-                                onClick={() => stageMutation.mutate({ caseId: detail.id, stageId: st.id, status: StageStatus.Completed })}
-                                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold text-white"
-                                style={{ backgroundColor: 'var(--brand-teal-solid)' }}
-                              >
-                                <CheckCircle weight="fill" size={12} />
-                                {lang === 'ar' ? 'إنهاء' : 'Complete'}
-                              </button>
-                            )}
-                          </div>
+
+                          {canActOnStage && (
+                            <div className="flex items-center gap-1.5">
+                              {st.status !== StageStatus.InProgress && st.status !== StageStatus.Completed && (
+                                <button
+                                  type="button"
+                                  disabled={stageMutation.isPending}
+                                  onClick={() => stageMutation.mutate({ caseId: detail.id, stageId: st.id, status: StageStatus.InProgress })}
+                                  className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
+                                >
+                                  <Play weight="fill" size={11} style={{ color: 'var(--brand-teal-ink)' }} />
+                                  {lang === 'ar' ? 'ابدأ' : 'Start'}
+                                </button>
+                              )}
+                              {st.status !== StageStatus.Completed && (
+                                <button
+                                  type="button"
+                                  disabled={stageMutation.isPending}
+                                  onClick={() => stageMutation.mutate({ caseId: detail.id, stageId: st.id, status: StageStatus.Completed })}
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-bold text-white"
+                                  style={{ backgroundColor: 'var(--brand-teal-solid)' }}
+                                >
+                                  <CheckCircle weight="fill" size={13} />
+                                  {lang === 'ar' ? 'إنهاء المرحلة' : 'Complete Stage'}
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       )
                     })}
                   </div>
                 </div>
 
-                {/* Attachments Vault + 3D STL Viewer */}
+                {/* Attachments Vault + 3D STL Viewer (50MB Strict Cap) */}
                 <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold">
-                      {lang === 'ar' ? `ملفات ومرفقات الحالة (${detail.attachments.length})` : `Case Files & 3D Scans (${detail.attachments.length})`}
-                    </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold">
+                        {lang === 'ar' ? `ملفات ومرفقات الحالة (${detail.attachments.length})` : `Case Files & 3D Scans (${detail.attachments.length})`}
+                      </p>
+                      <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                        {lang === 'ar' ? 'الحد الأقصى لحجم الملف: 50 MB' : 'Maximum upload size: 50 MB per file'}
+                      </p>
+                    </div>
                     <label className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold">
                       <CloudArrowUp weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
-                      {lang === 'ar' ? 'رفع ملف (STL / صورة / PDF)' : 'Upload File'}
+                      {lang === 'ar' ? 'رفع ملف (حد أقصى 50MB)' : 'Upload File (Max 50MB)'}
                       <input
                         type="file"
                         accept=".stl,.ply,.obj,.dcm,.png,.jpg,.jpeg,.webp,.pdf"
@@ -707,14 +989,16 @@ export function CasesView({
                             >
                               <DownloadSimple weight="bold" size={13} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => void deleteAttachment(detail.id, att.id)}
-                              className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
-                              style={{ color: 'var(--accent-coral-ink)' }}
-                            >
-                              <Trash weight="duotone" size={13} />
-                            </button>
+                            {!isScopedTech && (
+                              <button
+                                type="button"
+                                onClick={() => void deleteAttachment(detail.id, att.id)}
+                                className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                                style={{ color: 'var(--accent-coral-ink)' }}
+                              >
+                                <Trash weight="duotone" size={13} />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -742,13 +1026,18 @@ export function CasesView({
         </div>
       )}
 
-      {/* Remake Modal */}
+      {/* Remake Modal with Original Technician Attribution & Reassignment */}
       {remakeOpen && detail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setRemakeOpen(false)}>
           <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display text-base font-bold">
               {lang === 'ar' ? `إعادة تصنيع الحالة ${detail.caseNumber}` : `Remake Case ${detail.caseNumber}`}
             </h3>
+            <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              {lang === 'ar'
+                ? 'سيقوم النظام تلقائياً بتوثيق الفني الذي نفّذ الحالة الأصلية في سجل الـ Remake.'
+                : 'The system will automatically record the technician(s) who produced the original case.'}
+            </p>
             <select
               value={remakeFault}
               onChange={(e) => setRemakeFault(Number(e.target.value))}
@@ -762,6 +1051,26 @@ export function CasesView({
                 {lang === 'ar' ? 'خطأ عيادة / تعديل دكتور (مدفوع)' : 'Clinic Fault (Billable)'}
               </option>
             </select>
+            {technicians.length > 0 && (
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">
+                  {lang === 'ar' ? 'توجيه الإعادة لفني معيّن فوراً (اختياري — أو بالسحب في خط الإنتاج)' : 'Reassign Remake to Technician (Optional)'}
+                </label>
+                <select
+                  value={remakeReassignTechId}
+                  onChange={(e) => setRemakeReassignTechId(e.target.value)}
+                  className="w-full rounded-xl border px-3 py-2 text-xs"
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
+                >
+                  <option value="">{lang === 'ar' ? 'تحديد لاحقاً في لوحة توزيع الفنيين' : 'Assign later on Dispatch Board'}</option>
+                  {technicians.map((tech) => (
+                    <option key={tech.id} value={tech.id}>
+                      {tech.fullName} {tech.specialtyLabel ? `(${tech.specialtyLabel})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <textarea
               rows={3}
               value={remakeReason}

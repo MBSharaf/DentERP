@@ -21,8 +21,9 @@ public interface IFileStorageService
 
 public static class FileSignatureValidator
 {
-    public const long MaxImageOrDocBytes = 25L * 1024 * 1024;
-    public const long MaxScan3dBytes = 150L * 1024 * 1024;
+    public const long MaxUploadBytes = 50L * 1024 * 1024; // 50 MB strict maximum per file
+    public const long MaxImageOrDocBytes = MaxUploadBytes;
+    public const long MaxScan3dBytes = MaxUploadBytes;
 
     private static readonly HashSet<string> ImageAndDocExtensions = new(StringComparer.OrdinalIgnoreCase)
     {

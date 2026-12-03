@@ -25,7 +25,9 @@ public sealed record CreateCaseRequest(
     decimal DiscountAmount,
     decimal AdvanceDepositAmount,
     IReadOnlyList<CaseItemInput> Items,
-    IReadOnlyList<ProductionStage>? Stages = null);
+    IReadOnlyList<ProductionStage>? Stages = null,
+    string? ShadeDiagramImageBase64 = null,
+    string? ShadeDiagramNotesJson = null);
 
 public sealed record UpdateCaseRequest(
     Guid? ClinicId,
@@ -37,18 +39,29 @@ public sealed record UpdateCaseRequest(
     bool IsUrgent,
     string Notes,
     decimal DiscountAmount,
-    CaseStatus? Status = null);
+    CaseStatus? Status = null,
+    string? ShadeDiagramImageBase64 = null,
+    string? ShadeDiagramNotesJson = null);
 
 public sealed record UpdateCaseStageRequest(
     StageStatus Status,
     Guid? AssignedTechnicianId = null,
     string? Notes = null);
 
+public sealed record AssignStageRequest(
+    Guid? TechnicianId,
+    string? Notes = null);
+
+/// <summary>Moves a case via Kanban Drag-and-Drop to any production stage (1..5) or 99 for ReadyForDelivery.</summary>
+public sealed record MoveCaseStageRequest(int TargetStage, string? Notes = null);
+
 public sealed record CreateRemakeRequest(
     string Reason,
     RemakeFaultParty FaultParty,
     DateTimeOffset DueDateUtc,
-    string? Notes = null);
+    string? Notes = null,
+    Guid? ResponsibleTechnicianId = null,
+    Guid? ReassignToTechnicianId = null);
 
 public sealed class CaseFilterQuery : PagedQuery
 {
@@ -61,6 +74,7 @@ public sealed class CaseFilterQuery : PagedQuery
     public DateTimeOffset? ToDate { get; set; }
     public bool OverdueOnly { get; set; }
     public bool UrgentOnly { get; set; }
+    public Guid? AssignedTechnicianId { get; set; }
     /// <summary>all | uninvoiced | invoiced</summary>
     public string? BillingState { get; set; }
 }
@@ -68,6 +82,7 @@ public sealed class CaseFilterQuery : PagedQuery
 public sealed record CaseItemDto(
     Guid Id,
     Guid LabServiceId,
+    string Category,
     string ServiceNameAr,
     string ServiceNameEn,
     string ToothNumbersCsv,
@@ -85,6 +100,7 @@ public sealed record CaseStageDto(
     StageStatus Status,
     Guid? AssignedTechnicianId,
     string? AssignedTechnicianName,
+    string? CompletedByUserName,
     string Notes,
     DateTimeOffset? StartedAtUtc,
     DateTimeOffset? CompletedAtUtc);
@@ -116,7 +132,9 @@ public sealed record CaseSummaryDto(
     Guid DoctorId,
     string DoctorNameAr,
     string DoctorNameEn,
+    string? ClinicName,
     string PatientName,
+    string PrimaryCategory,
     string PrimaryServiceAr,
     string PrimaryServiceEn,
     string ToothNumbersSummary,
@@ -124,9 +142,14 @@ public sealed record CaseSummaryDto(
     string PrimaryShade,
     CaseStatus Status,
     ProductionStage? CurrentStage,
+    Guid? CurrentStageId,
+    Guid? AssignedTechnicianId,
+    string? AssignedTechnicianName,
     int ProgressPercent,
     bool IsUrgent,
     bool IsMockup,
+    bool IsRemake,
+    string? OriginalResponsibleTechnicianName,
     DateTimeOffset DueDateUtc,
     DateTimeOffset CreatedAtUtc,
     decimal? TotalAmount,
@@ -151,6 +174,8 @@ public sealed record CaseDetailDto(
     bool IsUrgent,
     bool IsMockup,
     string Notes,
+    string? ShadeDiagramImageBase64,
+    string? ShadeDiagramNotesJson,
     CaseStatus Status,
     decimal? Subtotal,
     decimal? DiscountAmount,
@@ -161,6 +186,9 @@ public sealed record CaseDetailDto(
     Guid? ParentCaseId,
     string? RemakeReason,
     RemakeFaultParty RemakeFaultParty,
+    Guid? OriginalResponsibleTechnicianId,
+    string? OriginalResponsibleTechnicianName,
+    string? OriginalStageAttributionJson,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? CompletedAtUtc,
     DateTimeOffset? DeliveredAtUtc,
@@ -183,6 +211,8 @@ public interface ICaseService
     Task<CaseDetailDto> CreateAsync(CreateCaseRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> UpdateAsync(Guid id, UpdateCaseRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> UpdateStageAsync(Guid caseId, Guid stageId, UpdateCaseStageRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> AssignStageAsync(Guid caseId, Guid stageId, AssignStageRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> MoveStageAsync(Guid caseId, MoveCaseStageRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> CreateRemakeAsync(Guid caseId, CreateRemakeRequest request, CancellationToken ct = default);
     Task<CaseDetailDto> MarkDeliveredAsync(Guid caseId, string? note, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);

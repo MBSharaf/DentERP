@@ -6,6 +6,19 @@ export const API_BASE_URL =
 
 const STORAGE_KEY = 'denterp_auth_v1'
 
+export interface UserPermissions {
+  canViewAllCases: boolean
+  canCreateCases: boolean
+  canAssignTechnicians: boolean
+  canManageCatalog: boolean
+  canManageDoctors: boolean
+  canManageInvoices: boolean
+  canManageInventory: boolean
+  canViewFinance: boolean
+  canViewPrices: boolean
+  onlyAssignedCases: boolean
+}
+
 export interface StoredAuth {
   accessToken: string
   refreshToken: string
@@ -23,6 +36,10 @@ export interface StoredAuth {
     hasFinancePin: boolean
     preferredLang: string
     preferredTheme: string
+    specialtyLabel?: string
+    allowedStagesCsv?: string
+    allowedCategoriesCsv?: string
+    permissions?: UserPermissions
   }
 }
 

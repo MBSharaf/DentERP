@@ -1,22 +1,36 @@
 import {
   CheckSquare,
+  DownloadSimple,
+  FilePdf,
   FileText,
   FileXls,
   FloppyDisk,
   MagnifyingGlass,
   MapPin,
   Plus,
+  Printer,
   Receipt,
   Square,
   Stethoscope,
+  Trash,
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
-import { CASE_STATUS_META, fmtDate, fmtMoney } from '../api/enums'
+import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
+
+interface DoctorClinicDto {
+  id: string
+  name: string
+  governorate: string
+  city: string
+  address: string
+  phone?: string | null
+  isDefault: boolean
+}
 
 interface DoctorSummaryDto {
   id: string
@@ -26,6 +40,7 @@ interface DoctorSummaryDto {
   phone: string
   defaultClinicName?: string | null
   defaultClinicAddress?: string | null
+  clinics?: DoctorClinicDto[]
   totalCasesCount: number
   activeCasesCount: number
   uninvoicedCasesCount: number
@@ -39,17 +54,23 @@ interface DoctorDetailDto {
   fullNameEn: string
   phone: string
   whatsApp?: string | null
-  taxRegistrationNumber?: string | null
-  etaReceiverType: string
   openingBalance: number
-  clinics: { id: string; name: string; governorate: string; city: string; address: string; isDefault: boolean }[]
-  priceList: { labServiceId: string; serviceNameAr: string; serviceNameEn: string; labDefaultPrice: number; customPrice?: number | null; effectivePrice: number }[]
+  clinics: DoctorClinicDto[]
+  priceList: {
+    labServiceId: string
+    serviceNameAr: string
+    serviceNameEn: string
+    labDefaultPrice: number
+    customPrice?: number | null
+    effectivePrice: number
+  }[]
 }
 
 interface DoctorCaseDto {
   id: string
   caseNumber: string
   patientName: string
+  clinicName?: string | null
   primaryServiceAr: string
   primaryServiceEn: string
   toothNumbersSummary: string
@@ -60,6 +81,19 @@ interface DoctorCaseDto {
   totalAmount?: number | null
   invoiceId?: string | null
   invoiceNumber?: string | null
+}
+
+interface DoctorInvoiceDto {
+  id: string
+  invoiceNumber: string
+  invoiceMode: number
+  issueDateUtc: string
+  dueDateUtc: string
+  status: number
+  totalAmount: number
+  paidAmount: number
+  balanceDue: number
+  lineCount: number
 }
 
 interface DoctorStatementDto {
@@ -89,20 +123,26 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(initialDoctorId ?? null)
-  const [activeTab, setActiveTab] = useState<'cases' | 'prices' | 'statement' | 'clinics'>('cases')
+  const [activeTab, setActiveTab] = useState<'cases' | 'invoices' | 'prices' | 'statement' | 'clinics'>('cases')
   const [selectedCaseIds, setSelectedCaseIds] = useState<string[]>([])
   const [priceDraft, setPriceDraft] = useState<Record<string, string>>({})
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  // Add Doctor form
+  // Add Doctor form (Arabic name + Clinic Name only — no English name / no ETA)
   const [nameAr, setNameAr] = useState('')
-  const [nameEn, setNameEn] = useState('')
   const [phone, setPhone] = useState('')
-  const [taxNo, setTaxNo] = useState('')
   const [clinicName, setClinicName] = useState('')
+  const [clinicGov, setClinicGov] = useState('القاهرة')
   const [clinicCity, setClinicCity] = useState('')
   const [clinicAddr, setClinicAddr] = useState('')
+
+  // Add Clinic Branch form
+  const [branchName, setBranchName] = useState('')
+  const [branchGov, setBranchGov] = useState('القاهرة')
+  const [branchCity, setBranchCity] = useState('')
+  const [branchAddr, setBranchAddr] = useState('')
+  const [branchPhone, setBranchPhone] = useState('')
 
   useEffect(() => {
     if (initialDoctorId) setSelectedDoctorId(initialDoctorId)
@@ -141,6 +181,13 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
     enabled: Boolean(selectedDoctorId),
   })
 
+  // Permanently fetch doctor's issued invoices so Consolidated Invoices can ALWAYS be re-downloaded!
+  const doctorInvoicesQuery = useQuery({
+    queryKey: ['doctor-invoices', selectedDoctorId],
+    queryFn: () => authedJson<{ items: DoctorInvoiceDto[] }>(`/api/v1/invoices?doctorId=${selectedDoctorId}&pageSize=50`),
+    enabled: Boolean(selectedDoctorId),
+  })
+
   const statementQuery = useQuery({
     queryKey: ['doctor-statement', selectedDoctorId],
     queryFn: () => authedJson<DoctorStatementDto>(`/api/v1/doctors/${selectedDoctorId}/statement`),
@@ -164,12 +211,9 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
         method: 'POST',
         body: JSON.stringify({
           fullNameAr: nameAr.trim(),
-          fullNameEn: nameEn.trim() || nameAr.trim(),
           phone: phone.trim(),
-          taxRegistrationNumber: taxNo.trim() || null,
-          etaReceiverType: taxNo.trim() ? 'B' : 'P',
           initialClinicName: clinicName.trim() || (lang === 'ar' ? 'العيادة الرئيسية' : 'Main Clinic'),
-          initialClinicGovernorate: 'القاهرة',
+          initialClinicGovernorate: clinicGov.trim() || 'القاهرة',
           initialClinicCity: clinicCity.trim() || 'القاهرة',
           initialClinicAddress: clinicAddr.trim(),
         }),
@@ -180,14 +224,49 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       setSelectedDoctorId(created.id)
       setAddModalOpen(false)
       setNameAr('')
-      setNameEn('')
       setPhone('')
-      setTaxNo('')
       setClinicName('')
       setClinicCity('')
       setClinicAddr('')
-      showToast(lang === 'ar' ? 'تم تسجيل الدكتور بنجاح.' : 'Doctor added successfully.')
+      showToast(lang === 'ar' ? 'تم تسجيل الدكتور والعيادة بنجاح.' : 'Doctor and clinic added successfully.')
     },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
+  })
+
+  const addClinicBranchMutation = useMutation({
+    mutationFn: () =>
+      authedJson<DoctorClinicDto>(`/api/v1/doctors/${selectedDoctorId}/clinics`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: branchName.trim(),
+          governorate: branchGov.trim() || 'القاهرة',
+          city: branchCity.trim() || 'القاهرة',
+          address: branchAddr.trim(),
+          phone: branchPhone.trim() || null,
+          isDefault: false,
+        }),
+      }),
+    onSuccess: () => {
+      setBranchName('')
+      setBranchCity('')
+      setBranchAddr('')
+      setBranchPhone('')
+      void queryClient.invalidateQueries({ queryKey: ['doctor-detail', selectedDoctorId] })
+      void queryClient.invalidateQueries({ queryKey: ['doctors'] })
+      showToast(lang === 'ar' ? 'تم إضافة فرع العيادة بنجاح.' : 'Clinic branch added.')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
+  })
+
+  const deleteClinicBranchMutation = useMutation({
+    mutationFn: (clinicId: string) =>
+      authedJson(`/api/v1/doctors/${selectedDoctorId}/clinics/${clinicId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['doctor-detail', selectedDoctorId] })
+      void queryClient.invalidateQueries({ queryKey: ['doctors'] })
+      showToast(lang === 'ar' ? 'تم حذف فرع العيادة.' : 'Clinic branch removed.')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
 
   const consolidatedInvoiceMutation = useMutation({
@@ -199,13 +278,14 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
     onSuccess: async (inv) => {
       setSelectedCaseIds([])
       void queryClient.invalidateQueries({ queryKey: ['doctor-cases', selectedDoctorId] })
+      void queryClient.invalidateQueries({ queryKey: ['doctor-invoices', selectedDoctorId] })
       void queryClient.invalidateQueries({ queryKey: ['doctors'] })
       void queryClient.invalidateQueries({ queryKey: ['invoices'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
       showToast(
         lang === 'ar'
-          ? `تم إصدار الفاتورة المجمّعة ${inv.invoiceNumber} — جاري تحميل PDF...`
-          : `Consolidated Invoice ${inv.invoiceNumber} issued — downloading PDF...`,
+          ? `تم إصدار الفاتورة المجمّعة ${inv.invoiceNumber} — وتظل متاحة دائماً لإعادة التحميل!`
+          : `Consolidated Invoice ${inv.invoiceNumber} issued — always available to re-download!`,
       )
       await downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}.pdf`)
     },
@@ -220,6 +300,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       }),
     onSuccess: async (inv) => {
       void queryClient.invalidateQueries({ queryKey: ['doctor-cases', selectedDoctorId] })
+      void queryClient.invalidateQueries({ queryKey: ['doctor-invoices', selectedDoctorId] })
       void queryClient.invalidateQueries({ queryKey: ['doctors'] })
       void queryClient.invalidateQueries({ queryKey: ['invoices'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
@@ -249,6 +330,11 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
 
   const doctorCases = doctorCasesQuery.data?.items ?? []
   const uninvoicedCases = doctorCases.filter((c) => !c.invoiceId)
+  const doctorInvoices = doctorInvoicesQuery.data?.items ?? []
+  const consolidatedInvoices = doctorInvoices.filter(
+    (inv) => inv.invoiceMode === InvoiceMode.Consolidated && inv.status !== InvoiceStatus.Voided,
+  )
+  const latestConsolidated = consolidatedInvoices[0] ?? null
   const detail = detailQuery.data
 
   const toggleSelectCase = (id: string) => {
@@ -283,7 +369,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
             >
               <Plus weight="bold" size={13} />
-              {lang === 'ar' ? 'إضافة' : 'Add'}
+              {lang === 'ar' ? 'إضافة دكتور' : 'Add'}
             </button>
           </div>
 
@@ -314,11 +400,21 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                   }}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-sm font-bold">{lang === 'ar' ? d.fullNameAr : d.fullNameEn}</p>
+                    <p className="text-sm font-bold">{d.fullNameAr}</p>
                     <span className="font-mono-code text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                       {d.code}
                     </span>
                   </div>
+                  {d.defaultClinicName && (
+                    <p className="text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
+                      {d.defaultClinicName}
+                      {d.clinics && d.clinics.length > 1
+                        ? lang === 'ar'
+                          ? ` (+${d.clinics.length - 1} فرع)`
+                          : ` (+${d.clinics.length - 1} branch)`
+                        : ''}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                     {d.phone} · {d.totalCasesCount} {lang === 'ar' ? 'حالة' : 'cases'}
                     {d.uninvoicedCasesCount > 0 && (
@@ -338,23 +434,23 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
           </div>
         </SpotlightCard>
 
-        {/* Right Detail Workspace: Cases + Excel + Consolidated Invoice + Custom Prices + Statement */}
+        {/* Right Detail Workspace: Cases + Permanent Consolidated Invoice Re-Download + Prices + Statement + Branches */}
         <SpotlightCard interactive={false} className="p-5 lg:col-span-8 space-y-4">
           {!detail ? (
             <div className="py-20 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-              {lang === 'ar' ? 'اختر دكتوراً لعرض حالاته وتصدير Excel أو إصدار الفواتير.' : 'Select a doctor to inspect cases, export Excel, or issue consolidated invoices.'}
+              {lang === 'ar' ? 'اختر دكتوراً لعرض حالاته وفروعه وتصدير Excel أو إصدار وإعادة تحميل الفواتير.' : 'Select a doctor to inspect cases, branches, Excel export, or invoices.'}
             </div>
           ) : (
             <>
-              {/* Doctor Header + Primary Export/Billing Actions */}
+              {/* Doctor Header + Primary Export / Billing / Permanent Consolidated Re-Download */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--border-hairline)' }}>
                 <div>
-                  <h2 className="font-display text-xl font-bold">
-                    {lang === 'ar' ? detail.fullNameAr : detail.fullNameEn}
-                  </h2>
+                  <h2 className="font-display text-xl font-bold">{detail.fullNameAr}</h2>
                   <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
                     <bdi dir="ltr" className="font-mono-code">{detail.code}</bdi> · {detail.phone}
-                    {detail.taxRegistrationNumber && ` · Tax ID: ${detail.taxRegistrationNumber}`}
+                    {detail.clinics.length > 0 && (
+                      <> · {detail.clinics.length} {lang === 'ar' ? 'فرع عيادة' : 'clinic branch(es)'}</>
+                    )}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -363,7 +459,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                     onClick={() =>
                       void downloadAuthedFile(
                         `/api/v1/doctors/${detail.id}/cases/export-excel?lang=${lang}`,
-                        `${detail.fullNameEn.replace(/\s+/g, '_')}_cases.xlsx`,
+                        `${detail.code}_cases.xlsx`,
                       )
                     }
                     className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
@@ -390,8 +486,28 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                           ? `إصدار فاتورة مجمّعة (${selectedCaseIds.length})`
                           : `Consolidated Invoice (${selectedCaseIds.length})`
                         : lang === 'ar'
-                          ? `فاتورة مجمّعة لكل غير المفوتر (${uninvoicedCases.length})`
+                          ? `إصدار فاتورة مجمّعة (${uninvoicedCases.length})`
                           : `Bill All Uninvoiced (${uninvoicedCases.length})`}
+                    </button>
+                  )}
+
+                  {/* Permanent Re-Download Button — NEVER disappears after issuance! */}
+                  {latestConsolidated && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void downloadAuthedFile(
+                          `/api/v1/invoices/${latestConsolidated.id}/pdf?format=a4&lang=${lang}`,
+                          `${latestConsolidated.invoiceNumber}.pdf`,
+                        )
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110"
+                      style={{ backgroundColor: 'var(--brand-teal-solid)' }}
+                    >
+                      <DownloadSimple weight="bold" size={15} />
+                      {lang === 'ar'
+                        ? `إعادة تحميل الفاتورة المجمّعة (${latestConsolidated.invoiceNumber})`
+                        : `Re-Download Consolidated (${latestConsolidated.invoiceNumber})`}
                     </button>
                   )}
                 </div>
@@ -402,9 +518,10 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                 {(
                   [
                     ['cases', lang === 'ar' ? `الحالات والفوترة (${doctorCases.length})` : `Cases & Billing (${doctorCases.length})`],
-                    ['prices', lang === 'ar' ? 'أسعار خاصة بالدكتور' : 'Custom Price List'],
-                    ['statement', lang === 'ar' ? 'كشف الحساب' : 'Account Statement'],
-                    ['clinics', lang === 'ar' ? `العيادات (${detail.clinics.length})` : `Clinics (${detail.clinics.length})`],
+                    ['invoices', lang === 'ar' ? `الفواتير الصادرة (${doctorInvoices.length})` : `Issued Invoices (${doctorInvoices.length})`],
+                    ['clinics', lang === 'ar' ? `فروع العيادة (${detail.clinics.length})` : `Clinic Branches (${detail.clinics.length})`],
+                    ['prices', lang === 'ar' ? 'أسعار خاصة بالدكتور' : 'Custom Prices'],
+                    ['statement', lang === 'ar' ? 'كشف الحساب' : 'Statement'],
                   ] as const
                 ).map(([key, label]) => (
                   <button
@@ -422,107 +539,348 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                 ))}
               </div>
 
-              {/* Tab 1: Cases & Consolidated / Single Billing */}
+              {/* Tab 1: Cases & Permanent Consolidated Invoice Strip */}
               {activeTab === 'cases' && (
+                <div className="space-y-4">
+                  {/* Permanent Consolidated Invoices Quick Re-Download Bar */}
+                  {consolidatedInvoices.length > 0 && (
+                    <div
+                      className="rounded-2xl border p-3.5 space-y-2"
+                      style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}
+                    >
+                      <p className="text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                        {lang === 'ar'
+                          ? `الفواتير المجمّعة الصادرة للدكتور (${consolidatedInvoices.length}) — متاحة دائماً للتحميل في أي وقت:`
+                          : `Issued Consolidated Invoices (${consolidatedInvoices.length}) — always available to re-download:`}
+                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {consolidatedInvoices.map((inv) => (
+                          <div
+                            key={inv.id}
+                            className="inline-flex items-center gap-2 rounded-xl border bg-white/90 px-3 py-1.5 text-[11px] text-[#303841]"
+                            style={{ borderColor: 'var(--border-hairline)' }}
+                          >
+                            <bdi dir="ltr" className="font-mono-code font-bold">{inv.invoiceNumber}</bdi>
+                            <span className="font-num text-[10px] text-[#5B6470]">
+                              ({fmtDate(inv.issueDateUtc)} · {inv.lineCount} {lang === 'ar' ? 'حالة' : 'cases'})
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)
+                              }
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#303841] px-2 py-0.5 text-[10px] font-bold text-white hover:opacity-90"
+                            >
+                              <FilePdf size={12} /> A4
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)
+                              }
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#303841]/25 px-2 py-0.5 text-[10px] font-bold text-[#303841] hover:bg-black/5"
+                            >
+                              <Printer size={12} /> 80mm
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: 'var(--border-hairline)' }}>
+                    <table className="w-full text-start text-xs">
+                      <thead>
+                        <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                          <th className="px-3 py-2.5 text-center w-9">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSelectedCaseIds(
+                                  selectedCaseIds.length === uninvoicedCases.length
+                                    ? []
+                                    : uninvoicedCases.map((c) => c.id),
+                                )
+                              }
+                              className="cursor-pointer"
+                            >
+                              {selectedCaseIds.length > 0 && selectedCaseIds.length === uninvoicedCases.length ? (
+                                <CheckSquare weight="fill" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                              ) : (
+                                <Square size={16} />
+                              )}
+                            </button>
+                          </th>
+                          <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'الحالة' : 'Case'}</th>
+                          <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'المريض / الفرع' : 'Patient / Branch'}</th>
+                          <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'التركيبة' : 'Restoration'}</th>
+                          <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'القيمة' : 'Total'}</th>
+                          <th className="px-3 py-2.5 text-end font-bold">{lang === 'ar' ? 'الفاتورة' : 'Invoice'}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {doctorCases.map((c) => {
+                          const checked = selectedCaseIds.includes(c.id)
+                          const st = CASE_STATUS_META[c.status] ?? CASE_STATUS_META[0]
+                          return (
+                            <tr key={c.id} className="border-b hover:bg-[var(--bg-surface-hover)]" style={{ borderColor: 'var(--border-hairline)' }}>
+                              <td className="px-3 py-2.5 text-center">
+                                {!c.invoiceId && (
+                                  <button type="button" onClick={() => toggleSelectCase(c.id)} className="cursor-pointer">
+                                    {checked ? (
+                                      <CheckSquare weight="fill" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                                    ) : (
+                                      <Square size={16} />
+                                    )}
+                                  </button>
+                                )}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenCase(c.id)}
+                                  className="font-mono-code cursor-pointer font-bold hover:underline"
+                                  style={{ color: 'var(--brand-teal-ink)' }}
+                                >
+                                  {c.caseNumber}
+                                </button>
+                                <div>
+                                  <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
+                                    {lang === 'ar' ? st.ar : st.en}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <p className="font-semibold">{c.patientName}</p>
+                                {c.clinicName && (
+                                  <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{c.clinicName}</p>
+                                )}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                {lang === 'ar' ? c.primaryServiceAr : c.primaryServiceEn} ({c.totalUnits}u · {c.primaryShade})
+                              </td>
+                              <td className={`px-3 py-2.5 font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                                {fmtMoney(c.totalAmount, lang)}
+                              </td>
+                              <td className="px-3 py-2.5 text-end">
+                                {c.invoiceId ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${c.invoiceId}/pdf?format=a4&lang=${lang}`, `${c.invoiceNumber}.pdf`)}
+                                    className="font-mono-code inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
+                                    style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
+                                  >
+                                    <FileText size={12} /> {c.invoiceNumber}
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={singleInvoiceMutation.isPending}
+                                    onClick={() => singleInvoiceMutation.mutate(c.id)}
+                                    className="btn-surface cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold"
+                                  >
+                                    {lang === 'ar' ? 'فاتورة منفردة' : 'Single Invoice'}
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 2: Permanent Issued Invoices List (Consolidated & Single — Always Downloadable) */}
+              {activeTab === 'invoices' && (
                 <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: 'var(--border-hairline)' }}>
                   <table className="w-full text-start text-xs">
                     <thead>
                       <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
-                        <th className="px-3 py-2.5 text-center w-9">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedCaseIds(
-                                selectedCaseIds.length === uninvoicedCases.length
-                                  ? []
-                                  : uninvoicedCases.map((c) => c.id),
-                              )
-                            }
-                            className="cursor-pointer"
-                          >
-                            {selectedCaseIds.length > 0 && selectedCaseIds.length === uninvoicedCases.length ? (
-                              <CheckSquare weight="fill" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
-                            ) : (
-                              <Square size={16} />
-                            )}
-                          </button>
-                        </th>
-                        <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'الحالة' : 'Case'}</th>
-                        <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'المريض' : 'Patient'}</th>
-                        <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'التركيبة' : 'Restoration'}</th>
-                        <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'القيمة' : 'Total'}</th>
-                        <th className="px-3 py-2.5 text-end font-bold">{lang === 'ar' ? 'الفاتورة' : 'Invoice'}</th>
+                        <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'رقم الفاتورة' : 'Invoice #'}</th>
+                        <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'النوع والتاريخ' : 'Type & Date'}</th>
+                        <th className="px-3 py-2.5 text-start font-bold">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                        <th className="px-3 py-2.5 text-end font-bold">{lang === 'ar' ? 'الإجمالي' : 'Total'}</th>
+                        <th className="px-3 py-2.5 text-end font-bold">{lang === 'ar' ? 'المتبقي' : 'Balance'}</th>
+                        <th className="px-3 py-2.5 text-end font-bold">{lang === 'ar' ? 'إعادة تحميل PDF' : 'Re-Download PDF'}</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {doctorCases.map((c) => {
-                        const checked = selectedCaseIds.includes(c.id)
-                        const st = CASE_STATUS_META[c.status] ?? CASE_STATUS_META[0]
-                        return (
-                          <tr key={c.id} className="border-b hover:bg-[var(--bg-surface-hover)]" style={{ borderColor: 'var(--border-hairline)' }}>
-                            <td className="px-3 py-2.5 text-center">
-                              {!c.invoiceId && (
-                                <button type="button" onClick={() => toggleSelectCase(c.id)} className="cursor-pointer">
-                                  {checked ? (
-                                    <CheckSquare weight="fill" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
-                                  ) : (
-                                    <Square size={16} />
-                                  )}
-                                </button>
-                              )}
-                            </td>
-                            <td className="px-3 py-2.5">
-                              <button
-                                type="button"
-                                onClick={() => onOpenCase(c.id)}
-                                className="font-mono-code cursor-pointer font-bold hover:underline"
-                                style={{ color: 'var(--brand-teal-ink)' }}
-                              >
-                                {c.caseNumber}
-                              </button>
-                              <div>
-                                <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
+                      {doctorInvoices.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="px-4 py-8 text-center" style={{ color: 'var(--ink-muted)' }}>
+                            {lang === 'ar' ? 'لم تصدر فواتير لهذا الدكتور بعد.' : 'No invoices issued for this doctor yet.'}
+                          </td>
+                        </tr>
+                      ) : (
+                        doctorInvoices.map((inv) => {
+                          const st = INVOICE_STATUS_META[inv.status] ?? INVOICE_STATUS_META[1]
+                          return (
+                            <tr key={inv.id} className="border-b hover:bg-[var(--bg-surface-hover)]" style={{ borderColor: 'var(--border-hairline)' }}>
+                              <td className="px-3 py-2.5 font-mono-code font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                                {inv.invoiceNumber}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <span
+                                  className="rounded-md px-2 py-0.5 text-[10px] font-bold"
+                                  style={{
+                                    backgroundColor: inv.invoiceMode === InvoiceMode.Consolidated ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
+                                    color: inv.invoiceMode === InvoiceMode.Consolidated ? 'var(--brand-teal-ink)' : 'var(--ink-secondary)',
+                                  }}
+                                >
+                                  {inv.invoiceMode === InvoiceMode.Consolidated
+                                    ? lang === 'ar'
+                                      ? `فاتورة مجمّعة (${inv.lineCount})`
+                                      : `Consolidated (${inv.lineCount})`
+                                    : lang === 'ar'
+                                      ? 'فاتورة حالة مفردة'
+                                      : 'Single Case'}
+                                </span>
+                                <p className="font-num mt-0.5 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                                  {fmtDate(inv.issueDateUtc)}
+                                </p>
+                              </td>
+                              <td className="px-3 py-2.5">
+                                <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
                                   {lang === 'ar' ? st.ar : st.en}
                                 </span>
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 font-semibold">{c.patientName}</td>
-                            <td className="px-3 py-2.5">
-                              {lang === 'ar' ? c.primaryServiceAr : c.primaryServiceEn} ({c.totalUnits}u · {c.primaryShade})
-                            </td>
-                            <td className={`px-3 py-2.5 font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
-                              {fmtMoney(c.totalAmount, lang)}
-                            </td>
-                            <td className="px-3 py-2.5 text-end">
-                              {c.invoiceId ? (
-                                <button
-                                  type="button"
-                                  onClick={() => void downloadAuthedFile(`/api/v1/invoices/${c.invoiceId}/pdf?format=a4&lang=${lang}`, `${c.invoiceNumber}.pdf`)}
-                                  className="font-mono-code inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
-                                  style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
-                                >
-                                  <FileText size={12} /> {c.invoiceNumber}
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={singleInvoiceMutation.isPending}
-                                  onClick={() => singleInvoiceMutation.mutate(c.id)}
-                                  className="btn-surface cursor-pointer rounded-lg px-2.5 py-1 text-[10px] font-bold"
-                                >
-                                  {lang === 'ar' ? 'فاتورة منفردة' : 'Single Invoice'}
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        )
-                      })}
+                              </td>
+                              <td className={`px-3 py-2.5 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                                {fmtMoney(inv.totalAmount, lang)}
+                              </td>
+                              <td className={`px-3 py-2.5 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                                {fmtMoney(inv.balanceDue, lang)}
+                              </td>
+                              <td className="px-3 py-2.5 text-end">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
+                                    className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
+                                  >
+                                    <FilePdf weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
+                                    A4
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
+                                    className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
+                                  >
+                                    <Printer weight="duotone" size={13} />
+                                    80mm
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          )
+                        })
+                      )}
                     </tbody>
                   </table>
                 </div>
               )}
 
-              {/* Tab 2: Custom Price List */}
+              {/* Tab 3: Clinic Branches Management (Multi-Branch Support) */}
+              {activeTab === 'clinics' && (
+                <div className="space-y-4">
+                  <div className="rounded-2xl border p-4 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                    <p className="text-xs font-bold">
+                      {lang === 'ar' ? '+ إضافة فرع عيادة جديد للدكتور' : '+ Add New Clinic Branch'}
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <input
+                        value={branchName}
+                        onChange={(e) => setBranchName(e.target.value)}
+                        placeholder={lang === 'ar' ? 'اسم الفرع * (مثال: فرع التجمع الخامس)' : 'Branch Name *'}
+                        className={inputCls}
+                        style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+                      />
+                      <input
+                        dir="ltr"
+                        value={branchPhone}
+                        onChange={(e) => setBranchPhone(e.target.value)}
+                        placeholder={lang === 'ar' ? 'هاتف الفرع (اختياري)' : 'Branch Phone (optional)'}
+                        className={inputCls}
+                        style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+                      />
+                      <input
+                        value={branchGov}
+                        onChange={(e) => setBranchGov(e.target.value)}
+                        placeholder={lang === 'ar' ? 'المحافظة' : 'Governorate'}
+                        className={inputCls}
+                        style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+                      />
+                      <input
+                        value={branchCity}
+                        onChange={(e) => setBranchCity(e.target.value)}
+                        placeholder={lang === 'ar' ? 'المنطقة / المدينة' : 'Area / City'}
+                        className={inputCls}
+                        style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        value={branchAddr}
+                        onChange={(e) => setBranchAddr(e.target.value)}
+                        placeholder={lang === 'ar' ? 'عنوان الفرع بالتفصيل' : 'Full Branch Address'}
+                        className={`flex-1 ${inputCls}`}
+                        style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+                      />
+                      <button
+                        type="button"
+                        disabled={!branchName.trim() || addClinicBranchMutation.isPending}
+                        onClick={() => addClinicBranchMutation.mutate()}
+                        className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
+                      >
+                        <Plus weight="bold" size={14} />
+                        {lang === 'ar' ? 'حفظ الفرع' : 'Add Branch'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    {detail.clinics.map((cl) => (
+                      <div
+                        key={cl.id}
+                        className="flex items-start justify-between gap-3 rounded-xl border p-3.5 text-xs"
+                        style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                      >
+                        <div className="flex items-start gap-3">
+                          <MapPin weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0 mt-0.5" />
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <p className="font-bold">{cl.name}</p>
+                              {cl.isDefault && (
+                                <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                                  {lang === 'ar' ? 'الفرع الرئيسي' : 'Primary'}
+                                </span>
+                              )}
+                            </div>
+                            <p style={{ color: 'var(--ink-muted)' }}>
+                              {cl.governorate} · {cl.city} — {cl.address}
+                              {cl.phone ? ` · ${cl.phone}` : ''}
+                            </p>
+                          </div>
+                        </div>
+                        {detail.clinics.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => deleteClinicBranchMutation.mutate(cl.id)}
+                            className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg"
+                            style={{ color: 'var(--accent-coral-ink)' }}
+                            title={lang === 'ar' ? 'حذف الفرع' : 'Delete branch'}
+                          >
+                            <Trash weight="duotone" size={14} />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Tab 4: Custom Price List */}
               {activeTab === 'prices' && (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
@@ -566,7 +924,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                 </div>
               )}
 
-              {/* Tab 3: Account Statement */}
+              {/* Tab 5: Account Statement */}
               {activeTab === 'statement' && (
                 <div className="space-y-3">
                   {statementQuery.data && (
@@ -616,27 +974,12 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                   )}
                 </div>
               )}
-
-              {/* Tab 4: Clinics */}
-              {activeTab === 'clinics' && (
-                <div className="space-y-2">
-                  {detail.clinics.map((cl) => (
-                    <div key={cl.id} className="flex items-start gap-3 rounded-xl border p-3.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                      <MapPin weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0 mt-0.5" />
-                      <div>
-                        <p className="font-bold">{cl.name}</p>
-                        <p style={{ color: 'var(--ink-muted)' }}>{cl.governorate} · {cl.city} — {cl.address}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
             </>
           )}
         </SpotlightCard>
       </div>
 
-      {/* Add Doctor Modal */}
+      {/* Add Doctor Modal (Arabic Name + Clinic Name — NO English Name, NO ETA) */}
       {addModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setAddModalOpen(false)}>
           <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
@@ -646,22 +989,58 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                 <X weight="bold" size={14} />
               </button>
             </div>
-            <input placeholder={lang === 'ar' ? 'الاسم بالعربي *' : 'Name (Arabic) *'} value={nameAr} onChange={(e) => setNameAr(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input dir="ltr" placeholder="Name (English)" value={nameEn} onChange={(e) => setNameEn(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input dir="ltr" placeholder={lang === 'ar' ? 'رقم الهاتف *' : 'Phone *'} value={phone} onChange={(e) => setPhone(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input dir="ltr" placeholder={lang === 'ar' ? 'الرقم الضريبي (اختياري لـ ETA B2B)' : 'Tax Reg # (optional for ETA B2B)'} value={taxNo} onChange={(e) => setTaxNo(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input placeholder={lang === 'ar' ? 'اسم العيادة' : 'Clinic Name'} value={clinicName} onChange={(e) => setClinicName(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            <input
+              placeholder={lang === 'ar' ? 'اسم الدكتور * (مثال: د. محمد سامي)' : 'Doctor Name *'}
+              value={nameAr}
+              onChange={(e) => setNameAr(e.target.value)}
+              className={inputCls}
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            />
+            <input
+              placeholder={lang === 'ar' ? 'اسم العيادة (الفرع الرئيسي) *' : 'Clinic Name *'}
+              value={clinicName}
+              onChange={(e) => setClinicName(e.target.value)}
+              className={inputCls}
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            />
+            <input
+              dir="ltr"
+              placeholder={lang === 'ar' ? 'رقم الهاتف *' : 'Phone *'}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              className={inputCls}
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            />
             <div className="grid grid-cols-2 gap-2">
-              <input placeholder={lang === 'ar' ? 'المنطقة / المدينة' : 'City'} value={clinicCity} onChange={(e) => setClinicCity(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input placeholder={lang === 'ar' ? 'العنوان بالتفصيل' : 'Address'} value={clinicAddr} onChange={(e) => setClinicAddr(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input
+                placeholder={lang === 'ar' ? 'المحافظة' : 'Governorate'}
+                value={clinicGov}
+                onChange={(e) => setClinicGov(e.target.value)}
+                className={inputCls}
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+              />
+              <input
+                placeholder={lang === 'ar' ? 'المنطقة / المدينة' : 'Area / City'}
+                value={clinicCity}
+                onChange={(e) => setClinicCity(e.target.value)}
+                className={inputCls}
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+              />
             </div>
+            <input
+              placeholder={lang === 'ar' ? 'العنوان بالتفصيل' : 'Detailed Address'}
+              value={clinicAddr}
+              onChange={(e) => setClinicAddr(e.target.value)}
+              className={inputCls}
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            />
             <button
               type="button"
               disabled={!nameAr.trim() || !phone.trim() || addDoctorMutation.isPending}
               onClick={() => addDoctorMutation.mutate()}
               className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
             >
-              {lang === 'ar' ? 'حفظ الدكتور' : 'Save Doctor'}
+              {lang === 'ar' ? 'حفظ الدكتور والعيادة' : 'Save Doctor & Clinic'}
             </button>
           </div>
         </div>

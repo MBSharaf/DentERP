@@ -345,6 +345,7 @@ export interface paths {
                     ToDate?: string;
                     OverdueOnly?: boolean;
                     UrgentOnly?: boolean;
+                    AssignedTechnicianId?: string;
                     BillingState?: string;
                     Page?: number | string;
                     PageSize?: number | string;
@@ -554,6 +555,93 @@ export interface paths {
                     "application/json": components["schemas"]["UpdateCaseStageRequest"];
                     "text/json": components["schemas"]["UpdateCaseStageRequest"];
                     "application/*+json": components["schemas"]["UpdateCaseStageRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/stages/{stageId}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    stageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssignStageRequest"];
+                    "text/json": components["schemas"]["AssignStageRequest"];
+                    "application/*+json": components["schemas"]["AssignStageRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/move-stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["MoveCaseStageRequest"];
+                    "text/json": components["schemas"]["MoveCaseStageRequest"];
+                    "application/*+json": components["schemas"]["MoveCaseStageRequest"];
                 };
             };
             responses: {
@@ -1224,7 +1312,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/eta/config": {
+    "/api/v1/inventory/overview": {
         parameters: {
             query?: never;
             header?: never;
@@ -1246,23 +1334,101 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EtaConfigDto"];
+                        "application/json": components["schemas"]["InventoryOverviewDto"];
                     };
                 };
             };
         };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/suppliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertSupplierRequest"];
+                    "text/json": components["schemas"]["UpsertSupplierRequest"];
+                    "application/*+json": components["schemas"]["UpsertSupplierRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/suppliers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
         put: {
             parameters: {
                 query?: never;
                 header?: never;
-                path?: never;
+                path: {
+                    id: string;
+                };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["UpdateEtaConfigRequest"];
-                    "text/json": components["schemas"]["UpdateEtaConfigRequest"];
-                    "application/*+json": components["schemas"]["UpdateEtaConfigRequest"];
+                    "application/json": components["schemas"]["UpsertSupplierRequest"];
+                    "text/json": components["schemas"]["UpsertSupplierRequest"];
+                    "application/*+json": components["schemas"]["UpsertSupplierRequest"];
                 };
             };
             responses: {
@@ -1272,7 +1438,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EtaConfigDto"];
+                        "application/json": components["schemas"]["SupplierDto"];
                     };
                 };
             };
@@ -1284,7 +1450,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/eta/documents": {
+    "/api/v1/inventory/items": {
         parameters: {
             query?: never;
             header?: never;
@@ -1292,51 +1458,21 @@ export interface paths {
             cookie?: never;
         };
         get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["EtaDocumentDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/eta/invoices/{invoiceId}/prepare-canonical": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
             parameters: {
                 query?: {
-                    documentType?: string;
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    search?: string;
+                    category?: string;
+                    lowStockOnly?: boolean;
                 };
                 header?: never;
-                path: {
-                    invoiceId: string;
-                };
+                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -1347,7 +1483,34 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EtaPreparedCanonicalDto"];
+                        "application/json": components["schemas"]["PagedResultOfInventoryItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertInventoryItemRequest"];
+                    "text/json": components["schemas"]["UpsertInventoryItemRequest"];
+                    "application/*+json": components["schemas"]["UpsertInventoryItemRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InventoryItemDto"];
                     };
                 };
             };
@@ -1358,7 +1521,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/eta/invoices/{invoiceId}/submit-signed": {
+    "/api/v1/inventory/items/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1366,21 +1529,20 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
-        post: {
+        put: {
             parameters: {
                 query?: never;
                 header?: never;
                 path: {
-                    invoiceId: string;
+                    id: string;
                 };
                 cookie?: never;
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["SubmitSignedEtaRequest"];
-                    "text/json": components["schemas"]["SubmitSignedEtaRequest"];
-                    "application/*+json": components["schemas"]["SubmitSignedEtaRequest"];
+                    "application/json": components["schemas"]["UpsertInventoryItemRequest"];
+                    "text/json": components["schemas"]["UpsertInventoryItemRequest"];
+                    "application/*+json": components["schemas"]["UpsertInventoryItemRequest"];
                 };
             };
             responses: {
@@ -1390,18 +1552,40 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EtaDocumentDto"];
+                        "application/json": components["schemas"]["InventoryItemDto"];
                     };
                 };
             };
         };
-        delete?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/eta/documents/{id}/status": {
+    "/api/v1/inventory/purchases": {
         parameters: {
             query?: never;
             header?: never;
@@ -1410,11 +1594,18 @@ export interface paths {
         };
         get: {
             parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    supplierId?: string;
                 };
+                header?: never;
+                path?: never;
                 cookie?: never;
             };
             requestBody?: never;
@@ -1425,44 +1616,68 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EtaDocumentDto"];
+                        "application/json": components["schemas"]["PagedResultOfMaterialPurchaseDto"];
                     };
                 };
             };
         };
         put?: never;
-        post?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordMaterialPurchaseRequest"];
+                    "text/json": components["schemas"]["RecordMaterialPurchaseRequest"];
+                    "application/*+json": components["schemas"]["RecordMaterialPurchaseRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaterialPurchaseDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/eta/documents/{id}/cancel": {
+    "/api/v1/inventory/supplier-payments": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
-        post: {
+        get: {
             parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    supplierId?: string;
                 };
+                header?: never;
+                path?: never;
                 cookie?: never;
             };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["CancelEtaRequest"];
-                    "text/json": components["schemas"]["CancelEtaRequest"];
-                    "application/*+json": components["schemas"]["CancelEtaRequest"];
-                };
-            };
+            requestBody?: never;
             responses: {
                 /** @description OK */
                 200: {
@@ -1470,7 +1685,103 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["EtaDocumentDto"];
+                        "application/json": components["schemas"]["PagedResultOfSupplierPaymentDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RecordSupplierPaymentRequest"];
+                    "text/json": components["schemas"]["RecordSupplierPaymentRequest"];
+                    "application/*+json": components["schemas"]["RecordSupplierPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SupplierPaymentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    itemId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfStockMovementDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StockAdjustmentRequest"];
+                    "text/json": components["schemas"]["StockAdjustmentRequest"];
+                    "application/*+json": components["schemas"]["StockAdjustmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StockMovementDto"];
                     };
                 };
             };
@@ -2545,6 +2856,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/staff/technicians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TechnicianSummaryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/staff/{id}": {
         parameters: {
             query?: never;
@@ -2831,6 +3177,11 @@ export interface components {
             totalReceivables: number | string;
             doctors: components["schemas"]["AgingDoctorBucketDto"][];
         };
+        AssignStageRequest: {
+            /** Format: uuid */
+            technicianId: null | string;
+            notes?: null | string;
+        };
         AttachmentCategory: number;
         AuditLogDto: {
             /** Format: uuid */
@@ -2853,9 +3204,6 @@ export interface components {
             /** Format: date-time */
             accessTokenExpiresAtUtc: string;
             user: components["schemas"]["CurrentUserDto"];
-        };
-        CancelEtaRequest: {
-            reason: string;
         };
         CaseAttachmentDto: {
             /** Format: uuid */
@@ -2896,6 +3244,8 @@ export interface components {
             isUrgent: boolean;
             isMockup: boolean;
             notes: string;
+            shadeDiagramImageBase64: null | string;
+            shadeDiagramNotesJson: null | string;
             status: components["schemas"]["CaseStatus"];
             /** Format: double */
             subtotal: null | number | string;
@@ -2912,6 +3262,10 @@ export interface components {
             parentCaseId: null | string;
             remakeReason: null | string;
             remakeFaultParty: components["schemas"]["RemakeFaultParty"];
+            /** Format: uuid */
+            originalResponsibleTechnicianId: null | string;
+            originalResponsibleTechnicianName: null | string;
+            originalStageAttributionJson: null | string;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
@@ -2937,6 +3291,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             labServiceId: string;
+            category: string;
             serviceNameAr: string;
             serviceNameEn: string;
             toothNumbersCsv: string;
@@ -2972,6 +3327,7 @@ export interface components {
             /** Format: uuid */
             assignedTechnicianId: null | string;
             assignedTechnicianName: null | string;
+            completedByUserName: null | string;
             notes: string;
             /** Format: date-time */
             startedAtUtc: null | string;
@@ -2987,7 +3343,9 @@ export interface components {
             doctorId: string;
             doctorNameAr: string;
             doctorNameEn: string;
+            clinicName: null | string;
             patientName: string;
+            primaryCategory: string;
             primaryServiceAr: string;
             primaryServiceEn: string;
             toothNumbersSummary: string;
@@ -2996,10 +3354,17 @@ export interface components {
             primaryShade: string;
             status: components["schemas"]["CaseStatus"];
             currentStage: null | components["schemas"]["ProductionStage"];
+            /** Format: uuid */
+            currentStageId: null | string;
+            /** Format: uuid */
+            assignedTechnicianId: null | string;
+            assignedTechnicianName: null | string;
             /** Format: int32 */
             progressPercent: number | string;
             isUrgent: boolean;
             isMockup: boolean;
+            isRemake: boolean;
+            originalResponsibleTechnicianName: null | string;
             /** Format: date-time */
             dueDateUtc: string;
             /** Format: date-time */
@@ -3036,6 +3401,8 @@ export interface components {
             advanceDepositAmount: number | string;
             items: components["schemas"]["CaseItemInput"][];
             stages?: null | components["schemas"]["ProductionStage"][];
+            shadeDiagramImageBase64?: null | string;
+            shadeDiagramNotesJson?: null | string;
         };
         CreateLabTenantRequest: {
             labNameAr: string;
@@ -3061,6 +3428,10 @@ export interface components {
             /** Format: date-time */
             dueDateUtc: string;
             notes?: null | string;
+            /** Format: uuid */
+            responsibleTechnicianId?: null | string;
+            /** Format: uuid */
+            reassignToTechnicianId?: null | string;
         };
         CreateStaffMemberRequest: {
             fullName: string;
@@ -3070,6 +3441,10 @@ export interface components {
             role: string;
             /** @default false */
             canViewPrices: boolean;
+            specialtyLabel?: null | string;
+            allowedStagesCsv?: null | string;
+            allowedCategoriesCsv?: null | string;
+            permissions?: null | components["schemas"]["UserPermissionsDto"];
         };
         CurrentUserDto: {
             /** Format: uuid */
@@ -3086,6 +3461,10 @@ export interface components {
             hasFinancePin: boolean;
             preferredLang: string;
             preferredTheme: string;
+            specialtyLabel: string;
+            allowedStagesCsv: string;
+            allowedCategoriesCsv: string;
+            permissions: components["schemas"]["UserPermissionsDto"];
         };
         CustomInvoiceField: {
             key: string;
@@ -3118,7 +3497,6 @@ export interface components {
             email: null | string;
             syndicateNumber: null | string;
             taxRegistrationNumber: null | string;
-            etaReceiverType: string;
             /** Format: double */
             openingBalance: number | string;
             /** Format: double */
@@ -3180,6 +3558,7 @@ export interface components {
             whatsApp: null | string;
             defaultClinicName: null | string;
             defaultClinicAddress: null | string;
+            clinics: components["schemas"]["DoctorClinicDto"][];
             /** Format: double */
             openingBalance: number | string;
             /** Format: double */
@@ -3194,51 +3573,6 @@ export interface components {
             /** Format: double */
             balanceDue: number | string;
         };
-        EtaConfigDto: {
-            environment: components["schemas"]["EtaEnvironment"];
-            hasCredentials: boolean;
-            maskedClientId: string;
-            posSerial: null | string;
-            posOsVersion: null | string;
-            defaultDocumentType: string;
-            isEnabled: boolean;
-            /** Format: date-time */
-            updatedAtUtc: string;
-        };
-        EtaDocumentDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            invoiceId: string;
-            invoiceNumber: string;
-            internalId: string;
-            documentType: string;
-            status: components["schemas"]["EtaDocumentStatus"];
-            submissionUuid: null | string;
-            documentUuid: null | string;
-            longId: null | string;
-            canonicalSha256Hex: string;
-            qrPayload: null | string;
-            errorsJson: null | string;
-            /** Format: date-time */
-            submittedAtUtc: null | string;
-            /** Format: date-time */
-            validatedAtUtc: null | string;
-        };
-        EtaDocumentStatus: number;
-        EtaEnvironment: number;
-        EtaPreparedCanonicalDto: {
-            /** Format: uuid */
-            etaDocumentId: string;
-            /** Format: uuid */
-            invoiceId: string;
-            internalId: string;
-            documentType: string;
-            unsignedDocumentJson: string;
-            canonicalString: string;
-            canonicalSha256Hex: string;
-            status: components["schemas"]["EtaDocumentStatus"];
-        };
         ExecutiveDashboardDto: {
             /** Format: double */
             monthlyRevenue: number | string;
@@ -3252,6 +3586,12 @@ export interface components {
             netProfitThisMonth: number | string;
             /** Format: double */
             totalReceivables: number | string;
+            /** Format: double */
+            totalSupplierPayables: number | string;
+            /** Format: double */
+            totalMaterialsSpendThisMonth: number | string;
+            /** Format: int32 */
+            lowStockItemsCount: number | string;
             /** Format: int32 */
             activeCasesCount: number | string;
             /** Format: int32 */
@@ -3305,6 +3645,46 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         ImpressionMode: number;
+        InventoryItemDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: string;
+            sku: null | string;
+            unit: string;
+            /** Format: uuid */
+            supplierId: null | string;
+            supplierName: string;
+            /** Format: double */
+            unitCost: number | string;
+            /** Format: double */
+            quantityOnHand: number | string;
+            /** Format: double */
+            stockValue: number | string;
+            /** Format: double */
+            reorderLevel: number | string;
+            isLowStock: boolean;
+            shadeOrSpec: null | string;
+            batchNumber: null | string;
+            /** Format: date-time */
+            expiryDateUtc: null | string;
+            notes: null | string;
+            isActive: boolean;
+        };
+        InventoryOverviewDto: {
+            /** Format: int32 */
+            totalProducts: number | string;
+            /** Format: int32 */
+            lowStockCount: number | string;
+            /** Format: double */
+            totalStockValue: number | string;
+            /** Format: double */
+            totalMaterialsPurchasedThisMonth: number | string;
+            /** Format: double */
+            totalSupplierPayables: number | string;
+            /** Format: int32 */
+            suppliersCount: number | string;
+        };
         InvoiceDetailDto: {
             /** Format: uuid */
             id: string;
@@ -3339,9 +3719,6 @@ export interface components {
             labProfileSnapshotJson: string;
             notes: null | string;
             voidReason: null | string;
-            etaStatus: null | string;
-            etaDocumentUuid: null | string;
-            etaQrPayload: null | string;
             lines: components["schemas"]["InvoiceLineDto"][];
         };
         InvoiceDisplayOptions: {
@@ -3408,7 +3785,6 @@ export interface components {
             balanceDue: number | string;
             /** Format: int32 */
             lineCount: number | string;
-            etaStatus: null | string;
         };
         IssueConsolidatedInvoiceRequest: {
             /** Format: uuid */
@@ -3460,8 +3836,6 @@ export interface components {
             website: null | string;
             taxRegistrationNumber: null | string;
             commercialRegister: null | string;
-            etaActivityCode: null | string;
-            etaBranchCode: string;
             /** Format: double */
             defaultVatRate: number | string;
             currencyCode: string;
@@ -3486,9 +3860,6 @@ export interface components {
             estimatedDays: number | string;
             defaultStagesCsv: string;
             isMockupService: boolean;
-            etaItemType: string;
-            etaItemCode: string;
-            etaUnitCode: string;
             isActive: boolean;
             /** Format: int32 */
             sortOrder: number | string;
@@ -3516,6 +3887,61 @@ export interface components {
         };
         LogoutRequest: {
             refreshToken?: null | string;
+        };
+        MaterialPurchaseDto: {
+            /** Format: uuid */
+            id: string;
+            purchaseNumber: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            /** Format: date-time */
+            purchaseDateUtc: string;
+            supplierInvoiceRef: null | string;
+            /** Format: double */
+            totalAmount: number | string;
+            /** Format: double */
+            paidAmount: number | string;
+            /** Format: double */
+            balanceDue: number | string;
+            paymentMethod: components["schemas"]["PaymentMethod"];
+            paymentStatus: components["schemas"]["PurchasePaymentStatus"];
+            notes: null | string;
+            lines: components["schemas"]["MaterialPurchaseLineDto"][];
+        };
+        MaterialPurchaseLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            inventoryItemId: string;
+            productName: string;
+            unit: string;
+            /** Format: double */
+            quantity: number | string;
+            /** Format: double */
+            unitPrice: number | string;
+            /** Format: double */
+            lineTotal: number | string;
+        };
+        MaterialPurchaseLineInput: {
+            /** Format: uuid */
+            inventoryItemId: null | string;
+            productName: string;
+            category: string;
+            unit: string;
+            /** Format: double */
+            quantity: number | string;
+            /** Format: double */
+            unitPrice: number | string;
+            shadeOrSpec?: null | string;
+            batchNumber?: null | string;
+            /** Format: date-time */
+            expiryDateUtc?: null | string;
+        };
+        MoveCaseStageRequest: {
+            /** Format: int32 */
+            targetStage: number | string;
+            notes?: null | string;
         };
         PagedResultOfAuditLogDto: {
             items: components["schemas"]["AuditLogDto"][];
@@ -3569,6 +3995,19 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PagedResultOfInventoryItemDto: {
+            items: components["schemas"]["InventoryItemDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
         PagedResultOfInvoiceSummaryDto: {
             items: components["schemas"]["InvoiceSummaryDto"][];
             /** Format: int32 */
@@ -3595,6 +4034,19 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PagedResultOfMaterialPurchaseDto: {
+            items: components["schemas"]["MaterialPurchaseDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
         PagedResultOfPaymentDto: {
             items: components["schemas"]["PaymentDto"][];
             /** Format: int32 */
@@ -3610,6 +4062,32 @@ export interface components {
         };
         PagedResultOfStaffMemberDto: {
             items: components["schemas"]["StaffMemberDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfStockMovementDto: {
+            items: components["schemas"]["StockMovementDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfSupplierPaymentDto: {
+            items: components["schemas"]["SupplierPaymentDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -3690,6 +4168,21 @@ export interface components {
             /** Format: double */
             netProfit: number | string;
         };
+        PurchasePaymentStatus: number;
+        RecordMaterialPurchaseRequest: {
+            /** Format: uuid */
+            supplierId: null | string;
+            supplierName: null | string;
+            supplierPhone: null | string;
+            /** Format: date-time */
+            purchaseDateUtc: null | string;
+            supplierInvoiceRef: null | string;
+            /** Format: double */
+            paidAmount: number | string;
+            paymentMethod: components["schemas"]["PaymentMethod"];
+            notes: null | string;
+            lines: components["schemas"]["MaterialPurchaseLineInput"][];
+        };
         RecordPaymentRequest: {
             /** Format: uuid */
             doctorId: string;
@@ -3703,6 +4196,19 @@ export interface components {
             /** @default true */
             autoAllocateFifo: boolean;
             manualAllocations?: null | components["schemas"]["PaymentAllocationInput"][];
+        };
+        RecordSupplierPaymentRequest: {
+            /** Format: uuid */
+            supplierId: string;
+            /** Format: double */
+            amount: number | string;
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: uuid */
+            materialPurchaseId?: null | string;
+            /** Format: date-time */
+            paymentDateUtc?: null | string;
+            referenceNumber?: null | string;
+            notes?: null | string;
         };
         RefreshTokenRequest: {
             refreshToken: string;
@@ -3761,16 +4267,78 @@ export interface components {
             role: string;
             canViewPrices: boolean;
             isActive: boolean;
+            specialtyLabel: string;
+            allowedStagesCsv: string;
+            allowedCategoriesCsv: string;
+            permissions: components["schemas"]["UserPermissionsDto"];
             /** Format: date-time */
             createdAtUtc: string;
         };
         StageStatus: number;
-        SubmitSignedEtaRequest: {
-            signatureBase64: string;
-            /** @default I */
-            signatureType: string;
+        StockAdjustmentRequest: {
+            /** Format: uuid */
+            inventoryItemId: string;
+            movementType: components["schemas"]["StockMovementType"];
+            /** Format: double */
+            quantity: number | string;
+            reference?: null | string;
+            notes?: null | string;
         };
+        StockMovementDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            inventoryItemId: string;
+            productName: string;
+            movementType: components["schemas"]["StockMovementType"];
+            /** Format: double */
+            quantityDelta: number | string;
+            /** Format: double */
+            unitCost: number | string;
+            reference: null | string;
+            notes: null | string;
+            actorName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        StockMovementType: number;
         SubscriptionStatus: number;
+        SupplierDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            phone: null | string;
+            address: null | string;
+            notes: null | string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            totalPurchased: number | string;
+            /** Format: double */
+            totalPaid: number | string;
+            /** Format: double */
+            balanceOwed: number | string;
+            /** Format: int32 */
+            itemsCount: number | string;
+            isActive: boolean;
+        };
+        SupplierPaymentDto: {
+            /** Format: uuid */
+            id: string;
+            receiptNumber: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            /** Format: uuid */
+            materialPurchaseId: null | string;
+            /** Format: date-time */
+            paymentDateUtc: string;
+            method: components["schemas"]["PaymentMethod"];
+            /** Format: double */
+            amount: number | string;
+            referenceNumber: null | string;
+            notes: null | string;
+        };
         SystemInfoDto: {
             product: string;
             version: string;
@@ -3778,6 +4346,21 @@ export interface components {
             databaseStatus: string;
             /** Format: date-time */
             utcNow: string;
+        };
+        TechnicianSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            role: string;
+            specialtyLabel: string;
+            allowedStagesCsv: string;
+            allowedCategoriesCsv: string;
+            /** Format: int32 */
+            activeAssignedStagesCount: number | string;
+            /** Format: int32 */
+            completedStagesCount: number | string;
+            /** Format: int32 */
+            remakesAttributedCount: number | string;
         };
         TopDoctorWidgetDto: {
             /** Format: uuid */
@@ -3828,21 +4411,14 @@ export interface components {
             /** Format: double */
             discountAmount: number | string;
             status?: null | components["schemas"]["CaseStatus"];
+            shadeDiagramImageBase64?: null | string;
+            shadeDiagramNotesJson?: null | string;
         };
         UpdateCaseStageRequest: {
             status: components["schemas"]["StageStatus"];
             /** Format: uuid */
             assignedTechnicianId?: null | string;
             notes?: null | string;
-        };
-        UpdateEtaConfigRequest: {
-            environment: components["schemas"]["EtaEnvironment"];
-            clientId: null | string;
-            clientSecret: null | string;
-            posSerial: null | string;
-            posOsVersion: null | string;
-            defaultDocumentType: string;
-            isEnabled: boolean;
         };
         UpdateLabProfileRequest: {
             nameAr: string;
@@ -3859,8 +4435,6 @@ export interface components {
             website: null | string;
             taxRegistrationNumber: null | string;
             commercialRegister: null | string;
-            etaActivityCode: null | string;
-            etaBranchCode: string;
             /** Format: double */
             defaultVatRate: number | string;
             invoicePrefix: string;
@@ -3877,6 +4451,10 @@ export interface components {
             role: string;
             canViewPrices: boolean;
             isActive: boolean;
+            specialtyLabel?: null | string;
+            allowedStagesCsv?: null | string;
+            allowedCategoriesCsv?: null | string;
+            permissions?: null | components["schemas"]["UserPermissionsDto"];
         };
         UpdateTenantSubscriptionRequest: {
             subscriptionPlan: string;
@@ -3896,14 +4474,13 @@ export interface components {
         };
         UpsertDoctorRequest: {
             fullNameAr: string;
-            fullNameEn: string;
+            fullNameEn?: null | string;
+            /** @default  */
             phone: string;
             whatsApp?: null | string;
             email?: null | string;
             syndicateNumber?: null | string;
             taxRegistrationNumber?: null | string;
-            /** @default P */
-            etaReceiverType: string;
             /**
              * Format: double
              * @default 0
@@ -3934,10 +4511,35 @@ export interface components {
             /** Format: date-time */
             expenseDateUtc?: null | string;
         };
+        UpsertInventoryItemRequest: {
+            name: string;
+            category: string;
+            unit: string;
+            /** Format: double */
+            unitCost: number | string;
+            /** Format: double */
+            quantityOnHand: number | string;
+            /**
+             * Format: double
+             * @default 2
+             */
+            reorderLevel: number | string;
+            /** Format: uuid */
+            supplierId?: null | string;
+            supplierName?: null | string;
+            sku?: null | string;
+            shadeOrSpec?: null | string;
+            batchNumber?: null | string;
+            /** Format: date-time */
+            expiryDateUtc?: null | string;
+            notes?: null | string;
+            /** @default true */
+            isActive: boolean;
+        };
         UpsertLabServiceRequest: {
             category: string;
             nameAr: string;
-            nameEn: string;
+            nameEn: null | string;
             unitType: components["schemas"]["ServiceUnitType"];
             /** Format: double */
             defaultPrice: number | string;
@@ -3945,12 +4547,6 @@ export interface components {
             estimatedDays: number | string;
             defaultStagesCsv: string;
             isMockupService: boolean;
-            /** @default EGS */
-            etaItemType: null | string;
-            /** @default  */
-            etaItemCode: null | string;
-            /** @default EA */
-            etaUnitCode: null | string;
             /** @default true */
             isActive: boolean;
             /**
@@ -3958,6 +4554,19 @@ export interface components {
              * @default 0
              */
             sortOrder: number | string;
+        };
+        UpsertSupplierRequest: {
+            name: string;
+            phone?: null | string;
+            address?: null | string;
+            notes?: null | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            openingBalance: number | string;
+            /** @default true */
+            isActive: boolean;
         };
         UrgentCaseFeedItemDto: {
             /** Format: uuid */
@@ -3977,6 +4586,28 @@ export interface components {
             dueDateUtc: string;
             isUrgent: boolean;
             isOverdue: boolean;
+        };
+        UserPermissionsDto: {
+            /** @default true */
+            canViewAllCases: boolean;
+            /** @default true */
+            canCreateCases: boolean;
+            /** @default false */
+            canAssignTechnicians: boolean;
+            /** @default false */
+            canManageCatalog: boolean;
+            /** @default false */
+            canManageDoctors: boolean;
+            /** @default false */
+            canManageInvoices: boolean;
+            /** @default false */
+            canManageInventory: boolean;
+            /** @default false */
+            canViewFinance: boolean;
+            /** @default false */
+            canViewPrices: boolean;
+            /** @default false */
+            onlyAssignedCases: boolean;
         };
         VerifyFinancePinRequest: {
             pin: string;

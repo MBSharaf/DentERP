@@ -16,7 +16,6 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DentErpApiClient _api;
     private readonly SilentPrintService _printer = new();
     private readonly OfflineDraftQueueService _offlineQueue = new();
-    private readonly EtaUsbTokenSignerService _etaSigner = new();
 
     public MainViewModel()
     {
@@ -34,7 +33,6 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _statusBanner = "جاهز لتسجيل الدخول — متصل بـ http://localhost:5280";
     [ObservableProperty] private string _searchQuery = string.Empty;
     [ObservableProperty] private int _pendingOfflineCount;
-    [ObservableProperty] private int _detectedTokensCount;
     [ObservableProperty] private ExecutiveDashboardDto? _dashboard;
 
     public ObservableCollection<CaseSummaryDto> Cases { get; } = [];
@@ -55,7 +53,6 @@ public sealed partial class MainViewModel : ObservableObject
                 ? auth.User.LabNameAr ?? "معمل الأسنان"
                 : auth.User.LabNameEn ?? "Dental Lab";
 
-            DetectedTokensCount = _etaSigner.ListSigningCertificates().Count;
             await RefreshAllAsync();
         }
         catch (Exception ex)
@@ -87,8 +84,8 @@ public sealed partial class MainViewModel : ObservableObject
 
             PendingOfflineCount = (await _offlineQueue.ListPendingAsync()).Count;
             StatusBanner = IsArabic
-                ? $"متصل — {Cases.Count} حالة · {Invoices.Count} فاتورة · شهادات USB المتاحة: {DetectedTokensCount}"
-                : $"Connected — {Cases.Count} cases · {Invoices.Count} invoices · USB Signing Certs: {DetectedTokensCount}";
+                ? $"متصل — {Cases.Count} حالة · {Invoices.Count} فاتورة · قائمة الأوفلاين: {PendingOfflineCount}"
+                : $"Connected — {Cases.Count} cases · {Invoices.Count} invoices · Offline queue: {PendingOfflineCount}";
         }
         catch (Exception ex)
         {
@@ -107,8 +104,8 @@ public sealed partial class MainViewModel : ObservableObject
         try
         {
             var pdf = await _api.DownloadJobTicketPdfAsync(c.Id, IsArabic ? "ar" : "en");
-            var path = await _printer.SaveAndPrintPdfAsync(pdf, $"{c.CaseNumber}-ticket.pdf");
-            StatusBanner = IsArabic ? $"تم إرسال تذكرة {c.CaseNumber} للطباعة ({path})" : $"Printed {c.CaseNumber} ({path})";
+            var path = await _printer.SaveAndPrintPdfAsync(pdf, $"{c.CaseNumber}-A5-ticket.pdf");
+            StatusBanner = IsArabic ? $"تم إرسال تذكرة A5 للحالة {c.CaseNumber} للطباعة ({path})" : $"Printed A5 ticket {c.CaseNumber} ({path})";
         }
         catch (Exception ex)
         {
@@ -129,30 +126,6 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusBanner = $"Print error: {ex.Message}";
-        }
-    }
-
-    [RelayCommand]
-    private async Task SignAndSubmitEtaAsync(InvoiceSummaryDto? inv)
-    {
-        if (inv is null) return;
-        try
-        {
-            IsBusy = true;
-            var cert = _etaSigner.ListSigningCertificates().FirstOrDefault();
-            var doc = await _etaSigner.SignAndSubmitInvoiceAsync(_api, inv.Id, cert);
-            StatusBanner = IsArabic
-                ? $"تم توقيع وإرسال الفاتورة {doc.InternalId} إلى ETA ({doc.SubmissionUuid})"
-                : $"Signed & submitted {doc.InternalId} to ETA ({doc.SubmissionUuid})";
-            await RefreshAllAsync();
-        }
-        catch (Exception ex)
-        {
-            StatusBanner = $"ETA Sign error: {ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
         }
     }
 

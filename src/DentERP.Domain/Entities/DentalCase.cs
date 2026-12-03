@@ -86,6 +86,10 @@ public sealed class DentalCase : BaseEntity, ITenantEntity, ISoftDeletable
     public bool IsUrgent { get; set; }
     public bool IsMockup { get; set; }
     public string Notes { get; set; } = string.Empty;
+    /// <summary>Base64 PNG data URL of the annotated central incisor shade/zone diagram drawn in Technical Notes.</summary>
+    public string? ShadeDiagramImageBase64 { get; set; }
+    /// <summary>JSON text annotations written on top of the central incisor diagram.</summary>
+    public string? ShadeDiagramNotesJson { get; set; }
     public CaseStatus Status { get; set; } = CaseStatus.Received;
 
     public decimal Subtotal { get; set; }
@@ -101,6 +105,10 @@ public sealed class DentalCase : BaseEntity, ITenantEntity, ISoftDeletable
     public Guid? ParentCaseId { get; set; }
     public string? RemakeReason { get; set; }
     public RemakeFaultParty RemakeFaultParty { get; set; } = RemakeFaultParty.None;
+    /// <summary>Tracks exact technician(s) who produced the original case so lab managers can audit Remake fault attribution.</summary>
+    public Guid? OriginalResponsibleTechnicianId { get; set; }
+    public string? OriginalResponsibleTechnicianName { get; set; }
+    public string? OriginalStageAttributionJson { get; set; }
 
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset? CompletedAtUtc { get; set; }
@@ -131,7 +139,7 @@ public sealed class CaseItem : BaseEntity, ITenantEntity
     public decimal UnitPrice { get; set; }
     public PriceSource PriceSource { get; set; } = PriceSource.LabDefault;
     public decimal LineTotal { get; set; }
-    public string EtaItemCodeSnapshot { get; set; } = string.Empty;
+    public string CategorySnapshot { get; set; } = string.Empty;
 }
 
 public sealed class CaseStage : BaseEntity, ITenantEntity
@@ -144,6 +152,8 @@ public sealed class CaseStage : BaseEntity, ITenantEntity
     public StageStatus Status { get; set; } = StageStatus.NotStarted;
     public Guid? AssignedTechnicianId { get; set; }
     public string? AssignedTechnicianName { get; set; }
+    public Guid? CompletedByUserId { get; set; }
+    public string? CompletedByUserName { get; set; }
     public string Notes { get; set; } = string.Empty;
     public DateTimeOffset? StartedAtUtc { get; set; }
     public DateTimeOffset? CompletedAtUtc { get; set; }

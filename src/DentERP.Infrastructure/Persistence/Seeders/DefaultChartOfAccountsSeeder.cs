@@ -17,6 +17,7 @@ public sealed class DefaultChartOfAccountsSeeder(AppDbContext db) : ITenantDataS
         (SystemAccountCodes.AccountsReceivable, "ذمم الدكاترة (العملاء)", "Accounts Receivable — Doctors", AccountType.Asset),
         (SystemAccountCodes.VatPayable, "ضريبة القيمة المضافة المستحقة", "VAT Payable", AccountType.Liability),
         (SystemAccountCodes.DoctorAdvances, "دفعات مقدمة من الدكاترة", "Doctor Advance Deposits", AccountType.Liability),
+        (SystemAccountCodes.AccountsPayable, "دائنون — مستحقات شركات الخامات", "Accounts Payable — Material Suppliers", AccountType.Liability),
         (SystemAccountCodes.ProstheticRevenue, "إيرادات التركيبات والحالات", "Prosthetic Cases Revenue", AccountType.Revenue),
         (SystemAccountCodes.SalesDiscounts, "خصومات مسموح بها", "Sales Discounts", AccountType.Revenue),
         (SystemAccountCodes.MaterialsExpense, "خامات ومستهلكات المعمل", "Dental Materials & Consumables", AccountType.Expense),

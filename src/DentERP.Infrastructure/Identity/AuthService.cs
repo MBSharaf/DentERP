@@ -227,17 +227,25 @@ public sealed class AuthService(
         return new AuthResponse(accessToken, rawRefresh, accessExp, MapUser(user, lab));
     }
 
-    private static CurrentUserDto MapUser(AppUser user, Laboratory? lab) => new(
-        UserId: user.Id,
-        TenantId: user.TenantId,
-        LabNameAr: lab?.NameAr,
-        LabNameEn: lab?.NameEn,
-        FullName: user.FullName,
-        Email: user.Email ?? string.Empty,
-        Phone: user.PhoneNumber ?? string.Empty,
-        Role: user.Role,
-        CanViewPrices: user.CanViewPrices,
-        HasFinancePin: !string.IsNullOrWhiteSpace(lab?.FinancePinHash),
-        PreferredLang: user.PreferredLang,
-        PreferredTheme: user.PreferredTheme);
+    private static CurrentUserDto MapUser(AppUser user, Laboratory? lab)
+    {
+        var perms = user.ResolvePermissions();
+        return new CurrentUserDto(
+            UserId: user.Id,
+            TenantId: user.TenantId,
+            LabNameAr: lab?.NameAr,
+            LabNameEn: lab?.NameEn,
+            FullName: user.FullName,
+            Email: user.Email ?? string.Empty,
+            Phone: user.PhoneNumber ?? string.Empty,
+            Role: user.Role,
+            CanViewPrices: perms.CanViewPrices,
+            HasFinancePin: !string.IsNullOrWhiteSpace(lab?.FinancePinHash),
+            PreferredLang: user.PreferredLang,
+            PreferredTheme: user.PreferredTheme,
+            SpecialtyLabel: user.SpecialtyLabel,
+            AllowedStagesCsv: user.AllowedStagesCsv,
+            AllowedCategoriesCsv: user.AllowedCategoriesCsv,
+            Permissions: perms);
+    }
 }

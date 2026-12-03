@@ -5,6 +5,7 @@ public static class AppRoles
     public const string PlatformAdmin = "PlatformAdmin";
     public const string LabOwner = "LabOwner";
     public const string LabManager = "LabManager";
+    public const string Supervisor = "Supervisor";
     public const string Receptionist = "Receptionist";
     public const string Technician = "Technician";
     public const string Accountant = "Accountant";
@@ -14,6 +15,7 @@ public static class AppRoles
     [
         LabOwner,
         LabManager,
+        Supervisor,
         Receptionist,
         Technician,
         Accountant,

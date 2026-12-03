@@ -8,9 +8,11 @@ public static class PermissionPolicies
     public const string PlatformAdminOnly = "PlatformAdminOnly";
     public const string LabOwnerOnly = "LabOwnerOnly";
     public const string LabManagement = "LabManagement";
+    public const string StageAssignment = "StageAssignment";
     public const string CaseIntake = "CaseIntake";
     public const string ProductionAccess = "ProductionAccess";
     public const string FinanceAccess = "FinanceAccess";
+    public const string InventoryAccess = "InventoryAccess";
     public const string AuditAccess = "AuditAccess";
 
     public static AuthorizationBuilder AddDentErpPolicies(this AuthorizationBuilder builder)
@@ -18,10 +20,12 @@ public static class PermissionPolicies
         builder.AddPolicy(PlatformAdminOnly, p => p.RequireRole(AppRoles.PlatformAdmin));
         builder.AddPolicy(LabOwnerOnly, p => p.RequireRole(AppRoles.LabOwner));
         builder.AddPolicy(LabManagement, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager));
-        builder.AddPolicy(CaseIntake, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Receptionist));
+        builder.AddPolicy(StageAssignment, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor));
+        builder.AddPolicy(CaseIntake, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor, AppRoles.Receptionist));
         builder.AddPolicy(ProductionAccess, p => p.RequireRole(
-            AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Receptionist, AppRoles.Technician, AppRoles.Courier));
+            AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor, AppRoles.Receptionist, AppRoles.Technician, AppRoles.Courier));
         builder.AddPolicy(FinanceAccess, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Accountant));
+        builder.AddPolicy(InventoryAccess, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor, AppRoles.Accountant));
         builder.AddPolicy(AuditAccess, p => p.RequireRole(
             AppRoles.PlatformAdmin, AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Accountant));
         return builder;

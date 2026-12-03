@@ -13,8 +13,6 @@ public sealed class Doctor : BaseEntity, ITenantEntity, ISoftDeletable
     public string? Email { get; set; }
     public string? SyndicateNumber { get; set; }
     public string? TaxRegistrationNumber { get; set; }
-    /// <summary>ETA Receiver type: "P" (Person) or "B" (Business/Clinic).</summary>
-    public string EtaReceiverType { get; set; } = "P";
     public decimal OpeningBalance { get; set; }
     public decimal? CreditLimit { get; set; }
     public decimal DefaultDiscountPercent { get; set; }

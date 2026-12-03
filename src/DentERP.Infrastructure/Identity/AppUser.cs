@@ -1,17 +1,87 @@
+using System.Text.Json;
+using DentERP.Application.Staff;
+using DentERP.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
 
 namespace DentERP.Infrastructure.Identity;
 
 public sealed class AppUser : IdentityUser<Guid>
 {
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+
     public Guid? TenantId { get; set; }
     public string FullName { get; set; } = string.Empty;
-    public string Role { get; set; } = Domain.Enums.AppRoles.LabOwner;
+    public string Role { get; set; } = AppRoles.LabOwner;
     public bool CanViewPrices { get; set; } = true;
     public string PreferredLang { get; set; } = "ar";
     public string PreferredTheme { get; set; } = "light";
     public bool IsActive { get; set; } = true;
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>Human-readable specialty label, e.g. "فني بورسلين", "فني زيركون CAD", "فني إيماكس".</summary>
+    public string SpecialtyLabel { get; set; } = string.Empty;
+
+    /// <summary>Optional CSV of allowed ProductionStage names (e.g. "Layering,Glazing"). Empty means all stages.</summary>
+    public string AllowedStagesCsv { get; set; } = string.Empty;
+
+    /// <summary>Optional CSV of allowed restoration categories/keywords (e.g. "بورسلين,PFM,E.max"). Empty means all categories.</summary>
+    public string AllowedCategoriesCsv { get; set; } = string.Empty;
+
+    /// <summary>Serialized UserPermissionsDto set by LabOwner/LabManager.</summary>
+    public string PermissionsJson { get; set; } = string.Empty;
+
+    public UserPermissionsDto ResolvePermissions()
+    {
+        if (!string.IsNullOrWhiteSpace(PermissionsJson))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<UserPermissionsDto>(PermissionsJson, JsonOpts);
+                if (parsed is not null) return parsed;
+            }
+            catch { /* fall back to role defaults */ }
+        }
+
+        return DefaultPermissionsForRole(Role, CanViewPrices);
+    }
+
+    public static UserPermissionsDto DefaultPermissionsForRole(string role, bool canViewPrices = false) => role switch
+    {
+        AppRoles.PlatformAdmin or AppRoles.LabOwner => new UserPermissionsDto(
+            CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
+            CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: true,
+            CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false),
+
+        AppRoles.LabManager => new UserPermissionsDto(
+            CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
+            CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: true,
+            CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false),
+
+        AppRoles.Supervisor => new UserPermissionsDto(
+            CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
+            CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: false,
+            CanManageInventory: true, CanViewFinance: false, CanViewPrices: canViewPrices, OnlyAssignedCases: false),
+
+        AppRoles.Accountant => new UserPermissionsDto(
+            CanViewAllCases: true, CanCreateCases: false, CanAssignTechnicians: false,
+            CanManageCatalog: false, CanManageDoctors: true, CanManageInvoices: true,
+            CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false),
+
+        AppRoles.Receptionist => new UserPermissionsDto(
+            CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: false,
+            CanManageCatalog: false, CanManageDoctors: true, CanManageInvoices: false,
+            CanManageInventory: false, CanViewFinance: false, CanViewPrices: canViewPrices, OnlyAssignedCases: false),
+
+        AppRoles.Technician => new UserPermissionsDto(
+            CanViewAllCases: false, CanCreateCases: false, CanAssignTechnicians: false,
+            CanManageCatalog: false, CanManageDoctors: false, CanManageInvoices: false,
+            CanManageInventory: false, CanViewFinance: false, CanViewPrices: false, OnlyAssignedCases: true),
+
+        _ => new UserPermissionsDto(
+            CanViewAllCases: false, CanCreateCases: false, CanAssignTechnicians: false,
+            CanManageCatalog: false, CanManageDoctors: false, CanManageInvoices: false,
+            CanManageInventory: false, CanViewFinance: false, CanViewPrices: false, OnlyAssignedCases: true),
+    };
 }
 
 public sealed class RefreshToken

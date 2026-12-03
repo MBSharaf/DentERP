@@ -8,6 +8,7 @@ import {
   Kanban,
   MagnifyingGlass,
   MoonStars,
+  Package,
   Palette,
   Plus,
   Receipt,
@@ -23,6 +24,7 @@ import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { authedJson } from './api/client'
+import { ROLE_LABELS } from './api/enums'
 import { BrandMark } from './components/BrandMark'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
@@ -32,6 +34,7 @@ import { CasesView } from './views/CasesView'
 import { DashboardView } from './views/DashboardView'
 import { DesignSystemView } from './views/DesignSystemView'
 import { DoctorsView } from './views/DoctorsView'
+import { InventoryView } from './views/InventoryView'
 import { InvoicesView } from './views/InvoicesView'
 import { LabProfileView } from './views/LabProfileView'
 import { NewCaseView } from './views/NewCaseView'
@@ -65,6 +68,25 @@ export function App() {
 
   const t = translations[lang]
 
+  // Role & Granular Permissions
+  const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
+  const isScopedTech = user?.role === 'Technician' || Boolean(user?.permissions?.onlyAssignedCases)
+  const canCreateCase =
+    isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || Boolean(user?.permissions?.canCreateCases)
+  const canSeeDoctors =
+    isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageDoctors)
+  const canSeeInvoices =
+    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInvoices)
+  const canSeeInventory =
+    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInventory)
+  const canSeeAccounting =
+    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canViewFinance)
+  const canSeeLabSetup = isOwnerOrManager || Boolean(user?.permissions?.canManageCatalog)
+  const canSeeDashboard = !isScopedTech
+  const canSeePrices =
+    isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
+  const effectiveFinanceLocked = financeLocked || !canSeePrices
+
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
@@ -74,6 +96,16 @@ export function App() {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
   }, [theme])
+
+  // Auto-land scoped technicians on their assigned cases workspace; owners/managers on dashboard
+  useEffect(() => {
+    if (!user) return
+    if (isScopedTech) {
+      setActiveNav('cases')
+    } else {
+      setActiveNav('dashboard')
+    }
+  }, [user?.userId, isScopedTech])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -119,19 +151,36 @@ export function App() {
   const pageTitleMap: Record<NavKey, string> = {
     dashboard: t.navDashboard,
     'new-case': t.navNewCase,
-    cases: t.navCases,
+    cases: isScopedTech ? t.navMyTasks : t.navCases,
     production: t.navProduction,
     doctors: t.navDoctors,
     invoices: t.navInvoices,
+    inventory: t.navInventory,
     accounting: t.navAccounting,
     'lab-profile': t.navLabProfile,
     'design-system': t.navDesignSystem,
   }
 
+  const allowedNavKeys: NavKey[] = [
+    ...(canSeeDashboard ? (['dashboard'] as NavKey[]) : []),
+    ...(canCreateCase ? (['new-case'] as NavKey[]) : []),
+    'cases',
+    'production',
+    ...(canSeeDoctors ? (['doctors'] as NavKey[]) : []),
+    ...(canSeeInvoices ? (['invoices'] as NavKey[]) : []),
+    ...(canSeeInventory ? (['inventory'] as NavKey[]) : []),
+    ...(canSeeAccounting ? (['accounting'] as NavKey[]) : []),
+    ...(canSeeLabSetup ? (['lab-profile'] as NavKey[]) : []),
+    ...(!isScopedTech ? (['design-system'] as NavKey[]) : []),
+  ]
+
   const labDisplayName =
     lang === 'ar'
       ? user?.labNameAr || t.labWorkspace
       : user?.labNameEn || t.labWorkspace
+
+  const roleMeta = user?.role ? ROLE_LABELS[user.role] : null
+  const roleLabel = roleMeta ? (lang === 'ar' ? roleMeta.ar : roleMeta.en) : user?.role
 
   return (
     <div className="min-h-screen p-3 sm:p-5">
@@ -175,15 +224,17 @@ export function App() {
               </button>
             </div>
 
-            {/* Satin Coral CTA Button */}
-            <button
-              type="button"
-              onClick={() => setActiveNav('new-case')}
-              className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5 text-sm font-bold"
-            >
-              <Plus weight="bold" size={16} className="shrink-0" />
-              {!railCollapsed && <span>{t.navNewCase}</span>}
-            </button>
+            {/* Satin Coral CTA Button (only if user can create cases) */}
+            {canCreateCase && (
+              <button
+                type="button"
+                onClick={() => setActiveNav('new-case')}
+                className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-3.5 py-2.5 text-sm font-bold"
+              >
+                <Plus weight="bold" size={16} className="shrink-0" />
+                {!railCollapsed && <span>{t.navNewCase}</span>}
+              </button>
+            )}
 
             {/* Operations Group */}
             <nav className="space-y-1">
@@ -192,37 +243,58 @@ export function App() {
                   {t.navOperations}
                 </p>
               )}
-              <SidebarButton active={activeNav === 'dashboard'} collapsed={railCollapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => setActiveNav('dashboard')} />
-              <SidebarButton active={activeNav === 'new-case'} collapsed={railCollapsed} icon={Sparkle} label={t.navNewCase} onClick={() => setActiveNav('new-case')} />
-              <SidebarButton active={activeNav === 'cases'} collapsed={railCollapsed} icon={FileText} label={t.navCases} onClick={() => setActiveNav('cases')} />
+              {canSeeDashboard && (
+                <SidebarButton active={activeNav === 'dashboard'} collapsed={railCollapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => setActiveNav('dashboard')} />
+              )}
+              {canCreateCase && (
+                <SidebarButton active={activeNav === 'new-case'} collapsed={railCollapsed} icon={Sparkle} label={t.navNewCase} onClick={() => setActiveNav('new-case')} />
+              )}
+              <SidebarButton active={activeNav === 'cases'} collapsed={railCollapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} onClick={() => setActiveNav('cases')} />
               <SidebarButton active={activeNav === 'production'} collapsed={railCollapsed} icon={Kanban} label={t.navProduction} onClick={() => setActiveNav('production')} />
-              <SidebarButton active={activeNav === 'doctors'} collapsed={railCollapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => setActiveNav('doctors')} />
+              {canSeeDoctors && (
+                <SidebarButton active={activeNav === 'doctors'} collapsed={railCollapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => setActiveNav('doctors')} />
+              )}
             </nav>
 
-            {/* Finance Group */}
-            <nav className="space-y-1">
-              {!railCollapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                  {t.navFinance}
-                </p>
-              )}
-              <SidebarButton active={activeNav === 'invoices'} collapsed={railCollapsed} icon={Receipt} label={t.navInvoices} onClick={() => setActiveNav('invoices')} />
-              <SidebarButton active={activeNav === 'accounting'} collapsed={railCollapsed} icon={ChartBar} label={t.navAccounting} onClick={() => setActiveNav('accounting')} />
-            </nav>
+            {/* Finance & Warehouse Group */}
+            {(canSeeInvoices || canSeeInventory || canSeeAccounting) && (
+              <nav className="space-y-1">
+                {!railCollapsed && (
+                  <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                    {t.navFinance}
+                  </p>
+                )}
+                {canSeeInvoices && (
+                  <SidebarButton active={activeNav === 'invoices'} collapsed={railCollapsed} icon={Receipt} label={t.navInvoices} onClick={() => setActiveNav('invoices')} />
+                )}
+                {canSeeInventory && (
+                  <SidebarButton active={activeNav === 'inventory'} collapsed={railCollapsed} icon={Package} label={t.navInventory} onClick={() => setActiveNav('inventory')} />
+                )}
+                {canSeeAccounting && (
+                  <SidebarButton active={activeNav === 'accounting'} collapsed={railCollapsed} icon={ChartBar} label={t.navAccounting} onClick={() => setActiveNav('accounting')} />
+                )}
+              </nav>
+            )}
 
             {/* Lab Setup & Brand */}
-            <nav className="space-y-1">
-              {!railCollapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                  {t.navSetup}
-                </p>
-              )}
-              <SidebarButton active={activeNav === 'lab-profile'} collapsed={railCollapsed} icon={Buildings} label={t.navLabProfile} onClick={() => setActiveNav('lab-profile')} />
-              <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
-            </nav>
+            {(canSeeLabSetup || !isScopedTech) && (
+              <nav className="space-y-1">
+                {!railCollapsed && (
+                  <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                    {t.navSetup}
+                  </p>
+                )}
+                {canSeeLabSetup && (
+                  <SidebarButton active={activeNav === 'lab-profile'} collapsed={railCollapsed} icon={Buildings} label={t.navLabProfile} onClick={() => setActiveNav('lab-profile')} />
+                )}
+                {!isScopedTech && (
+                  <SidebarButton active={activeNav === 'design-system'} collapsed={railCollapsed} icon={Palette} label={t.navDesignSystem} onClick={() => setActiveNav('design-system')} />
+                )}
+              </nav>
+            )}
           </div>
 
-          {/* Active Lab Tenant Card + Logout */}
+          {/* Active Lab Tenant Card + User Role/Specialty + Logout */}
           <div
             className="mt-4 rounded-2xl border p-3 transition-all duration-200 hover:border-[var(--border-hover)]"
             style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
@@ -231,8 +303,13 @@ export function App() {
               <div className="mb-2">
                 <p className="truncate text-xs font-bold">{labDisplayName}</p>
                 <p className="mt-0.5 truncate text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
-                  {user?.fullName} · {user?.role}
+                  {user?.fullName} · {roleLabel}
                 </p>
+                {user?.specialtyLabel && (
+                  <p className="mt-0.5 truncate text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                    {user.specialtyLabel}
+                  </p>
+                )}
               </div>
             )}
             <button
@@ -258,7 +335,7 @@ export function App() {
               <div>
                 <h1 className="font-display text-lg font-bold sm:text-xl">{pageTitleMap[activeNav]}</h1>
                 <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  {labDisplayName} — {t.phaseBanner}
+                  {labDisplayName} — {isScopedTech && user?.specialtyLabel ? user.specialtyLabel : t.phaseBanner}
                 </p>
               </div>
             </div>
@@ -285,20 +362,22 @@ export function App() {
 
             {/* Right Utility Controls */}
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setFinanceLocked((prev) => !prev)}
-                title={financeLocked ? t.financeLockOn : t.financeLockOff}
-                className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold"
-                style={{
-                  backgroundColor: financeLocked ? 'var(--bg-coral-tint)' : undefined,
-                  borderColor: financeLocked ? 'var(--accent-coral)' : undefined,
-                  color: financeLocked ? 'var(--accent-coral-ink)' : undefined,
-                }}
-              >
-                {financeLocked ? <EyeSlash weight="duotone" size={17} /> : <Eye weight="duotone" size={17} />}
-                <span className="hidden xl:inline">{financeLocked ? t.financeLockOn : t.financeLockOff}</span>
-              </button>
+              {canSeePrices && (
+                <button
+                  type="button"
+                  onClick={() => setFinanceLocked((prev) => !prev)}
+                  title={financeLocked ? t.financeLockOn : t.financeLockOff}
+                  className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-semibold"
+                  style={{
+                    backgroundColor: financeLocked ? 'var(--bg-coral-tint)' : undefined,
+                    borderColor: financeLocked ? 'var(--accent-coral)' : undefined,
+                    color: financeLocked ? 'var(--accent-coral-ink)' : undefined,
+                  }}
+                >
+                  {financeLocked ? <EyeSlash weight="duotone" size={17} /> : <Eye weight="duotone" size={17} />}
+                  <span className="hidden xl:inline">{financeLocked ? t.financeLockOn : t.financeLockOff}</span>
+                </button>
+              )}
 
               <button
                 type="button"
@@ -331,7 +410,7 @@ export function App() {
 
           {/* Mobile Quick Tabs */}
           <div className="flex gap-2 overflow-x-auto lg:hidden">
-            {(Object.keys(pageTitleMap) as NavKey[]).map((key) => (
+            {allowedNavKeys.map((key) => (
               <button
                 key={key}
                 type="button"
@@ -357,37 +436,47 @@ export function App() {
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
               >
-                {activeNav === 'dashboard' && (
+                {activeNav === 'dashboard' && canSeeDashboard && (
                   <DashboardView
                     lang={lang}
-                    financeLocked={financeLocked}
+                    financeLocked={effectiveFinanceLocked}
                     onOpenNewCase={() => setActiveNav('new-case')}
                     onOpenCase={openCaseById}
                     onOpenDoctor={openDoctorById}
+                    onOpenInventory={() => setActiveNav('inventory')}
                   />
                 )}
-                {activeNav === 'new-case' && <NewCaseView lang={lang} onCaseCreated={openCaseById} />}
+                {activeNav === 'new-case' && canCreateCase && (
+                  <NewCaseView lang={lang} onCaseCreated={openCaseById} />
+                )}
                 {activeNav === 'cases' && (
                   <CasesView
                     lang={lang}
-                    financeLocked={financeLocked}
+                    financeLocked={effectiveFinanceLocked}
                     initialCaseId={deepCaseId}
                     onClearInitialCase={() => setDeepCaseId(null)}
                     onOpenNewCase={() => setActiveNav('new-case')}
                   />
                 )}
                 {activeNav === 'production' && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
-                {activeNav === 'doctors' && (
+                {activeNav === 'doctors' && canSeeDoctors && (
                   <DoctorsView
                     lang={lang}
-                    financeLocked={financeLocked}
+                    financeLocked={effectiveFinanceLocked}
                     initialDoctorId={deepDoctorId}
                     onOpenCase={openCaseById}
                   />
                 )}
-                {activeNav === 'invoices' && <InvoicesView lang={lang} financeLocked={financeLocked} />}
-                {activeNav === 'accounting' && <AccountingView lang={lang} financeLocked={financeLocked} />}
-                {activeNav === 'lab-profile' && <LabProfileView lang={lang} />}
+                {activeNav === 'invoices' && canSeeInvoices && (
+                  <InvoicesView lang={lang} financeLocked={effectiveFinanceLocked} />
+                )}
+                {activeNav === 'inventory' && canSeeInventory && (
+                  <InventoryView lang={lang} financeLocked={effectiveFinanceLocked} />
+                )}
+                {activeNav === 'accounting' && canSeeAccounting && (
+                  <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} />
+                )}
+                {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} />}
                 {activeNav === 'design-system' && <DesignSystemView lang={lang} />}
               </motion.div>
             </AnimatePresence>
@@ -460,7 +549,7 @@ export function App() {
                       </div>
                     )}
 
-                    {(liveSearchQuery.data?.doctors ?? []).length > 0 && (
+                    {canSeeDoctors && (liveSearchQuery.data?.doctors ?? []).length > 0 && (
                       <div className="space-y-1">
                         <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
                           {lang === 'ar' ? 'الدكاترة' : 'Doctors'}
@@ -481,7 +570,7 @@ export function App() {
                       </div>
                     )}
 
-                    {(liveSearchQuery.data?.invoices ?? []).length > 0 && (
+                    {canSeeInvoices && (liveSearchQuery.data?.invoices ?? []).length > 0 && (
                       <div className="space-y-1">
                         <p className="text-[10px] font-bold uppercase" style={{ color: 'var(--ink-muted)' }}>
                           {lang === 'ar' ? 'الفواتير' : 'Invoices'}

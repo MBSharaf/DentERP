@@ -58,7 +58,6 @@ public sealed class Invoice : BaseEntity, ITenantEntity
 
     public List<InvoiceLine> Lines { get; set; } = [];
     public List<PaymentAllocation> PaymentAllocations { get; set; } = [];
-    public EtaDocument? EtaDocument { get; set; }
 }
 
 public sealed class InvoiceLine : BaseEntity, ITenantEntity
@@ -80,5 +79,4 @@ public sealed class InvoiceLine : BaseEntity, ITenantEntity
     public decimal VatRate { get; set; }
     public decimal VatAmount { get; set; }
     public decimal LineTotal { get; set; }
-    public string EtaItemCodeSnapshot { get; set; } = string.Empty;
 }

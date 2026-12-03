@@ -23,7 +23,6 @@ public sealed class InvoiceService(
         var q = db.Invoices.AsNoTracking()
             .Include(i => i.Doctor)
             .Include(i => i.Lines)
-            .Include(i => i.EtaDocument)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(query.Q))
@@ -60,8 +59,7 @@ public sealed class InvoiceService(
             i.TotalAmount,
             i.PaidAmount,
             i.BalanceDue,
-            i.Lines.Count,
-            i.EtaDocument?.Status.ToString())).ToList();
+            i.Lines.Count)).ToList();
 
         return PagedResult<InvoiceSummaryDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
     }
@@ -71,7 +69,6 @@ public sealed class InvoiceService(
         var inv = await db.Invoices.AsNoTracking()
                       .Include(i => i.Doctor)
                       .Include(i => i.Lines)
-                      .Include(i => i.EtaDocument)
                       .FirstOrDefaultAsync(i => i.Id == id, ct)
                   ?? throw new NotFoundException(nameof(Invoice), id);
 
@@ -180,7 +177,6 @@ public sealed class InvoiceService(
                 doctor.FullNameEn,
                 doctor.Phone,
                 doctor.TaxRegistrationNumber,
-                doctor.EtaReceiverType,
                 ClinicName = defaultClinic?.Name,
                 ClinicGovernorate = defaultClinic?.Governorate,
                 ClinicCity = defaultClinic?.City,
@@ -245,7 +241,6 @@ public sealed class InvoiceService(
                         VatRate = vatRate,
                         VatAmount = lineVat,
                         LineTotal = lineTotal,
-                        EtaItemCodeSnapshot = item.EtaItemCodeSnapshot,
                     });
                 }
             }
@@ -409,7 +404,6 @@ public sealed class InvoiceService(
                 VatRate = l.VatRate,
                 VatAmount = l.VatAmount,
                 LineTotal = l.LineTotal,
-                EtaItemCodeSnapshot = l.EtaItemCodeSnapshot,
             }).ToList(),
         };
 
@@ -461,9 +455,6 @@ public sealed class InvoiceService(
         i.LabProfileSnapshotJson,
         i.Notes,
         i.VoidReason,
-        i.EtaDocument?.Status.ToString(),
-        i.EtaDocument?.DocumentUuid,
-        i.EtaDocument?.QrPayload,
         i.Lines.Select(l => new InvoiceLineDto(
             l.Id, l.CaseId, l.CaseNumberSnapshot, l.PatientNameSnapshot,
             l.DescriptionAr, l.DescriptionEn, l.ToothNumbersSnapshot, l.ShadeSnapshot,

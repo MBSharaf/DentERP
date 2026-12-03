@@ -20,9 +20,6 @@ public sealed class LabService : BaseEntity, ITenantEntity
     public int EstimatedDays { get; set; } = 3;
     public string DefaultStagesCsv { get; set; } = "Design,Milling,Layering,Glazing,QC";
     public bool IsMockupService { get; set; }
-    public string EtaItemType { get; set; } = "EGS";
-    public string EtaItemCode { get; set; } = string.Empty;
-    public string EtaUnitCode { get; set; } = "EA";
     public bool IsActive { get; set; } = true;
     public int SortOrder { get; set; }
 }

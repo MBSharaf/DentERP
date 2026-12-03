@@ -28,23 +28,25 @@ public sealed class LabServiceCatalog(
     public async Task<LabServiceDto> CreateAsync(UpsertLabServiceRequest request, CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
+        if (string.IsNullOrWhiteSpace(request.NameAr))
+            throw new DomainRuleException("Restoration service name is required.");
         if (request.DefaultPrice < 0m)
             throw new DomainRuleException("Service price cannot be negative.");
+
+        var nameAr = request.NameAr.Trim();
+        var nameEn = string.IsNullOrWhiteSpace(request.NameEn) ? nameAr : request.NameEn.Trim();
 
         var entity = new LabService
         {
             TenantId = tenantId,
-            Category = request.Category.Trim(),
-            NameAr = request.NameAr.Trim(),
-            NameEn = request.NameEn.Trim(),
+            Category = string.IsNullOrWhiteSpace(request.Category) ? "تركيبات ثابتة" : request.Category.Trim(),
+            NameAr = nameAr,
+            NameEn = nameEn,
             UnitType = request.UnitType,
             DefaultPrice = decimal.Round(request.DefaultPrice, 5, MidpointRounding.AwayFromZero),
             EstimatedDays = Math.Max(1, request.EstimatedDays),
             DefaultStagesCsv = string.IsNullOrWhiteSpace(request.DefaultStagesCsv) ? "Design,Milling,Layering,Glazing,QC" : request.DefaultStagesCsv.Trim(),
             IsMockupService = request.IsMockupService,
-            EtaItemType = string.IsNullOrWhiteSpace(request.EtaItemType) ? "EGS" : request.EtaItemType.Trim(),
-            EtaItemCode = request.EtaItemCode?.Trim() ?? string.Empty,
-            EtaUnitCode = string.IsNullOrWhiteSpace(request.EtaUnitCode) ? "EA" : request.EtaUnitCode.Trim(),
             IsActive = request.IsActive,
             SortOrder = request.SortOrder,
         };
@@ -62,17 +64,15 @@ public sealed class LabServiceCatalog(
         var entity = await db.LabServices.FirstOrDefaultAsync(s => s.Id == id, ct)
                      ?? throw new NotFoundException(nameof(LabService), id);
 
-        entity.Category = request.Category.Trim();
-        entity.NameAr = request.NameAr.Trim();
-        entity.NameEn = request.NameEn.Trim();
+        var nameAr = request.NameAr.Trim();
+        entity.Category = string.IsNullOrWhiteSpace(request.Category) ? entity.Category : request.Category.Trim();
+        entity.NameAr = nameAr;
+        entity.NameEn = string.IsNullOrWhiteSpace(request.NameEn) ? nameAr : request.NameEn.Trim();
         entity.UnitType = request.UnitType;
         entity.DefaultPrice = decimal.Round(request.DefaultPrice, 5, MidpointRounding.AwayFromZero);
         entity.EstimatedDays = Math.Max(1, request.EstimatedDays);
         entity.DefaultStagesCsv = string.IsNullOrWhiteSpace(request.DefaultStagesCsv) ? "Design,Milling,Layering,Glazing,QC" : request.DefaultStagesCsv.Trim();
         entity.IsMockupService = request.IsMockupService;
-        entity.EtaItemType = string.IsNullOrWhiteSpace(request.EtaItemType) ? "EGS" : request.EtaItemType.Trim();
-        entity.EtaItemCode = request.EtaItemCode?.Trim() ?? string.Empty;
-        entity.EtaUnitCode = string.IsNullOrWhiteSpace(request.EtaUnitCode) ? "EA" : request.EtaUnitCode.Trim();
         entity.IsActive = request.IsActive;
         entity.SortOrder = request.SortOrder;
 
@@ -84,7 +84,17 @@ public sealed class LabServiceCatalog(
     {
         var entity = await db.LabServices.FirstOrDefaultAsync(s => s.Id == id, ct)
                      ?? throw new NotFoundException(nameof(LabService), id);
-        entity.IsActive = false;
+
+        var isReferenced = await db.CaseItems.AnyAsync(ci => ci.LabServiceId == id, ct);
+        if (isReferenced)
+        {
+            entity.IsActive = false;
+        }
+        else
+        {
+            db.LabServices.Remove(entity);
+        }
+
         await db.SaveChangesAsync(ct);
     }
 
@@ -98,9 +108,6 @@ public sealed class LabServiceCatalog(
         s.EstimatedDays,
         s.DefaultStagesCsv,
         s.IsMockupService,
-        s.EtaItemType,
-        s.EtaItemCode,
-        s.EtaUnitCode,
         s.IsActive,
         s.SortOrder);
 }
@@ -141,7 +148,8 @@ public sealed class DoctorService(
                 d.FullNameAr.Contains(term) ||
                 d.FullNameEn.Contains(term) ||
                 d.Phone.Contains(term) ||
-                d.Code.Contains(term));
+                d.Code.Contains(term) ||
+                d.Clinics.Any(cl => cl.Name.Contains(term)));
         }
 
         var total = await q.CountAsync(ct);
@@ -175,6 +183,12 @@ public sealed class DoctorService(
             var clinic = d.Clinics.FirstOrDefault(c => c.IsDefault) ?? d.Clinics.FirstOrDefault();
             caseStats.TryGetValue(d.Id, out var st);
             invoiceBalances.TryGetValue(d.Id, out var invBal);
+            var clinicDtos = d.Clinics
+                .OrderByDescending(c => c.IsDefault)
+                .ThenBy(c => c.Name)
+                .Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault))
+                .ToList();
+
             return new DoctorSummaryDto(
                 d.Id,
                 d.Code,
@@ -184,6 +198,7 @@ public sealed class DoctorService(
                 d.WhatsApp,
                 clinic?.Name,
                 clinic?.Address,
+                clinicDtos,
                 d.OpeningBalance,
                 d.DefaultDiscountPercent,
                 d.IsArchived,
@@ -214,18 +229,20 @@ public sealed class DoctorService(
             throw new DomainRuleException("Doctor name is required.");
 
         var count = await db.Doctors.IgnoreQueryFilters().CountAsync(d => d.TenantId == tenantId, ct);
+        var arName = string.IsNullOrWhiteSpace(request.FullNameAr) ? request.FullNameEn!.Trim() : request.FullNameAr.Trim();
+        var enName = string.IsNullOrWhiteSpace(request.FullNameEn) ? arName : request.FullNameEn.Trim();
+
         var doctor = new Doctor
         {
             TenantId = tenantId,
             Code = $"DR-{count + 1:D4}",
-            FullNameAr = string.IsNullOrWhiteSpace(request.FullNameAr) ? request.FullNameEn.Trim() : request.FullNameAr.Trim(),
-            FullNameEn = string.IsNullOrWhiteSpace(request.FullNameEn) ? request.FullNameAr.Trim() : request.FullNameEn.Trim(),
+            FullNameAr = arName,
+            FullNameEn = enName,
             Phone = request.Phone.Trim(),
             WhatsApp = request.WhatsApp?.Trim() ?? request.Phone.Trim(),
             Email = request.Email?.Trim(),
             SyndicateNumber = request.SyndicateNumber?.Trim(),
             TaxRegistrationNumber = request.TaxRegistrationNumber?.Trim(),
-            EtaReceiverType = request.EtaReceiverType is "B" or "P" ? request.EtaReceiverType : "P",
             OpeningBalance = decimal.Round(request.OpeningBalance, 5, MidpointRounding.AwayFromZero),
             CreditLimit = request.CreditLimit,
             DefaultDiscountPercent = Math.Clamp(request.DefaultDiscountPercent, 0m, 100m),
@@ -258,14 +275,14 @@ public sealed class DoctorService(
         var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == id, ct)
                      ?? throw new NotFoundException(nameof(Doctor), id);
 
-        doctor.FullNameAr = string.IsNullOrWhiteSpace(request.FullNameAr) ? request.FullNameEn.Trim() : request.FullNameAr.Trim();
-        doctor.FullNameEn = string.IsNullOrWhiteSpace(request.FullNameEn) ? request.FullNameAr.Trim() : request.FullNameEn.Trim();
+        var arName = string.IsNullOrWhiteSpace(request.FullNameAr) ? (request.FullNameEn ?? doctor.FullNameAr).Trim() : request.FullNameAr.Trim();
+        doctor.FullNameAr = arName;
+        doctor.FullNameEn = string.IsNullOrWhiteSpace(request.FullNameEn) ? arName : request.FullNameEn.Trim();
         doctor.Phone = request.Phone.Trim();
         doctor.WhatsApp = request.WhatsApp?.Trim();
         doctor.Email = request.Email?.Trim();
         doctor.SyndicateNumber = request.SyndicateNumber?.Trim();
         doctor.TaxRegistrationNumber = request.TaxRegistrationNumber?.Trim();
-        doctor.EtaReceiverType = request.EtaReceiverType is "B" or "P" ? request.EtaReceiverType : "P";
         doctor.OpeningBalance = decimal.Round(request.OpeningBalance, 5, MidpointRounding.AwayFromZero);
         doctor.CreditLimit = request.CreditLimit;
         doctor.DefaultDiscountPercent = Math.Clamp(request.DefaultDiscountPercent, 0m, 100m);
@@ -407,12 +424,11 @@ public sealed class DoctorService(
         d.Email,
         d.SyndicateNumber,
         d.TaxRegistrationNumber,
-        d.EtaReceiverType,
         d.OpeningBalance,
         d.CreditLimit,
         d.DefaultDiscountPercent,
         d.Notes,
         d.IsArchived,
-        d.Clinics.Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault)).ToList(),
+        d.Clinics.OrderByDescending(c => c.IsDefault).Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault)).ToList(),
         prices);
 }

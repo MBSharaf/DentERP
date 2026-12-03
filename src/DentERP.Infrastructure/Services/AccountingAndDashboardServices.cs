@@ -513,12 +513,18 @@ public sealed class DashboardService(AppDbContext db) : IDashboardService
 
         var payments = await db.Payments.AsNoTracking().Where(p => !p.IsReversed).ToListAsync(ct);
         var expenses = await db.Expenses.AsNoTracking().ToListAsync(ct);
+        var purchases = await db.MaterialPurchases.AsNoTracking().ToListAsync(ct);
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.IsActive).ToListAsync(ct);
+        var lowStockCount = await db.InventoryItems.AsNoTracking().CountAsync(i => i.IsActive && i.QuantityOnHand <= i.ReorderLevel, ct);
 
         var monthlyRev = invoices.Where(i => i.IssueDateUtc >= monthStart).Sum(i => i.TotalAmount);
         var prevRev = invoices.Where(i => i.IssueDateUtc >= prevMonthStart && i.IssueDateUtc < monthStart).Sum(i => i.TotalAmount);
         var monthlyCollected = payments.Where(p => p.PaymentDateUtc >= monthStart).Sum(p => p.Amount);
-        var monthlyExp = expenses.Where(e => e.ExpenseDateUtc >= monthStart).Sum(e => e.Amount);
+        var monthlyMaterialPurchases = purchases.Where(p => p.PurchaseDateUtc >= monthStart).Sum(p => p.TotalAmount);
+        var monthlyExp = expenses.Where(e => e.ExpenseDateUtc >= monthStart).Sum(e => e.Amount) + monthlyMaterialPurchases;
         var totalReceivables = invoices.Where(i => i.BalanceDue > 0m).Sum(i => i.BalanceDue);
+        var totalSupplierPayables = suppliers.Sum(s => s.OpeningBalance) + purchases.Sum(p => p.BalanceDue);
+        var monthlyMaterialsTotal = expenses.Where(e => e.ExpenseDateUtc >= monthStart && e.Category == ExpenseCategory.Materials).Sum(e => e.Amount) + monthlyMaterialPurchases;
 
         var allCases = await db.DentalCases.AsNoTracking()
             .Include(c => c.Doctor)
@@ -542,7 +548,8 @@ public sealed class DashboardService(AppDbContext db) : IDashboardService
             var mEnd = mStart.AddMonths(1);
             var invSum = invoices.Where(i => i.IssueDateUtc >= mStart && i.IssueDateUtc < mEnd).Sum(i => i.TotalAmount);
             var paySum = payments.Where(p => p.PaymentDateUtc >= mStart && p.PaymentDateUtc < mEnd).Sum(p => p.Amount);
-            var expSum = expenses.Where(e => e.ExpenseDateUtc >= mStart && e.ExpenseDateUtc < mEnd).Sum(e => e.Amount);
+            var expSum = expenses.Where(e => e.ExpenseDateUtc >= mStart && e.ExpenseDateUtc < mEnd).Sum(e => e.Amount)
+                         + purchases.Where(p => p.PurchaseDateUtc >= mStart && p.PurchaseDateUtc < mEnd).Sum(p => p.TotalAmount);
             series.Add(new RevenueSeriesPointDto(
                 ArMonths[mStart.Month - 1],
                 EnMonths[mStart.Month - 1],
@@ -614,6 +621,9 @@ public sealed class DashboardService(AppDbContext db) : IDashboardService
             decimal.Round(monthlyExp, 2),
             decimal.Round(monthlyRev - monthlyExp, 2),
             decimal.Round(totalReceivables, 2),
+            decimal.Round(Math.Max(0m, totalSupplierPayables), 2),
+            decimal.Round(monthlyMaterialsTotal, 2),
+            lowStockCount,
             activeCases.Count,
             dueTodayOrOverdue,
             urgentCount,

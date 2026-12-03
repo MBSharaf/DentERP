@@ -1,18 +1,22 @@
 import {
   Buildings,
+  Check,
   ClockCounterClockwise,
   FloppyDisk,
   ImageSquare,
   ListBullets,
+  PencilSimple,
   Plus,
+  ShieldCheck,
   Stamp,
   Trash,
   UsersThree,
+  X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { authedFetch, authedJson, fetchAuthedBlobUrl } from '../api/client'
-import { fmtDate, fmtMoney } from '../api/enums'
+import { authedFetch, authedJson, fetchAuthedBlobUrl, type UserPermissions } from '../api/client'
+import { ROLE_LABELS, fmtDate, fmtMoney } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
@@ -56,8 +60,6 @@ interface LabProfileDto {
   website?: string | null
   taxRegistrationNumber?: string | null
   commercialRegister?: string | null
-  etaActivityCode?: string | null
-  etaBranchCode: string
   defaultVatRate: number
   invoicePrefix: string
   casePrefix: string
@@ -78,8 +80,8 @@ interface LabServiceDto {
   estimatedDays: number
   defaultStagesCsv: string
   isMockupService: boolean
-  etaItemCode: string
   isActive: boolean
+  sortOrder: number
 }
 
 interface StaffMemberDto {
@@ -90,6 +92,10 @@ interface StaffMemberDto {
   role: string
   canViewPrices: boolean
   isActive: boolean
+  specialtyLabel: string
+  allowedStagesCsv: string
+  allowedCategoriesCsv: string
+  permissions: UserPermissions
 }
 
 interface AuditLogDto {
@@ -102,6 +108,87 @@ interface AuditLogDto {
   createdAtUtc: string
 }
 
+const STAGE_OPTIONS = [
+  { code: 'Design', ar: 'التصميم CAD', en: 'CAD Design' },
+  { code: 'Milling', ar: 'التفريز CAM', en: 'CAM Milling' },
+  { code: 'Layering', ar: 'الطبقات / البورسلين', en: 'Layering / Porcelain' },
+  { code: 'Glazing', ar: 'الجليز', en: 'Glazing' },
+  { code: 'QC', ar: 'الجودة QC', en: 'Quality QC' },
+]
+
+const CATEGORY_PRESETS = ['زيركون', 'إيماكس', 'بورسلين', 'فينير', 'زراعة', 'متحرك', 'مؤقت', 'Mockup']
+
+function defaultPermissionsForRole(role: string): UserPermissions {
+  switch (role) {
+    case 'LabOwner':
+    case 'LabManager':
+      return {
+        canViewAllCases: true,
+        canCreateCases: true,
+        canAssignTechnicians: true,
+        canManageCatalog: true,
+        canManageDoctors: true,
+        canManageInvoices: true,
+        canManageInventory: true,
+        canViewFinance: true,
+        canViewPrices: true,
+        onlyAssignedCases: false,
+      }
+    case 'Supervisor':
+      return {
+        canViewAllCases: true,
+        canCreateCases: true,
+        canAssignTechnicians: true,
+        canManageCatalog: false,
+        canManageDoctors: true,
+        canManageInvoices: false,
+        canManageInventory: false,
+        canViewFinance: false,
+        canViewPrices: false,
+        onlyAssignedCases: false,
+      }
+    case 'Accountant':
+      return {
+        canViewAllCases: true,
+        canCreateCases: false,
+        canAssignTechnicians: false,
+        canManageCatalog: false,
+        canManageDoctors: true,
+        canManageInvoices: true,
+        canManageInventory: true,
+        canViewFinance: true,
+        canViewPrices: true,
+        onlyAssignedCases: false,
+      }
+    case 'Receptionist':
+      return {
+        canViewAllCases: true,
+        canCreateCases: true,
+        canAssignTechnicians: false,
+        canManageCatalog: false,
+        canManageDoctors: true,
+        canManageInvoices: false,
+        canManageInventory: false,
+        canViewFinance: false,
+        canViewPrices: false,
+        onlyAssignedCases: false,
+      }
+    default: // Technician
+      return {
+        canViewAllCases: false,
+        canCreateCases: false,
+        canAssignTechnicians: false,
+        canManageCatalog: false,
+        canManageDoctors: false,
+        canManageInvoices: false,
+        canManageInventory: false,
+        canViewFinance: false,
+        canViewPrices: false,
+        onlyAssignedCases: true,
+      }
+  }
+}
+
 export function LabProfileView({ lang }: { lang: Lang }) {
   const queryClient = useQueryClient()
   const { refreshMe } = useAuth()
@@ -111,23 +198,33 @@ export function LabProfileView({ lang }: { lang: Lang }) {
   const [stampUrl, setStampUrl] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  // New Service form
+  // New Service form (Lab-Controlled Restoration Types)
+  const [svcCat, setSvcCat] = useState('زيركون')
   const [svcNameAr, setSvcNameAr] = useState('')
-  const [svcNameEn, setSvcNameEn] = useState('')
-  const [svcCat, setSvcCat] = useState('Zirconia')
   const [svcPrice, setSvcPrice] = useState('')
+  const [svcDays, setSvcDays] = useState('3')
+  const [svcStages, setSvcStages] = useState('Design,Milling,Layering,Glazing,QC')
 
-  // New Staff form
+  // Inline Edit Service state
+  const [editingSvc, setEditingSvc] = useState<LabServiceDto | null>(null)
+
+  // New Staff form with Specialty, Allowed Stages/Categories & Granular Permissions
   const [stName, setStName] = useState('')
   const [stEmail, setStEmail] = useState('')
   const [stPhone, setStPhone] = useState('')
   const [stPass, setStPass] = useState('')
   const [stRole, setStRole] = useState('Technician')
-  const [stPrices, setStPrices] = useState(false)
+  const [stSpecialty, setStSpecialty] = useState('')
+  const [stAllowedStages, setStAllowedStages] = useState<string[]>(['Layering', 'Glazing'])
+  const [stAllowedCats, setStAllowedCats] = useState('')
+  const [stPerms, setStPerms] = useState<UserPermissions>(defaultPermissionsForRole('Technician'))
+
+  // Edit Existing Staff Permissions modal
+  const [editingStaff, setEditingStaff] = useState<StaffMemberDto | null>(null)
 
   const showToast = (m: string) => {
     setToast(m)
-    setTimeout(() => setToast(null), 3200)
+    setTimeout(() => setToast(null), 3500)
   }
 
   const profileQuery = useQuery({
@@ -143,7 +240,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
 
   const staffQuery = useQuery({
     queryKey: ['lab-staff'],
-    queryFn: () => authedJson<{ items: StaffMemberDto[] }>('/api/v1/lab/staff?pageSize=50'),
+    queryFn: () => authedJson<{ items: StaffMemberDto[] }>('/api/v1/lab/staff?pageSize=100'),
     enabled: tab === 'staff',
   })
 
@@ -202,32 +299,70 @@ export function LabProfileView({ lang }: { lang: Lang }) {
     showToast(lang === 'ar' ? 'تم حذف الصورة' : 'Brand image removed')
   }
 
+  // Lab-Controlled Restoration Types CRUD
   const addServiceMutation = useMutation({
     mutationFn: () =>
       authedJson('/api/v1/lab/services', {
         method: 'POST',
         body: JSON.stringify({
-          category: svcCat,
+          category: svcCat.trim() || 'عام',
           nameAr: svcNameAr.trim(),
-          nameEn: svcNameEn.trim() || svcNameAr.trim(),
+          nameEn: svcNameAr.trim(),
           unitType: 0,
           defaultPrice: Number(svcPrice),
-          estimatedDays: 3,
-          defaultStagesCsv: 'Design,Milling,Layering,Glazing,QC',
-          isMockupService: false,
+          estimatedDays: Math.max(1, Number(svcDays) || 3),
+          defaultStagesCsv: svcStages.trim() || 'Design,Milling,Layering,Glazing,QC',
+          isMockupService: svcCat.toLowerCase().includes('mockup'),
           isActive: true,
         }),
       }),
     onSuccess: () => {
       setSvcNameAr('')
-      setSvcNameEn('')
       setSvcPrice('')
       void queryClient.invalidateQueries({ queryKey: ['lab-services-all'] })
       void queryClient.invalidateQueries({ queryKey: ['lab-services'] })
-      showToast(lang === 'ar' ? 'تم إضافة الخدمة للكتالوج.' : 'Service added to catalog.')
+      showToast(lang === 'ar' ? 'تم إضافة نوع التركيبة للمعمل وسيظهر فوراً في حالة جديدة.' : 'Restoration type added to your lab catalog.')
     },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
 
+  const updateServiceMutation = useMutation({
+    mutationFn: (svc: LabServiceDto) =>
+      authedJson(`/api/v1/lab/services/${svc.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          category: svc.category,
+          nameAr: svc.nameAr,
+          nameEn: svc.nameAr,
+          unitType: svc.unitType,
+          defaultPrice: Number(svc.defaultPrice),
+          estimatedDays: Math.max(1, Number(svc.estimatedDays) || 3),
+          defaultStagesCsv: svc.defaultStagesCsv,
+          isMockupService: svc.isMockupService,
+          isActive: svc.isActive,
+          sortOrder: svc.sortOrder,
+        }),
+      }),
+    onSuccess: () => {
+      setEditingSvc(null)
+      void queryClient.invalidateQueries({ queryKey: ['lab-services-all'] })
+      void queryClient.invalidateQueries({ queryKey: ['lab-services'] })
+      showToast(lang === 'ar' ? 'تم تعديل نوع التركيبة بنجاح.' : 'Restoration type updated.')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
+  })
+
+  const deleteServiceMutation = useMutation({
+    mutationFn: (id: string) => authedJson(`/api/v1/lab/services/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['lab-services-all'] })
+      void queryClient.invalidateQueries({ queryKey: ['lab-services'] })
+      showToast(lang === 'ar' ? 'تم حذف / تعطيل نوع التركيبة.' : 'Restoration type deleted/deactivated.')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
+  })
+
+  // Granular Staff Management
   const addStaffMutation = useMutation({
     mutationFn: () =>
       authedJson('/api/v1/lab/staff', {
@@ -238,7 +373,11 @@ export function LabProfileView({ lang }: { lang: Lang }) {
           phone: stPhone.trim(),
           password: stPass,
           role: stRole,
-          canViewPrices: stPrices,
+          canViewPrices: stPerms.canViewPrices,
+          specialtyLabel: stSpecialty.trim(),
+          allowedStagesCsv: stAllowedStages.join(','),
+          allowedCategoriesCsv: stAllowedCats.trim(),
+          permissions: stPerms,
         }),
       }),
     onSuccess: () => {
@@ -246,13 +385,62 @@ export function LabProfileView({ lang }: { lang: Lang }) {
       setStEmail('')
       setStPhone('')
       setStPass('')
+      setStSpecialty('')
+      setStAllowedCats('')
       void queryClient.invalidateQueries({ queryKey: ['lab-staff'] })
-      showToast(lang === 'ar' ? 'تم إنشاء حساب الموظف بنجاح.' : 'Staff member added.')
+      void queryClient.invalidateQueries({ queryKey: ['lab-technicians'] })
+      showToast(lang === 'ar' ? 'تم إنشاء حساب المستخدم وتطبيق الصلاحيات بنجاح.' : 'User account & permissions created.')
     },
     onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
 
+  const updateStaffMutation = useMutation({
+    mutationFn: (u: StaffMemberDto) =>
+      authedJson(`/api/v1/lab/staff/${u.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          fullName: u.fullName,
+          phone: u.phone,
+          role: u.role,
+          canViewPrices: u.permissions.canViewPrices,
+          isActive: u.isActive,
+          specialtyLabel: u.specialtyLabel,
+          allowedStagesCsv: u.allowedStagesCsv,
+          allowedCategoriesCsv: u.allowedCategoriesCsv,
+          permissions: u.permissions,
+        }),
+      }),
+    onSuccess: () => {
+      setEditingStaff(null)
+      void queryClient.invalidateQueries({ queryKey: ['lab-staff'] })
+      void queryClient.invalidateQueries({ queryKey: ['lab-technicians'] })
+      showToast(lang === 'ar' ? 'تم تحديث صلاحيات وتخصص المستخدم بنجاح.' : 'Staff permissions & specialty updated.')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
+  })
+
+  const toggleStageInList = (csv: string, code: string) => {
+    const parts = csv
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean)
+    return parts.includes(code) ? parts.filter((x) => x !== code).join(',') : [...parts, code].join(',')
+  }
+
   const fieldCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]'
+
+  const PERM_META: { key: keyof UserPermissions; ar: string; en: string }[] = [
+    { key: 'onlyAssignedCases', ar: 'يرى حالاته المعيّنة له فقط', en: 'Only Assigned Cases' },
+    { key: 'canViewAllCases', ar: 'عرض كل حالات المعمل', en: 'View All Lab Cases' },
+    { key: 'canCreateCases', ar: 'تسجيل حالات جديدة', en: 'Create New Cases' },
+    { key: 'canAssignTechnicians', ar: 'توزيع الحالات على الفنيين (Assign)', en: 'Assign Technicians' },
+    { key: 'canManageCatalog', ar: 'إدارة أنواع التركيبات', en: 'Manage Restorations' },
+    { key: 'canManageDoctors', ar: 'إدارة الدكاترة والفروع', en: 'Manage Doctors' },
+    { key: 'canManageInvoices', ar: 'إصدار الفواتير والتحصيل', en: 'Manage Invoices' },
+    { key: 'canManageInventory', ar: 'إدارة المخزن والمشتريات', en: 'Manage Warehouse' },
+    { key: 'canViewFinance', ar: 'عرض الأرباح والمحاسبة', en: 'View Finance & P&L' },
+    { key: 'canViewPrices', ar: 'رؤية الأسعار والتكاليف', en: 'View Case Prices' },
+  ]
 
   return (
     <div className="space-y-4">
@@ -267,8 +455,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
         {(
           [
             ['profile', Buildings, lang === 'ar' ? 'ملف المعمل ومعاينة الفاتورة' : 'Lab Profile & Invoice Preview'],
-            ['catalog', ListBullets, lang === 'ar' ? 'كتالوج التركيبات والأسعار' : 'Services Catalog'],
-            ['staff', UsersThree, lang === 'ar' ? 'الموظفين والصلاحيات' : 'Staff & Roles'],
+            ['catalog', ListBullets, lang === 'ar' ? 'أنواع التركيبات والأسعار' : 'Restoration Types & Prices'],
+            ['staff', UsersThree, lang === 'ar' ? 'الفنيين والصلاحيات' : 'Technicians & Permissions'],
             ['audit', ClockCounterClockwise, lang === 'ar' ? 'سجل الرقابة (Audit Log)' : 'Audit Log'],
           ] as const
         ).map(([key, Icon, label]) => (
@@ -377,7 +565,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 <input dir="ltr" value={draft.phonePrimary} onChange={(e) => setDraft({ ...draft, phonePrimary: e.target.value })} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'رقم التسجيل الضريبي' : 'Tax Reg Number'}</label>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الرقم الضريبي (اختياري للطباعة)' : 'Tax Reg # (optional)'}</label>
                 <input dir="ltr" value={draft.taxRegistrationNumber ?? ''} onChange={(e) => setDraft({ ...draft, taxRegistrationNumber: e.target.value })} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div>
@@ -394,7 +582,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
               </div>
             </div>
 
-            {/* Dynamic Payment Instructions (Add / Edit / Delete) */}
+            {/* Dynamic Payment Instructions */}
             <div className="space-y-2 rounded-2xl border p-3.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold">{lang === 'ar' ? 'طرق الدفع المطبوعة (InstaPay / بنك / فودافون كاش)' : 'Printed Payment Instructions'}</span>
@@ -417,7 +605,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
               ))}
             </div>
 
-            {/* Dynamic Custom Invoice Fields (Add / Edit / Delete) */}
+            {/* Dynamic Custom Invoice Fields */}
             <div className="space-y-2 rounded-2xl border p-3.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold">{lang === 'ar' ? 'حقول إضافية مخصصة على الفاتورة' : 'Custom Invoice Header Fields'}</span>
@@ -471,7 +659,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
             </div>
           </SpotlightCard>
 
-          {/* Right: Live Side-by-Side Branded Invoice Paper Preview */}
+          {/* Right: Live Branded Invoice Paper Preview */}
           <SpotlightCard interactive={false} className="p-5 xl:col-span-5">
             <p className="mb-3 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
               {lang === 'ar' ? 'معاينة حية للفاتورة المطبوعة (Live Preview)' : 'Live Printed Invoice Preview'}
@@ -556,96 +744,427 @@ export function LabProfileView({ lang }: { lang: Lang }) {
         </div>
       )}
 
-      {/* Tab 2: Service Catalog */}
+      {/* Tab 2: Lab-Managed Restoration Types (Full Add / Edit / Delete CRUD) */}
       {tab === 'catalog' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-4">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
-              <input value={svcCat} onChange={(e) => setSvcCat(e.target.value)} placeholder="Category (Zirconia)" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input value={svcNameAr} onChange={(e) => setSvcNameAr(e.target.value)} placeholder={lang === 'ar' ? 'اسم التركيبة بالعربي' : 'Arabic Name'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input dir="ltr" value={svcNameEn} onChange={(e) => setSvcNameEn(e.target.value)} placeholder="English Name" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input type="number" value={svcPrice} onChange={(e) => setSvcPrice(e.target.value)} placeholder={lang === 'ar' ? 'السعر (ج.م)' : 'Price (EGP)'} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <button type="button" disabled={!svcNameAr.trim() || !Number(svcPrice)} onClick={() => addServiceMutation.mutate()} className="btn-coral cursor-pointer rounded-xl py-2 text-xs font-bold disabled:opacity-50">
-                {lang === 'ar' ? '+ إضافة خدمة' : '+ Add Service'}
+          <SpotlightCard interactive={false} className="p-4 space-y-3">
+            <div>
+              <h3 className="font-display text-sm font-bold">
+                {lang === 'ar' ? 'إضافة نوع تركيبة جديد خاص بمعملك' : 'Add Custom Lab Restoration Type'}
+              </h3>
+              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                {lang === 'ar'
+                  ? 'كل معمل يتحكم بالكامل في أنواع التركيبات التي يشتغل عليها وأسعارها — وتظهر فوراً في شاشة تسجيل حالة جديدة.'
+                  : 'Each lab controls its own restoration catalog — changes immediately appear in New Case.'}
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+              <div className="sm:col-span-2">
+                <input
+                  list="lab-restoration-cats"
+                  value={svcCat}
+                  onChange={(e) => setSvcCat(e.target.value)}
+                  placeholder={lang === 'ar' ? 'الفئة (زيركون...)' : 'Category'}
+                  className={fieldCls}
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                />
+                <datalist id="lab-restoration-cats">
+                  {CATEGORY_PRESETS.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+              <div className="sm:col-span-4">
+                <input
+                  value={svcNameAr}
+                  onChange={(e) => setSvcNameAr(e.target.value)}
+                  placeholder={lang === 'ar' ? 'اسم التركيبة * (مثال: تاج زيركون مالتي لاير)' : 'Restoration Name *'}
+                  className={fieldCls}
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <input
+                  type="number"
+                  min={0}
+                  value={svcPrice}
+                  onChange={(e) => setSvcPrice(e.target.value)}
+                  placeholder={lang === 'ar' ? 'السعر (ج.م) *' : 'Price (EGP) *'}
+                  className={`font-num ${fieldCls}`}
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={svcDays}
+                  onChange={(e) => setSvcDays(e.target.value)}
+                  placeholder={lang === 'ar' ? 'أيام التنفيذ' : 'Days'}
+                  className={`font-num ${fieldCls}`}
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                />
+              </div>
+              <button
+                type="button"
+                disabled={!svcNameAr.trim() || !Number(svcPrice) || addServiceMutation.isPending}
+                onClick={() => addServiceMutation.mutate()}
+                className="btn-coral cursor-pointer rounded-xl py-2 text-xs font-bold disabled:opacity-50 sm:col-span-2"
+              >
+                {lang === 'ar' ? '+ إضافة تركيبة' : '+ Add Type'}
               </button>
             </div>
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'المراحل الافتراضية:' : 'Default Stages:'}</span>
+              {STAGE_OPTIONS.map((st) => {
+                const active = svcStages.split(',').map((s) => s.trim()).includes(st.code)
+                return (
+                  <button
+                    key={st.code}
+                    type="button"
+                    onClick={() => setSvcStages((prev) => toggleStageInList(prev, st.code))}
+                    className="cursor-pointer rounded-lg border px-2.5 py-1 text-[10px] font-bold transition"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
+                      borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                      color: active ? 'var(--brand-teal-ink)' : 'var(--ink-muted)',
+                    }}
+                  >
+                    {lang === 'ar' ? st.ar : st.en}
+                  </button>
+                )
+              })}
+            </div>
           </SpotlightCard>
+
           <SpotlightCard interactive={false} className="overflow-hidden">
-            <table className="w-full text-start text-xs">
-              <thead>
-                <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
-                  <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'الفئة' : 'Category'}</th>
-                  <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'اسم التركيبة' : 'Service'}</th>
-                  <th className="px-4 py-2.5 text-end">{lang === 'ar' ? 'السعر الافتراضي' : 'Default Rate'}</th>
-                  <th className="px-4 py-2.5 text-end">{lang === 'ar' ? 'أيام التنفيذ' : 'Days'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(servicesQuery.data ?? []).map((s) => (
-                  <tr key={s.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
-                    <td className="px-4 py-2.5 font-semibold">{s.category}</td>
-                    <td className="px-4 py-2.5">{lang === 'ar' ? s.nameAr : s.nameEn}</td>
-                    <td className="px-4 py-2.5 text-end font-num font-bold">{fmtMoney(s.defaultPrice, lang)}</td>
-                    <td className="px-4 py-2.5 text-end font-num">{s.estimatedDays}d</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-start text-xs">
+                <thead>
+                  <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                    <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'الفئة' : 'Category'}</th>
+                    <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'اسم التركيبة' : 'Restoration Type'}</th>
+                    <th className="px-4 py-2.5 text-end">{lang === 'ar' ? 'السعر الافتراضي' : 'Default Rate'}</th>
+                    <th className="px-4 py-2.5 text-end">{lang === 'ar' ? 'أيام التنفيذ' : 'Days'}</th>
+                    <th className="px-4 py-2.5 text-center">{lang === 'ar' ? 'الحالة' : 'Status'}</th>
+                    <th className="px-4 py-2.5 text-end">{lang === 'ar' ? 'تعديل / حذف' : 'Edit / Delete'}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(servicesQuery.data ?? []).map((s) => {
+                    const isEditing = editingSvc?.id === s.id
+                    return (
+                      <tr key={s.id} className="border-b" style={{ borderColor: 'var(--border-hairline)', opacity: s.isActive ? 1 : 0.6 }}>
+                        <td className="px-4 py-2.5 font-semibold">
+                          {isEditing ? (
+                            <input
+                              value={editingSvc.category}
+                              onChange={(e) => setEditingSvc({ ...editingSvc, category: e.target.value })}
+                              className={fieldCls}
+                              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                            />
+                          ) : (
+                            s.category
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 font-bold">
+                          {isEditing ? (
+                            <input
+                              value={editingSvc.nameAr}
+                              onChange={(e) => setEditingSvc({ ...editingSvc, nameAr: e.target.value })}
+                              className={fieldCls}
+                              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                            />
+                          ) : (
+                            s.nameAr
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-end font-num font-bold">
+                          {isEditing ? (
+                            <input
+                              type="number"
+                              min={0}
+                              value={editingSvc.defaultPrice}
+                              onChange={(e) => setEditingSvc({ ...editingSvc, defaultPrice: Number(e.target.value) || 0 })}
+                              className={`font-num w-28 ${fieldCls}`}
+                              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                            />
+                          ) : (
+                            fmtMoney(s.defaultPrice, lang)
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-end font-num">
+                          {isEditing ? (
+                            <input
+                              type="number"
+                              min={1}
+                              value={editingSvc.estimatedDays}
+                              onChange={(e) => setEditingSvc({ ...editingSvc, estimatedDays: Number(e.target.value) || 1 })}
+                              className={`font-num w-16 ${fieldCls}`}
+                              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                            />
+                          ) : (
+                            `${s.estimatedDays}d`
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-center">
+                          {isEditing ? (
+                            <label className="inline-flex cursor-pointer items-center gap-1 text-[11px]">
+                              <input
+                                type="checkbox"
+                                checked={editingSvc.isActive}
+                                onChange={(e) => setEditingSvc({ ...editingSvc, isActive: e.target.checked })}
+                                className="accent-[#3A7578]"
+                              />
+                              {lang === 'ar' ? 'نشط' : 'Active'}
+                            </label>
+                          ) : (
+                            <span
+                              className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                              style={{
+                                backgroundColor: s.isActive ? 'var(--semantic-success-bg)' : 'var(--bg-surface-subtle)',
+                                color: s.isActive ? 'var(--semantic-success)' : 'var(--ink-muted)',
+                              }}
+                            >
+                              {s.isActive ? (lang === 'ar' ? 'نشط' : 'Active') : lang === 'ar' ? 'مخفي' : 'Hidden'}
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 text-end">
+                          <div className="inline-flex items-center gap-1.5">
+                            {isEditing ? (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={updateServiceMutation.isPending}
+                                  onClick={() => updateServiceMutation.mutate(editingSvc)}
+                                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold text-white"
+                                  style={{ backgroundColor: 'var(--brand-teal-solid)' }}
+                                >
+                                  <Check weight="bold" size={12} /> {lang === 'ar' ? 'حفظ' : 'Save'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSvc(null)}
+                                  className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                                >
+                                  <X weight="bold" size={12} />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingSvc(s)}
+                                  className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                                  title={lang === 'ar' ? 'تعديل' : 'Edit'}
+                                >
+                                  <PencilSimple weight="duotone" size={14} style={{ color: 'var(--brand-teal-ink)' }} />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => deleteServiceMutation.mutate(s.id)}
+                                  className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                                  style={{ color: 'var(--accent-coral-ink)' }}
+                                  title={lang === 'ar' ? 'حذف' : 'Delete'}
+                                >
+                                  <Trash weight="duotone" size={14} />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           </SpotlightCard>
         </div>
       )}
 
-      {/* Tab 3: Staff & Roles */}
+      {/* Tab 3: Technicians, Supervisors & Granular Permissions */}
       {tab === 'staff' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-4 space-y-2.5">
-            <p className="text-xs font-bold">{lang === 'ar' ? 'إضافة موظف / فني / محاسب للمعمل' : 'Add Lab Staff Member'}</p>
+          <SpotlightCard interactive={false} className="p-4 space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+              <p className="text-xs font-bold">
+                {lang === 'ar' ? 'إضافة فني / مسئول توزيع حالات / مدير / محاسب وتخصيص صلاحياته' : 'Add Staff / Technician & Configure Permissions'}
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-6">
-              <input value={stName} onChange={(e) => setStName(e.target.value)} placeholder={lang === 'ar' ? 'الاسم الكامل' : 'Full Name'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input dir="ltr" value={stEmail} onChange={(e) => setStEmail(e.target.value)} placeholder="Email" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input dir="ltr" value={stPhone} onChange={(e) => setStPhone(e.target.value)} placeholder="Phone" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input type="password" dir="ltr" value={stPass} onChange={(e) => setStPass(e.target.value)} placeholder="Password (Aa1...)" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <select value={stRole} onChange={(e) => setStRole(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                <option value="LabManager">LabManager</option>
-                <option value="Accountant">Accountant</option>
-                <option value="Technician">Technician</option>
-                <option value="Courier">Courier</option>
+              <input value={stName} onChange={(e) => setStName(e.target.value)} placeholder={lang === 'ar' ? 'الاسم الكامل *' : 'Full Name *'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input dir="ltr" value={stEmail} onChange={(e) => setStEmail(e.target.value)} placeholder="Email *" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input dir="ltr" value={stPhone} onChange={(e) => setStPhone(e.target.value)} placeholder={lang === 'ar' ? 'الهاتف' : 'Phone'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input type="password" dir="ltr" value={stPass} onChange={(e) => setStPass(e.target.value)} placeholder="Password (Aa1...) *" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <select
+                value={stRole}
+                onChange={(e) => {
+                  const r = e.target.value
+                  setStRole(r)
+                  setStPerms(defaultPermissionsForRole(r))
+                }}
+                className={fieldCls}
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+              >
+                <option value="Technician">{lang === 'ar' ? 'فني معمل (Technician)' : 'Technician'}</option>
+                <option value="Supervisor">{lang === 'ar' ? 'مسئول توزيع الحالات (Supervisor)' : 'Dispatch Supervisor'}</option>
+                <option value="LabManager">{lang === 'ar' ? 'مدير المعمل (LabManager)' : 'Lab Manager'}</option>
+                <option value="Accountant">{lang === 'ar' ? 'محاسب (Accountant)' : 'Accountant'}</option>
+                <option value="Receptionist">{lang === 'ar' ? 'استقبال (Receptionist)' : 'Receptionist'}</option>
               </select>
-              <button type="button" disabled={!stName.trim() || !stEmail.trim() || !stPass} onClick={() => addStaffMutation.mutate()} className="btn-coral cursor-pointer rounded-xl py-2 text-xs font-bold disabled:opacity-50">
-                {lang === 'ar' ? '+ إضافة موظف' : '+ Add Staff'}
+              <button
+                type="button"
+                disabled={!stName.trim() || !stEmail.trim() || !stPass || addStaffMutation.isPending}
+                onClick={() => addStaffMutation.mutate()}
+                className="btn-coral cursor-pointer rounded-xl py-2 text-xs font-bold disabled:opacity-50"
+              >
+                {lang === 'ar' ? '+ إنشاء الحساب' : '+ Create Account'}
               </button>
             </div>
-            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs">
-              <input type="checkbox" checked={stPrices} onChange={(e) => setStPrices(e.target.checked)} className="accent-[#3A7578]" />
-              {lang === 'ar' ? 'السماح بعرض الأسعار والتكاليف (مغلق افتراضياً للفنيين)' : 'Allow viewing case prices (hidden by default for Technicians)'}
-            </label>
+
+            {/* Technician Specialty, Allowed Stages & Allowed Categories */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <input
+                value={stSpecialty}
+                onChange={(e) => setStSpecialty(e.target.value)}
+                placeholder={lang === 'ar' ? 'التخصص (مثال: فني بورسلين وإيماكس / فني CAD/CAM)' : 'Specialty label (e.g., Porcelain Specialist)'}
+                className={fieldCls}
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+              />
+              <input
+                value={stAllowedCats}
+                onChange={(e) => setStAllowedCats(e.target.value)}
+                placeholder={lang === 'ar' ? 'فئات التركيبات المسموحة مفصولة بفاصلة (مثال: بورسلين,إيماكس) — اتركه فارغاً للكل' : 'Allowed restoration categories CSV (blank = all)'}
+                className={fieldCls}
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                {lang === 'ar' ? 'المراحل المسموحة للفني:' : 'Allowed Stages:'}
+              </span>
+              {STAGE_OPTIONS.map((st) => {
+                const active = stAllowedStages.includes(st.code)
+                return (
+                  <button
+                    key={st.code}
+                    type="button"
+                    onClick={() =>
+                      setStAllowedStages((prev) =>
+                        prev.includes(st.code) ? prev.filter((x) => x !== st.code) : [...prev, st.code],
+                      )
+                    }
+                    className="cursor-pointer rounded-lg border px-2.5 py-1 text-[10px] font-bold transition"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
+                      borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                      color: active ? 'var(--brand-teal-ink)' : 'var(--ink-muted)',
+                    }}
+                  >
+                    {lang === 'ar' ? st.ar : st.en}
+                  </button>
+                )
+              })}
+            </div>
+
+            {/* Granular Permission Checkboxes */}
+            <div className="rounded-xl border p-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+              <p className="mb-2 text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                {lang === 'ar' ? 'صلاحيات المستخدم الدقيقة:' : 'Granular User Permissions:'}
+              </p>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5 text-[11px]">
+                {PERM_META.map((pm) => (
+                  <label key={pm.key} className="inline-flex cursor-pointer items-center gap-1.5 font-medium">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(stPerms[pm.key])}
+                      onChange={(e) => setStPerms((prev) => ({ ...prev, [pm.key]: e.target.checked }))}
+                      className="accent-[#3A7578]"
+                    />
+                    <span>{lang === 'ar' ? pm.ar : pm.en}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
           </SpotlightCard>
 
+          {/* Staff Table */}
           <SpotlightCard interactive={false} className="overflow-hidden">
-            <table className="w-full text-start text-xs">
-              <thead>
-                <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
-                  <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'الاسم' : 'Name'}</th>
-                  <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'البريد' : 'Email'}</th>
-                  <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'الدور' : 'Role'}</th>
-                  <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'عرض الأسعار' : 'Prices'}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(staffQuery.data?.items ?? []).map((u) => (
-                  <tr key={u.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
-                    <td className="px-4 py-2.5 font-bold">{u.fullName}</td>
-                    <td className="px-4 py-2.5 font-mono-code">{u.email}</td>
-                    <td className="px-4 py-2.5">
-                      <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                        {u.role}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">{u.canViewPrices ? '✓' : '—'}</td>
+            <div className="overflow-x-auto">
+              <table className="w-full text-start text-xs">
+                <thead>
+                  <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                    <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'الاسم والتخصص' : 'Name & Specialty'}</th>
+                    <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'البريد' : 'Email'}</th>
+                    <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'الدور' : 'Role'}</th>
+                    <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'نطاق الظهور والمراحل' : 'Scope & Stages'}</th>
+                    <th className="px-4 py-2.5 text-end">{lang === 'ar' ? 'تعديل الصلاحيات' : 'Permissions'}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {(staffQuery.data?.items ?? []).map((u) => {
+                    const roleLbl = ROLE_LABELS[u.role]
+                    return (
+                      <tr key={u.id} className="border-b" style={{ borderColor: 'var(--border-hairline)', opacity: u.isActive ? 1 : 0.55 }}>
+                        <td className="px-4 py-2.5">
+                          <p className="font-bold">{u.fullName}</p>
+                          {u.specialtyLabel && (
+                            <p className="text-[10px]" style={{ color: 'var(--brand-teal-ink)' }}>{u.specialtyLabel}</p>
+                          )}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono-code">{u.email}</td>
+                        <td className="px-4 py-2.5">
+                          <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                            {roleLbl ? (lang === 'ar' ? roleLbl.ar : roleLbl.en) : u.role}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          <div className="flex flex-wrap gap-1 text-[10px]">
+                            {u.permissions?.onlyAssignedCases ? (
+                              <span className="rounded-md px-1.5 py-0.5 font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                                {lang === 'ar' ? 'حالاته المعيّنة فقط' : 'Assigned Only'}
+                              </span>
+                            ) : (
+                              <span className="rounded-md px-1.5 py-0.5 font-semibold" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
+                                {lang === 'ar' ? 'كل حالات المعمل' : 'All Cases'}
+                              </span>
+                            )}
+                            {u.allowedStagesCsv && (
+                              <span className="font-mono-code rounded-md px-1.5 py-0.5" style={{ backgroundColor: 'var(--bg-surface-2)', color: 'var(--ink-muted)' }}>
+                                {u.allowedStagesCsv}
+                              </span>
+                            )}
+                            {u.allowedCategoriesCsv && (
+                              <span className="rounded-md px-1.5 py-0.5 font-semibold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                                {u.allowedCategoriesCsv}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-end">
+                          {u.role !== 'LabOwner' && (
+                            <button
+                              type="button"
+                              onClick={() => setEditingStaff({ ...u, permissions: { ...u.permissions } })}
+                              className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
+                            >
+                              <PencilSimple weight="duotone" size={13} style={{ color: 'var(--brand-teal-ink)' }} />
+                              {lang === 'ar' ? 'تعديل الصلاحيات' : 'Edit'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
           </SpotlightCard>
         </div>
       )}
@@ -674,6 +1193,128 @@ export function LabProfileView({ lang }: { lang: Lang }) {
             </tbody>
           </table>
         </SpotlightCard>
+      )}
+
+      {/* Edit Staff Permissions Modal */}
+      {editingStaff && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setEditingStaff(null)}>
+          <div className="bento-card w-full max-w-xl space-y-3 p-5 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
+              <h3 className="font-display text-base font-bold">
+                {lang === 'ar' ? `تعديل صلاحيات: ${editingStaff.fullName}` : `Edit Permissions: ${editingStaff.fullName}`}
+              </h3>
+              <button type="button" onClick={() => setEditingStaff(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
+                <X weight="bold" size={14} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الاسم' : 'Full Name'}</label>
+                <input value={editingStaff.fullName} onChange={(e) => setEditingStaff({ ...editingStaff, fullName: e.target.value })} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الدور' : 'Role'}</label>
+                <select
+                  value={editingStaff.role}
+                  onChange={(e) =>
+                    setEditingStaff({
+                      ...editingStaff,
+                      role: e.target.value,
+                      permissions: defaultPermissionsForRole(e.target.value),
+                    })
+                  }
+                  className={fieldCls}
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                >
+                  <option value="Technician">{lang === 'ar' ? 'فني معمل (Technician)' : 'Technician'}</option>
+                  <option value="Supervisor">{lang === 'ar' ? 'مسئول توزيع الحالات (Supervisor)' : 'Dispatch Supervisor'}</option>
+                  <option value="LabManager">{lang === 'ar' ? 'مدير المعمل (LabManager)' : 'Lab Manager'}</option>
+                  <option value="Accountant">{lang === 'ar' ? 'محاسب (Accountant)' : 'Accountant'}</option>
+                  <option value="Receptionist">{lang === 'ar' ? 'استقبال (Receptionist)' : 'Receptionist'}</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'التخصص' : 'Specialty'}</label>
+                <input value={editingStaff.specialtyLabel} onChange={(e) => setEditingStaff({ ...editingStaff, specialtyLabel: e.target.value })} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'فئات التركيبات المسموحة' : 'Allowed Categories CSV'}</label>
+                <input value={editingStaff.allowedCategoriesCsv} onChange={(e) => setEditingStaff({ ...editingStaff, allowedCategoriesCsv: e.target.value })} placeholder="بورسلين,إيماكس" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="font-semibold" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'المراحل المسموحة:' : 'Allowed Stages:'}</span>
+              {STAGE_OPTIONS.map((st) => {
+                const active = editingStaff.allowedStagesCsv.split(',').map((s) => s.trim()).includes(st.code)
+                return (
+                  <button
+                    key={st.code}
+                    type="button"
+                    onClick={() =>
+                      setEditingStaff({
+                        ...editingStaff,
+                        allowedStagesCsv: toggleStageInList(editingStaff.allowedStagesCsv, st.code),
+                      })
+                    }
+                    className="cursor-pointer rounded-lg border px-2.5 py-1 text-[10px] font-bold"
+                    style={{
+                      backgroundColor: active ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
+                      borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                      color: active ? 'var(--brand-teal-ink)' : 'var(--ink-muted)',
+                    }}
+                  >
+                    {lang === 'ar' ? st.ar : st.en}
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+              {PERM_META.map((pm) => (
+                <label key={pm.key} className="inline-flex cursor-pointer items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingStaff.permissions[pm.key])}
+                    onChange={(e) =>
+                      setEditingStaff({
+                        ...editingStaff,
+                        permissions: { ...editingStaff.permissions, [pm.key]: e.target.checked },
+                      })
+                    }
+                    className="accent-[#3A7578]"
+                  />
+                  <span>{lang === 'ar' ? pm.ar : pm.en}</span>
+                </label>
+              ))}
+            </div>
+
+            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold">
+              <input
+                type="checkbox"
+                checked={editingStaff.isActive}
+                onChange={(e) => setEditingStaff({ ...editingStaff, isActive: e.target.checked })}
+                className="accent-[#3A7578]"
+              />
+              {lang === 'ar' ? 'الحساب نشط (يمكنه تسجيل الدخول)' : 'Account Active'}
+            </label>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setEditingStaff(null)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold">
+                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={updateStaffMutation.isPending}
+                onClick={() => updateStaffMutation.mutate(editingStaff)}
+                className="btn-coral cursor-pointer rounded-xl px-5 py-2 text-xs font-bold"
+              >
+                {lang === 'ar' ? 'حفظ الصلاحيات' : 'Save Permissions'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )

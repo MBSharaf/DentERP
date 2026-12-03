@@ -1,0 +1,641 @@
+using DentERP.Application.Abstractions;
+using DentERP.Application.Accounting;
+using DentERP.Application.Common;
+using DentERP.Application.Inventory;
+using DentERP.Domain.Entities;
+using DentERP.Domain.Exceptions;
+using DentERP.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace DentERP.Infrastructure.Services;
+
+public sealed class InventoryService(
+    AppDbContext db,
+    ITenantContext tenantContext,
+    ICurrentUser currentUser,
+    IAccountingEngine accounting) : IInventoryService
+{
+    public async Task<InventoryOverviewDto> GetOverviewAsync(CancellationToken ct = default)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+
+        var items = await db.InventoryItems.AsNoTracking().Where(i => i.IsActive).ToListAsync(ct);
+        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.IsActive).ToListAsync(ct);
+        var purchases = await db.MaterialPurchases.AsNoTracking().ToListAsync(ct);
+        var supplierPayments = await db.SupplierPayments.AsNoTracking().ToListAsync(ct);
+
+        var totalStockValue = items.Sum(i => i.QuantityOnHand * i.UnitCost);
+        var lowStock = items.Count(i => i.QuantityOnHand <= i.ReorderLevel);
+        var monthPurchased = purchases.Where(p => p.PurchaseDateUtc >= monthStart).Sum(p => p.TotalAmount);
+
+        var totalOpening = suppliers.Sum(s => s.OpeningBalance);
+        var totalDebt = totalOpening + purchases.Sum(p => p.BalanceDue);
+
+        // Also factor unlinked supplier payments already applied in RecordSupplierPaymentAsync (purchases.BalanceDue already reduced, so check opening-only payments if any)
+        _ = supplierPayments;
+
+        return new InventoryOverviewDto(
+            TotalProducts: items.Count,
+            LowStockCount: lowStock,
+            TotalStockValue: decimal.Round(totalStockValue, 2),
+            TotalMaterialsPurchasedThisMonth: decimal.Round(monthPurchased, 2),
+            TotalSupplierPayables: decimal.Round(Math.Max(0m, totalDebt), 2),
+            SuppliersCount: suppliers.Count);
+    }
+
+    public async Task<IReadOnlyList<SupplierDto>> ListSuppliersAsync(CancellationToken ct = default)
+    {
+        var suppliers = await db.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
+        var purchases = await db.MaterialPurchases.AsNoTracking().ToListAsync(ct);
+        var payments = await db.SupplierPayments.AsNoTracking().ToListAsync(ct);
+        var itemCounts = await db.InventoryItems.AsNoTracking()
+            .Where(i => i.SupplierId != null && i.IsActive)
+            .GroupBy(i => i.SupplierId!.Value)
+            .Select(g => new { SupplierId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.Count, ct);
+
+        return suppliers.Select(s =>
+        {
+            var supPurchases = purchases.Where(p => p.SupplierId == s.Id).ToList();
+            var totalPurchased = supPurchases.Sum(p => p.TotalAmount);
+            var paidOnPurchases = supPurchases.Sum(p => p.PaidAmount);
+            var directPayments = payments.Where(p => p.SupplierId == s.Id && p.MaterialPurchaseId == null).Sum(p => p.Amount);
+            var totalPaid = paidOnPurchases + directPayments;
+            var balance = Math.Max(0m, s.OpeningBalance + supPurchases.Sum(p => p.BalanceDue) - directPayments);
+            itemCounts.TryGetValue(s.Id, out var count);
+
+            return new SupplierDto(
+                s.Id,
+                s.Name,
+                s.Phone,
+                s.Address,
+                s.Notes,
+                decimal.Round(s.OpeningBalance, 2),
+                decimal.Round(totalPurchased, 2),
+                decimal.Round(totalPaid, 2),
+                decimal.Round(balance, 2),
+                count,
+                s.IsActive);
+        }).ToList();
+    }
+
+    public async Task<SupplierDto> UpsertSupplierAsync(Guid? id, UpsertSupplierRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        if (string.IsNullOrWhiteSpace(request.Name))
+            throw new DomainRuleException("Supplier company name is required.");
+
+        Supplier entity;
+        if (id.HasValue)
+        {
+            entity = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == id.Value, ct)
+                     ?? throw new NotFoundException(nameof(Supplier), id.Value);
+        }
+        else
+        {
+            entity = new Supplier { TenantId = tenantId };
+            db.Suppliers.Add(entity);
+        }
+
+        entity.Name = request.Name.Trim();
+        entity.Phone = request.Phone?.Trim();
+        entity.Address = request.Address?.Trim();
+        entity.Notes = request.Notes?.Trim();
+        entity.OpeningBalance = decimal.Round(Math.Max(0m, request.OpeningBalance), 5, MidpointRounding.AwayFromZero);
+        entity.IsActive = request.IsActive;
+
+        await db.SaveChangesAsync(ct);
+        var all = await ListSuppliersAsync(ct);
+        return all.First(s => s.Id == entity.Id);
+    }
+
+    public async Task<PagedResult<InventoryItemDto>> ListItemsAsync(
+        PagedQuery query,
+        string? search,
+        string? category,
+        bool lowStockOnly = false,
+        CancellationToken ct = default)
+    {
+        var q = db.InventoryItems.AsNoTracking().Where(i => i.IsActive).AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim();
+            q = q.Where(i =>
+                i.Name.Contains(term) ||
+                i.SupplierNameSnapshot.Contains(term) ||
+                i.Category.Contains(term) ||
+                (i.Sku != null && i.Sku.Contains(term)) ||
+                (i.ShadeOrSpec != null && i.ShadeOrSpec.Contains(term)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(category))
+            q = q.Where(i => i.Category == category.Trim());
+
+        if (lowStockOnly)
+            q = q.Where(i => i.QuantityOnHand <= i.ReorderLevel);
+
+        var total = await q.CountAsync(ct);
+        var list = await q
+            .OrderBy(i => i.Category)
+            .ThenBy(i => i.Name)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .ToListAsync(ct);
+
+        var dtos = list.Select(MapItem).ToList();
+        return PagedResult<InventoryItemDto>.Create(dtos, query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    public async Task<InventoryItemDto> UpsertItemAsync(Guid? id, UpsertInventoryItemRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        if (string.IsNullOrWhiteSpace(request.Name))
+            throw new DomainRuleException("Product name is required.");
+        if (request.UnitCost < 0m || request.QuantityOnHand < 0m)
+            throw new DomainRuleException("Unit cost and quantity cannot be negative.");
+
+        Supplier? supplier = null;
+        if (request.SupplierId.HasValue)
+        {
+            supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == request.SupplierId.Value, ct);
+        }
+        else if (!string.IsNullOrWhiteSpace(request.SupplierName))
+        {
+            supplier = await FindOrCreateSupplierAsync(tenantId, request.SupplierName.Trim(), null, ct);
+        }
+
+        InventoryItem item;
+        if (id.HasValue)
+        {
+            item = await db.InventoryItems.FirstOrDefaultAsync(i => i.Id == id.Value, ct)
+                   ?? throw new NotFoundException(nameof(InventoryItem), id.Value);
+        }
+        else
+        {
+            item = new InventoryItem { TenantId = tenantId };
+            db.InventoryItems.Add(item);
+        }
+
+        item.Name = request.Name.Trim();
+        item.Category = string.IsNullOrWhiteSpace(request.Category) ? "خامات معمل" : request.Category.Trim();
+        item.Unit = string.IsNullOrWhiteSpace(request.Unit) ? "قطعة" : request.Unit.Trim();
+        item.UnitCost = decimal.Round(request.UnitCost, 5, MidpointRounding.AwayFromZero);
+        item.QuantityOnHand = decimal.Round(request.QuantityOnHand, 5, MidpointRounding.AwayFromZero);
+        item.ReorderLevel = decimal.Round(Math.Max(0m, request.ReorderLevel), 5, MidpointRounding.AwayFromZero);
+        item.SupplierId = supplier?.Id;
+        item.SupplierNameSnapshot = supplier?.Name ?? request.SupplierName?.Trim() ?? string.Empty;
+        item.Sku = request.Sku?.Trim();
+        item.ShadeOrSpec = request.ShadeOrSpec?.Trim();
+        item.BatchNumber = request.BatchNumber?.Trim();
+        item.ExpiryDateUtc = request.ExpiryDateUtc;
+        item.Notes = request.Notes?.Trim();
+        item.IsActive = request.IsActive;
+
+        await db.SaveChangesAsync(ct);
+        return MapItem(item);
+    }
+
+    public async Task DeleteItemAsync(Guid id, CancellationToken ct = default)
+    {
+        var item = await db.InventoryItems.FirstOrDefaultAsync(i => i.Id == id, ct)
+                   ?? throw new NotFoundException(nameof(InventoryItem), id);
+        item.IsDeleted = true;
+        item.IsActive = false;
+        item.DeletedAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task<PagedResult<MaterialPurchaseDto>> ListPurchasesAsync(
+        PagedQuery query,
+        Guid? supplierId,
+        CancellationToken ct = default)
+    {
+        var q = db.MaterialPurchases.AsNoTracking()
+            .Include(p => p.Lines)
+            .AsQueryable();
+
+        if (supplierId.HasValue) q = q.Where(p => p.SupplierId == supplierId.Value);
+
+        var total = await q.CountAsync(ct);
+        var list = await q
+            .OrderByDescending(p => p.PurchaseDateUtc)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .ToListAsync(ct);
+
+        var items = list.Select(MapPurchase).ToList();
+        return PagedResult<MaterialPurchaseDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    public async Task<MaterialPurchaseDto> RecordPurchaseAsync(RecordMaterialPurchaseRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        if (request.Lines is null || request.Lines.Count == 0)
+            throw new DomainRuleException("At least one material product line is required.");
+
+        Supplier supplier;
+        if (request.SupplierId.HasValue)
+        {
+            supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == request.SupplierId.Value, ct)
+                       ?? throw new NotFoundException(nameof(Supplier), request.SupplierId.Value);
+        }
+        else if (!string.IsNullOrWhiteSpace(request.SupplierName))
+        {
+            supplier = await FindOrCreateSupplierAsync(tenantId, request.SupplierName.Trim(), request.SupplierPhone, ct);
+        }
+        else
+        {
+            throw new DomainRuleException("Supplier company name is required.");
+        }
+
+        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
+                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
+
+        var purchaseDate = request.PurchaseDateUtc ?? DateTimeOffset.UtcNow;
+        var seq = lab.NextPurchaseNumber++;
+        var purchaseNumber = $"PO-{purchaseDate.Year}-{seq:D5}";
+
+        var purchase = new MaterialPurchase
+        {
+            TenantId = tenantId,
+            PurchaseNumber = purchaseNumber,
+            SupplierId = supplier.Id,
+            SupplierNameSnapshot = supplier.Name,
+            PurchaseDateUtc = purchaseDate,
+            SupplierInvoiceRef = request.SupplierInvoiceRef?.Trim(),
+            PaymentMethod = request.PaymentMethod,
+            Notes = request.Notes?.Trim(),
+            CreatedByUserId = currentUser.UserId ?? Guid.Empty,
+        };
+
+        decimal totalAmount = 0m;
+
+        foreach (var line in request.Lines)
+        {
+            if (line.Quantity <= 0m || line.UnitPrice < 0m)
+                throw new DomainRuleException("Quantity must be positive and unit price cannot be negative.");
+
+            InventoryItem? invItem = null;
+            if (line.InventoryItemId.HasValue)
+            {
+                invItem = await db.InventoryItems.FirstOrDefaultAsync(i => i.Id == line.InventoryItemId.Value, ct);
+            }
+            if (invItem is null)
+            {
+                var prodName = line.ProductName.Trim();
+                invItem = await db.InventoryItems.FirstOrDefaultAsync(
+                    i => i.Name == prodName && i.SupplierId == supplier.Id, ct);
+            }
+            if (invItem is null)
+            {
+                invItem = new InventoryItem
+                {
+                    TenantId = tenantId,
+                    Name = line.ProductName.Trim(),
+                    Category = string.IsNullOrWhiteSpace(line.Category) ? "خامات معمل" : line.Category.Trim(),
+                    Unit = string.IsNullOrWhiteSpace(line.Unit) ? "قطعة" : line.Unit.Trim(),
+                    SupplierId = supplier.Id,
+                    SupplierNameSnapshot = supplier.Name,
+                    UnitCost = decimal.Round(line.UnitPrice, 5, MidpointRounding.AwayFromZero),
+                    QuantityOnHand = 0m,
+                    ReorderLevel = 2m,
+                    ShadeOrSpec = line.ShadeOrSpec?.Trim(),
+                    BatchNumber = line.BatchNumber?.Trim(),
+                    ExpiryDateUtc = line.ExpiryDateUtc,
+                    IsActive = true,
+                };
+                db.InventoryItems.Add(invItem);
+            }
+
+            var qty = decimal.Round(line.Quantity, 5, MidpointRounding.AwayFromZero);
+            var price = decimal.Round(line.UnitPrice, 5, MidpointRounding.AwayFromZero);
+            var lineTotal = decimal.Round(qty * price, 5, MidpointRounding.AwayFromZero);
+
+            invItem.QuantityOnHand = decimal.Round(invItem.QuantityOnHand + qty, 5, MidpointRounding.AwayFromZero);
+            invItem.UnitCost = price;
+            invItem.SupplierId = supplier.Id;
+            invItem.SupplierNameSnapshot = supplier.Name;
+            if (!string.IsNullOrWhiteSpace(line.BatchNumber)) invItem.BatchNumber = line.BatchNumber.Trim();
+            if (line.ExpiryDateUtc.HasValue) invItem.ExpiryDateUtc = line.ExpiryDateUtc;
+
+            purchase.Lines.Add(new MaterialPurchaseLine
+            {
+                TenantId = tenantId,
+                InventoryItem = invItem,
+                ProductNameSnapshot = invItem.Name,
+                UnitSnapshot = invItem.Unit,
+                Quantity = qty,
+                UnitPrice = price,
+                LineTotal = lineTotal,
+            });
+
+            db.StockMovements.Add(new StockMovement
+            {
+                TenantId = tenantId,
+                InventoryItem = invItem,
+                MovementType = StockMovementType.PurchaseIn,
+                QuantityDelta = qty,
+                UnitCost = price,
+                Reference = purchaseNumber,
+                Notes = $"شراء من {supplier.Name}",
+                ActorName = currentUser.FullName,
+            });
+
+            totalAmount += lineTotal;
+        }
+
+        totalAmount = decimal.Round(totalAmount, 5, MidpointRounding.AwayFromZero);
+        var paid = decimal.Round(Math.Clamp(request.PaidAmount, 0m, totalAmount), 5, MidpointRounding.AwayFromZero);
+        var balanceDue = decimal.Round(totalAmount - paid, 5, MidpointRounding.AwayFromZero);
+
+        purchase.TotalAmount = totalAmount;
+        purchase.PaidAmount = paid;
+        purchase.BalanceDue = balanceDue;
+        purchase.PaymentStatus = balanceDue <= 0m
+            ? PurchasePaymentStatus.Paid
+            : paid > 0m
+                ? PurchasePaymentStatus.PartiallyPaid
+                : PurchasePaymentStatus.Unpaid;
+
+        db.MaterialPurchases.Add(purchase);
+
+        // Post balanced double-entry journal:
+        // Dr 5100 MaterialsExpense (TotalAmount)
+        //   Cr 1100/1110 Cash/Bank (PaidAmount)
+        //   Cr 2300 AccountsPayable - Suppliers (BalanceDue)
+        if (totalAmount > 0m)
+        {
+            var cashOrBank = request.PaymentMethod == PaymentMethod.Cash
+                ? SystemAccountCodes.Cash
+                : SystemAccountCodes.BankAndWallets;
+
+            var journalLines = new List<PostJournalLineInput>
+            {
+                new(SystemAccountCodes.MaterialsExpense, totalAmount, 0m),
+            };
+            if (paid > 0m)
+                journalLines.Add(new(cashOrBank, 0m, paid));
+            if (balanceDue > 0m)
+                journalLines.Add(new(SystemAccountCodes.AccountsPayable, 0m, balanceDue));
+
+            await accounting.PostJournalAsync(new PostJournalRequest(
+                SourceType: "MaterialPurchase",
+                SourceId: purchase.Id,
+                Description: $"Material Purchase {purchaseNumber} from {supplier.Name}",
+                EntryDateUtc: purchaseDate,
+                Lines: journalLines), ct);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return MapPurchase(purchase);
+    }
+
+    public async Task<PagedResult<SupplierPaymentDto>> ListSupplierPaymentsAsync(
+        PagedQuery query,
+        Guid? supplierId,
+        CancellationToken ct = default)
+    {
+        var q = db.SupplierPayments.AsNoTracking()
+            .Include(p => p.Supplier)
+            .AsQueryable();
+
+        if (supplierId.HasValue) q = q.Where(p => p.SupplierId == supplierId.Value);
+
+        var total = await q.CountAsync(ct);
+        var items = await q
+            .OrderByDescending(p => p.PaymentDateUtc)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .Select(p => new SupplierPaymentDto(
+                p.Id,
+                p.ReceiptNumber,
+                p.SupplierId,
+                p.Supplier != null ? p.Supplier.Name : string.Empty,
+                p.MaterialPurchaseId,
+                p.PaymentDateUtc,
+                p.Method,
+                p.Amount,
+                p.ReferenceNumber,
+                p.Notes))
+            .ToListAsync(ct);
+
+        return PagedResult<SupplierPaymentDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    public async Task<SupplierPaymentDto> RecordSupplierPaymentAsync(RecordSupplierPaymentRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        if (request.Amount <= 0m)
+            throw new DomainRuleException("Payment amount must be greater than zero.");
+
+        var supplier = await db.Suppliers.FirstOrDefaultAsync(s => s.Id == request.SupplierId, ct)
+                       ?? throw new NotFoundException(nameof(Supplier), request.SupplierId);
+
+        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
+                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
+
+        var payDate = request.PaymentDateUtc ?? DateTimeOffset.UtcNow;
+        var amount = decimal.Round(request.Amount, 5, MidpointRounding.AwayFromZero);
+        var seq = lab.NextReceiptNumber++;
+
+        var payment = new SupplierPayment
+        {
+            TenantId = tenantId,
+            ReceiptNumber = $"SPAY-{payDate.Year}-{seq:D5}",
+            SupplierId = supplier.Id,
+            MaterialPurchaseId = request.MaterialPurchaseId,
+            PaymentDateUtc = payDate,
+            Method = request.Method,
+            Amount = amount,
+            ReferenceNumber = request.ReferenceNumber?.Trim(),
+            Notes = request.Notes?.Trim(),
+            PaidByUserId = currentUser.UserId ?? Guid.Empty,
+        };
+
+        // Apply FIFO against open purchases for this supplier
+        var remaining = amount;
+        if (request.MaterialPurchaseId.HasValue)
+        {
+            var specific = await db.MaterialPurchases.FirstOrDefaultAsync(
+                p => p.Id == request.MaterialPurchaseId.Value && p.SupplierId == supplier.Id, ct);
+            if (specific is not null && specific.BalanceDue > 0m)
+            {
+                var apply = Math.Min(remaining, specific.BalanceDue);
+                specific.PaidAmount = decimal.Round(specific.PaidAmount + apply, 5);
+                specific.BalanceDue = decimal.Round(specific.TotalAmount - specific.PaidAmount, 5);
+                specific.PaymentStatus = specific.BalanceDue <= 0m ? PurchasePaymentStatus.Paid : PurchasePaymentStatus.PartiallyPaid;
+                remaining -= apply;
+            }
+        }
+        else
+        {
+            var openPurchases = await db.MaterialPurchases
+                .Where(p => p.SupplierId == supplier.Id && p.BalanceDue > 0m)
+                .OrderBy(p => p.PurchaseDateUtc)
+                .ToListAsync(ct);
+
+            foreach (var p in openPurchases)
+            {
+                if (remaining <= 0m) break;
+                var apply = Math.Min(remaining, p.BalanceDue);
+                p.PaidAmount = decimal.Round(p.PaidAmount + apply, 5);
+                p.BalanceDue = decimal.Round(p.TotalAmount - p.PaidAmount, 5);
+                p.PaymentStatus = p.BalanceDue <= 0m ? PurchasePaymentStatus.Paid : PurchasePaymentStatus.PartiallyPaid;
+                remaining -= apply;
+            }
+        }
+
+        db.SupplierPayments.Add(payment);
+
+        // Post balanced double-entry journal:
+        // Dr 2300 AccountsPayable (reduces debt owed to supplier)
+        //   Cr 1100/1110 Cash/Bank
+        var cashOrBank = request.Method == PaymentMethod.Cash
+            ? SystemAccountCodes.Cash
+            : SystemAccountCodes.BankAndWallets;
+
+        await accounting.PostJournalAsync(new PostJournalRequest(
+            SourceType: "SupplierPayment",
+            SourceId: payment.Id,
+            Description: $"Supplier payment {payment.ReceiptNumber} to {supplier.Name}",
+            EntryDateUtc: payDate,
+            Lines:
+            [
+                new(SystemAccountCodes.AccountsPayable, amount, 0m),
+                new(cashOrBank, 0m, amount),
+            ]), ct);
+
+        await db.SaveChangesAsync(ct);
+
+        return new SupplierPaymentDto(
+            payment.Id,
+            payment.ReceiptNumber,
+            supplier.Id,
+            supplier.Name,
+            payment.MaterialPurchaseId,
+            payment.PaymentDateUtc,
+            payment.Method,
+            payment.Amount,
+            payment.ReferenceNumber,
+            payment.Notes);
+    }
+
+    public async Task<StockMovementDto> RecordStockMovementAsync(StockAdjustmentRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var item = await db.InventoryItems.FirstOrDefaultAsync(i => i.Id == request.InventoryItemId, ct)
+                   ?? throw new NotFoundException(nameof(InventoryItem), request.InventoryItemId);
+
+        if (request.Quantity <= 0m)
+            throw new DomainRuleException("Quantity must be greater than zero.");
+
+        var delta = request.MovementType == StockMovementType.LabConsumptionOut
+            ? -decimal.Round(request.Quantity, 5)
+            : decimal.Round(request.Quantity, 5);
+
+        if (item.QuantityOnHand + delta < 0m)
+            throw new DomainRuleException($"Insufficient stock for '{item.Name}' (available: {item.QuantityOnHand:0.##}).");
+
+        item.QuantityOnHand = decimal.Round(item.QuantityOnHand + delta, 5);
+
+        var mv = new StockMovement
+        {
+            TenantId = tenantId,
+            InventoryItemId = item.Id,
+            MovementType = request.MovementType,
+            QuantityDelta = delta,
+            UnitCost = item.UnitCost,
+            Reference = request.Reference?.Trim(),
+            Notes = request.Notes?.Trim(),
+            ActorName = currentUser.FullName,
+        };
+
+        db.StockMovements.Add(mv);
+        await db.SaveChangesAsync(ct);
+
+        return new StockMovementDto(
+            mv.Id, item.Id, item.Name, mv.MovementType, mv.QuantityDelta, mv.UnitCost,
+            mv.Reference, mv.Notes, mv.ActorName, mv.CreatedAtUtc);
+    }
+
+    public async Task<PagedResult<StockMovementDto>> ListMovementsAsync(PagedQuery query, Guid? itemId, CancellationToken ct = default)
+    {
+        var q = db.StockMovements.AsNoTracking().Include(m => m.InventoryItem).AsQueryable();
+        if (itemId.HasValue) q = q.Where(m => m.InventoryItemId == itemId.Value);
+
+        var total = await q.CountAsync(ct);
+        var items = await q
+            .OrderByDescending(m => m.CreatedAtUtc)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .Select(m => new StockMovementDto(
+                m.Id,
+                m.InventoryItemId,
+                m.InventoryItem != null ? m.InventoryItem.Name : string.Empty,
+                m.MovementType,
+                m.QuantityDelta,
+                m.UnitCost,
+                m.Reference,
+                m.Notes,
+                m.ActorName,
+                m.CreatedAtUtc))
+            .ToListAsync(ct);
+
+        return PagedResult<StockMovementDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    private async Task<Supplier> FindOrCreateSupplierAsync(Guid tenantId, string name, string? phone, CancellationToken ct)
+    {
+        var existing = await db.Suppliers.FirstOrDefaultAsync(s => s.Name == name, ct);
+        if (existing is not null) return existing;
+
+        var created = new Supplier
+        {
+            TenantId = tenantId,
+            Name = name,
+            Phone = phone?.Trim(),
+            IsActive = true,
+        };
+        db.Suppliers.Add(created);
+        await db.SaveChangesAsync(ct);
+        return created;
+    }
+
+    private static InventoryItemDto MapItem(InventoryItem i) => new(
+        i.Id,
+        i.Name,
+        i.Category,
+        i.Sku,
+        i.Unit,
+        i.SupplierId,
+        i.SupplierNameSnapshot,
+        decimal.Round(i.UnitCost, 2),
+        decimal.Round(i.QuantityOnHand, 2),
+        decimal.Round(i.QuantityOnHand * i.UnitCost, 2),
+        decimal.Round(i.ReorderLevel, 2),
+        i.QuantityOnHand <= i.ReorderLevel,
+        i.ShadeOrSpec,
+        i.BatchNumber,
+        i.ExpiryDateUtc,
+        i.Notes,
+        i.IsActive);
+
+    private static MaterialPurchaseDto MapPurchase(MaterialPurchase p) => new(
+        p.Id,
+        p.PurchaseNumber,
+        p.SupplierId,
+        p.SupplierNameSnapshot,
+        p.PurchaseDateUtc,
+        p.SupplierInvoiceRef,
+        decimal.Round(p.TotalAmount, 2),
+        decimal.Round(p.PaidAmount, 2),
+        decimal.Round(p.BalanceDue, 2),
+        p.PaymentMethod,
+        p.PaymentStatus,
+        p.Notes,
+        p.Lines.Select(l => new MaterialPurchaseLineDto(
+            l.Id, l.InventoryItemId, l.ProductNameSnapshot, l.UnitSnapshot,
+            decimal.Round(l.Quantity, 2), decimal.Round(l.UnitPrice, 2), decimal.Round(l.LineTotal, 2))).ToList());
+}

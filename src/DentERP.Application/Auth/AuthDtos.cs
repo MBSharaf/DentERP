@@ -1,3 +1,5 @@
+using DentERP.Application.Staff;
+
 namespace DentERP.Application.Auth;
 
 public sealed record LoginRequest(string Email, string Password, string? DeviceInfo = null);
@@ -34,7 +36,11 @@ public sealed record CurrentUserDto(
     bool CanViewPrices,
     bool HasFinancePin,
     string PreferredLang,
-    string PreferredTheme);
+    string PreferredTheme,
+    string SpecialtyLabel,
+    string AllowedStagesCsv,
+    string AllowedCategoriesCsv,
+    UserPermissionsDto Permissions);
 
 public sealed record AuthResponse(
     string AccessToken,

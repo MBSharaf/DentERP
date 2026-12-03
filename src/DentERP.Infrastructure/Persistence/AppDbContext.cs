@@ -37,8 +37,12 @@ public sealed class AppDbContext(
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<Expense> Expenses => Set<Expense>();
-    public DbSet<EtaConfiguration> EtaConfigurations => Set<EtaConfiguration>();
-    public DbSet<EtaDocument> EtaDocuments => Set<EtaDocument>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
+    public DbSet<MaterialPurchase> MaterialPurchases => Set<MaterialPurchase>();
+    public DbSet<MaterialPurchaseLine> MaterialPurchaseLines => Set<MaterialPurchaseLine>();
+    public DbSet<SupplierPayment> SupplierPayments => Set<SupplierPayment>();
+    public DbSet<StockMovement> StockMovements => Set<StockMovement>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -76,6 +80,9 @@ public sealed class AppDbContext(
             b.Property(x => x.Role).HasMaxLength(40).IsRequired();
             b.Property(x => x.PreferredLang).HasMaxLength(8);
             b.Property(x => x.PreferredTheme).HasMaxLength(16);
+            b.Property(x => x.SpecialtyLabel).HasMaxLength(120);
+            b.Property(x => x.AllowedStagesCsv).HasMaxLength(200);
+            b.Property(x => x.AllowedCategoriesCsv).HasMaxLength(300);
         });
 
         modelBuilder.Entity<RefreshToken>(b =>

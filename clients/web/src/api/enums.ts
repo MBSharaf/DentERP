@@ -1,5 +1,7 @@
 import type { Lang } from '../i18n/translations'
 
+export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024 // 50 MB strict maximum
+
 export const CaseStatus = {
   Received: 0,
   InProduction: 1,
@@ -91,20 +93,27 @@ export const ExpenseCategory = {
   Other: 6,
 } as const
 
-export const EtaEnvironment = {
-  PreProd: 0,
-  Production: 1,
+export const PurchasePaymentStatus = {
+  Unpaid: 0,
+  PartiallyPaid: 1,
+  Paid: 2,
 } as const
 
-export const EtaDocumentStatus = {
-  Draft: 0,
-  Signed: 1,
-  Submitted: 2,
-  Valid: 3,
-  Invalid: 4,
-  Cancelled: 5,
-  Rejected: 6,
+export const StockMovementType = {
+  PurchaseIn: 0,
+  LabConsumptionOut: 1,
+  Adjustment: 2,
 } as const
+
+export const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
+  LabOwner: { ar: 'صاحب المعمل', en: 'Lab Owner' },
+  LabManager: { ar: 'مدير المعمل', en: 'Lab Manager' },
+  Supervisor: { ar: 'مسئول توزيع الحالات', en: 'Dispatch Supervisor' },
+  Receptionist: { ar: 'استقبال وإدخال حالات', en: 'Receptionist' },
+  Technician: { ar: 'فني معمل', en: 'Lab Technician' },
+  Accountant: { ar: 'محاسب', en: 'Accountant' },
+  Courier: { ar: 'مندوب', en: 'Courier' },
+}
 
 export const CASE_STATUS_META: Record<number, { ar: string; en: string; bg: string; fg: string }> = {
   0: { ar: 'مُستلمة', en: 'Received', bg: 'var(--bg-surface-subtle)', fg: 'var(--ink-secondary)' },
@@ -120,7 +129,7 @@ export const CASE_STATUS_META: Record<number, { ar: string; en: string; bg: stri
 export const STAGE_META: Record<number, { ar: string; en: string; code: string }> = {
   1: { ar: 'التصميم CAD', en: 'CAD Design', code: 'Design' },
   2: { ar: 'التفريز CAM', en: 'CAM Milling', code: 'Milling' },
-  3: { ar: 'الطبقات', en: 'Layering', code: 'Layering' },
+  3: { ar: 'الطبقات / البورسلين', en: 'Layering / Porcelain', code: 'Layering' },
   4: { ar: 'الجليز', en: 'Glazing', code: 'Glazing' },
   5: { ar: 'الجودة QC', en: 'Quality QC', code: 'QC' },
 }
@@ -141,6 +150,12 @@ export const INVOICE_STATUS_META: Record<number, { ar: string; en: string; bg: s
   4: { ar: 'ملغاة', en: 'Voided', bg: 'var(--bg-coral-tint)', fg: 'var(--accent-coral-ink)' },
 }
 
+export const PURCHASE_STATUS_META: Record<number, { ar: string; en: string; bg: string; fg: string }> = {
+  0: { ar: 'آجل (دين علينا)', en: 'Unpaid (On Credit)', bg: 'var(--bg-coral-tint)', fg: 'var(--accent-coral-ink)' },
+  1: { ar: 'مسددة جزئياً', en: 'Partial Paid', bg: 'var(--semantic-warning-bg)', fg: 'var(--semantic-warning)' },
+  2: { ar: 'مدفوعة بالكامل', en: 'Paid in Full', bg: 'var(--semantic-success-bg)', fg: 'var(--semantic-success)' },
+}
+
 export const PAYMENT_METHOD_LABELS: Record<number, { ar: string; en: string }> = {
   0: { ar: 'نقدي (كاش)', en: 'Cash' },
   1: { ar: 'إنستاباي (InstaPay)', en: 'InstaPay' },
@@ -155,7 +170,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<number, { ar: string; en: string }>
   2: { ar: 'إيجار المعمل', en: 'Rent' },
   3: { ar: 'كهرباء ومرافق', en: 'Utilities' },
   4: { ar: 'صيانة أجهزة CAD/CAM', en: 'Equipment Maintenance' },
-  5: { ar: 'مندوبين وشحن', en: 'Courier & Delivery' },
+  5: { ar: 'شحن وتوصيل', en: 'Delivery & Shipping' },
   6: { ar: 'مصروفات أخرى', en: 'Other Expenses' },
 }
 
@@ -165,16 +180,6 @@ export const IMPRESSION_LABELS: { value: number; ar: string; en: string }[] = [
   { value: 2, ar: 'فكين مع تسجيل العضة', en: 'Dual Arch + Bite Registration' },
   { value: 3, ar: 'طبعة سيليكون', en: 'Silicone Impression' },
 ]
-
-export const ETA_STATUS_META: Record<number, { ar: string; en: string; bg: string; fg: string }> = {
-  0: { ar: 'مسودة Canonical', en: 'Draft', bg: 'var(--bg-surface-subtle)', fg: 'var(--ink-secondary)' },
-  1: { ar: 'موقّعة إلكترونياً', en: 'Signed', bg: 'var(--bg-teal-tint)', fg: 'var(--brand-teal-ink)' },
-  2: { ar: 'مُرسلة للضرائب', en: 'Submitted', bg: 'var(--semantic-warning-bg)', fg: 'var(--semantic-warning)' },
-  3: { ar: 'صالحة (Valid)', en: 'Valid', bg: 'var(--semantic-success-bg)', fg: 'var(--semantic-success)' },
-  4: { ar: 'غير صالحة', en: 'Invalid', bg: 'var(--bg-coral-tint)', fg: 'var(--accent-coral-ink)' },
-  5: { ar: 'ملغاة', en: 'Cancelled', bg: 'var(--bg-surface-subtle)', fg: 'var(--ink-muted)' },
-  6: { ar: 'مرفوضة', en: 'Rejected', bg: 'var(--bg-coral-tint)', fg: 'var(--accent-coral-ink)' },
-}
 
 export const VITA_SHADES = [
   { code: 'A1', swatch: '#F6F1E4' },

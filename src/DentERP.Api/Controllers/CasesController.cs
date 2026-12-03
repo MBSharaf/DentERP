@@ -57,6 +57,25 @@ public sealed class CasesController(
         CancellationToken ct) =>
         Ok(await caseService.UpdateStageAsync(id, stageId, request, ct));
 
+    [HttpPatch("{id:guid}/stages/{stageId:guid}/assign")]
+    [Authorize(Policy = PermissionPolicies.StageAssignment)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> AssignStage(
+        Guid id,
+        Guid stageId,
+        [FromBody] AssignStageRequest request,
+        CancellationToken ct) =>
+        Ok(await caseService.AssignStageAsync(id, stageId, request, ct));
+
+    [HttpPatch("{id:guid}/move-stage")]
+    [Authorize(Policy = PermissionPolicies.StageAssignment)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> MoveStage(
+        Guid id,
+        [FromBody] MoveCaseStageRequest request,
+        CancellationToken ct) =>
+        Ok(await caseService.MoveStageAsync(id, request, ct));
+
     [HttpPost("{id:guid}/remake")]
     [Authorize(Policy = PermissionPolicies.CaseIntake)]
     [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status201Created)]
@@ -96,8 +115,8 @@ public sealed class CasesController(
 
     [HttpPost("{id:guid}/attachments")]
     [Authorize(Policy = PermissionPolicies.ProductionAccess)]
-    [RequestSizeLimit(160_000_000)]
-    [RequestFormLimits(MultipartBodyLengthLimit = 160_000_000)]
+    [RequestSizeLimit(55_000_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 55_000_000)]
     [ProducesResponseType(typeof(CaseAttachmentDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<CaseAttachmentDto>> UploadAttachment(
         Guid id,

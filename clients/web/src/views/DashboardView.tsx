@@ -5,11 +5,13 @@ import {
   Database,
   FileXls,
   HandGrabbing,
+  Package,
   Plus,
   Pulse,
   Stack,
   TrendUp,
   Wallet,
+  WarningCircle,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
@@ -31,6 +33,9 @@ interface ExecutiveDashboardDto {
   monthlyExpenses: number
   netProfitThisMonth: number
   totalReceivables: number
+  totalSupplierPayables: number
+  totalMaterialsSpendThisMonth: number
+  lowStockItemsCount: number
   activeCasesCount: number
   dueTodayOrOverdueCount: number
   urgentCasesCount: number
@@ -72,6 +77,7 @@ interface DashboardViewProps {
   onOpenNewCase: () => void
   onOpenCase: (caseId: string) => void
   onOpenDoctor: (doctorId: string) => void
+  onOpenInventory: () => void
 }
 
 const CROWN_STAGES: { idx: CrownStageIndex; code: string; ar: string; en: string; descAr: string; descEn: string }[] = [
@@ -96,6 +102,7 @@ export function DashboardView({
   onOpenNewCase,
   onOpenCase,
   onOpenDoctor,
+  onOpenInventory,
 }: DashboardViewProps) {
   const t = translations[lang]
   const { user } = useAuth()
@@ -181,7 +188,7 @@ export function DashboardView({
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-white/70 sm:text-sm">
                   {lang === 'ar'
-                    ? `${activeStageMeta.ar} — ${activeStageMeta.descAr}. صافي ربح الشهر: ${financeLocked ? '••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · إجمالي الدكاترة: ${d?.totalDoctorsCount ?? 0}`
+                    ? `${activeStageMeta.ar} — ${activeStageMeta.descAr}. صافي ربح الشهر: ${financeLocked ? '••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · الدكاترة: ${d?.totalDoctorsCount ?? 0}`
                     : `${activeStageMeta.en} — ${activeStageMeta.descEn}. Monthly net profit: ${financeLocked ? '••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Active doctors: ${d?.totalDoctorsCount ?? 0}`}
                 </p>
               </div>
@@ -223,6 +230,14 @@ export function DashboardView({
                 >
                   <Plus weight="bold" size={14} />
                   <span>{t.navNewCase}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenInventory}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-all duration-150 hover:-translate-y-0.5 hover:border-[#76ABAE] hover:bg-white/14"
+                >
+                  <Package weight="duotone" size={15} className="text-[#8FC3C6]" />
+                  <span>{t.navInventory}</span>
                 </button>
                 <a
                   href={`${API_BASE_URL}/scalar`}
@@ -351,7 +366,7 @@ export function DashboardView({
                   {fmtMoney(d?.totalReceivables ?? 0, lang)}
                 </p>
                 <p className="mt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {lang === 'ar' ? `مصروفات الشهر: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}` : `Expenses: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}`}
+                  {lang === 'ar' ? `إجمالي المصروفات: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}` : `Expenses: ${financeLocked ? '•••' : fmtMoney(d?.monthlyExpenses ?? 0, lang)}`}
                 </p>
               </div>
               <KpiSparkline id="rec" color="#76ABAE" data={colSpark.length >= 2 ? colSpark : [8, 12, 10, 14]} />
@@ -359,6 +374,77 @@ export function DashboardView({
           </SpotlightCard>
         </motion.div>
       </div>
+
+      {/* Warehouse Materials Spend & Supplier Debts Strip */}
+      <motion.div initial="hidden" animate="show" custom={4.5} variants={fadeUp}>
+        <SpotlightCard interactive={false} className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="flex items-center gap-3 rounded-2xl border px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                  <Package weight="duotone" size={19} />
+                </span>
+                <div>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    {lang === 'ar' ? 'مشتريات الخامات هذا الشهر' : 'Materials Spend (This Month)'}
+                  </p>
+                  <p className={`font-num text-sm font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                    {fmtMoney(d?.totalMaterialsSpendThisMonth ?? 0, lang)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-2xl border px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                  <Wallet weight="duotone" size={19} />
+                </span>
+                <div>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    {t.kpiPayablesTitle}
+                  </p>
+                  <p className={`font-num text-sm font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: (d?.totalSupplierPayables ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
+                    {fmtMoney(d?.totalSupplierPayables ?? 0, lang)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3 rounded-2xl border px-3.5 py-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{
+                    backgroundColor: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--bg-coral-tint)' : 'var(--semantic-success-bg)',
+                    color: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)',
+                  }}
+                >
+                  <WarningCircle weight="duotone" size={19} />
+                </span>
+                <div>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    {lang === 'ar' ? 'تنبيهات نقص المخزون' : 'Low Stock Alerts'}
+                  </p>
+                  <p className="font-num text-sm font-bold">
+                    {d?.lowStockItemsCount ?? 0}{' '}
+                    <span className="text-xs font-normal" style={{ color: 'var(--ink-muted)' }}>
+                      {lang === 'ar' ? 'صنف' : 'items'}
+                    </span>
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onOpenInventory}
+              className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold"
+              style={{ color: 'var(--brand-teal-ink)' }}
+            >
+              <Package weight="duotone" size={16} />
+              {lang === 'ar' ? 'إدارة المخزن والديون' : 'Open Warehouse'}
+              <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
+            </button>
+          </div>
+        </SpotlightCard>
+      </motion.div>
 
       {/* Row 2: Live Recharts Analytics Bento */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
@@ -434,11 +520,11 @@ export function DashboardView({
                           color: 'var(--brand-teal-ink)',
                         }}
                       >
-                        {(lang === 'ar' ? doc.nameAr : doc.nameEn).replace(/^(د\.|Dr\.)\s*/i, '').slice(0, 2)}
+                        {doc.nameAr.replace(/^(د\.|Dr\.)\s*/i, '').slice(0, 2)}
                       </span>
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold transition-colors group-hover/doc:text-[var(--brand-teal-ink)]">
-                          {lang === 'ar' ? doc.nameAr : doc.nameEn}
+                          {doc.nameAr}
                         </p>
                         <p className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                           {doc.clinicCity || (lang === 'ar' ? 'عيادة' : 'Clinic')} ·{' '}
@@ -462,7 +548,7 @@ export function DashboardView({
                           e.stopPropagation()
                           void downloadAuthedFile(
                             `/api/v1/doctors/${doc.doctorId}/cases/export-excel?lang=${lang}`,
-                            `${doc.nameEn.replace(/\s+/g, '_')}_cases.xlsx`,
+                            `doctor_cases.xlsx`,
                           )
                         }}
                         className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-semibold transition-all duration-150 hover:bg-[var(--bg-teal-tint-strong)] hover:text-[var(--brand-teal-ink)]"
@@ -532,7 +618,7 @@ export function DashboardView({
                       </div>
                       <p className="mt-2.5 text-sm font-bold">{c.patientName}</p>
                       <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                        {lang === 'ar' ? c.doctorNameAr : c.doctorNameEn}
+                        {c.doctorNameAr}
                       </p>
                       <p className="mt-1.5 text-[11px] font-medium" style={{ color: 'var(--ink-secondary)' }}>
                         {lang === 'ar' ? c.serviceAr : c.serviceEn} ({c.units} {t.unitsWord})

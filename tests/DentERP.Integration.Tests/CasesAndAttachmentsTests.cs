@@ -95,14 +95,25 @@ public sealed class CasesAndAttachmentsTests(WebApplicationFactory<Program> fact
         Assert.Equal(0m, remake!.TotalAmount);
         Assert.Equal(created.Id, remake.ParentCaseId);
 
-        // Technician role must have prices masked to null
+        // Technician role must only see assigned cases and have prices masked to null
         var techEmail = $"tech.{Guid.NewGuid():N}@laba.test";
-        await clientA.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
-            "Tech Ali", techEmail, "01055556666", "Password123!", AppRoles.Technician, false));
+        var techCreated = await (await clientA.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
+            "Tech Ali", techEmail, "01055556666", "Password123!", AppRoles.Technician, false)))
+            .Content.ReadFromJsonAsync<StaffMemberDto>();
         using var techClient = factory.CreateClient();
         var techLogin = await (await techClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(techEmail, "Password123!")))
             .Content.ReadFromJsonAsync<AuthResponse>();
         techClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", techLogin!.AccessToken);
+
+        // Before assignment, Tech Ali cannot see unassigned case
+        var unassignedRes = await techClient.GetAsync($"/api/v1/cases/{created.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, unassignedRes.StatusCode);
+
+        // Assign stage s1 to Tech Ali -> now visible with masked prices
+        var assignRes = await clientA.PatchAsJsonAsync($"/api/v1/cases/{created.Id}/stages/{s1.Id}/assign",
+            new AssignStageRequest(techCreated!.Id));
+        Assert.Equal(HttpStatusCode.OK, assignRes.StatusCode);
+
         var techView = await techClient.GetFromJsonAsync<CaseDetailDto>($"/api/v1/cases/{created.Id}");
         Assert.Null(techView!.TotalAmount);
         Assert.Null(techView.Items[0].UnitPrice);

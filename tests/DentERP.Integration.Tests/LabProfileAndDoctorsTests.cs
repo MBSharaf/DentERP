@@ -41,8 +41,6 @@ public sealed class LabProfileAndDoctorsTests(WebApplicationFactory<Program> fac
             Website: "https://elitelab.eg",
             TaxRegistrationNumber: "123456789",
             CommercialRegister: "CR-88921",
-            EtaActivityCode: "8690",
-            EtaBranchCode: "0",
             DefaultVatRate: 14m,
             InvoicePrefix: "ELT",
             CasePrefix: "EC",

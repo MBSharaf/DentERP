@@ -25,7 +25,7 @@
             <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Left" Orientation="Vertical">
                     <TextBlock Text="{Binding LabTitle}" Foreground="#FFFFFF" FontSize="20" FontWeight="Bold" />
-                    <TextBlock Text="Dent ERP · Windows Fluent Workstation · Silent Print · Offline SQLite · ETA USB e-Token"
+                    <TextBlock Text="Dent ERP · Windows Fluent Workstation · A5 Ticket Silent Print · Offline SQLite"
                                Foreground="#9FD0D3" FontSize="12" Margin="0,2,0,0" />
                 </StackPanel>
 
@@ -40,7 +40,6 @@
 
         <!-- Login Panel / Main Tabs -->
         <Grid Grid.Row="1">
-            <!-- Sign-In Card (shown before auth) -->
             <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="18" Padding="28" Width="460" VerticalAlignment="Center" HorizontalAlignment="Center">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -62,7 +61,6 @@
                 </StackPanel>
             </Border>
 
-            <!-- Authenticated ERP Workspace -->
             <TabControl>
                 <TabControl.Style>
                     <Style TargetType="TabControl">
@@ -75,7 +73,7 @@
                     </Style>
                 </TabControl.Style>
 
-                <TabItem Header="الحالات والطباعة السريعة (Cases)">
+                <TabItem Header="الحالات وتذاكر A5 (Cases)">
                     <Grid Margin="10">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
@@ -93,10 +91,10 @@
                                 <DataGridTextColumn Header="Service" Binding="{Binding PrimaryServiceAr}" Width="190" />
                                 <DataGridTextColumn Header="FDI" Binding="{Binding ToothNumbersSummary}" Width="120" />
                                 <DataGridTextColumn Header="Shade" Binding="{Binding PrimaryShade}" Width="70" />
-                                <DataGridTemplateColumn Header="Silent Print Ticket" Width="150">
+                                <DataGridTemplateColumn Header="A5 Ticket" Width="150">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
-                                            <ui:Button Content="Print QR Ticket"
+                                            <ui:Button Content="Print A5 Ticket"
                                                        Command="{Binding DataContext.PrintJobTicketCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                        CommandParameter="{Binding}" />
                                         </DataTemplate>
@@ -107,29 +105,19 @@
                     </Grid>
                 </TabItem>
 
-                <TabItem Header="الفواتير وتوقيع ETA USB Token (Invoices &amp; ETA)">
+                <TabItem Header="الفواتير والطباعة (Invoices)">
                     <DataGrid Margin="10" ItemsSource="{Binding Invoices}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Invoice #" Binding="{Binding InvoiceNumber}" Width="150" />
-                            <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorNameAr}" Width="190" />
-                            <DataGridTextColumn Header="Total (EGP)" Binding="{Binding TotalAmount}" Width="120" />
-                            <DataGridTextColumn Header="Balance" Binding="{Binding BalanceDue}" Width="120" />
-                            <DataGridTextColumn Header="ETA" Binding="{Binding EtaStatus}" Width="110" />
-                            <DataGridTemplateColumn Header="Print A4 PDF" Width="130">
+                            <DataGridTextColumn Header="Invoice #" Binding="{Binding InvoiceNumber}" Width="160" />
+                            <DataGridTextColumn Header="Doctor" Binding="{Binding DoctorNameAr}" Width="210" />
+                            <DataGridTextColumn Header="Total (EGP)" Binding="{Binding TotalAmount}" Width="130" />
+                            <DataGridTextColumn Header="Balance" Binding="{Binding BalanceDue}" Width="130" />
+                            <DataGridTemplateColumn Header="Print A4 PDF" Width="150">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
-                                        <ui:Button Content="Silent Print"
-                                                   Command="{Binding DataContext.PrintInvoiceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                   CommandParameter="{Binding}" />
-                                    </DataTemplate>
-                                </DataGridTemplateColumn.CellTemplate>
-                            </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="USB Token Sign" Width="160">
-                                <DataGridTemplateColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <ui:Button Content="Sign &amp; Send ETA"
+                                        <ui:Button Content="Silent Print A4"
                                                    Appearance="Primary"
-                                                   Command="{Binding DataContext.SignAndSubmitEtaCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                                   Command="{Binding DataContext.PrintInvoiceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                    CommandParameter="{Binding}" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>

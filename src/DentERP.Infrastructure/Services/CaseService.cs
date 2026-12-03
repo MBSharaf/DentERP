@@ -1,3 +1,4 @@
+using System.Text.Json;
 using DentERP.Application.Abstractions;
 using DentERP.Application.Cases;
 using DentERP.Application.Common;
@@ -6,6 +7,7 @@ using DentERP.Domain.Entities;
 using DentERP.Domain.Enums;
 using DentERP.Domain.Exceptions;
 using DentERP.Domain.Rules;
+using DentERP.Infrastructure.Identity;
 using DentERP.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,17 +19,31 @@ public sealed class CaseService(
     ICurrentUser currentUser,
     IPriceResolver priceResolver) : ICaseService
 {
-    private bool ShowMoney => currentUser.CanViewPrices && currentUser.Role != AppRoles.Technician && currentUser.Role != AppRoles.Courier;
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+
+    private bool ShowMoney =>
+        currentUser.CanViewPrices &&
+        currentUser.Role != AppRoles.Technician &&
+        currentUser.Role != AppRoles.Courier;
 
     public async Task<PagedResult<CaseSummaryDto>> ListAsync(CaseFilterQuery query, CancellationToken ct = default)
     {
         var q = db.DentalCases.AsNoTracking()
             .Include(c => c.Doctor)
+            .Include(c => c.Clinic)
             .Include(c => c.Invoice)
             .Include(c => c.Items)
             .Include(c => c.Stages)
             .Include(c => c.Attachments)
             .AsQueryable();
+
+        // Enforce strict per-technician visibility scope (assigned cases + specialty stages/categories)
+        var userScope = await ResolveCurrentUserScopeAsync(ct);
+        if (userScope is not null && userScope.RestrictToOwnCases)
+        {
+            var uid = userScope.UserId;
+            q = q.Where(c => c.Stages.Any(s => s.AssignedTechnicianId == uid));
+        }
 
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
@@ -47,6 +63,8 @@ public sealed class CaseService(
             q = q.Where(c => c.Items.Any(i => i.Shade == query.Shade));
         if (query.Stage.HasValue)
             q = q.Where(c => c.Stages.Any(s => s.Stage == query.Stage.Value && s.Status != StageStatus.Completed && s.Status != StageStatus.Skipped));
+        if (query.AssignedTechnicianId.HasValue)
+            q = q.Where(c => c.Stages.Any(s => s.AssignedTechnicianId == query.AssignedTechnicianId.Value));
         if (query.OverdueOnly)
         {
             var now = DateTimeOffset.UtcNow;
@@ -58,15 +76,32 @@ public sealed class CaseService(
         else if (string.Equals(query.BillingState, "invoiced", StringComparison.OrdinalIgnoreCase))
             q = q.Where(c => c.InvoiceId != null);
 
-        var total = await q.CountAsync(ct);
-        var list = await q
-            .OrderByDescending(c => c.CreatedAtUtc)
-            .Skip(query.Skip)
-            .Take(query.NormalizedPageSize)
-            .ToListAsync(ct);
+        var allMatching = await q.OrderByDescending(c => c.CreatedAtUtc).ToListAsync(ct);
 
-        var items = list.Select(MapSummary).ToList();
-        return PagedResult<CaseSummaryDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
+        // Apply optional specialty category/stage filter for scoped technicians (e.g., Porcelain tech sees only Porcelain cases)
+        if (userScope is not null && userScope.RestrictToOwnCases)
+        {
+            if (userScope.AllowedCategories.Count > 0)
+            {
+                allMatching = allMatching.Where(c =>
+                    c.Items.Any(i => userScope.AllowedCategories.Any(cat =>
+                        i.CategorySnapshot.Contains(cat, StringComparison.OrdinalIgnoreCase) ||
+                        i.ServiceNameSnapshotAr.Contains(cat, StringComparison.OrdinalIgnoreCase) ||
+                        i.ServiceNameSnapshotEn.Contains(cat, StringComparison.OrdinalIgnoreCase)))).ToList();
+            }
+
+            if (userScope.AllowedStages.Count > 0)
+            {
+                allMatching = allMatching.Where(c =>
+                    c.Stages.Any(s =>
+                        s.AssignedTechnicianId == userScope.UserId &&
+                        userScope.AllowedStages.Contains(s.Stage.ToString()))).ToList();
+            }
+        }
+
+        var total = allMatching.Count;
+        var pageItems = allMatching.Skip(query.Skip).Take(query.NormalizedPageSize).Select(MapSummary).ToList();
+        return PagedResult<CaseSummaryDto>.Create(pageItems, query.NormalizedPage, query.NormalizedPageSize, total);
     }
 
     public async Task<CaseDetailDto> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -81,6 +116,14 @@ public sealed class CaseService(
                          .Include(c => c.History)
                          .FirstOrDefaultAsync(c => c.Id == id, ct)
                      ?? throw new NotFoundException(nameof(DentalCase), id);
+
+        var userScope = await ResolveCurrentUserScopeAsync(ct);
+        if (userScope is not null && userScope.RestrictToOwnCases)
+        {
+            var isAssigned = entity.Stages.Any(s => s.AssignedTechnicianId == userScope.UserId);
+            if (!isAssigned)
+                throw new NotFoundException(nameof(DentalCase), id);
+        }
 
         return MapDetail(entity);
     }
@@ -107,7 +150,6 @@ public sealed class CaseService(
             clinic = doctor.Clinics.FirstOrDefault(c => c.IsDefault) ?? doctor.Clinics.FirstOrDefault();
         }
 
-        // Atomic lab-scoped sequence number
         var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                   ?? throw new NotFoundException(nameof(Laboratory), tenantId);
 
@@ -156,6 +198,7 @@ public sealed class CaseService(
             {
                 TenantId = tenantId,
                 LabServiceId = service.Id,
+                CategorySnapshot = service.Category,
                 ServiceNameSnapshotAr = service.NameAr,
                 ServiceNameSnapshotEn = service.NameEn,
                 ToothNumbersCsv = FdiToothValidator.FormatCsv(validTeeth),
@@ -165,7 +208,6 @@ public sealed class CaseService(
                 UnitPrice = unitPrice,
                 PriceSource = source,
                 LineTotal = lineTotal,
-                EtaItemCodeSnapshot = service.EtaItemCode,
             });
         }
 
@@ -187,12 +229,14 @@ public sealed class CaseService(
             ClinicId = clinic?.Id,
             PatientName = request.PatientName.Trim(),
             ImpressionMode = request.ImpressionMode,
-            DeliveryMethod = request.DeliveryMethod,
+            DeliveryMethod = DeliveryMethod.LabCourier,
             PickupAddress = string.IsNullOrWhiteSpace(request.PickupAddress) ? clinic?.Address ?? string.Empty : request.PickupAddress.Trim(),
             DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(3) : request.DueDateUtc,
             IsUrgent = request.IsUrgent,
             IsMockup = request.IsMockup,
             Notes = request.Notes?.Trim() ?? string.Empty,
+            ShadeDiagramImageBase64 = request.ShadeDiagramImageBase64,
+            ShadeDiagramNotesJson = request.ShadeDiagramNotesJson,
             Status = CaseStatus.Received,
             Subtotal = subtotal,
             DiscountAmount = discount,
@@ -235,11 +279,13 @@ public sealed class CaseService(
         entity.ClinicId = request.ClinicId;
         entity.PatientName = request.PatientName.Trim();
         entity.ImpressionMode = request.ImpressionMode;
-        entity.DeliveryMethod = request.DeliveryMethod;
+        entity.DeliveryMethod = DeliveryMethod.LabCourier;
         entity.PickupAddress = request.PickupAddress.Trim();
         entity.DueDateUtc = request.DueDateUtc;
         entity.IsUrgent = request.IsUrgent;
         entity.Notes = request.Notes?.Trim() ?? string.Empty;
+        if (request.ShadeDiagramImageBase64 is not null) entity.ShadeDiagramImageBase64 = request.ShadeDiagramImageBase64;
+        if (request.ShadeDiagramNotesJson is not null) entity.ShadeDiagramNotesJson = request.ShadeDiagramNotesJson;
 
         if (entity.InvoiceId is null)
         {
@@ -284,6 +330,11 @@ public sealed class CaseService(
         var stage = entity.Stages.FirstOrDefault(s => s.Id == stageId)
                     ?? throw new NotFoundException(nameof(CaseStage), stageId);
 
+        // If Technician, ensure they are assigned to this stage
+        var userScope = await ResolveCurrentUserScopeAsync(ct);
+        if (userScope is not null && userScope.RestrictToOwnCases && stage.AssignedTechnicianId != userScope.UserId)
+            throw new DomainRuleException("You can only update stages assigned directly to you.", "stage_not_assigned");
+
         stage.Status = request.Status;
         if (request.Notes is not null) stage.Notes = request.Notes.Trim();
 
@@ -298,20 +349,19 @@ public sealed class CaseService(
         if (request.Status == StageStatus.InProgress && stage.StartedAtUtc is null)
             stage.StartedAtUtc = DateTimeOffset.UtcNow;
         if (request.Status == StageStatus.Completed)
+        {
             stage.CompletedAtUtc = DateTimeOffset.UtcNow;
-
-        // Roll up stage transitions to CaseStatus
-        var allDone = entity.Stages.All(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
-        var anyActive = entity.Stages.Any(s => s.Status is StageStatus.InProgress or StageStatus.Completed or StageStatus.RevisionRequired);
-
-        if (allDone && entity.Status is CaseStatus.Received or CaseStatus.InProduction or CaseStatus.Remake)
-        {
-            entity.Status = CaseStatus.ReadyForDelivery;
+            stage.CompletedByUserId = currentUser.UserId;
+            stage.CompletedByUserName = currentUser.FullName;
+            // Ensure attribution is always preserved even if technician wasn't explicitly assigned beforehand
+            if (stage.AssignedTechnicianId is null && currentUser.UserId.HasValue)
+            {
+                stage.AssignedTechnicianId = currentUser.UserId;
+                stage.AssignedTechnicianName = currentUser.FullName;
+            }
         }
-        else if (anyActive && entity.Status == CaseStatus.Received)
-        {
-            entity.Status = CaseStatus.InProduction;
-        }
+
+        RollUpCaseStatus(entity);
 
         db.CaseHistories.Add(new CaseHistory
         {
@@ -320,7 +370,156 @@ public sealed class CaseService(
             ActorUserId = currentUser.UserId ?? Guid.Empty,
             ActorName = currentUser.FullName,
             Action = $"Stage:{stage.Stage}:{request.Status}",
-            Details = request.Notes,
+            Details = request.Notes ?? $"Stage {stage.Stage} marked {request.Status} by {currentUser.FullName}",
+        });
+
+        await db.SaveChangesAsync(ct);
+        return await GetByIdAsync(caseId, ct);
+    }
+
+    public async Task<CaseDetailDto> AssignStageAsync(
+        Guid caseId,
+        Guid stageId,
+        AssignStageRequest request,
+        CancellationToken ct = default)
+    {
+        var entity = await db.DentalCases.Include(c => c.Stages).FirstOrDefaultAsync(c => c.Id == caseId, ct)
+                     ?? throw new NotFoundException(nameof(DentalCase), caseId);
+
+        var stage = entity.Stages.FirstOrDefault(s => s.Id == stageId)
+                    ?? throw new NotFoundException(nameof(CaseStage), stageId);
+
+        var previousName = stage.AssignedTechnicianName;
+
+        if (request.TechnicianId.HasValue && request.TechnicianId.Value != Guid.Empty)
+        {
+            var tech = await db.Users.AsNoTracking()
+                           .FirstOrDefaultAsync(u => u.Id == request.TechnicianId.Value && u.TenantId == entity.TenantId && u.IsActive, ct)
+                       ?? throw new NotFoundException("Technician", request.TechnicianId.Value);
+
+            stage.AssignedTechnicianId = tech.Id;
+            stage.AssignedTechnicianName = tech.FullName;
+            if (stage.Status == StageStatus.NotStarted)
+            {
+                stage.Status = StageStatus.InProgress;
+                stage.StartedAtUtc ??= DateTimeOffset.UtcNow;
+            }
+        }
+        else
+        {
+            stage.AssignedTechnicianId = null;
+            stage.AssignedTechnicianName = null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Notes))
+            stage.Notes = request.Notes.Trim();
+
+        RollUpCaseStatus(entity);
+
+        var detailText = string.IsNullOrWhiteSpace(previousName)
+            ? $"Assigned {stage.Stage} to {stage.AssignedTechnicianName ?? "Unassigned"}"
+            : $"Reassigned {stage.Stage} from {previousName} to {stage.AssignedTechnicianName ?? "Unassigned"}";
+
+        db.CaseHistories.Add(new CaseHistory
+        {
+            TenantId = entity.TenantId,
+            CaseId = entity.Id,
+            ActorUserId = currentUser.UserId ?? Guid.Empty,
+            ActorName = currentUser.FullName,
+            Action = "StageAssigned",
+            Details = detailText,
+        });
+
+        await db.SaveChangesAsync(ct);
+        return await GetByIdAsync(caseId, ct);
+    }
+
+    public async Task<CaseDetailDto> MoveStageAsync(
+        Guid caseId,
+        MoveCaseStageRequest request,
+        CancellationToken ct = default)
+    {
+        var entity = await db.DentalCases.Include(c => c.Stages).FirstOrDefaultAsync(c => c.Id == caseId, ct)
+                     ?? throw new NotFoundException(nameof(DentalCase), caseId);
+
+        if (entity.Status is CaseStatus.Cancelled or CaseStatus.Delivered or CaseStatus.Completed)
+            throw new DomainRuleException("Delivered or cancelled cases cannot be moved on the production board.");
+
+        var ordered = entity.Stages.OrderBy(s => s.SortOrder).ToList();
+
+        if (request.TargetStage == 99)
+        {
+            foreach (var s in ordered)
+            {
+                s.Status = StageStatus.Completed;
+                s.CompletedAtUtc ??= DateTimeOffset.UtcNow;
+                s.CompletedByUserId ??= currentUser.UserId;
+                s.CompletedByUserName ??= currentUser.FullName;
+            }
+            entity.Status = CaseStatus.ReadyForDelivery;
+        }
+        else
+        {
+            if (!Enum.IsDefined(typeof(ProductionStage), request.TargetStage))
+                throw new DomainRuleException($"Invalid target production stage '{request.TargetStage}'.");
+
+            var targetEnum = (ProductionStage)request.TargetStage;
+
+            // Ensure target stage exists on the case (auto-insert if lab dropped case onto a stage that wasn't initially checked)
+            var target = ordered.FirstOrDefault(s => s.Stage == targetEnum);
+            if (target is null)
+            {
+                target = new CaseStage
+                {
+                    TenantId = entity.TenantId,
+                    CaseId = entity.Id,
+                    Stage = targetEnum,
+                    SortOrder = (int)targetEnum,
+                    Status = StageStatus.InProgress,
+                    StartedAtUtc = DateTimeOffset.UtcNow,
+                };
+                entity.Stages.Add(target);
+                ordered = entity.Stages.OrderBy(s => (int)s.Stage).ToList();
+                for (var i = 0; i < ordered.Count; i++) ordered[i].SortOrder = i + 1;
+            }
+
+            foreach (var s in ordered)
+            {
+                if ((int)s.Stage < (int)targetEnum)
+                {
+                    s.Status = StageStatus.Completed;
+                    s.CompletedAtUtc ??= DateTimeOffset.UtcNow;
+                    s.CompletedByUserId ??= currentUser.UserId;
+                    s.CompletedByUserName ??= currentUser.FullName;
+                }
+                else if (s.Stage == targetEnum)
+                {
+                    s.Status = StageStatus.InProgress;
+                    s.StartedAtUtc ??= DateTimeOffset.UtcNow;
+                    s.CompletedAtUtc = null;
+                }
+                else
+                {
+                    // Moving backward resets downstream stages cleanly
+                    s.Status = StageStatus.NotStarted;
+                    s.CompletedAtUtc = null;
+                }
+            }
+
+            entity.Status = entity.ParentCaseId.HasValue && entity.Status == CaseStatus.Remake
+                ? CaseStatus.Remake
+                : CaseStatus.InProduction;
+        }
+
+        var targetName = request.TargetStage == 99 ? "ReadyForDelivery" : ((ProductionStage)request.TargetStage).ToString();
+        db.CaseHistories.Add(new CaseHistory
+        {
+            TenantId = entity.TenantId,
+            CaseId = entity.Id,
+            ActorUserId = currentUser.UserId ?? Guid.Empty,
+            ActorName = currentUser.FullName,
+            Action = "StageMoved",
+            Details = $"Moved case to {targetName}{(string.IsNullOrWhiteSpace(request.Notes) ? "" : $": {request.Notes}")}",
         });
 
         await db.SaveChangesAsync(ct);
@@ -343,10 +542,47 @@ public sealed class CaseService(
         var remakeNumber = $"{lab.CasePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}-R";
         var isFreeWarranty = request.FaultParty == RemakeFaultParty.LabFault;
 
+        // Build exact technician attribution snapshot from the original case stages
+        var attributionList = original.Stages
+            .OrderBy(s => s.SortOrder)
+            .Where(s => s.AssignedTechnicianId.HasValue || s.CompletedByUserId.HasValue)
+            .Select(s => new
+            {
+                Stage = s.Stage.ToString(),
+                TechnicianId = s.CompletedByUserId ?? s.AssignedTechnicianId,
+                TechnicianName = s.CompletedByUserName ?? s.AssignedTechnicianName ?? "—",
+            })
+            .ToList();
+
+        Guid? responsibleTechId = request.ResponsibleTechnicianId;
+        string? responsibleTechName = null;
+
+        if (responsibleTechId.HasValue)
+        {
+            var tUser = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == responsibleTechId.Value && u.TenantId == tenantId, ct);
+            responsibleTechName = tUser?.FullName;
+        }
+        else if (attributionList.Count > 0)
+        {
+            // Default responsible technician to the last stage technician who worked on the original case
+            var last = attributionList[^1];
+            responsibleTechId = last.TechnicianId;
+            responsibleTechName = last.TechnicianName;
+        }
+
+        // Optional immediate reassignment to a different technician
+        AppUser? reassignTech = null;
+        if (request.ReassignToTechnicianId.HasValue)
+        {
+            reassignTech = await db.Users.AsNoTracking()
+                .FirstOrDefaultAsync(u => u.Id == request.ReassignToTechnicianId.Value && u.TenantId == tenantId && u.IsActive, ct);
+        }
+
         var remakeItems = original.Items.Select(i => new CaseItem
         {
             TenantId = tenantId,
             LabServiceId = i.LabServiceId,
+            CategorySnapshot = i.CategorySnapshot,
             ServiceNameSnapshotAr = i.ServiceNameSnapshotAr,
             ServiceNameSnapshotEn = i.ServiceNameSnapshotEn,
             ToothNumbersCsv = i.ToothNumbersCsv,
@@ -356,10 +592,10 @@ public sealed class CaseService(
             UnitPrice = isFreeWarranty ? 0m : i.UnitPrice,
             PriceSource = isFreeWarranty ? PriceSource.ManualOverride : i.PriceSource,
             LineTotal = isFreeWarranty ? 0m : i.LineTotal,
-            EtaItemCodeSnapshot = i.EtaItemCodeSnapshot,
         }).ToList();
 
         var total = remakeItems.Sum(i => i.LineTotal);
+        var orderedOriginalStages = original.Stages.OrderBy(s => s.SortOrder).ToList();
 
         var remake = new DentalCase
         {
@@ -369,12 +605,14 @@ public sealed class CaseService(
             ClinicId = original.ClinicId,
             PatientName = original.PatientName,
             ImpressionMode = original.ImpressionMode,
-            DeliveryMethod = original.DeliveryMethod,
+            DeliveryMethod = DeliveryMethod.LabCourier,
             PickupAddress = original.PickupAddress,
             DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(2) : request.DueDateUtc,
             IsUrgent = true,
             IsMockup = original.IsMockup,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? original.Notes : request.Notes.Trim(),
+            ShadeDiagramImageBase64 = original.ShadeDiagramImageBase64,
+            ShadeDiagramNotesJson = original.ShadeDiagramNotesJson,
             Status = CaseStatus.Remake,
             Subtotal = total,
             DiscountAmount = 0m,
@@ -382,14 +620,20 @@ public sealed class CaseService(
             ParentCaseId = original.Id,
             RemakeReason = request.Reason.Trim(),
             RemakeFaultParty = request.FaultParty,
+            OriginalResponsibleTechnicianId = responsibleTechId,
+            OriginalResponsibleTechnicianName = responsibleTechName,
+            OriginalStageAttributionJson = JsonSerializer.Serialize(attributionList, JsonOpts),
             CreatedByUserId = currentUser.UserId ?? Guid.Empty,
             Items = remakeItems,
-            Stages = original.Stages.OrderBy(s => s.SortOrder).Select(s => new CaseStage
+            Stages = orderedOriginalStages.Select((s, idx) => new CaseStage
             {
                 TenantId = tenantId,
                 Stage = s.Stage,
                 SortOrder = s.SortOrder,
-                Status = StageStatus.NotStarted,
+                Status = idx == 0 && reassignTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
+                AssignedTechnicianId = idx == 0 ? reassignTech?.Id : null,
+                AssignedTechnicianName = idx == 0 ? reassignTech?.FullName : null,
+                StartedAtUtc = idx == 0 && reassignTech is not null ? DateTimeOffset.UtcNow : null,
             }).ToList(),
             History =
             [
@@ -399,7 +643,7 @@ public sealed class CaseService(
                     ActorUserId = currentUser.UserId ?? Guid.Empty,
                     ActorName = currentUser.FullName,
                     Action = "RemakeCreated",
-                    Details = $"Remake of {original.CaseNumber} ({request.FaultParty}): {request.Reason}",
+                    Details = $"Remake of {original.CaseNumber} ({request.FaultParty}) — Original Tech: {responsibleTechName ?? "Unassigned"} — Reason: {request.Reason}",
                 },
             ],
         };
@@ -450,12 +694,19 @@ public sealed class CaseService(
         if (term.Length == 0)
             return new GlobalSearchResultDto([], [], []);
 
-        var cases = await db.DentalCases.AsNoTracking()
+        var userScope = await ResolveCurrentUserScopeAsync(ct);
+        var casesQ = db.DentalCases.AsNoTracking()
             .Include(c => c.Doctor)
+            .Include(c => c.Stages)
             .Where(c =>
                 c.CaseNumber.Contains(term) ||
                 c.PatientName.Contains(term) ||
-                (c.Doctor != null && (c.Doctor.FullNameAr.Contains(term) || c.Doctor.FullNameEn.Contains(term))))
+                (c.Doctor != null && (c.Doctor.FullNameAr.Contains(term) || c.Doctor.FullNameEn.Contains(term))));
+
+        if (userScope is not null && userScope.RestrictToOwnCases)
+            casesQ = casesQ.Where(c => c.Stages.Any(s => s.AssignedTechnicianId == userScope.UserId));
+
+        var cases = await casesQ
             .OrderByDescending(c => c.CreatedAtUtc)
             .Take(8)
             .Select(c => new GlobalSearchHit(
@@ -465,6 +716,9 @@ public sealed class CaseService(
                 "case",
                 c.Status.ToString()))
             .ToListAsync(ct);
+
+        if (userScope is not null && userScope.RestrictToOwnCases)
+            return new GlobalSearchResultDto(cases, [], []);
 
         var doctors = await db.Doctors.AsNoTracking()
             .Where(d => d.FullNameAr.Contains(term) || d.FullNameEn.Contains(term) || d.Phone.Contains(term) || d.Code.Contains(term))
@@ -489,11 +743,53 @@ public sealed class CaseService(
         return new GlobalSearchResultDto(cases, doctors, invoices);
     }
 
+    private static void RollUpCaseStatus(DentalCase entity)
+    {
+        var allDone = entity.Stages.All(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
+        var anyActive = entity.Stages.Any(s => s.Status is StageStatus.InProgress or StageStatus.Completed or StageStatus.RevisionRequired);
+
+        if (allDone && entity.Status is CaseStatus.Received or CaseStatus.InProduction or CaseStatus.Remake)
+            entity.Status = CaseStatus.ReadyForDelivery;
+        else if (anyActive && entity.Status == CaseStatus.Received)
+            entity.Status = CaseStatus.InProduction;
+    }
+
+    private sealed record UserScopeInfo(
+        Guid UserId,
+        bool RestrictToOwnCases,
+        HashSet<string> AllowedStages,
+        List<string> AllowedCategories);
+
+    private async Task<UserScopeInfo?> ResolveCurrentUserScopeAsync(CancellationToken ct)
+    {
+        if (!currentUser.UserId.HasValue) return null;
+        if (currentUser.Role is AppRoles.PlatformAdmin or AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Supervisor)
+            return null;
+
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == currentUser.UserId.Value, ct);
+        if (user is null) return null;
+
+        var perms = user.ResolvePermissions();
+        var restrict = perms.OnlyAssignedCases || !perms.CanViewAllCases || user.Role == AppRoles.Technician;
+        if (!restrict) return null;
+
+        var stages = (user.AllowedStagesCsv ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        var categories = (user.AllowedCategoriesCsv ?? string.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+
+        return new UserScopeInfo(user.Id, true, stages, categories);
+    }
+
     private CaseSummaryDto MapSummary(DentalCase c)
     {
         var primary = c.Items.FirstOrDefault();
         var activeStage = c.Stages.OrderBy(s => s.SortOrder)
-            .FirstOrDefault(s => s.Status is StageStatus.InProgress or StageStatus.RevisionRequired or StageStatus.NotStarted);
+            .FirstOrDefault(s => s.Status is StageStatus.InProgress or StageStatus.RevisionRequired or StageStatus.NotStarted)
+            ?? c.Stages.OrderByDescending(s => s.SortOrder).FirstOrDefault();
         var doneCount = c.Stages.Count(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
         var progress = c.Stages.Count == 0 ? 0 : (int)Math.Round(doneCount * 100.0 / c.Stages.Count);
 
@@ -503,7 +799,9 @@ public sealed class CaseService(
             c.DoctorId,
             c.Doctor?.FullNameAr ?? string.Empty,
             c.Doctor?.FullNameEn ?? string.Empty,
+            c.Clinic?.Name,
             c.PatientName,
+            primary?.CategorySnapshot ?? string.Empty,
             primary?.ServiceNameSnapshotAr ?? string.Empty,
             primary?.ServiceNameSnapshotEn ?? string.Empty,
             string.Join(" | ", c.Items.Select(i => i.ToothNumbersCsv).Where(s => !string.IsNullOrEmpty(s))),
@@ -511,9 +809,14 @@ public sealed class CaseService(
             primary?.Shade ?? "A2",
             c.Status,
             activeStage?.Stage,
+            activeStage?.Id,
+            activeStage?.AssignedTechnicianId,
+            activeStage?.AssignedTechnicianName,
             progress,
             c.IsUrgent,
             c.IsMockup,
+            c.ParentCaseId.HasValue || c.Status == CaseStatus.Remake,
+            c.OriginalResponsibleTechnicianName,
             c.DueDateUtc,
             c.CreatedAtUtc,
             ShowMoney ? c.TotalAmount : null,
@@ -539,6 +842,8 @@ public sealed class CaseService(
         c.IsUrgent,
         c.IsMockup,
         c.Notes,
+        c.ShadeDiagramImageBase64,
+        c.ShadeDiagramNotesJson,
         c.Status,
         ShowMoney ? c.Subtotal : null,
         ShowMoney ? c.DiscountAmount : null,
@@ -549,16 +854,19 @@ public sealed class CaseService(
         c.ParentCaseId,
         c.RemakeReason,
         c.RemakeFaultParty,
+        c.OriginalResponsibleTechnicianId,
+        c.OriginalResponsibleTechnicianName,
+        c.OriginalStageAttributionJson,
         c.CreatedAtUtc,
         c.CompletedAtUtc,
         c.DeliveredAtUtc,
         c.Items.Select(i => new CaseItemDto(
-            i.Id, i.LabServiceId, i.ServiceNameSnapshotAr, i.ServiceNameSnapshotEn,
+            i.Id, i.LabServiceId, i.CategorySnapshot, i.ServiceNameSnapshotAr, i.ServiceNameSnapshotEn,
             i.ToothNumbersCsv, i.UnitCount, i.Shade, i.ShadeNotes,
             ShowMoney ? i.UnitPrice : null, i.PriceSource, ShowMoney ? i.LineTotal : null)).ToList(),
         c.Stages.OrderBy(s => s.SortOrder).Select(s => new CaseStageDto(
             s.Id, s.Stage, s.SortOrder, s.Status, s.AssignedTechnicianId, s.AssignedTechnicianName,
-            s.Notes, s.StartedAtUtc, s.CompletedAtUtc)).ToList(),
+            s.CompletedByUserName, s.Notes, s.StartedAtUtc, s.CompletedAtUtc)).ToList(),
         c.Attachments.OrderByDescending(a => a.CreatedAtUtc).Select(a => new CaseAttachmentDto(
             a.Id, a.CaseId, a.Stage, a.Category, a.OriginalFileName, a.ContentType,
             a.Extension, a.SizeBytes, a.Sha256Hex, a.Caption, a.UploadedByName, a.CreatedAtUtc)).ToList(),
@@ -600,7 +908,6 @@ public sealed class CaseAttachmentService(
         if (!await db.DentalCases.AnyAsync(c => c.Id == caseId, ct))
             throw new NotFoundException(nameof(DentalCase), caseId);
 
-        // Read header bytes cleanly while keeping full stream readable
         var header = new byte[32];
         int headerRead;
         Stream uploadStream;

@@ -60,8 +60,6 @@ public sealed class LabProfileService(
         lab.Email = request.Email?.Trim();
         lab.Website = request.Website?.Trim();
         lab.CommercialRegister = request.CommercialRegister?.Trim();
-        lab.EtaActivityCode = string.IsNullOrWhiteSpace(request.EtaActivityCode) ? "8690" : request.EtaActivityCode.Trim();
-        lab.EtaBranchCode = string.IsNullOrWhiteSpace(request.EtaBranchCode) ? "0" : request.EtaBranchCode.Trim();
         lab.DefaultVatRate = request.DefaultVatRate;
         lab.InvoicePrefix = string.IsNullOrWhiteSpace(request.InvoicePrefix) ? "INV" : request.InvoicePrefix.Trim().ToUpperInvariant();
         lab.CasePrefix = string.IsNullOrWhiteSpace(request.CasePrefix) ? "CASE" : request.CasePrefix.Trim().ToUpperInvariant();
@@ -177,8 +175,6 @@ public sealed class LabProfileService(
         lab.Website,
         lab.TaxRegistrationNumber,
         lab.CommercialRegister,
-        lab.EtaActivityCode,
-        lab.EtaBranchCode,
         lab.DefaultVatRate,
         lab.CurrencyCode,
         lab.InvoicePrefix,

@@ -2,20 +2,21 @@ using DentERP.Application.Abstractions;
 using DentERP.Application.Accounting;
 using DentERP.Application.Cases;
 using DentERP.Application.Doctors;
+using DentERP.Application.Inventory;
 using DentERP.Application.Invoices;
 using DentERP.Application.LabProfile;
+using DentERP.Application.Staff;
 using DentERP.Application.Tenants;
 using DentERP.Domain.Entities;
 using DentERP.Domain.Enums;
 using DentERP.Infrastructure.Identity;
-using DentERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DentERP.Infrastructure.Persistence.Seeders;
 
-/// <summary>Seeds realistic Egyptian demo laboratories in Development so the owner can test multi-tenancy live on localhost.</summary>
+/// <summary>Seeds realistic Egyptian demo laboratories, specialty technicians, clinic branches, and warehouse stock in Development.</summary>
 public static class DemoDataSeeder
 {
     private static readonly SemaphoreSlim SeedLock = new(1, 1);
@@ -60,7 +61,10 @@ public static class DemoDataSeeder
         }
 
         // 2. Seed Demo Lab 1: Nile Digital Dental Lab (Cairo)
-        if (await userManager.FindByEmailAsync("owner@nilelab.eg") is null)
+        var existingLab1Owner = await userManager.FindByEmailAsync("owner@nilelab.eg");
+        Guid lab1Id;
+
+        if (existingLab1Owner is null)
         {
             var lab1 = await onboarding.ProvisionLabAsync(new CreateLabTenantRequest(
                 LabNameAr: "معمل النيل الرقمي للتركيبات",
@@ -72,6 +76,7 @@ public static class DemoDataSeeder
                 OwnerFullName: "م. كريم منصور",
                 OwnerEmail: "owner@nilelab.eg",
                 OwnerPassword: "DentErp@123"));
+            lab1Id = lab1.Id;
 
             using (tenantContext.BeginScope(lab1.Id, isPlatformAdmin: true))
             {
@@ -91,8 +96,6 @@ public static class DemoDataSeeder
                     Website: "https://nilelab.eg",
                     TaxRegistrationNumber: "456789123",
                     CommercialRegister: "CR-2026-4410",
-                    EtaActivityCode: "8690",
-                    EtaBranchCode: "0",
                     DefaultVatRate: 0m,
                     InvoicePrefix: "NILE",
                     CasePrefix: "NL",
@@ -123,22 +126,23 @@ public static class DemoDataSeeder
                 var implant = services.First(s => s.NameEn.Contains("Implant"));
 
                 var dr1 = await doctorSvc.CreateAsync(new UpsertDoctorRequest(
-                    "د. أحمد محمود", "Dr. Ahmed Mahmoud", "01099887766",
-                    InitialClinicName: "عيادة سمارت سمايل", InitialClinicGovernorate: "القاهرة",
+                    "د. أحمد محمود", Phone: "01099887766",
+                    InitialClinicName: "عيادة سمارت سمايل — فرع مدينة نصر", InitialClinicGovernorate: "القاهرة",
                     InitialClinicCity: "مدينة نصر", InitialClinicAddress: "18 شارع مكرم عبيد، مدينة نصر"));
+                await doctorSvc.AddClinicAsync(dr1.Id, new UpsertDoctorClinicRequest(
+                    "عيادة سمارت سمايل — فرع التجمع الخامس", "القاهرة", "التجمع الخامس", "شارع التسعين الشمالي، مبنى CMC"));
                 await doctorSvc.SetPriceListAsync(dr1.Id, new SetDoctorPricesRequest([new(emax.Id, 2000m), new(zircMono.Id, 1300m)]));
 
                 var dr2 = await doctorSvc.CreateAsync(new UpsertDoctorRequest(
-                    "د. سارة عبد الرحمن", "Dr. Sara Abdelrahman", "01122334455",
-                    InitialClinicName: "عيادة دنتال لاين", InitialClinicGovernorate: "القاهرة",
+                    "د. سارة عبد الرحمن", Phone: "01122334455",
+                    InitialClinicName: "عيادة دنتال لاين — المعادي", InitialClinicGovernorate: "القاهرة",
                     InitialClinicCity: "المعادي", InitialClinicAddress: "شارع 9 بجوار محطة المعادي"));
 
                 var dr3 = await doctorSvc.CreateAsync(new UpsertDoctorRequest(
-                    "د. كريم حسن", "Dr. Karim Hassan", "01255443322",
+                    "د. كريم حسن", Phone: "01255443322",
                     InitialClinicName: "مركز زايد للأسنان", InitialClinicGovernorate: "الجيزة",
                     InitialClinicCity: "الشيخ زايد", InitialClinicAddress: "الحي الرابع، المجاورة الثانية"));
 
-                // Seed realistic cases
                 var c1 = await caseSvc.CreateAsync(new CreateCaseRequest(
                     dr1.Id, dr1.Clinics.First().Id, "محمد طارق",
                     ImpressionMode.IntraoralDigitalScan, DeliveryMethod.LabCourier, "18 مكرم عبيد، مدينة نصر",
@@ -164,7 +168,7 @@ public static class DemoDataSeeder
 
                 var c4 = await caseSvc.CreateAsync(new CreateCaseRequest(
                     dr3.Id, dr3.Clinics.First().Id, "يوسف شريف",
-                    ImpressionMode.IntraoralDigitalScan, DeliveryMethod.Pickup, "الشيخ زايد",
+                    ImpressionMode.IntraoralDigitalScan, DeliveryMethod.LabCourier, "الشيخ زايد",
                     DateTimeOffset.UtcNow.AddDays(-1), true, false, "زرعة Straumann", 0m, 0m,
                     [new CaseItemInput(implant.Id, "46, 47", "A3")]));
 
@@ -175,13 +179,135 @@ public static class DemoDataSeeder
                     [new CaseItemInput(zircMono.Id, "24, 25, 26", "A2")]));
                 await caseSvc.MarkDeliveredAsync(c5.Id, "تم التسليم للعيادة");
 
-                // Issue sample consolidated & single invoices + payment + expenses
                 await invSvc.IssueSingleCaseAsync(new IssueSingleCaseInvoiceRequest(c5.Id, Notes: "فاتورة حالة منتهية"));
                 await invSvc.IssueSingleCaseAsync(new IssueSingleCaseInvoiceRequest(c1.Id, Notes: "فاتورة فينير إيماكس"));
                 await paySvc.RecordAsync(new RecordPaymentRequest(dr1.Id, 8000m, PaymentMethod.InstaPay, ReferenceNumber: "IPN-88412", Notes: "دفعة على الحساب"));
                 await paySvc.RecordAsync(new RecordPaymentRequest(dr2.Id, 4200m, PaymentMethod.Cash, Notes: "سداد نقدي كامل"));
-                await expSvc.CreateAsync(new UpsertExpenseRequest(ExpenseCategory.Materials, "Ivoclar Egypt", "قوالب إيماكس وبلوكات زيركون 98mm", 4800m, PaymentMethod.BankTransfer));
                 await expSvc.CreateAsync(new UpsertExpenseRequest(ExpenseCategory.Salaries, "فريق الفنيين", "دفعة عمولات أسبوعية", 3200m, PaymentMethod.Cash));
+            }
+        }
+        else
+        {
+            lab1Id = existingLab1Owner.TenantId!.Value;
+        }
+
+        // 2b. Ensure Lab 1 has Supervisor, Specialty Technicians, and Warehouse Materials (strictly scoped to lab1Id!)
+        using (tenantContext.BeginScope(lab1Id, isPlatformAdmin: false))
+        {
+            var staffSvc = scope.ServiceProvider.GetRequiredService<IStaffService>();
+            var invSvc = scope.ServiceProvider.GetRequiredService<IInventoryService>();
+            var caseSvc = scope.ServiceProvider.GetRequiredService<ICaseService>();
+
+            if (await userManager.FindByEmailAsync("supervisor@nilelab.eg") is null)
+            {
+                await staffSvc.CreateAsync(new CreateStaffMemberRequest(
+                    FullName: "أ. حسن مشرف الإنتاج",
+                    Email: "supervisor@nilelab.eg",
+                    Phone: "01022334411",
+                    Password: "DentErp@123",
+                    Role: AppRoles.Supervisor,
+                    CanViewPrices: false,
+                    SpecialtyLabel: "مسئول توزيع الحالات"));
+            }
+
+            AppUser? porcelainTech = await userManager.FindByEmailAsync("porcelain@nilelab.eg");
+            if (porcelainTech is null)
+            {
+                var dto = await staffSvc.CreateAsync(new CreateStaffMemberRequest(
+                    FullName: "م. إسلام — فني بورسلين وإيماكس",
+                    Email: "porcelain@nilelab.eg",
+                    Phone: "01055667788",
+                    Password: "DentErp@123",
+                    Role: AppRoles.Technician,
+                    CanViewPrices: false,
+                    SpecialtyLabel: "فني بورسلين / إيماكس",
+                    AllowedStagesCsv: "Layering,Glazing",
+                    AllowedCategoriesCsv: "بورسلين,إيماكس,فينير,تجميل"));
+                porcelainTech = await userManager.FindByIdAsync(dto.Id.ToString());
+            }
+
+            AppUser? cadCamTech = await userManager.FindByEmailAsync("cadcam@nilelab.eg");
+            if (cadCamTech is null)
+            {
+                var dto = await staffSvc.CreateAsync(new CreateStaffMemberRequest(
+                    FullName: "م. عمر — فني CAD/CAM زيركون",
+                    Email: "cadcam@nilelab.eg",
+                    Phone: "01144556677",
+                    Password: "DentErp@123",
+                    Role: AppRoles.Technician,
+                    CanViewPrices: false,
+                    SpecialtyLabel: "فني تصميم وتفريز CAD/CAM",
+                    AllowedStagesCsv: "Design,Milling",
+                    AllowedCategoriesCsv: "زيركون,تركيبات ثابتة,زراعة"));
+                cadCamTech = await userManager.FindByIdAsync(dto.Id.ToString());
+            }
+
+            // Assign existing unassigned stages on active Lab 1 cases so technicians immediately have scoped work
+            if (porcelainTech is not null && cadCamTech is not null)
+            {
+                var activeStages = await db.CaseStages
+                    .Include(s => s.Case).ThenInclude(c => c!.Items)
+                    .Where(s => s.AssignedTechnicianId == null && s.Status != StageStatus.Completed)
+                    .ToListAsync();
+
+                foreach (var st in activeStages)
+                {
+                    if (st.Stage is ProductionStage.Layering or ProductionStage.Glazing)
+                    {
+                        await caseSvc.AssignStageAsync(st.CaseId, st.Id, new AssignStageRequest(porcelainTech.Id));
+                    }
+                    else if (st.Stage is ProductionStage.Design or ProductionStage.Milling)
+                    {
+                        await caseSvc.AssignStageAsync(st.CaseId, st.Id, new AssignStageRequest(cadCamTech.Id));
+                    }
+                }
+            }
+
+            // Ensure Dr. Ahmed Mahmoud has a 2nd branch even on existing dev DB
+            var drAhmed = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.FullNameAr.Contains("أحمد محمود"));
+            if (drAhmed is not null && drAhmed.Clinics.Count < 2)
+            {
+                var docSvc = scope.ServiceProvider.GetRequiredService<IDoctorService>();
+                await docSvc.AddClinicAsync(drAhmed.Id, new UpsertDoctorClinicRequest(
+                    "عيادة سمارت سمايل — فرع التجمع الخامس", "القاهرة", "التجمع الخامس", "شارع التسعين الشمالي، مبنى CMC"));
+            }
+
+            // Seed realistic Warehouse Materials, Suppliers & Purchases (Paid + Credit Debt) if empty
+            if (!await db.Suppliers.AnyAsync())
+            {
+                var supIvoclar = await invSvc.UpsertSupplierAsync(null, new UpsertSupplierRequest(
+                    "شركة إيفوكلار مصر (Ivoclar Egypt)", "01001112233", "مصر الجديدة، القاهرة", "مورد قوالب إيماكس وبلوكات زيركون"));
+                var supVita = await invSvc.UpsertSupplierAsync(null, new UpsertSupplierRequest(
+                    "شركة فيتا للخامات (VITA Cairo)", "01113334455", "المهندسين، الجيزة", "مورد بودرة بورسلين وجليز"));
+
+                await invSvc.RecordPurchaseAsync(new RecordMaterialPurchaseRequest(
+                    SupplierId: supIvoclar.Id,
+                    SupplierName: supIvoclar.Name,
+                    SupplierPhone: supIvoclar.Phone,
+                    PurchaseDateUtc: DateTimeOffset.UtcNow.AddDays(-4),
+                    SupplierInvoiceRef: "IVO-2026-881",
+                    PaidAmount: 5000m,
+                    PaymentMethod: PaymentMethod.BankTransfer,
+                    Notes: "دفعة مقدمة والباقي آجل 30 يوم",
+                    Lines:
+                    [
+                        new(null, "قرص زيركون Multilayer 98mm A2", "خامات زيركون", "قرص", 4m, 1450m, "A2 · 16mm", "B-2026-Z1"),
+                        new(null, "قوالب إيماكس بريس IPS e.max HT BL2", "خامات إيماكس", "علبة (5 قطع)", 2m, 1900m, "HT BL2", "B-2026-E4"),
+                    ]));
+
+                await invSvc.RecordPurchaseAsync(new RecordMaterialPurchaseRequest(
+                    SupplierId: supVita.Id,
+                    SupplierName: supVita.Name,
+                    SupplierPhone: supVita.Phone,
+                    PurchaseDateUtc: DateTimeOffset.UtcNow.AddDays(-2),
+                    SupplierInvoiceRef: "VITA-412",
+                    PaidAmount: 2600m,
+                    PaymentMethod: PaymentMethod.Cash,
+                    Notes: "سداد نقدي بالكامل",
+                    Lines:
+                    [
+                        new(null, "بودرة بورسلين VITA VM9 Dentin A2", "بورسلين وجليز", "عبوة 50g", 2m, 1300m, "A2", "V-991"),
+                    ]));
             }
         }
 
@@ -207,7 +333,7 @@ public static class DemoDataSeeder
                 var zirc = services.First(s => s.NameEn.Contains("Zirconia Monolithic"));
 
                 var dr = await doctorSvc.CreateAsync(new UpsertDoctorRequest(
-                    "د. وليد نبيل", "Dr. Walid Nabil", "01033445566",
+                    "د. وليد نبيل", Phone: "01033445566",
                     InitialClinicName: "عيادة المهندسين", InitialClinicGovernorate: "الجيزة",
                     InitialClinicCity: "المهندسين", InitialClinicAddress: "شارع شهاب، المهندسين"));
 

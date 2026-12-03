@@ -9,7 +9,7 @@ namespace DentERP.Api.Controllers;
 
 [ApiController]
 [Route("api/v1/lab/staff")]
-[Authorize(Policy = PermissionPolicies.LabOwnerOnly)]
+[Authorize(Policy = PermissionPolicies.LabManagement)]
 [Produces("application/json")]
 public sealed class StaffController(IStaffService staffService) : ControllerBase
 {
@@ -17,6 +17,12 @@ public sealed class StaffController(IStaffService staffService) : ControllerBase
     [ProducesResponseType(typeof(PagedResult<StaffMemberDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<StaffMemberDto>>> List([FromQuery] PagedQuery query, CancellationToken ct) =>
         Ok(await staffService.ListAsync(query, ct));
+
+    [HttpGet("technicians")]
+    [Authorize(Policy = PermissionPolicies.ProductionAccess)]
+    [ProducesResponseType(typeof(IReadOnlyList<TechnicianSummaryDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<TechnicianSummaryDto>>> ListTechnicians(CancellationToken ct) =>
+        Ok(await staffService.ListTechniciansAsync(ct));
 
     [HttpPost]
     [ProducesResponseType(typeof(StaffMemberDto), StatusCodes.Status201Created)]

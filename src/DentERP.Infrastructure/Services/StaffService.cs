@@ -1,6 +1,8 @@
+using System.Text.Json;
 using DentERP.Application.Abstractions;
 using DentERP.Application.Common;
 using DentERP.Application.Staff;
+using DentERP.Domain.Entities;
 using DentERP.Domain.Enums;
 using DentERP.Domain.Exceptions;
 using DentERP.Infrastructure.Identity;
@@ -11,32 +13,67 @@ using Microsoft.EntityFrameworkCore;
 namespace DentERP.Infrastructure.Services;
 
 public sealed class StaffService(
+    AppDbContext db,
     UserManager<AppUser> userManager,
     ITenantContext tenantContext,
     ICurrentUser currentUser) : IStaffService
 {
+    private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+
     public async Task<PagedResult<StaffMemberDto>> ListAsync(PagedQuery query, CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
         var q = userManager.Users.AsNoTracking().Where(u => u.TenantId == tenantId);
         var total = await q.CountAsync(ct);
 
-        var items = await q
+        var users = await q
             .OrderByDescending(u => u.CreatedAtUtc)
             .Skip(query.Skip)
             .Take(query.NormalizedPageSize)
-            .Select(u => new StaffMemberDto(
-                u.Id,
-                u.FullName,
-                u.Email ?? string.Empty,
-                u.PhoneNumber ?? string.Empty,
-                u.Role,
-                u.CanViewPrices,
-                u.IsActive,
-                u.CreatedAtUtc))
             .ToListAsync(ct);
 
+        var items = users.Select(MapDto).ToList();
         return PagedResult<StaffMemberDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    public async Task<IReadOnlyList<TechnicianSummaryDto>> ListTechniciansAsync(CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var staff = await userManager.Users.AsNoTracking()
+            .Where(u => u.TenantId == tenantId && u.IsActive &&
+                        (u.Role == AppRoles.Technician || u.Role == AppRoles.Supervisor || u.Role == AppRoles.LabManager || u.Role == AppRoles.LabOwner))
+            .OrderBy(u => u.Role == AppRoles.Technician ? 0 : 1)
+            .ThenBy(u => u.FullName)
+            .ToListAsync(ct);
+
+        var stages = await db.CaseStages.AsNoTracking()
+            .Where(s => s.AssignedTechnicianId != null)
+            .Select(s => new { TechId = s.AssignedTechnicianId!.Value, s.Status })
+            .ToListAsync(ct);
+
+        var remakes = await db.DentalCases.AsNoTracking()
+            .Where(c => c.OriginalResponsibleTechnicianId != null)
+            .GroupBy(c => c.OriginalResponsibleTechnicianId!.Value)
+            .Select(g => new { TechId = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.TechId, x => x.Count, ct);
+
+        return staff.Select(u =>
+        {
+            var activeCount = stages.Count(s => s.TechId == u.Id && s.Status is StageStatus.NotStarted or StageStatus.InProgress or StageStatus.RevisionRequired);
+            var completedCount = stages.Count(s => s.TechId == u.Id && s.Status == StageStatus.Completed);
+            remakes.TryGetValue(u.Id, out var remakeCount);
+
+            return new TechnicianSummaryDto(
+                u.Id,
+                u.FullName,
+                u.Role,
+                u.SpecialtyLabel,
+                u.AllowedStagesCsv,
+                u.AllowedCategoriesCsv,
+                activeCount,
+                completedCount,
+                remakeCount);
+        }).ToList();
     }
 
     public async Task<StaffMemberDto> CreateAsync(CreateStaffMemberRequest request, CancellationToken ct = default)
@@ -49,8 +86,10 @@ public sealed class StaffService(
         if (await userManager.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, ct))
             throw new ConflictException($"Email '{request.Email}' is already in use.", "duplicate_email");
 
-        var canViewPrices = request.Role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Accountant
-                            || (request.Role == AppRoles.Receptionist && request.CanViewPrices);
+        var perms = request.Permissions ?? AppUser.DefaultPermissionsForRole(request.Role, request.CanViewPrices);
+        var effectiveCanViewPrices = request.Role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Accountant
+                                     || perms.CanViewPrices || request.CanViewPrices;
+        perms = perms with { CanViewPrices = effectiveCanViewPrices };
 
         var user = new AppUser
         {
@@ -60,7 +99,11 @@ public sealed class StaffService(
             PhoneNumber = request.Phone.Trim(),
             FullName = request.FullName.Trim(),
             Role = request.Role,
-            CanViewPrices = canViewPrices,
+            CanViewPrices = effectiveCanViewPrices,
+            SpecialtyLabel = request.SpecialtyLabel?.Trim() ?? string.Empty,
+            AllowedStagesCsv = request.AllowedStagesCsv?.Trim() ?? string.Empty,
+            AllowedCategoriesCsv = request.AllowedCategoriesCsv?.Trim() ?? string.Empty,
+            PermissionsJson = JsonSerializer.Serialize(perms, JsonOpts),
             EmailConfirmed = true,
             IsActive = true,
         };
@@ -69,15 +112,7 @@ public sealed class StaffService(
         if (!result.Succeeded)
             throw new DomainRuleException(string.Join("; ", result.Errors.Select(e => e.Description)));
 
-        return new StaffMemberDto(
-            user.Id,
-            user.FullName,
-            user.Email ?? string.Empty,
-            user.PhoneNumber ?? string.Empty,
-            user.Role,
-            user.CanViewPrices,
-            user.IsActive,
-            user.CreatedAtUtc);
+        return MapDto(user);
     }
 
     public async Task<StaffMemberDto> UpdateAsync(Guid staffUserId, UpdateStaffMemberRequest request, CancellationToken ct = default)
@@ -93,26 +128,26 @@ public sealed class StaffService(
         if (user.Id == currentUser.UserId && !request.IsActive)
             throw new DomainRuleException("You cannot deactivate your own account.");
 
+        var perms = request.Permissions ?? AppUser.DefaultPermissionsForRole(request.Role, request.CanViewPrices);
+        var effectiveCanViewPrices = request.Role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Accountant
+                                     || perms.CanViewPrices || request.CanViewPrices;
+        perms = perms with { CanViewPrices = effectiveCanViewPrices };
+
         user.FullName = request.FullName.Trim();
         user.PhoneNumber = request.Phone.Trim();
         user.Role = request.Role;
-        user.CanViewPrices = request.Role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Accountant
-                             || (request.Role == AppRoles.Receptionist && request.CanViewPrices);
+        user.CanViewPrices = effectiveCanViewPrices;
         user.IsActive = request.IsActive;
+        if (request.SpecialtyLabel is not null) user.SpecialtyLabel = request.SpecialtyLabel.Trim();
+        if (request.AllowedStagesCsv is not null) user.AllowedStagesCsv = request.AllowedStagesCsv.Trim();
+        if (request.AllowedCategoriesCsv is not null) user.AllowedCategoriesCsv = request.AllowedCategoriesCsv.Trim();
+        user.PermissionsJson = JsonSerializer.Serialize(perms, JsonOpts);
 
         var result = await userManager.UpdateAsync(user);
         if (!result.Succeeded)
             throw new DomainRuleException(string.Join("; ", result.Errors.Select(e => e.Description)));
 
-        return new StaffMemberDto(
-            user.Id,
-            user.FullName,
-            user.Email ?? string.Empty,
-            user.PhoneNumber ?? string.Empty,
-            user.Role,
-            user.CanViewPrices,
-            user.IsActive,
-            user.CreatedAtUtc);
+        return MapDto(user);
     }
 
     public async Task DeleteAsync(Guid staffUserId, CancellationToken ct = default)
@@ -128,6 +163,20 @@ public sealed class StaffService(
         user.IsActive = false;
         await userManager.UpdateAsync(user);
     }
+
+    private static StaffMemberDto MapDto(AppUser u) => new(
+        u.Id,
+        u.FullName,
+        u.Email ?? string.Empty,
+        u.PhoneNumber ?? string.Empty,
+        u.Role,
+        u.CanViewPrices,
+        u.IsActive,
+        u.SpecialtyLabel,
+        u.AllowedStagesCsv,
+        u.AllowedCategoriesCsv,
+        u.ResolvePermissions(),
+        u.CreatedAtUtc);
 }
 
 public sealed class AuditLogQueryService(

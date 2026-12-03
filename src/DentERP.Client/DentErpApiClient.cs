@@ -8,7 +8,7 @@ using DentERP.Application.Cases;
 using DentERP.Application.Common;
 using DentERP.Application.Dashboard;
 using DentERP.Application.Doctors;
-using DentERP.Application.Eta;
+using DentERP.Application.Inventory;
 using DentERP.Application.Invoices;
 using DentERP.Application.LabProfile;
 using DentERP.Application.Services;
@@ -269,27 +269,17 @@ public sealed class DentErpApiClient(HttpClient http, DentErpSessionStore? sessi
         return await ReadJsonAsync<TrialBalanceDto>(res, ct);
     }
 
-    // ---- Egypt ETA E-Invoicing (Used by WPF Windows USB e-Token Signer) ----
+    // ---- Warehouse & Inventory ----
 
-    public async Task<EtaPreparedCanonicalDto> PrepareEtaCanonicalAsync(Guid invoiceId, string? docType = null, CancellationToken ct = default)
+    public async Task<InventoryOverviewDto> GetInventoryOverviewAsync(CancellationToken ct = default)
     {
-        var qs = string.IsNullOrWhiteSpace(docType) ? "" : $"?documentType={docType}";
-        using var res = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Post, $"/api/v1/eta/invoices/{invoiceId}/prepare-canonical{qs}"), ct);
-        return await ReadJsonAsync<EtaPreparedCanonicalDto>(res, ct);
+        using var res = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, "/api/v1/inventory/overview"), ct);
+        return await ReadJsonAsync<InventoryOverviewDto>(res, ct);
     }
 
-    public async Task<EtaDocumentDto> SubmitSignedEtaAsync(Guid invoiceId, SubmitSignedEtaRequest request, CancellationToken ct = default)
+    public async Task<PagedResult<InventoryItemDto>> ListInventoryItemsAsync(int pageSize = 50, CancellationToken ct = default)
     {
-        using var res = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Post, $"/api/v1/eta/invoices/{invoiceId}/submit-signed")
-        {
-            Content = JsonContent.Create(request, options: JsonOpts),
-        }, ct);
-        return await ReadJsonAsync<EtaDocumentDto>(res, ct);
-    }
-
-    public async Task<EtaDocumentDto> GetEtaDocumentStatusAsync(Guid etaDocumentId, CancellationToken ct = default)
-    {
-        using var res = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, $"/api/v1/eta/documents/{etaDocumentId}/status"), ct);
-        return await ReadJsonAsync<EtaDocumentDto>(res, ct);
+        using var res = await SendWithRefreshAsync(() => new HttpRequestMessage(HttpMethod.Get, $"/api/v1/inventory/items?pageSize={pageSize}"), ct);
+        return await ReadJsonAsync<PagedResult<InventoryItemDto>>(res, ct);
     }
 }

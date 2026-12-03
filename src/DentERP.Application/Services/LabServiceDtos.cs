@@ -12,24 +12,18 @@ public sealed record LabServiceDto(
     int EstimatedDays,
     string DefaultStagesCsv,
     bool IsMockupService,
-    string EtaItemType,
-    string EtaItemCode,
-    string EtaUnitCode,
     bool IsActive,
     int SortOrder);
 
 public sealed record UpsertLabServiceRequest(
     string Category,
     string NameAr,
-    string NameEn,
+    string? NameEn,
     ServiceUnitType UnitType,
     decimal DefaultPrice,
     int EstimatedDays,
     string DefaultStagesCsv,
     bool IsMockupService,
-    string? EtaItemType = "EGS",
-    string? EtaItemCode = "",
-    string? EtaUnitCode = "EA",
     bool IsActive = true,
     int SortOrder = 0);
 

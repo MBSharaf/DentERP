@@ -10,6 +10,7 @@ public static class SystemAccountCodes
     public const string AccountsReceivable = "1200";
     public const string VatPayable = "2100";
     public const string DoctorAdvances = "2200";
+    public const string AccountsPayable = "2300";
     public const string ProstheticRevenue = "4100";
     public const string SalesDiscounts = "4200";
     public const string MaterialsExpense = "5100";

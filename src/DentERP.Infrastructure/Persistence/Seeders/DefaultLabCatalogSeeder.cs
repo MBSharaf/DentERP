@@ -46,9 +46,6 @@ public sealed class DefaultLabCatalogSeeder(AppDbContext db) : ITenantDataSeeder
                 EstimatedDays = item.Days,
                 DefaultStagesCsv = item.Stages,
                 IsMockupService = item.Mockup,
-                EtaItemType = "EGS",
-                EtaItemCode = $"EG-DENT-{order:D3}",
-                EtaUnitCode = "EA",
                 IsActive = true,
                 SortOrder = order++,
             });

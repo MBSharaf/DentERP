@@ -140,7 +140,7 @@ export function DesignSystemView({ lang }: DesignSystemViewProps) {
                 {lang === 'ar' ? 'قيد التصنيع · In Production' : 'In Production'}
               </span>
               <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
-                {lang === 'ar' ? 'جاهز / ETA Valid' : 'Ready / ETA Valid'}
+                {lang === 'ar' ? 'جاهز للتسليم · Ready' : 'Ready for Delivery'}
               </span>
               <span className="rounded-full px-3 py-1 text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}>
                 {lang === 'ar' ? 'دفع جزئي · Partial' : 'Partially Paid'}

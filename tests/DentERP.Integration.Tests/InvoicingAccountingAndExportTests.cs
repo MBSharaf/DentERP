@@ -76,7 +76,7 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
         await client.PutAsJsonAsync("/api/v1/lab/profile", new UpdateLabProfileRequest(
             "معمل الاسم الجديد", "Renamed Lab Brand", null, null,
             "Cairo", "Maadi", "Road 9", "01000001111", null, null, null, null,
-            "987654321", "CR-555", "8690", "0", 0m, "NEW", "NC", null, null, [], [], new InvoiceDisplayOptions()));
+            "987654321", "CR-555", 0m, "NEW", "NC", null, null, [], [], new InvoiceDisplayOptions()));
 
         var inv1Reloaded = await client.GetFromJsonAsync<InvoiceDetailDto>($"/api/v1/invoices/{inv1.Id}");
         Assert.Contains(originalNameEn, inv1Reloaded!.LabProfileSnapshotJson);
