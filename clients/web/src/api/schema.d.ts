@@ -2788,6 +2788,677 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/ceo-dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CeoDashboardDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/tenants/{tenantId}/profile-360": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    tenantId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TenantProfile360Dto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/payment-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    status?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentReceiptDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/payment-receipts/{receiptId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/payment-receipts/{receiptId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    receiptId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewPaymentReceiptRequest"];
+                    "text/json": components["schemas"]["ReviewPaymentReceiptRequest"];
+                    "application/*+json": components["schemas"]["ReviewPaymentReceiptRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentReceiptDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/promo-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoCodeDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertPromoCodeRequest"];
+                    "text/json": components["schemas"]["UpsertPromoCodeRequest"];
+                    "application/*+json": components["schemas"]["UpsertPromoCodeRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoCodeDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/promo-codes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TogglePromoPayload"];
+                    "text/json": components["schemas"]["TogglePromoPayload"];
+                    "application/*+json": components["schemas"]["TogglePromoPayload"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoCodeDto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/platform/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformAnnouncementDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateAnnouncementRequest"];
+                    "text/json": components["schemas"]["CreateAnnouncementRequest"];
+                    "application/*+json": components["schemas"]["CreateAnnouncementRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformAnnouncementDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/announcements/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformStaffDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePlatformStaffRequest"];
+                    "text/json": components["schemas"]["CreatePlatformStaffRequest"];
+                    "application/*+json": components["schemas"]["CreatePlatformStaffRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformStaffDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/staff/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdatePlatformStaffRequest"];
+                    "text/json": components["schemas"]["UpdatePlatformStaffRequest"];
+                    "application/*+json": components["schemas"]["UpdatePlatformStaffRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformStaffDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/staff/{userId}/revoke-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RevokeStaffPayload"];
+                    "text/json": components["schemas"]["RevokeStaffPayload"];
+                    "application/*+json": components["schemas"]["RevokeStaffPayload"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    alertsOnly?: boolean;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfPlatformAuditLogItemDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/reports/collections-excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/announcements/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlatformAnnouncementDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/staff": {
         parameters: {
             query?: never;
@@ -3311,6 +3982,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/subscription/submit-receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        planCode?: string;
+                    } & {
+                        paymentMethod?: string;
+                    } & {
+                        transferReference?: string;
+                    } & {
+                        promoCode?: string;
+                    } & {
+                        notes?: string;
+                    } & {
+                        receiptFile?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentReceiptDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/subscription/my-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentReceiptDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/subscription/validate-promo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    code?: string;
+                    planCode?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PromoValidationResultDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/subscription/renewal-request": {
         parameters: {
             query?: never;
@@ -3462,6 +4257,21 @@ export interface components {
             /** Format: uuid */
             technicianId: null | string;
             notes?: null | string;
+        };
+        AtRiskLabDto: {
+            /** Format: uuid */
+            tenantId: string;
+            labNameAr: string;
+            phonePrimary: string;
+            governorate: string;
+            riskType: string;
+            riskReasonAr: string;
+            /** Format: int32 */
+            daysRemaining: number | string;
+            /** Format: int32 */
+            casesCount: number | string;
+            /** Format: date-time */
+            subscriptionEndsAtUtc: string;
         };
         AttachmentCategory: number;
         AuditLogDto: {
@@ -3658,9 +4468,74 @@ export interface components {
             /** Format: int32 */
             attachmentCount: number | string;
         };
+        CeoDashboardDto: {
+            /** Format: double */
+            mrrEgp: number | string;
+            /** Format: double */
+            cashCollectedThisMonthEgp: number | string;
+            /** Format: double */
+            cashCollectedTotalEgp: number | string;
+            /** Format: double */
+            pendingReceiptsAmountEgp: number | string;
+            /** Format: int32 */
+            pendingReceiptsCount: number | string;
+            /** Format: int32 */
+            pendingGraceRequestsCount: number | string;
+            /** Format: int32 */
+            totalLabsCount: number | string;
+            /** Format: int32 */
+            activePaidLabsCount: number | string;
+            /** Format: int32 */
+            activeTrialLabsCount: number | string;
+            /** Format: int32 */
+            inGracePeriodCount: number | string;
+            /** Format: int32 */
+            expiredOrSuspendedCount: number | string;
+            /** Format: double */
+            trialToPaidConversionPct: number | string;
+            /** Format: double */
+            churnRatePct: number | string;
+            /** Format: int32 */
+            totalCasesPlatform: number | string;
+            /** Format: int32 */
+            casesThisMonthPlatform: number | string;
+            /** Format: int32 */
+            totalInvoicesPlatform: number | string;
+            /** Format: int64 */
+            totalStorageBytes: number | string;
+            /** Format: int32 */
+            platformStaffCount: number | string;
+            /** Format: int32 */
+            activePromoCodesCount: number | string;
+            planBreakdown: components["schemas"]["PlanBreakdownDto"][];
+            monthlySeries: components["schemas"]["PlatformRevenueMonthDto"][];
+            atRiskLabs: components["schemas"]["AtRiskLabDto"][];
+            securityAlerts: components["schemas"]["CeoSecurityAlertDto"][];
+        };
+        CeoSecurityAlertDto: {
+            /** Format: uuid */
+            id: string;
+            severity: string;
+            titleAr: string;
+            detailsAr: string;
+            actorName: string;
+            actorRole: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        CreateAnnouncementRequest: {
+            title: string;
+            message: string;
+            /** @default Info */
+            severity: string;
+            /** Format: uuid */
+            targetTenantId?: null | string;
+            /** Format: date-time */
+            expiresAtUtc?: null | string;
         };
         CreateCaseRequest: {
             /** Format: uuid */
@@ -3708,6 +4583,14 @@ export interface components {
              */
             monthlyPriceEgp: number | string;
         };
+        CreatePlatformStaffRequest: {
+            fullName: string;
+            email: string;
+            phone: string;
+            password: string;
+            role: string;
+            permissions?: null | components["schemas"]["PlatformPermissionsDto"];
+        };
         CreateRemakeRequest: {
             reason: string;
             faultParty: components["schemas"]["RemakeFaultParty"];
@@ -3752,6 +4635,7 @@ export interface components {
             allowedCategoriesCsv: string;
             permissions: components["schemas"]["UserPermissionsDto"];
             subscription?: null | components["schemas"]["TenantSubscriptionDto"];
+            platformPermissions?: null | components["schemas"]["PlatformPermissionsDto"];
         };
         CustomInvoiceField: {
             key: string;
@@ -4387,6 +5271,19 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PagedResultOfPlatformAuditLogItemDto: {
+            items: components["schemas"]["PlatformAuditLogItemDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
         PagedResultOfStaffMemberDto: {
             items: components["schemas"]["StaffMemberDto"][];
             /** Format: int32 */
@@ -4464,6 +5361,37 @@ export interface components {
             details: string;
         };
         PaymentMethod: number;
+        PaymentReceiptDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            labNameAr: string;
+            submittedByName: string;
+            planCode: string;
+            planNameAr: string;
+            /** Format: int32 */
+            durationDays: number | string;
+            /** Format: double */
+            originalPriceEgp: number | string;
+            promoCode: null | string;
+            /** Format: double */
+            discountAmountEgp: number | string;
+            /** Format: double */
+            finalAmountEgp: number | string;
+            paymentMethod: string;
+            transferReference: string;
+            hasReceiptImage: boolean;
+            receiptFileName: null | string;
+            notes: null | string;
+            status: string;
+            reviewNotes: null | string;
+            reviewedByName: null | string;
+            /** Format: date-time */
+            reviewedAtUtc: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
         PaySubscriptionPackageRequest: {
             planCode: string;
             /** @default InstaPay */
@@ -4474,6 +5402,93 @@ export interface components {
             stage: string;
             /** Format: int32 */
             count: number | string;
+        };
+        PlanBreakdownDto: {
+            planCode: string;
+            planNameAr: string;
+            /** Format: int32 */
+            labsCount: number | string;
+            /** Format: double */
+            revenueEgp: number | string;
+        };
+        PlatformAnnouncementDto: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            message: string;
+            severity: string;
+            /** Format: uuid */
+            targetTenantId: null | string;
+            targetLabNameAr: null | string;
+            isActive: boolean;
+            /** Format: date-time */
+            expiresAtUtc: null | string;
+            createdByName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        PlatformAuditLogItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: null | string;
+            labNameAr: null | string;
+            actorName: string;
+            actorRole: string;
+            action: string;
+            entityType: string;
+            entityId: string;
+            detailsJson: string;
+            isAlert: boolean;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        PlatformPermissionsDto: {
+            /** @default false */
+            canViewCeoAnalytics: boolean;
+            /** @default false */
+            canApprovePayments: boolean;
+            /** @default false */
+            canApproveGraceRequests: boolean;
+            /**
+             * Format: int32
+             * @default 3
+             */
+            maxGraceApprovalDays: number | string;
+            /** @default false */
+            canManageTenants: boolean;
+            /** @default false */
+            canManagePromoCodes: boolean;
+            /** @default false */
+            canSendBroadcasts: boolean;
+            /** @default false */
+            canManagePlatformStaff: boolean;
+            /** @default false */
+            canViewAuditLogs: boolean;
+            /** @default false */
+            canExportReports: boolean;
+        };
+        PlatformRevenueMonthDto: {
+            labelAr: string;
+            labelEn: string;
+            /** Format: double */
+            cashCollectedEgp: number | string;
+            /** Format: int32 */
+            newLabsCount: number | string;
+            /** Format: int32 */
+            paymentsCount: number | string;
+        };
+        PlatformStaffDto: {
+            /** Format: uuid */
+            id: string;
+            fullName: string;
+            email: string;
+            phone: string;
+            role: string;
+            isActive: boolean;
+            permissions: components["schemas"]["PlatformPermissionsDto"];
+            /** Format: date-time */
+            createdAtUtc: string;
         };
         PriceSource: number;
         ProductionStage: number;
@@ -4500,6 +5515,38 @@ export interface components {
             totalExpenses: number | string;
             /** Format: double */
             netProfit: number | string;
+        };
+        PromoCodeDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            description: string;
+            discountType: components["schemas"]["PromoDiscountType"];
+            /** Format: double */
+            discountValue: number | string;
+            applicablePlanCode: null | string;
+            /** Format: int32 */
+            maxRedemptions: null | number | string;
+            /** Format: int32 */
+            usedCount: number | string;
+            /** Format: date-time */
+            expiresAtUtc: null | string;
+            isActive: boolean;
+            createdByName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        PromoDiscountType: number;
+        PromoValidationResultDto: {
+            isValid: boolean;
+            errorAr: null | string;
+            code: null | string;
+            /** Format: double */
+            originalPriceEgp: number | string;
+            /** Format: double */
+            discountAmountEgp: number | string;
+            /** Format: double */
+            finalPriceEgp: number | string;
         };
         PurchasePaymentStatus: number;
         RecordMaterialPurchaseRequest: {
@@ -4598,6 +5645,14 @@ export interface components {
             /** Format: int32 */
             approvedDays?: null | number | string;
             adminNotes?: null | string;
+        };
+        ReviewPaymentReceiptRequest: {
+            approve: boolean;
+            reviewNotes?: null | string;
+        };
+        RevokeStaffPayload: {
+            /** @default false */
+            deactivateAccount: boolean;
         };
         ServiceUnitType: number;
         SetDoctorPriceItem: {
@@ -4752,6 +5807,55 @@ export interface components {
             /** Format: int32 */
             remakesAttributedCount: number | string;
         };
+        TenantProfile360Dto: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            nameAr: string;
+            nameEn: string;
+            governorate: string;
+            city: string;
+            address: string;
+            phonePrimary: string;
+            email: null | string;
+            subscriptionPlanCode: string;
+            subscriptionPlan: string;
+            status: string;
+            /** Format: double */
+            monthlyPriceEgp: number | string;
+            isExpired: boolean;
+            isInGracePeriod: boolean;
+            graceUsedInCurrentCycle: boolean;
+            /** Format: int32 */
+            daysRemaining: number | string;
+            /** Format: date-time */
+            trialStartedAtUtc: string;
+            /** Format: date-time */
+            subscriptionEndsAtUtc: string;
+            /** Format: date-time */
+            queuedPlanStartsAtUtc: null | string;
+            lastRenewalReference: null | string;
+            isActive: boolean;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: int32 */
+            doctorsCount: number | string;
+            /** Format: int32 */
+            staffCount: number | string;
+            /** Format: int32 */
+            totalCasesCount: number | string;
+            /** Format: int32 */
+            activeCasesCount: number | string;
+            /** Format: int32 */
+            totalInvoicesCount: number | string;
+            /** Format: int64 */
+            storageBytesUsed: number | string;
+            /** Format: date-time */
+            lastActivityUtc: null | string;
+            payments: components["schemas"]["SubscriptionPaymentDto"][];
+            receipts: components["schemas"]["PaymentReceiptDto"][];
+            graceRequests: components["schemas"]["GraceRequestSummaryDto"][];
+        };
         TenantSubscriptionDto: {
             planCode: string;
             planName: string;
@@ -4784,6 +5888,9 @@ export interface components {
             latestGraceRequest?: null | components["schemas"]["GraceRequestSummaryDto"];
             availablePlans?: null | components["schemas"]["SubscriptionPlanDto"][];
             paymentHistory?: null | components["schemas"]["SubscriptionPaymentDto"][];
+        };
+        TogglePromoPayload: {
+            isActive: boolean;
         };
         TopDoctorWidgetDto: {
             /** Format: uuid */
@@ -4867,6 +5974,13 @@ export interface components {
             paymentInstructions: components["schemas"]["PaymentInstructionItem"][];
             customInvoiceFields: components["schemas"]["CustomInvoiceField"][];
             displayOptions: components["schemas"]["InvoiceDisplayOptions"];
+        };
+        UpdatePlatformStaffRequest: {
+            fullName: string;
+            phone: string;
+            role: string;
+            isActive: boolean;
+            permissions?: null | components["schemas"]["PlatformPermissionsDto"];
         };
         UpdateStaffMemberRequest: {
             fullName: string;
@@ -4981,6 +6095,20 @@ export interface components {
              * @default 0
              */
             sortOrder: number | string;
+        };
+        UpsertPromoCodeRequest: {
+            code: string;
+            description: string;
+            discountType: components["schemas"]["PromoDiscountType"];
+            /** Format: double */
+            discountValue: number | string;
+            applicablePlanCode?: null | string;
+            /** Format: int32 */
+            maxRedemptions?: null | number | string;
+            /** Format: date-time */
+            expiresAtUtc?: null | string;
+            /** @default true */
+            isActive: boolean;
         };
         UpsertSupplierRequest: {
             name: string;

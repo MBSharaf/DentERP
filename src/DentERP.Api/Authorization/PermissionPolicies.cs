@@ -6,6 +6,7 @@ namespace DentERP.Api.Authorization;
 public static class PermissionPolicies
 {
     public const string PlatformAdminOnly = "PlatformAdminOnly";
+    public const string PlatformTeam = "PlatformTeam";
     public const string LabOwnerOnly = "LabOwnerOnly";
     public const string LabManagement = "LabManagement";
     public const string StageAssignment = "StageAssignment";
@@ -19,6 +20,8 @@ public static class PermissionPolicies
     public static AuthorizationBuilder AddDentErpPolicies(this AuthorizationBuilder builder)
     {
         builder.AddPolicy(PlatformAdminOnly, p => p.RequireRole(AppRoles.PlatformAdmin));
+        builder.AddPolicy(PlatformTeam, p => p.RequireRole(
+            AppRoles.PlatformAdmin, AppRoles.PlatformOps, AppRoles.PlatformBilling, AppRoles.PlatformSupport));
         builder.AddPolicy(LabOwnerOnly, p => p.RequireRole(AppRoles.LabOwner));
         builder.AddPolicy(LabManagement, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager));
         builder.AddPolicy(StageAssignment, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager, AppRoles.Supervisor));

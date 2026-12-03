@@ -11,7 +11,14 @@ export type NavKey =
   | 'accounting'
   | 'lab-profile'
   | 'design-system'
+  | 'ceo-dashboard'
+  | 'platform-receipts'
   | 'admin-tenants'
+  | 'platform-grace'
+  | 'platform-promos'
+  | 'platform-broadcasts'
+  | 'platform-staff'
+  | 'platform-audit'
 
 export const translations = {
   ar: {
@@ -34,7 +41,14 @@ export const translations = {
     navAccounting: 'المحاسبة والأرباح',
     navLabProfile: 'ملف المعمل والتركيبات والصلاحيات',
     navDesignSystem: 'الهوية ونظام التصميم',
-    navAdminTenants: 'اشتراكات المعامل (Admin)',
+    navCeoDashboard: 'لوحة الـ CEO والأرباح',
+    navPlatformReceipts: 'إيصالات الدفع والتحصيل',
+    navAdminTenants: 'المعامل وملف 360°',
+    navPlatformGrace: 'طلبات المهلة (1–7 أيام)',
+    navPlatformPromos: 'كوبونات الخصم',
+    navPlatformBroadcasts: 'إشعارات المعامل',
+    navPlatformStaff: 'فريق المنصة والصلاحيات',
+    navPlatformAudit: 'سجل الرقابة والتنبيهات',
     financeLockOn: 'الأرقام مخفية (قفل المالية)',
     financeLockOff: 'إخفاء الأرقام المالية',
     langSwitch: 'EN',
@@ -137,7 +151,14 @@ export const translations = {
     navAccounting: 'Accounting & P&L',
     navLabProfile: 'Lab Profile, Services & Staff',
     navDesignSystem: 'Brand & Design System',
-    navAdminTenants: 'Lab Subscriptions (Admin)',
+    navCeoDashboard: 'CEO Dashboard & Revenue',
+    navPlatformReceipts: 'Payment Receipt Approvals',
+    navAdminTenants: 'Laboratories & 360°',
+    navPlatformGrace: 'Support Grace Queue',
+    navPlatformPromos: 'Promo Coupons',
+    navPlatformBroadcasts: 'Broadcast Announcements',
+    navPlatformStaff: 'Platform Team & RBAC',
+    navPlatformAudit: 'Audit Log & Alerts',
     financeLockOn: 'Amounts Hidden (Finance Lock)',
     financeLockOff: 'Mask Financial Numbers',
     langSwitch: 'عربي',

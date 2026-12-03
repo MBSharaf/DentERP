@@ -8,6 +8,7 @@ using DentERP.Application.Doctors;
 using DentERP.Application.Inventory;
 using DentERP.Application.Invoices;
 using DentERP.Application.LabProfile;
+using DentERP.Application.Platform;
 using DentERP.Application.Services;
 using DentERP.Application.Staff;
 using DentERP.Application.Tenants;
@@ -115,6 +116,7 @@ public static class DependencyInjection
         services.AddScoped<IFinancialReportService, FinancialReportService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IInventoryService, InventoryService>();
+        services.AddScoped<IPlatformControlService, PlatformControlService>();
 
         return services;
     }

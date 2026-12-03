@@ -105,7 +105,22 @@ export const StockMovementType = {
   Adjustment: 2,
 } as const
 
+export const PLATFORM_ROLES = [
+  'PlatformAdmin',
+  'PlatformOps',
+  'PlatformBilling',
+  'PlatformSupport',
+] as const
+
+export function isPlatformRole(role?: string | null): boolean {
+  return Boolean(role && (PLATFORM_ROLES as readonly string[]).includes(role))
+}
+
 export const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
+  PlatformAdmin: { ar: 'صاحب المشروع (CEO)', en: 'Platform CEO' },
+  PlatformOps: { ar: 'مدير التشغيل (Ops)', en: 'Operations Admin' },
+  PlatformBilling: { ar: 'مسئول التحصيل والمالية', en: 'Billing Admin' },
+  PlatformSupport: { ar: 'الدعم الفني للمنصة', en: 'Platform Support' },
   LabOwner: { ar: 'صاحب المعمل', en: 'Lab Owner' },
   LabManager: { ar: 'مدير المعمل', en: 'Lab Manager' },
   Supervisor: { ar: 'مسئول توزيع الحالات', en: 'Dispatch Supervisor' },

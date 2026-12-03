@@ -2,32 +2,38 @@ import {
   Buildings,
   CaretLeft,
   ChartBar,
+  ChartLineUp,
   Eye,
   EyeSlash,
   FileText,
+  Headset,
   Kanban,
   List,
   MagnifyingGlass,
+  Megaphone,
   MoonStars,
   Package,
   Palette,
   Plus,
   Receipt,
   ShieldCheck,
+  ShieldWarning,
   SignOut,
   Sparkle,
   SquaresFour,
   Stethoscope,
   SunHorizon,
+  Tag,
   Translate,
+  UsersThree,
   X,
   type Icon as PhosphorIcon,
 } from '@phosphor-icons/react'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import { authedJson } from './api/client'
-import { ROLE_LABELS } from './api/enums'
+import { authedJson, type PlatformAnnouncementItem } from './api/client'
+import { isPlatformRole, ROLE_LABELS } from './api/enums'
 import { BrandMark } from './components/BrandMark'
 import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
@@ -36,6 +42,7 @@ import { AccountingView } from './views/AccountingView'
 import { AdminTenantsView } from './views/AdminTenantsView'
 import { AuthView } from './views/AuthView'
 import { CasesView } from './views/CasesView'
+import { CeoDashboardView } from './views/CeoDashboardView'
 import { DashboardView } from './views/DashboardView'
 import { DesignSystemView } from './views/DesignSystemView'
 import { DoctorsView } from './views/DoctorsView'
@@ -71,32 +78,46 @@ export function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [deepCaseId, setDeepCaseId] = useState<string | null>(null)
   const [deepDoctorId, setDeepDoctorId] = useState<string | null>(null)
+  const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>([])
 
   const t = translations[lang]
 
-  // Role & Granular Permissions
-  const isPlatformAdmin = user?.role === 'PlatformAdmin'
+  // Role & Granular Permissions (Platform Team vs Laboratory Team)
+  const isPlatformTeam = isPlatformRole(user?.role)
+  const isCeo = user?.role === 'PlatformAdmin'
+  const pPerms = user?.platformPermissions
+  const canSeeCeoDash = isCeo || Boolean(pPerms?.canViewCeoAnalytics)
+  const canSeeReceipts = isCeo || Boolean(pPerms?.canApprovePayments)
+  const canSeeTenants =
+    isCeo ||
+    Boolean(pPerms?.canManageTenants || pPerms?.canApproveGraceRequests || pPerms?.canViewCeoAnalytics || pPerms?.canApprovePayments)
+  const canSeeGrace = isCeo || Boolean(pPerms?.canApproveGraceRequests || pPerms?.canManageTenants)
+  const canSeePromos = isCeo || Boolean(pPerms?.canManagePromoCodes)
+  const canSeeBroadcasts = isCeo || Boolean(pPerms?.canSendBroadcasts)
+  const canSeePlatformStaff = isCeo || Boolean(pPerms?.canManagePlatformStaff)
+  const canSeePlatformAudit = isCeo || Boolean(pPerms?.canViewAuditLogs)
+
   const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
   const isScopedTech = user?.role === 'Technician' || Boolean(user?.permissions?.onlyAssignedCases)
   const canCreateCase =
-    !isPlatformAdmin &&
+    !isPlatformTeam &&
     (isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || Boolean(user?.permissions?.canCreateCases))
   const canSeeDoctors =
-    !isPlatformAdmin &&
+    !isPlatformTeam &&
     (isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageDoctors))
   const canSeeInvoices =
-    !isPlatformAdmin &&
+    !isPlatformTeam &&
     (isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInvoices))
   const canSeeInventory =
-    !isPlatformAdmin &&
+    !isPlatformTeam &&
     (isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInventory))
   const canSeeAccounting =
-    !isPlatformAdmin &&
+    !isPlatformTeam &&
     (isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canViewFinance))
-  const canSeeLabSetup = !isPlatformAdmin && (isOwnerOrManager || Boolean(user?.permissions?.canManageCatalog))
-  const canSeeDashboard = !isPlatformAdmin && !isScopedTech
+  const canSeeLabSetup = !isPlatformTeam && (isOwnerOrManager || Boolean(user?.permissions?.canManageCatalog))
+  const canSeeDashboard = !isPlatformTeam && !isScopedTech
   const canSeePrices =
-    isPlatformAdmin || isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
+    isPlatformTeam || isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
   const effectiveFinanceLocked = financeLocked || !canSeePrices
   const showSubscriptionCountdown = canRoleViewSubscription(user?.role) && Boolean(user?.subscription)
 
@@ -112,21 +133,25 @@ export function App() {
 
   useEffect(() => {
     if (!user) return
-    if (isPlatformAdmin) {
-      setActiveNav('admin-tenants')
+    if (isPlatformTeam) {
+      if (canSeeCeoDash) setActiveNav('ceo-dashboard')
+      else if (canSeeReceipts && !pPerms?.canManageTenants) setActiveNav('platform-receipts')
+      else if (pPerms?.canManageTenants) setActiveNav('admin-tenants')
+      else if (canSeeGrace) setActiveNav('platform-grace')
+      else setActiveNav('admin-tenants')
     } else if (isScopedTech) {
       setActiveNav('cases')
     } else {
       setActiveNav('dashboard')
     }
     setMobileDrawerOpen(false)
-  }, [user?.userId, isPlatformAdmin, isScopedTech])
+  }, [user?.userId, isPlatformTeam, isScopedTech, canSeeCeoDash, canSeeReceipts, canSeeGrace, pPerms?.canManageTenants])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
-        if (isAuthenticated && !isPlatformAdmin) setSearchOpen((prev) => !prev)
+        if (isAuthenticated && !isPlatformTeam) setSearchOpen((prev) => !prev)
       }
       if (e.key === 'Escape') {
         setSearchOpen(false)
@@ -135,13 +160,22 @@ export function App() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isAuthenticated, isPlatformAdmin])
+  }, [isAuthenticated, isPlatformTeam])
 
   const liveSearchQuery = useQuery({
     queryKey: ['global-search', searchQuery],
     queryFn: () => authedJson<GlobalSearchResult>(`/api/v1/cases/search?q=${encodeURIComponent(searchQuery.trim())}`),
-    enabled: isAuthenticated && !isPlatformAdmin && searchOpen && searchQuery.trim().length >= 1,
+    enabled: isAuthenticated && !isPlatformTeam && searchOpen && searchQuery.trim().length >= 1,
   })
+
+  const labBroadcastsQuery = useQuery({
+    queryKey: ['lab-active-announcements', user?.tenantId],
+    queryFn: () => authedJson<PlatformAnnouncementItem[]>('/api/v1/lab/announcements/active'),
+    enabled: isAuthenticated && !isPlatformTeam && Boolean(user?.tenantId),
+    staleTime: 60_000,
+  })
+
+  const visibleBroadcasts = (labBroadcastsQuery.data ?? []).filter((a) => !dismissedBroadcastIds.includes(a.id))
 
   if (!isAuthenticated) {
     return (
@@ -183,11 +217,21 @@ export function App() {
     accounting: t.navAccounting,
     'lab-profile': t.navLabProfile,
     'design-system': t.navDesignSystem,
+    'ceo-dashboard': t.navCeoDashboard,
+    'platform-receipts': t.navPlatformReceipts,
     'admin-tenants': t.navAdminTenants,
+    'platform-grace': t.navPlatformGrace,
+    'platform-promos': t.navPlatformPromos,
+    'platform-broadcasts': t.navPlatformBroadcasts,
+    'platform-staff': t.navPlatformStaff,
+    'platform-audit': t.navPlatformAudit,
   }
 
-  const labDisplayName =
-    lang === 'ar'
+  const labDisplayName = isPlatformTeam
+    ? lang === 'ar'
+      ? 'مركز إدارة منصة Dent ERP'
+      : 'Dent ERP Platform Control Center'
+    : lang === 'ar'
       ? user?.labNameAr || t.labWorkspace
       : user?.labNameEn || t.labWorkspace
 
@@ -197,16 +241,50 @@ export function App() {
   // Shared navigation groups renderer (used in Desktop Sidebar AND Mobile/Tablet Slide-Over Drawer)
   const renderNavGroups = (collapsed: boolean, idSuffix: string) => (
     <>
-      {isPlatformAdmin ? (
-        <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
-          {!collapsed && (
-            <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-              {lang === 'ar' ? 'إدارة المنصة (SaaS)' : 'Platform SaaS Admin'}
-            </p>
+      {isPlatformTeam ? (
+        <>
+          <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
+            {!collapsed && (
+              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                {lang === 'ar' ? 'قيادة وإدارة المنصة' : 'Platform Control'}
+              </p>
+            )}
+            {canSeeCeoDash && (
+              <SidebarButton active={activeNav === 'ceo-dashboard'} collapsed={collapsed} icon={ChartLineUp} label={t.navCeoDashboard} layoutGroup={idSuffix} onClick={() => navigateTo('ceo-dashboard')} />
+            )}
+            {canSeeReceipts && (
+              <SidebarButton active={activeNav === 'platform-receipts'} collapsed={collapsed} icon={Receipt} label={t.navPlatformReceipts} layoutGroup={idSuffix} onClick={() => navigateTo('platform-receipts')} />
+            )}
+            {canSeeTenants && (
+              <SidebarButton active={activeNav === 'admin-tenants'} collapsed={collapsed} icon={ShieldCheck} label={t.navAdminTenants} layoutGroup={idSuffix} onClick={() => navigateTo('admin-tenants')} />
+            )}
+            {canSeeGrace && (
+              <SidebarButton active={activeNav === 'platform-grace'} collapsed={collapsed} icon={Headset} label={t.navPlatformGrace} layoutGroup={idSuffix} onClick={() => navigateTo('platform-grace')} />
+            )}
+          </nav>
+
+          {(canSeePromos || canSeeBroadcasts || canSeePlatformStaff || canSeePlatformAudit) && (
+            <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
+              {!collapsed && (
+                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                  {lang === 'ar' ? 'العروض والرقابة والفريق' : 'Growth & Governance'}
+                </p>
+              )}
+              {canSeePromos && (
+                <SidebarButton active={activeNav === 'platform-promos'} collapsed={collapsed} icon={Tag} label={t.navPlatformPromos} layoutGroup={idSuffix} onClick={() => navigateTo('platform-promos')} />
+              )}
+              {canSeeBroadcasts && (
+                <SidebarButton active={activeNav === 'platform-broadcasts'} collapsed={collapsed} icon={Megaphone} label={t.navPlatformBroadcasts} layoutGroup={idSuffix} onClick={() => navigateTo('platform-broadcasts')} />
+              )}
+              {canSeePlatformStaff && (
+                <SidebarButton active={activeNav === 'platform-staff'} collapsed={collapsed} icon={UsersThree} label={t.navPlatformStaff} layoutGroup={idSuffix} onClick={() => navigateTo('platform-staff')} />
+              )}
+              {canSeePlatformAudit && (
+                <SidebarButton active={activeNav === 'platform-audit'} collapsed={collapsed} icon={ShieldWarning} label={t.navPlatformAudit} layoutGroup={idSuffix} onClick={() => navigateTo('platform-audit')} />
+              )}
+            </nav>
           )}
-          <SidebarButton active={activeNav === 'admin-tenants'} collapsed={collapsed} icon={ShieldCheck} label={t.navAdminTenants} layoutGroup={idSuffix} onClick={() => navigateTo('admin-tenants')} />
-          <SidebarButton active={activeNav === 'design-system'} collapsed={collapsed} icon={Palette} label={t.navDesignSystem} layoutGroup={idSuffix} onClick={() => navigateTo('design-system')} />
-        </nav>
+        </>
       ) : (
         <>
           <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
@@ -397,7 +475,11 @@ export function App() {
               <div className="min-w-0">
                 <h1 className="font-display truncate text-base font-bold sm:text-xl">{pageTitleMap[activeNav]}</h1>
                 <p className="hidden truncate text-xs md:block" style={{ color: 'var(--ink-muted)' }}>
-                  {labDisplayName} — {isScopedTech && user?.specialtyLabel ? user.specialtyLabel : t.phaseBanner}
+                  {isPlatformTeam
+                    ? lang === 'ar'
+                      ? `${labDisplayName} — إدارة الاشتراكات والتحصيل والرقابة والصلاحيات`
+                      : `${labDisplayName} — SaaS Subscriptions, Collections, Governance & RBAC`
+                    : `${labDisplayName} — ${isScopedTech && user?.specialtyLabel ? user.specialtyLabel : t.phaseBanner}`}
                 </p>
                 <p className="truncate text-[10px] md:hidden" style={{ color: 'var(--ink-muted)' }}>
                   {labDisplayName}
@@ -406,7 +488,7 @@ export function App() {
             </div>
 
             {/* Center: Desktop/Tablet Search Bar */}
-            {!isPlatformAdmin && (
+            {!isPlatformTeam && (
               <button
                 type="button"
                 onClick={() => setSearchOpen(true)}
@@ -429,7 +511,7 @@ export function App() {
 
             {/* End: Compact Responsive Utility Controls */}
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              {!isPlatformAdmin && (
+              {!isPlatformTeam && (
                 <button
                   type="button"
                   onClick={() => setSearchOpen(true)}
@@ -440,7 +522,7 @@ export function App() {
                 </button>
               )}
 
-              {canSeePrices && !isPlatformAdmin && (
+              {canSeePrices && !isPlatformTeam && (
                 <button
                   type="button"
                   onClick={() => setFinanceLocked((prev) => !prev)}
@@ -487,6 +569,60 @@ export function App() {
             </div>
           </header>
 
+          {/* Platform Broadcast Announcements Banner for Labs */}
+          {!isPlatformTeam && visibleBroadcasts.length > 0 && (
+            <div className="space-y-2">
+              {visibleBroadcasts.slice(0, 2).map((b) => (
+                <div
+                  key={b.id}
+                  className="bento-card flex items-start justify-between gap-3 px-4 py-2.5 text-xs"
+                  style={{
+                    backgroundColor:
+                      b.severity === 'Warning'
+                        ? 'var(--bg-coral-tint)'
+                        : b.severity === 'Success'
+                          ? 'var(--semantic-success-bg)'
+                          : 'var(--bg-teal-tint)',
+                    borderColor:
+                      b.severity === 'Warning'
+                        ? 'var(--accent-coral)'
+                        : b.severity === 'Success'
+                          ? 'var(--semantic-success)'
+                          : 'var(--brand-teal)',
+                  }}
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <Megaphone
+                      weight="duotone"
+                      size={18}
+                      className="mt-0.5 shrink-0"
+                      style={{
+                        color:
+                          b.severity === 'Warning'
+                            ? 'var(--accent-coral-ink)'
+                            : b.severity === 'Success'
+                              ? 'var(--semantic-success)'
+                              : 'var(--brand-teal-ink)',
+                      }}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-bold">{b.title}</p>
+                      <p className="text-[11px] opacity-90">{b.message}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss announcement"
+                    onClick={() => setDismissedBroadcastIds((prev) => [...prev, b.id])}
+                    className="btn-surface flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg"
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Live Subscription Countdown Strip — STRICTLY visible ONLY to LabOwner, LabManager & Supervisor */}
           {showSubscriptionCountdown && user?.subscription && (
             <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
@@ -515,7 +651,7 @@ export function App() {
                 {activeNav === 'new-case' && canCreateCase && (
                   <NewCaseView lang={lang} onCaseCreated={openCaseById} />
                 )}
-                {activeNav === 'cases' && !isPlatformAdmin && (
+                {activeNav === 'cases' && !isPlatformTeam && (
                   <CasesView
                     lang={lang}
                     financeLocked={effectiveFinanceLocked}
@@ -524,7 +660,7 @@ export function App() {
                     onOpenNewCase={() => navigateTo('new-case')}
                   />
                 )}
-                {activeNav === 'production' && !isPlatformAdmin && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
+                {activeNav === 'production' && !isPlatformTeam && <ProductionBoardView lang={lang} onOpenCase={openCaseById} />}
                 {activeNav === 'doctors' && canSeeDoctors && (
                   <DoctorsView
                     lang={lang}
@@ -543,7 +679,33 @@ export function App() {
                   <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
                 {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} />}
-                {activeNav === 'admin-tenants' && isPlatformAdmin && <AdminTenantsView lang={lang} />}
+
+                {/* Platform CEO & Admin Control Center Views */}
+                {activeNav === 'ceo-dashboard' && canSeeCeoDash && (
+                  <CeoDashboardView lang={lang} onNavigate={navigateTo} />
+                )}
+                {activeNav === 'platform-receipts' && canSeeReceipts && (
+                  <AdminTenantsView lang={lang} section="receipts" />
+                )}
+                {activeNav === 'admin-tenants' && canSeeTenants && (
+                  <AdminTenantsView lang={lang} section="tenants" />
+                )}
+                {activeNav === 'platform-grace' && canSeeGrace && (
+                  <AdminTenantsView lang={lang} section="grace" />
+                )}
+                {activeNav === 'platform-promos' && canSeePromos && (
+                  <AdminTenantsView lang={lang} section="promos" />
+                )}
+                {activeNav === 'platform-broadcasts' && canSeeBroadcasts && (
+                  <AdminTenantsView lang={lang} section="broadcasts" />
+                )}
+                {activeNav === 'platform-staff' && canSeePlatformStaff && (
+                  <AdminTenantsView lang={lang} section="staff" />
+                )}
+                {activeNav === 'platform-audit' && canSeePlatformAudit && (
+                  <AdminTenantsView lang={lang} section="audit" />
+                )}
+
                 {activeNav === 'design-system' && <DesignSystemView lang={lang} />}
               </motion.div>
             </AnimatePresence>
@@ -637,11 +799,21 @@ export function App() {
         }}
       >
         <div className="mx-auto flex max-w-md items-center justify-around">
-          {isPlatformAdmin ? (
+          {isPlatformTeam ? (
             <>
-              <BottomTab active={activeNav === 'admin-tenants'} icon={ShieldCheck} label={lang === 'ar' ? 'الاشتراكات' : 'Labs'} onClick={() => navigateTo('admin-tenants')} />
-              <BottomTab active={activeNav === 'design-system'} icon={Palette} label={lang === 'ar' ? 'الهوية' : 'Brand'} onClick={() => navigateTo('design-system')} />
-              <BottomTab active={false} icon={SignOut} label={t.logout} onClick={() => void logout()} />
+              {canSeeCeoDash && (
+                <BottomTab active={activeNav === 'ceo-dashboard'} icon={ChartLineUp} label={lang === 'ar' ? 'CEO' : 'CEO'} onClick={() => navigateTo('ceo-dashboard')} />
+              )}
+              {canSeeReceipts && (
+                <BottomTab active={activeNav === 'platform-receipts'} icon={Receipt} label={lang === 'ar' ? 'الإيصالات' : 'Receipts'} onClick={() => navigateTo('platform-receipts')} />
+              )}
+              {canSeeTenants && (
+                <BottomTab active={activeNav === 'admin-tenants'} icon={ShieldCheck} label={lang === 'ar' ? 'المعامل' : 'Labs'} onClick={() => navigateTo('admin-tenants')} />
+              )}
+              {canSeeGrace && !canSeeCeoDash && (
+                <BottomTab active={activeNav === 'platform-grace'} icon={Headset} label={lang === 'ar' ? 'المهل' : 'Grace'} onClick={() => navigateTo('platform-grace')} />
+              )}
+              <BottomTab active={mobileDrawerOpen} icon={List} label={lang === 'ar' ? 'المزيد' : 'More'} onClick={() => setMobileDrawerOpen(true)} />
             </>
           ) : (
             <>

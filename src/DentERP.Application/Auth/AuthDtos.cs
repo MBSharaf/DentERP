@@ -1,3 +1,4 @@
+using DentERP.Application.Platform;
 using DentERP.Application.Staff;
 
 namespace DentERP.Application.Auth;
@@ -105,7 +106,8 @@ public sealed record CurrentUserDto(
     string AllowedStagesCsv,
     string AllowedCategoriesCsv,
     UserPermissionsDto Permissions,
-    TenantSubscriptionDto? Subscription = null);
+    TenantSubscriptionDto? Subscription = null,
+    PlatformPermissionsDto? PlatformPermissions = null);
 
 public sealed record AuthResponse(
     string AccessToken,

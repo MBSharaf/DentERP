@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using DentERP.Application.Abstractions;
 using DentERP.Application.Auth;
 using DentERP.Application.Common;
+using DentERP.Application.Platform;
 using DentERP.Application.Tenants;
 using DentERP.Domain.Entities;
 using DentERP.Domain.Enums;
@@ -20,8 +21,43 @@ public sealed partial class TenantOnboardingService(
     ICurrentUser currentUser,
     IEnumerable<ITenantDataSeeder> seeders) : ITenantOnboardingService
 {
+    private async Task<PlatformPermissionsDto> RequirePlatformPermissionsAsync(
+        Func<PlatformPermissionsDto, bool> check,
+        string errorMessage,
+        CancellationToken ct)
+    {
+        if (!AppRoles.IsPlatformRole(currentUser.Role))
+            throw new TenantViolationException("Platform staff authorization is required.");
+
+        if (currentUser.Role == AppRoles.PlatformAdmin)
+        {
+            var adminPerms = AppUser.DefaultPlatformPermissionsForRole(AppRoles.PlatformAdmin);
+            if (!check(adminPerms))
+                throw new TenantViolationException(errorMessage);
+            return adminPerms;
+        }
+
+        var uid = currentUser.UserId ?? throw new UnauthorizedAccessException("Not authenticated.");
+        var user = await userManager.FindByIdAsync(uid.ToString())
+                   ?? throw new UnauthorizedAccessException("User not found.");
+        if (!user.IsActive)
+            throw new UnauthorizedAccessException("Your platform account has been deactivated.");
+
+        var perms = user.ResolvePlatformPermissions();
+        if (!check(perms))
+            throw new TenantViolationException(errorMessage);
+        return perms;
+    }
+
     public async Task<LabTenantSummaryDto> ProvisionLabAsync(CreateLabTenantRequest request, CancellationToken ct = default)
     {
+        if (currentUser.UserId is not null && AppRoles.IsPlatformRole(currentUser.Role))
+        {
+            await RequirePlatformPermissionsAsync(
+                p => p.CanManageTenants,
+                "ليست لديك صلاحية إنشاء معامل جديدة من لوحة التحكم.",
+                ct);
+        }
         if (string.IsNullOrWhiteSpace(request.LabNameAr))
             throw new DomainRuleException("Arabic laboratory name is required.");
 
@@ -108,6 +144,11 @@ public sealed partial class TenantOnboardingService(
         string? search,
         CancellationToken ct = default)
     {
+        await RequirePlatformPermissionsAsync(
+            p => p.CanManageTenants || p.CanViewCeoAnalytics || p.CanSendBroadcasts || p.CanApprovePayments || p.CanApproveGraceRequests,
+            "ليست لديك صلاحية عرض قائمة المعامل.",
+            ct);
+
         var q = db.Laboratories.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -135,6 +176,11 @@ public sealed partial class TenantOnboardingService(
         UpdateTenantSubscriptionRequest request,
         CancellationToken ct = default)
     {
+        await RequirePlatformPermissionsAsync(
+            p => p.CanManageTenants,
+            "تعديل حالة المعمل أو الاشتراك يدوياً يتطلب صلاحية إدارة المعامل (Ops / CEO).",
+            ct);
+
         var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                   ?? throw new NotFoundException(nameof(Laboratory), tenantId);
 
@@ -351,6 +397,11 @@ public sealed partial class TenantOnboardingService(
 
     public async Task<IReadOnlyList<GraceRequestSummaryDto>> ListGraceRequestsAsync(string? status = null, CancellationToken ct = default)
     {
+        await RequirePlatformPermissionsAsync(
+            p => p.CanApproveGraceRequests || p.CanManageTenants || p.CanViewCeoAnalytics,
+            "ليست لديك صلاحية عرض طلبات المهلة.",
+            ct);
+
         var q = db.SubscriptionGraceRequests.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<GraceRequestStatus>(status, true, out var parsed))
             q = q.Where(g => g.Status == parsed);
@@ -361,6 +412,11 @@ public sealed partial class TenantOnboardingService(
 
     public async Task<GraceRequestSummaryDto> ReviewGraceRequestAsync(Guid requestId, ReviewGracePeriodInput request, CancellationToken ct = default)
     {
+        var perms = await RequirePlatformPermissionsAsync(
+            p => p.CanApproveGraceRequests,
+            "ليست لديك صلاحية قبول أو رفض طلبات المهلة.",
+            ct);
+
         var graceReq = await db.SubscriptionGraceRequests.FirstOrDefaultAsync(g => g.Id == requestId, ct)
                        ?? throw new NotFoundException(nameof(SubscriptionGraceRequest), requestId);
 
@@ -381,6 +437,10 @@ public sealed partial class TenantOnboardingService(
                 throw new DomainRuleException("هذا المعمل استهلك مهلة الدعم الفني بالفعل في هذه الدورة.", "grace_already_used");
 
             var approvedDays = Math.Clamp(request.ApprovedDays ?? graceReq.RequestedDays, 1, 7);
+            if (approvedDays > perms.MaxGraceApprovalDays)
+                throw new TenantViolationException(
+                    $"الحد الأقصى المصرح لك به لمنح مهلة هو {perms.MaxGraceApprovalDays} أيام فقط. يرجى تصعيد الطلب لمدير التشغيل أو صاحب المشروع.");
+
             graceReq.Status = GraceRequestStatus.Approved;
             graceReq.ApprovedDays = approvedDays;
 
@@ -423,6 +483,11 @@ public sealed partial class TenantOnboardingService(
         string? planCode = null,
         CancellationToken ct = default)
     {
+        await RequirePlatformPermissionsAsync(
+            p => p.CanManageTenants || p.CanApprovePayments,
+            "تفعيل أو تمديد الباقات يدوياً يتطلب صلاحية إدارة المعامل أو التحصيل.",
+            ct);
+
         var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                   ?? throw new NotFoundException(nameof(Laboratory), tenantId);
 

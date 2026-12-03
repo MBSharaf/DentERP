@@ -45,6 +45,9 @@ public sealed class AppDbContext(
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<SubscriptionGraceRequest> SubscriptionGraceRequests => Set<SubscriptionGraceRequest>();
     public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
+    public DbSet<SubscriptionPaymentReceipt> SubscriptionPaymentReceipts => Set<SubscriptionPaymentReceipt>();
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    public DbSet<PlatformAnnouncement> PlatformAnnouncements => Set<PlatformAnnouncement>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -100,6 +103,51 @@ public sealed class AppDbContext(
             b.Property(x => x.PaymentMethod).HasMaxLength(60);
             b.Property(x => x.ReferenceNumber).HasMaxLength(160);
             b.Property(x => x.PaidByName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<SubscriptionPaymentReceipt>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.Status, x.CreatedAtUtc });
+            b.HasIndex(x => x.TenantId);
+            b.Property(x => x.LabNameAr).HasMaxLength(200).IsRequired();
+            b.Property(x => x.SubmittedByName).HasMaxLength(160);
+            b.Property(x => x.PlanCode).HasMaxLength(32).IsRequired();
+            b.Property(x => x.PlanNameAr).HasMaxLength(120);
+            b.Property(x => x.OriginalPriceEgp).HasPrecision(18, 2);
+            b.Property(x => x.PromoCode).HasMaxLength(40);
+            b.Property(x => x.DiscountAmountEgp).HasPrecision(18, 2);
+            b.Property(x => x.FinalAmountEgp).HasPrecision(18, 2);
+            b.Property(x => x.PaymentMethod).HasMaxLength(60);
+            b.Property(x => x.TransferReference).HasMaxLength(160);
+            b.Property(x => x.ReceiptStorageKey).HasMaxLength(320);
+            b.Property(x => x.ReceiptFileName).HasMaxLength(260);
+            b.Property(x => x.ReceiptContentType).HasMaxLength(120);
+            b.Property(x => x.Notes).HasMaxLength(500);
+            b.Property(x => x.ReviewNotes).HasMaxLength(500);
+            b.Property(x => x.ReviewedByName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<PromoCode>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Code).HasMaxLength(40).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(260);
+            b.Property(x => x.DiscountValue).HasPrecision(18, 2);
+            b.Property(x => x.ApplicablePlanCode).HasMaxLength(32);
+            b.Property(x => x.CreatedByName).HasMaxLength(160);
+        });
+
+        modelBuilder.Entity<PlatformAnnouncement>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.IsActive, x.TargetTenantId });
+            b.Property(x => x.Title).HasMaxLength(200).IsRequired();
+            b.Property(x => x.Message).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.Severity).HasMaxLength(20);
+            b.Property(x => x.TargetLabNameAr).HasMaxLength(200);
+            b.Property(x => x.CreatedByName).HasMaxLength(160);
         });
 
         modelBuilder.Entity<AppUser>(b =>

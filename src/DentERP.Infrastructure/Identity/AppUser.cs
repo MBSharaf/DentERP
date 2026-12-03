@@ -1,4 +1,5 @@
 using System.Text.Json;
+using DentERP.Application.Platform;
 using DentERP.Application.Staff;
 using DentERP.Domain.Enums;
 using Microsoft.AspNetCore.Identity;
@@ -81,6 +82,78 @@ public sealed class AppUser : IdentityUser<Guid>
             CanViewAllCases: false, CanCreateCases: false, CanAssignTechnicians: false,
             CanManageCatalog: false, CanManageDoctors: false, CanManageInvoices: false,
             CanManageInventory: false, CanViewFinance: false, CanViewPrices: false, OnlyAssignedCases: true),
+    };
+
+    public PlatformPermissionsDto ResolvePlatformPermissions()
+    {
+        if (Role == AppRoles.PlatformAdmin)
+            return DefaultPlatformPermissionsForRole(AppRoles.PlatformAdmin);
+
+        if (!string.IsNullOrWhiteSpace(PermissionsJson))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<PlatformPermissionsDto>(PermissionsJson, JsonOpts);
+                if (parsed is not null)
+                    return parsed with { MaxGraceApprovalDays = Math.Clamp(parsed.MaxGraceApprovalDays, 1, 7) };
+            }
+            catch { /* fall back to role defaults */ }
+        }
+
+        return DefaultPlatformPermissionsForRole(Role);
+    }
+
+    public static PlatformPermissionsDto DefaultPlatformPermissionsForRole(string role) => role switch
+    {
+        AppRoles.PlatformAdmin => new PlatformPermissionsDto(
+            CanViewCeoAnalytics: true,
+            CanApprovePayments: true,
+            CanApproveGraceRequests: true,
+            MaxGraceApprovalDays: 7,
+            CanManageTenants: true,
+            CanManagePromoCodes: true,
+            CanSendBroadcasts: true,
+            CanManagePlatformStaff: true,
+            CanViewAuditLogs: true,
+            CanExportReports: true),
+
+        AppRoles.PlatformOps => new PlatformPermissionsDto(
+            CanViewCeoAnalytics: false,
+            CanApprovePayments: false,
+            CanApproveGraceRequests: true,
+            MaxGraceApprovalDays: 5,
+            CanManageTenants: true,
+            CanManagePromoCodes: false,
+            CanSendBroadcasts: true,
+            CanManagePlatformStaff: false,
+            CanViewAuditLogs: true,
+            CanExportReports: false),
+
+        AppRoles.PlatformBilling => new PlatformPermissionsDto(
+            CanViewCeoAnalytics: false,
+            CanApprovePayments: true,
+            CanApproveGraceRequests: false,
+            MaxGraceApprovalDays: 1,
+            CanManageTenants: false,
+            CanManagePromoCodes: false,
+            CanSendBroadcasts: false,
+            CanManagePlatformStaff: false,
+            CanViewAuditLogs: false,
+            CanExportReports: true),
+
+        AppRoles.PlatformSupport => new PlatformPermissionsDto(
+            CanViewCeoAnalytics: false,
+            CanApprovePayments: false,
+            CanApproveGraceRequests: true,
+            MaxGraceApprovalDays: 3,
+            CanManageTenants: false,
+            CanManagePromoCodes: false,
+            CanSendBroadcasts: false,
+            CanManagePlatformStaff: false,
+            CanViewAuditLogs: false,
+            CanExportReports: false),
+
+        _ => new PlatformPermissionsDto(),
     };
 }
 

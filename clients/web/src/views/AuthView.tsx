@@ -229,27 +229,44 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   <span dir="ltr" className="font-mono-code text-[10px] text-white/65">porcelain@nilelab.eg</span>
                 </button>
               </div>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={async () => {
-                  setEmail('admin@denterp.eg')
-                  setPassword('Admin@12345')
-                  setError(null)
-                  setBusy(true)
-                  try {
-                    await login('admin@denterp.eg', 'Admin@12345')
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Admin login failed')
-                  } finally {
-                    setBusy(false)
-                  }
-                }}
-                className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-[#76ABAE]/35 bg-[#76ABAE]/12 px-3 py-1.5 text-[11px] font-bold text-[#B7E1E3] transition hover:bg-[#76ABAE]/20 disabled:opacity-50"
-              >
-                <span>{lang === 'ar' ? 'إدارة اشتراكات كل المعامل (Super Admin)' : 'Platform Super Admin (All Subscriptions)'}</span>
-                <span dir="ltr" className="font-mono-code text-[10px] opacity-80">admin@denterp.eg</span>
-              </button>
+              <div className="space-y-1.5 border-t border-white/10 pt-2">
+                <p className="text-[10px] font-bold text-[#9FD0D3]">
+                  {lang === 'ar' ? 'مركز إدارة المنصة (صاحب المشروع وفريق الإدارة — بدون مبيعات):' : 'Platform Control Center (CEO & Team — No Sales):'}
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { email: 'admin@denterp.eg', ar: 'صاحب المشروع (CEO)', en: 'CEO (Full Control)', accent: '#FF8A65' },
+                    { email: 'ops@denterp.eg', ar: 'مدير التشغيل (Ops)', en: 'Operations Admin', accent: '#9FD0D3' },
+                    { email: 'billing@denterp.eg', ar: 'التحصيل (Billing)', en: 'Billing Admin', accent: '#A5D6A7' },
+                    { email: 'support@denterp.eg', ar: 'الدعم (حد 3 أيام)', en: 'Support (Max 3d)', accent: '#FFE082' },
+                  ].map((acct) => (
+                    <button
+                      key={acct.email}
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setEmail(acct.email)
+                        setPassword('Admin@12345')
+                        setError(null)
+                        setBusy(true)
+                        try {
+                          await login(acct.email, 'Admin@12345')
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : 'Platform login failed')
+                        } finally {
+                          setBusy(false)
+                        }
+                      }}
+                      className="flex cursor-pointer flex-col rounded-xl border border-[#76ABAE]/30 bg-[#76ABAE]/10 px-2.5 py-1.5 text-start transition hover:bg-[#76ABAE]/20 disabled:opacity-50"
+                    >
+                      <span className="text-[11px] font-bold" style={{ color: acct.accent }}>
+                        {lang === 'ar' ? acct.ar : acct.en}
+                      </span>
+                      <span dir="ltr" className="font-mono-code text-[9px] text-white/70">{acct.email}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </SpotlightCard>
 

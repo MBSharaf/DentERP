@@ -44,7 +44,7 @@ public static class DemoDataSeeder
         var onboarding = scope.ServiceProvider.GetRequiredService<ITenantOnboardingService>();
         var tenantContext = scope.ServiceProvider.GetRequiredService<ITenantContext>();
 
-        // 1. Seed Platform SuperAdmin
+        // 1. Seed Platform Team (CEO + Ops + Billing + Support — strictly NO Sales role)
         const string adminEmail = "admin@denterp.eg";
         if (await userManager.FindByEmailAsync(adminEmail) is null)
         {
@@ -52,12 +52,38 @@ public static class DemoDataSeeder
             {
                 UserName = adminEmail,
                 Email = adminEmail,
-                FullName = "Dent ERP Super Admin",
+                FullName = "صاحب المشروع (CEO)",
                 Role = AppRoles.PlatformAdmin,
+                SpecialtyLabel = "CEO / Founder — تحكم كامل",
                 CanViewPrices = true,
                 EmailConfirmed = true,
                 IsActive = true,
             }, "Admin@12345");
+        }
+
+        var platformStaffSeeds = new[]
+        {
+            (Email: "ops@denterp.eg", FullName: "م. طارق — مدير التشغيل (Ops)", Role: AppRoles.PlatformOps, Label: "إدارة المعامل والإشعارات والمهل"),
+            (Email: "billing@denterp.eg", FullName: "أ. منى — مسئول التحصيل والمالية", Role: AppRoles.PlatformBilling, Label: "مراجعة إيصالات الدفع وتصدير التحصيلات"),
+            (Email: "support@denterp.eg", FullName: "أ. كريم — الدعم الفني", Role: AppRoles.PlatformSupport, Label: "دعم المعامل ومهل حتى 3 أيام"),
+        };
+
+        foreach (var seed in platformStaffSeeds)
+        {
+            if (await userManager.FindByEmailAsync(seed.Email) is null)
+            {
+                await userManager.CreateAsync(new AppUser
+                {
+                    UserName = seed.Email,
+                    Email = seed.Email,
+                    FullName = seed.FullName,
+                    Role = seed.Role,
+                    SpecialtyLabel = seed.Label,
+                    CanViewPrices = seed.Role == AppRoles.PlatformBilling,
+                    EmailConfirmed = true,
+                    IsActive = true,
+                }, "Admin@12345");
+            }
         }
 
         // 2. Seed Demo Lab 1: Nile Digital Dental Lab (Cairo)
@@ -360,6 +386,90 @@ public static class DemoDataSeeder
                 if (l.TrialStartedAtUtc == default) l.TrialStartedAtUtc = l.CreatedAtUtc;
             }
             await db.SaveChangesAsync();
+        }
+
+        // 5. Seed Platform Control Center defaults (Promo Code, Sample Pending Payment Receipt & Active Announcement)
+        using (tenantContext.BeginScope(null, isPlatformAdmin: true))
+        {
+            if (!await db.PromoCodes.AnyAsync())
+            {
+                db.PromoCodes.AddRange(
+                    new PromoCode
+                    {
+                        Code = "WELCOME500",
+                        Description = "خصم ترحيبي 500 ج.م لأول اشتراك على أي باقة",
+                        DiscountType = PromoDiscountType.FixedEgp,
+                        DiscountValue = 500m,
+                        ApplicablePlanCode = null,
+                        MaxRedemptions = 100,
+                        UsedCount = 0,
+                        ExpiresAtUtc = DateTimeOffset.UtcNow.AddMonths(6),
+                        IsActive = true,
+                        CreatedByName = "صاحب المشروع (CEO)",
+                    },
+                    new PromoCode
+                    {
+                        Code = "ANNUAL10",
+                        Description = "خصم إضافي 10% على الباقة السنوية",
+                        DiscountType = PromoDiscountType.Percentage,
+                        DiscountValue = 10m,
+                        ApplicablePlanCode = SubscriptionPlanCatalog.AnnualCode,
+                        MaxRedemptions = 50,
+                        UsedCount = 0,
+                        ExpiresAtUtc = DateTimeOffset.UtcNow.AddMonths(6),
+                        IsActive = true,
+                        CreatedByName = "صاحب المشروع (CEO)",
+                    });
+                await db.SaveChangesAsync();
+            }
+
+            if (!await db.SubscriptionPaymentReceipts.AnyAsync())
+            {
+                var lab2Entity = await db.Laboratories.AsNoTracking()
+                    .FirstOrDefaultAsync(l => l.Email == "owner@cairolab.eg")
+                    ?? await db.Laboratories.AsNoTracking().OrderByDescending(l => l.CreatedAtUtc).FirstOrDefaultAsync();
+                if (lab2Entity is not null)
+                {
+                    var owner2 = !string.IsNullOrWhiteSpace(lab2Entity.Email)
+                        ? await userManager.FindByEmailAsync(lab2Entity.Email)
+                        : null;
+                    db.SubscriptionPaymentReceipts.Add(new SubscriptionPaymentReceipt
+                    {
+                        TenantId = lab2Entity.Id,
+                        LabNameAr = lab2Entity.NameAr,
+                        SubmittedByUserId = owner2?.Id ?? Guid.Empty,
+                        SubmittedByName = owner2?.FullName ?? "مدير المعمل",
+                        PlanCode = SubscriptionPlanCatalog.SemiAnnualCode,
+                        PlanNameAr = "باقة 6 شهور",
+                        DurationDays = 180,
+                        OriginalPriceEgp = 10000m,
+                        PromoCode = "WELCOME500",
+                        DiscountAmountEgp = 500m,
+                        FinalAmountEgp = 9500m,
+                        PaymentMethod = "InstaPay",
+                        TransferReference = "IPN-9942018",
+                        Notes = "تحويل إنستاباي للاشتراك في باقة الـ 6 شهور بكود الخصم الترحيبي",
+                        Status = PaymentReceiptStatus.Pending,
+                        CreatedAtUtc = DateTimeOffset.UtcNow.AddHours(-3),
+                    });
+                    await db.SaveChangesAsync();
+                }
+            }
+
+            if (!await db.PlatformAnnouncements.AnyAsync())
+            {
+                db.PlatformAnnouncements.Add(new PlatformAnnouncement
+                {
+                    Title = "تحديث Dent ERP — كوبونات الخصم وإيصالات التحويل",
+                    Message = "يمكنك الآن رفع صورة إيصال التحويل (InstaPay / فودافون كاش / بنك) مباشرة من نافذة الاشتراك، واستخدام كود WELCOME500 لخصم 500 ج.م.",
+                    Severity = "Info",
+                    TargetTenantId = null,
+                    IsActive = true,
+                    ExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(30),
+                    CreatedByName = "صاحب المشروع (CEO)",
+                });
+                await db.SaveChangesAsync();
+            }
         }
     }
 }

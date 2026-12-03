@@ -32,7 +32,9 @@ public sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) 
         get
         {
             if (_override.Value is { } scoped) return scoped.IsPlatformAdmin;
-            return httpContextAccessor.HttpContext?.User?.IsInRole(AppRoles.PlatformAdmin) ?? false;
+            var role = httpContextAccessor.HttpContext?.User?.FindFirstValue(ClaimTypes.Role)
+                       ?? httpContextAccessor.HttpContext?.User?.FindFirstValue("role");
+            return AppRoles.IsPlatformRole(role);
         }
     }
 

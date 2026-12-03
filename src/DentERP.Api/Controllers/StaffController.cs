@@ -1,6 +1,7 @@
 using DentERP.Api.Authorization;
 using DentERP.Application.Auth;
 using DentERP.Application.Common;
+using DentERP.Application.Platform;
 using DentERP.Application.Staff;
 using DentERP.Application.Tenants;
 using Microsoft.AspNetCore.Authorization;
@@ -65,7 +66,7 @@ public sealed class AuditLogsController(IAuditLogQueryService auditService) : Co
 
 [ApiController]
 [Route("api/v1/admin/tenants")]
-[Authorize(Policy = PermissionPolicies.PlatformAdminOnly)]
+[Authorize(Policy = PermissionPolicies.PlatformTeam)]
 [Produces("application/json")]
 public sealed class AdminTenantsController(ITenantOnboardingService onboardingService) : ControllerBase
 {
@@ -125,7 +126,9 @@ public sealed class AdminTenantsController(ITenantOnboardingService onboardingSe
 [Route("api/v1/lab/subscription")]
 [Authorize(Policy = PermissionPolicies.SubscriptionVisibility)]
 [Produces("application/json")]
-public sealed class LabSubscriptionController(ITenantOnboardingService onboardingService) : ControllerBase
+public sealed class LabSubscriptionController(
+    ITenantOnboardingService onboardingService,
+    IPlatformControlService platformControl) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]
@@ -138,6 +141,51 @@ public sealed class LabSubscriptionController(ITenantOnboardingService onboardin
         [FromBody] PaySubscriptionPackageRequest request,
         CancellationToken ct) =>
         Ok(await onboardingService.PayAndActivatePackageAsync(request, ct));
+
+    [HttpPost("submit-receipt")]
+    [RequestSizeLimit(12_000_000)]
+    [ProducesResponseType(typeof(PaymentReceiptDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<PaymentReceiptDto>> SubmitReceipt(
+        [FromForm] string planCode,
+        [FromForm] string paymentMethod,
+        [FromForm] string transferReference,
+        [FromForm] string? promoCode,
+        [FromForm] string? notes,
+        IFormFile? receiptFile,
+        CancellationToken ct)
+    {
+        Stream? stream = null;
+        try
+        {
+            if (receiptFile is { Length: > 0 })
+                stream = receiptFile.OpenReadStream();
+
+            var created = await platformControl.SubmitPaymentReceiptAsync(
+                new SubmitPaymentReceiptInput(planCode, paymentMethod, transferReference, promoCode, notes),
+                stream,
+                receiptFile?.FileName,
+                receiptFile?.Length,
+                ct);
+            return Created($"/api/v1/platform/payment-receipts/{created.Id}", created);
+        }
+        finally
+        {
+            if (stream is not null) await stream.DisposeAsync();
+        }
+    }
+
+    [HttpGet("my-receipts")]
+    [ProducesResponseType(typeof(IReadOnlyList<PaymentReceiptDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<PaymentReceiptDto>>> MyReceipts(CancellationToken ct) =>
+        Ok(await platformControl.ListMyPaymentReceiptsAsync(ct));
+
+    [HttpGet("validate-promo")]
+    [ProducesResponseType(typeof(PromoValidationResultDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PromoValidationResultDto>> ValidatePromo(
+        [FromQuery] string code,
+        [FromQuery] string planCode,
+        CancellationToken ct) =>
+        Ok(await platformControl.ValidatePromoForLabAsync(code, planCode, ct));
 
     [HttpPost("renewal-request")]
     [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]

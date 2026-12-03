@@ -276,7 +276,8 @@ public sealed class AuthService(
             AllowedStagesCsv: user.AllowedStagesCsv,
             AllowedCategoriesCsv: user.AllowedCategoriesCsv,
             Permissions: perms,
-            Subscription: subscription);
+            Subscription: subscription,
+            PlatformPermissions: AppRoles.IsPlatformRole(user.Role) ? user.ResolvePlatformPermissions() : null);
     }
 
     internal static TenantSubscriptionDto MapSubscription(

@@ -19,6 +19,196 @@ export interface UserPermissions {
   onlyAssignedCases: boolean
 }
 
+export interface PlatformPermissions {
+  canViewCeoAnalytics: boolean
+  canApprovePayments: boolean
+  canApproveGraceRequests: boolean
+  maxGraceApprovalDays: number
+  canManageTenants: boolean
+  canManagePromoCodes: boolean
+  canSendBroadcasts: boolean
+  canManagePlatformStaff: boolean
+  canViewAuditLogs: boolean
+  canExportReports: boolean
+}
+
+export interface PlatformStaffItem {
+  id: string
+  fullName: string
+  email: string
+  phone: string
+  role: string
+  isActive: boolean
+  permissions: PlatformPermissions
+  createdAtUtc: string
+}
+
+export interface PaymentReceiptItem {
+  id: string
+  tenantId: string
+  labNameAr: string
+  submittedByName: string
+  planCode: string
+  planNameAr: string
+  durationDays: number
+  originalPriceEgp: number
+  promoCode?: string | null
+  discountAmountEgp: number
+  finalAmountEgp: number
+  paymentMethod: string
+  transferReference: string
+  hasReceiptImage: boolean
+  receiptFileName?: string | null
+  notes?: string | null
+  status: string
+  reviewNotes?: string | null
+  reviewedByName?: string | null
+  reviewedAtUtc?: string | null
+  createdAtUtc: string
+}
+
+export interface PromoCodeItem {
+  id: string
+  code: string
+  description: string
+  discountType: number // 0=FixedEgp, 1=Percentage
+  discountValue: number
+  applicablePlanCode?: string | null
+  maxRedemptions?: number | null
+  usedCount: number
+  expiresAtUtc?: string | null
+  isActive: boolean
+  createdByName: string
+  createdAtUtc: string
+}
+
+export interface PromoValidationResult {
+  isValid: boolean
+  errorAr?: string | null
+  code?: string | null
+  originalPriceEgp: number
+  discountAmountEgp: number
+  finalPriceEgp: number
+}
+
+export interface PlatformAnnouncementItem {
+  id: string
+  title: string
+  message: string
+  severity: string // Info | Success | Warning
+  targetTenantId?: string | null
+  targetLabNameAr?: string | null
+  isActive: boolean
+  expiresAtUtc?: string | null
+  createdByName: string
+  createdAtUtc: string
+}
+
+export interface PlatformAuditLogItem {
+  id: string
+  tenantId?: string | null
+  labNameAr?: string | null
+  actorName: string
+  actorRole: string
+  action: string
+  entityType: string
+  entityId: string
+  detailsJson: string
+  isAlert: boolean
+  createdAtUtc: string
+}
+
+export interface CeoDashboardData {
+  mrrEgp: number
+  cashCollectedThisMonthEgp: number
+  cashCollectedTotalEgp: number
+  pendingReceiptsAmountEgp: number
+  pendingReceiptsCount: number
+  pendingGraceRequestsCount: number
+  totalLabsCount: number
+  activePaidLabsCount: number
+  activeTrialLabsCount: number
+  inGracePeriodCount: number
+  expiredOrSuspendedCount: number
+  trialToPaidConversionPct: number
+  churnRatePct: number
+  totalCasesPlatform: number
+  casesThisMonthPlatform: number
+  totalInvoicesPlatform: number
+  totalStorageBytes: number
+  platformStaffCount: number
+  activePromoCodesCount: number
+  planBreakdown: {
+    planCode: string
+    planNameAr: string
+    labsCount: number
+    revenueEgp: number
+  }[]
+  monthlySeries: {
+    labelAr: string
+    labelEn: string
+    cashCollectedEgp: number
+    newLabsCount: number
+    paymentsCount: number
+  }[]
+  atRiskLabs: {
+    tenantId: string
+    labNameAr: string
+    phonePrimary: string
+    governorate: string
+    riskType: string
+    riskReasonAr: string
+    daysRemaining: number
+    casesCount: number
+    subscriptionEndsAtUtc: string
+  }[]
+  securityAlerts: {
+    id: string
+    severity: string
+    titleAr: string
+    detailsAr: string
+    actorName: string
+    actorRole: string
+    createdAtUtc: string
+  }[]
+}
+
+export interface TenantProfile360 {
+  id: string
+  slug: string
+  nameAr: string
+  nameEn: string
+  governorate: string
+  city: string
+  address: string
+  phonePrimary: string
+  email?: string | null
+  subscriptionPlanCode: string
+  subscriptionPlan: string
+  status: string
+  monthlyPriceEgp: number
+  isExpired: boolean
+  isInGracePeriod: boolean
+  graceUsedInCurrentCycle: boolean
+  daysRemaining: number
+  trialStartedAtUtc: string
+  subscriptionEndsAtUtc: string
+  queuedPlanStartsAtUtc?: string | null
+  lastRenewalReference?: string | null
+  isActive: boolean
+  createdAtUtc: string
+  doctorsCount: number
+  staffCount: number
+  totalCasesCount: number
+  activeCasesCount: number
+  totalInvoicesCount: number
+  storageBytesUsed: number
+  lastActivityUtc?: string | null
+  payments: SubscriptionPaymentRecord[]
+  receipts: PaymentReceiptItem[]
+  graceRequests: GraceRequestSummary[]
+}
+
 export interface SubscriptionPlan {
   code: string
   nameAr: string
@@ -109,6 +299,7 @@ export interface StoredAuth {
     allowedCategoriesCsv?: string
     permissions?: UserPermissions
     subscription?: TenantSubscription | null
+    platformPermissions?: PlatformPermissions | null
   }
 }
 

@@ -8,6 +8,7 @@ using DentERP.Application.Cases;
 using DentERP.Application.Common;
 using DentERP.Application.Doctors;
 using DentERP.Application.Inventory;
+using DentERP.Application.Platform;
 using DentERP.Application.Services;
 using DentERP.Application.Staff;
 using DentERP.Application.Tenants;
@@ -293,5 +294,167 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         Assert.Equal(20_000m, stackedSub.CurrentPlanPriceEgp);
         Assert.NotNull(stackedSub.QueuedPlanStartsAtUtc);
         Assert.InRange(stackedSub.DaysRemaining, 543, 547);
+    }
+
+    [Fact]
+    public async Task PlatformControlCenter_CeoDashboard_Rbac_ReceiptApproval_Promo_And_Broadcast_WorkEndToEnd()
+    {
+        // 1. Login as CEO (PlatformAdmin)
+        using var ceoClient = factory.CreateClient();
+        var ceoLogin = await (await ceoClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest("admin@denterp.eg", "Admin@12345")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.NotNull(ceoLogin);
+        Assert.NotNull(ceoLogin!.User.PlatformPermissions);
+        Assert.True(ceoLogin.User.PlatformPermissions!.CanViewCeoAnalytics);
+        Assert.True(ceoLogin.User.PlatformPermissions.CanManagePlatformStaff);
+        ceoClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ceoLogin.AccessToken);
+
+        // Verify CEO Dashboard loads live executive metrics
+        var ceoDash = await ceoClient.GetFromJsonAsync<CeoDashboardDto>("/api/v1/platform/ceo-dashboard");
+        Assert.NotNull(ceoDash);
+        Assert.True(ceoDash!.TotalLabsCount >= 1);
+
+        // Verify CEO CANNOT create a forbidden "Sales" role
+        var badRoleRes = await ceoClient.PostAsJsonAsync("/api/v1/platform/staff", new CreatePlatformStaffRequest(
+            "Forbidden Sales", $"sales-{Guid.NewGuid():N}@denterp.eg", "01000000000", "Pass@12345", "PlatformSales"));
+        Assert.Equal(HttpStatusCode.BadRequest, badRoleRes.StatusCode);
+
+        // 2. CEO creates Billing Admin & Support Agent (Support capped at MaxGraceApprovalDays = 3)
+        var billingEmail = $"bill-{Guid.NewGuid():N}@denterp.eg";
+        var supportEmail = $"sup-{Guid.NewGuid():N}@denterp.eg";
+        var billingCreated = await ceoClient.PostAsJsonAsync("/api/v1/platform/staff", new CreatePlatformStaffRequest(
+            "Billing Specialist", billingEmail, "01012340001", "Pass@12345", AppRoles.PlatformBilling));
+        Assert.Equal(HttpStatusCode.Created, billingCreated.StatusCode);
+
+        var supportCreated = await ceoClient.PostAsJsonAsync("/api/v1/platform/staff", new CreatePlatformStaffRequest(
+            "Support Agent", supportEmail, "01012340002", "Pass@12345", AppRoles.PlatformSupport,
+            new PlatformPermissionsDto(
+                CanViewCeoAnalytics: false,
+                CanApprovePayments: false,
+                CanApproveGraceRequests: true,
+                MaxGraceApprovalDays: 3,
+                CanManageTenants: false)));
+        Assert.Equal(HttpStatusCode.Created, supportCreated.StatusCode);
+        var supportDto = await supportCreated.Content.ReadFromJsonAsync<PlatformStaffDto>();
+
+        // Login as Billing Admin -> verify strict RBAC isolation!
+        using var billingClient = factory.CreateClient();
+        var billLogin = await (await billingClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(billingEmail, "Pass@12345")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.True(billLogin!.User.PlatformPermissions!.CanApprovePayments);
+        Assert.False(billLogin.User.PlatformPermissions.CanViewCeoAnalytics);
+        billingClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", billLogin.AccessToken);
+
+        // Billing gets 403 on CEO Dashboard & Platform Staff & Promo Codes!
+        Assert.Equal(HttpStatusCode.Forbidden, (await billingClient.GetAsync("/api/v1/platform/ceo-dashboard")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await billingClient.GetAsync("/api/v1/platform/staff")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await billingClient.GetAsync("/api/v1/platform/promo-codes")).StatusCode);
+
+        // 3. CEO creates a custom Promo Code & sends a Targeted Broadcast to a new lab
+        using var labClient = factory.CreateClient();
+        var labAuth = await ApiTestHelpers.RegisterAndAuthenticateLabAsync(labClient, "ceotestlab");
+        var labId = labAuth.User.TenantId!.Value;
+
+        var promoCode = $"CEO{Guid.NewGuid():N}"[..10].ToUpperInvariant();
+        var promoRes = await ceoClient.PostAsJsonAsync("/api/v1/platform/promo-codes", new UpsertPromoCodeRequest(
+            promoCode, "خصم خاص 1000 ج.م على الباقة نصف السنوية", PromoDiscountType.FixedEgp, 1000m,
+            SubscriptionPlanCatalog.SemiAnnualCode, MaxRedemptions: 5, ExpiresAtUtc: DateTimeOffset.UtcNow.AddDays(30)));
+        Assert.Equal(HttpStatusCode.Created, promoRes.StatusCode);
+
+        // Lab validates promo code
+        var promoCheck = await labClient.GetFromJsonAsync<PromoValidationResultDto>(
+            $"/api/v1/lab/subscription/validate-promo?code={promoCode}&planCode=SEMIANNUAL");
+        Assert.True(promoCheck!.IsValid);
+        Assert.Equal(1000m, promoCheck.DiscountAmountEgp);
+        Assert.Equal(9000m, promoCheck.FinalPriceEgp);
+
+        // Lab submits a transfer receipt image (valid PNG header) with promo code
+        using var form = new MultipartFormDataContent();
+        form.Add(new StringContent("SEMIANNUAL"), "planCode");
+        form.Add(new StringContent("InstaPay"), "paymentMethod");
+        form.Add(new StringContent("IPN-9000-VERIFY"), "transferReference");
+        form.Add(new StringContent(promoCode), "promoCode");
+        form.Add(new StringContent("تحويل باقة 6 شهور مع كود الخصم"), "notes");
+        var fakePng = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
+        var fileContent = new ByteArrayContent(fakePng);
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+        form.Add(fileContent, "receiptFile", "instapay-receipt.png");
+
+        var submitRes = await labClient.PostAsync("/api/v1/lab/subscription/submit-receipt", form);
+        Assert.Equal(HttpStatusCode.Created, submitRes.StatusCode);
+        var submittedReceipt = await submitRes.Content.ReadFromJsonAsync<PaymentReceiptDto>();
+        Assert.Equal(9000m, submittedReceipt!.FinalAmountEgp);
+        Assert.Equal("Pending", submittedReceipt.Status);
+        Assert.True(submittedReceipt.HasReceiptImage);
+
+        // Billing Admin downloads receipt image and APPROVES it -> lab immediately activates 6-Month plan!
+        var dlRes = await billingClient.GetAsync($"/api/v1/platform/payment-receipts/{submittedReceipt.Id}/file");
+        Assert.Equal(HttpStatusCode.OK, dlRes.StatusCode);
+
+        var approveReceiptRes = await billingClient.PostAsJsonAsync(
+            $"/api/v1/platform/payment-receipts/{submittedReceipt.Id}/review",
+            new ReviewPaymentReceiptRequest(Approve: true, ReviewNotes: "تم تأكيد التحويل في البنك"));
+        Assert.Equal(HttpStatusCode.OK, approveReceiptRes.StatusCode);
+
+        var labSubAfter = await labClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
+        Assert.Equal("SEMIANNUAL", labSubAfter!.PlanCode);
+        Assert.InRange(labSubAfter.DaysRemaining, 208, 212); // stacked 30d trial + 180d plan!
+
+        // Billing Admin exports Collections Excel workbook (.xlsx)
+        var excelRes = await billingClient.GetAsync("/api/v1/platform/reports/collections-excel");
+        Assert.Equal(HttpStatusCode.OK, excelRes.StatusCode);
+        var excelBytes = await excelRes.Content.ReadAsByteArrayAsync();
+        Assert.True(excelBytes.Length > 1000);
+
+        // 4. Support Agent (max 3 days) CANNOT approve 5-day grace, CAN approve 3-day grace!
+        var graceCreate = await labClient.PostAsJsonAsync("/api/v1/lab/subscription/grace-request",
+            new RequestGracePeriodInput(5, "محتاج 5 أيام"));
+        Assert.Equal(HttpStatusCode.OK, graceCreate.StatusCode);
+        var graceSub = await graceCreate.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        var graceReqId = graceSub!.LatestGraceRequest!.Id;
+
+        using var supportClient = factory.CreateClient();
+        var supLogin = await (await supportClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(supportEmail, "Pass@12345")))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        supportClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", supLogin!.AccessToken);
+
+        // Attempting 5 days exceeds Support's 3-day cap -> 403 Forbidden!
+        var overCapRes = await supportClient.PostAsJsonAsync(
+            $"/api/v1/admin/grace-requests/{graceReqId}/review",
+            new ReviewGracePeriodInput(Approve: true, ApprovedDays: 5, AdminNotes: "Trying 5 days"));
+        Assert.Equal(HttpStatusCode.Forbidden, overCapRes.StatusCode);
+
+        // Approving 3 days succeeds!
+        var withinCapRes = await supportClient.PostAsJsonAsync(
+            $"/api/v1/admin/grace-requests/{graceReqId}/review",
+            new ReviewGracePeriodInput(Approve: true, ApprovedDays: 3, AdminNotes: "تمت الموافقة على 3 أيام"));
+        Assert.Equal(HttpStatusCode.OK, withinCapRes.StatusCode);
+
+        // 5. CEO broadcasts an announcement to this lab -> lab receives it!
+        var bcastRes = await ceoClient.PostAsJsonAsync("/api/v1/platform/announcements", new CreateAnnouncementRequest(
+            "تنبيه مهم لمعملك", "تم تفعيل اشتراكك بنجاح — شكراً لاختيارك Dent ERP", "Success", labId, DateTimeOffset.UtcNow.AddDays(5)));
+        Assert.Equal(HttpStatusCode.Created, bcastRes.StatusCode);
+
+        var labAnnouncements = await labClient.GetFromJsonAsync<List<PlatformAnnouncementDto>>("/api/v1/lab/announcements/active");
+        Assert.Contains(labAnnouncements!, a => a.Title == "تنبيه مهم لمعملك");
+
+        // 6. CEO opens Tenant 360° profile + revokes Support staff sessions + sees High-Severity Alert in Immutable Audit Log!
+        var profile360 = await ceoClient.GetFromJsonAsync<TenantProfile360Dto>($"/api/v1/platform/tenants/{labId}/profile-360");
+        Assert.NotNull(profile360);
+        Assert.True(profile360!.Payments.Sum(p => p.AmountEgp) >= 9000m);
+
+        var revokeRes = await ceoClient.PostAsJsonAsync(
+            $"/api/v1/platform/staff/{supportDto!.Id}/revoke-sessions",
+            new { DeactivateAccount = true });
+        Assert.Equal(HttpStatusCode.NoContent, revokeRes.StatusCode);
+
+        // Deactivated support staff cannot log in again!
+        var blockedSupportLogin = await supportClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(supportEmail, "Pass@12345"));
+        Assert.Equal(HttpStatusCode.Unauthorized, blockedSupportLogin.StatusCode);
+
+        // CEO Audit Log (Alerts Only) contains the revocation alert!
+        var alerts = await ceoClient.GetFromJsonAsync<PagedResult<PlatformAuditLogItemDto>>(
+            "/api/v1/platform/audit-logs?alertsOnly=true&pageSize=30");
+        Assert.Contains(alerts!.Items, a => a.Action == "PlatformStaffRevoked" && a.IsAlert);
     }
 }

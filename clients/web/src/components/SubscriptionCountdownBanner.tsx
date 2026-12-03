@@ -12,12 +12,20 @@ import {
   Receipt,
   SignOut,
   Sparkle,
+  Tag,
+  UploadSimple,
   WarningCircle,
   X,
 } from '@phosphor-icons/react'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { authedJson, type SubscriptionPlan, type TenantSubscription } from '../api/client'
+import {
+  authedJson,
+  type PaymentReceiptItem,
+  type PromoValidationResult,
+  type SubscriptionPlan,
+  type TenantSubscription,
+} from '../api/client'
 import { fmtDate, fmtMoney } from '../api/enums'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
@@ -94,17 +102,22 @@ interface SubscriptionCountdownBannerProps {
 
 export function SubscriptionCountdownBanner({ lang, subscription }: SubscriptionCountdownBannerProps) {
   const { user, refreshMe, logout, forceAutoExpireLogout } = useAuth()
+  const queryClient = useQueryClient()
   const [countdown, setCountdown] = useState<CountdownParts>(() => computeCountdown(subscription.endsAtUtc))
   const [modalOpen, setModalOpen] = useState(false)
   const [modalTab, setModalTab] = useState<'packages' | 'grace' | 'history'>('packages')
   const [dailyPopupOpen, setDailyPopupOpen] = useState(false)
 
-  // Package checkout state
+  // Package checkout & transfer receipt state
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>(
     subscription.planCode && subscription.planCode !== 'TRIAL' ? subscription.planCode : 'MONTHLY',
   )
   const [paymentMethod, setPaymentMethod] = useState('InstaPay')
   const [transferRef, setTransferRef] = useState('')
+  const [promoInput, setPromoInput] = useState('')
+  const [appliedPromo, setAppliedPromo] = useState<PromoValidationResult | null>(null)
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [receiptNotes, setReceiptNotes] = useState('')
 
   // Support grace period request state (1..7 days max, once per cycle)
   const [graceDays, setGraceDays] = useState(3)
@@ -112,6 +125,12 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
 
   const [toast, setToast] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const myReceiptsQuery = useQuery({
+    queryKey: ['lab-my-receipts'],
+    queryFn: () => authedJson<PaymentReceiptItem[]>('/api/v1/lab/subscription/my-receipts'),
+    enabled: modalOpen || subscription.isExpired,
+  })
 
   // Remember whether subscription was active when mounted so hitting 00:00:00 triggers instant auto-logout!
   const wasActiveOnMountRef = useRef(!subscription.isExpired && computeCountdown(subscription.endsAtUtc).totalMs > 0)
@@ -169,6 +188,63 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
 
   const plans = subscription.availablePlans && subscription.availablePlans.length > 0 ? subscription.availablePlans : DEFAULT_PLANS
   const selectedPlan = plans.find((p) => p.code === selectedPlanCode) ?? plans[0]
+
+  const validatePromoMutation = useMutation({
+    mutationFn: () =>
+      authedJson<PromoValidationResult>(
+        `/api/v1/lab/subscription/validate-promo?code=${encodeURIComponent(promoInput.trim())}&planCode=${selectedPlan.code}`,
+      ),
+    onSuccess: (res) => {
+      if (res.isValid) {
+        setAppliedPromo(res)
+        setErrorMsg(null)
+        showToast(
+          lang === 'ar'
+            ? `تم تطبيق كود "${res.code}" بنجاح — وفّرت ${fmtMoney(res.discountAmountEgp, lang)}!`
+            : `Promo "${res.code}" applied — saved ${fmtMoney(res.discountAmountEgp, lang)}!`,
+        )
+      } else {
+        setAppliedPromo(null)
+        setErrorMsg(res.errorAr || (lang === 'ar' ? 'كود الخصم غير صالح.' : 'Invalid promo code.'))
+      }
+    },
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Promo check failed'),
+  })
+
+  const submitReceiptMutation = useMutation({
+    mutationFn: () => {
+      const fd = new FormData()
+      fd.append('planCode', selectedPlan.code)
+      fd.append('paymentMethod', paymentMethod)
+      fd.append('transferReference', transferRef.trim())
+      if (appliedPromo?.isValid && appliedPromo.code) fd.append('promoCode', appliedPromo.code)
+      if (receiptNotes.trim()) fd.append('notes', receiptNotes.trim())
+      if (receiptFile) fd.append('receiptFile', receiptFile)
+      return authedJson<PaymentReceiptItem>('/api/v1/lab/subscription/submit-receipt', {
+        method: 'POST',
+        body: fd,
+      })
+    },
+    onSuccess: async () => {
+      setTransferRef('')
+      setReceiptFile(null)
+      setReceiptNotes('')
+      setAppliedPromo(null)
+      setPromoInput('')
+      await queryClient.invalidateQueries({ queryKey: ['lab-my-receipts'] })
+      showToast(
+        lang === 'ar'
+          ? 'تم رفع إيصال التحويل بنجاح! سيقوم فريق التحصيل بمراجعته وتفعيل باقتك فوراً.'
+          : 'Transfer receipt uploaded! Billing will review and activate your plan shortly.',
+      )
+    },
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Receipt submission failed'),
+  })
+
+  const effectiveFinalPrice =
+    appliedPromo?.isValid && appliedPromo.originalPriceEgp === selectedPlan.priceEgp
+      ? appliedPromo.finalPriceEgp
+      : selectedPlan.priceEgp
 
   const payPackageMutation = useMutation({
     mutationFn: () =>
@@ -312,7 +388,10 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                 <button
                   key={p.code}
                   type="button"
-                  onClick={() => setSelectedPlanCode(p.code)}
+                  onClick={() => {
+                    setSelectedPlanCode(p.code)
+                    setAppliedPromo(null)
+                  }}
                   className="relative flex cursor-pointer flex-col justify-between rounded-2xl border p-4 text-start transition-all duration-150 hover:-translate-y-0.5"
                   style={{
                     backgroundColor: active ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',
@@ -344,7 +423,36 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             })}
           </div>
 
-          {/* Payment Checkout Controls */}
+          {/* Promo Code Strip */}
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+            <Tag weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
+            <input
+              dir="ltr"
+              value={promoInput}
+              onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+              placeholder={lang === 'ar' ? 'لديك كود خصم؟ مثال: WELCOME500' : 'Promo code? e.g. WELCOME500'}
+              className="min-w-[140px] flex-1 rounded-xl border px-3 py-1.5 text-xs font-mono-code outline-none focus:border-[var(--brand-teal)]"
+              style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+            />
+            <button
+              type="button"
+              disabled={!promoInput.trim() || validatePromoMutation.isPending}
+              onClick={() => validatePromoMutation.mutate()}
+              className="btn-surface cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold disabled:opacity-50"
+              style={{ color: 'var(--brand-teal-ink)' }}
+            >
+              {lang === 'ar' ? 'تطبيق الكود' : 'Apply Code'}
+            </button>
+            {appliedPromo?.isValid && (
+              <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
+                {lang === 'ar'
+                  ? `خصم ${fmtMoney(appliedPromo.discountAmountEgp, lang)} → الصافي ${fmtMoney(appliedPromo.finalPriceEgp, lang)}`
+                  : `-${fmtMoney(appliedPromo.discountAmountEgp, lang)} → ${fmtMoney(appliedPromo.finalPriceEgp, lang)}`}
+              </span>
+            )}
+          </div>
+
+          {/* Payment Checkout & Manual Receipt Upload Controls */}
           <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
@@ -363,7 +471,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold">
-                  {lang === 'ar' ? 'رقم العملية / المرجع (اختياري)' : 'Reference / Receipt # (optional)'}
+                  {lang === 'ar' ? 'رقم التحويل / المرجع * (مطلوب لرفع الإيصال)' : 'Transfer Reference # *'}
                 </label>
                 <input
                   value={transferRef}
@@ -375,22 +483,103 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               </div>
             </div>
 
-            <button
-              type="button"
-              disabled={payPackageMutation.isPending}
-              onClick={() => payPackageMutation.mutate()}
-              className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold disabled:opacity-50"
-            >
-              <CreditCard weight="bold" size={16} />
-              {payPackageMutation.isPending
-                ? lang === 'ar'
-                  ? 'جاري تفعيل الباقة...'
-                  : 'Activating package...'
-                : lang === 'ar'
-                  ? `تأكيد دفع ${selectedPlan.nameAr} (${fmtMoney(selectedPlan.priceEgp, lang)}) وتفعيل فوري`
-                  : `Pay & Activate ${selectedPlan.nameEn} (${fmtMoney(selectedPlan.priceEgp, lang)})`}
-            </button>
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <label
+                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2 text-xs font-semibold transition hover:border-[var(--brand-teal)]"
+                style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-strong)' }}
+              >
+                <UploadSimple weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                <span className="truncate">
+                  {receiptFile
+                    ? receiptFile.name
+                    : lang === 'ar'
+                      ? 'إرفاق صورة إيصال التحويل (PNG / JPG / PDF)'
+                      : 'Attach Transfer Receipt (PNG/JPG/PDF)'}
+                </span>
+                <input
+                  type="file"
+                  accept=".png,.jpg,.jpeg,.webp,.pdf"
+                  className="hidden"
+                  onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              <input
+                value={receiptNotes}
+                onChange={(e) => setReceiptNotes(e.target.value)}
+                placeholder={lang === 'ar' ? 'ملاحظة لقسم التحصيل (اختياري)...' : 'Note for billing (optional)...'}
+                className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]"
+                style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                disabled={!transferRef.trim() || submitReceiptMutation.isPending}
+                onClick={() => submitReceiptMutation.mutate()}
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                style={{ backgroundColor: 'var(--brand-teal-solid)' }}
+              >
+                <UploadSimple weight="bold" size={15} />
+                {submitReceiptMutation.isPending
+                  ? lang === 'ar' ? 'جاري رفع الإيصال...' : 'Uploading...'
+                  : lang === 'ar'
+                    ? `رفع إيصال التحويل للمراجعة (${fmtMoney(effectiveFinalPrice, lang)})`
+                    : `Submit Receipt (${fmtMoney(effectiveFinalPrice, lang)})`}
+              </button>
+
+              <button
+                type="button"
+                disabled={payPackageMutation.isPending}
+                onClick={() => payPackageMutation.mutate()}
+                className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
+              >
+                <CreditCard weight="bold" size={15} />
+                {payPackageMutation.isPending
+                  ? lang === 'ar' ? 'جاري التفعيل...' : 'Activating...'
+                  : lang === 'ar'
+                    ? `دفع وتفعيل فوري (${fmtMoney(selectedPlan.priceEgp, lang)})`
+                    : `Instant Pay (${fmtMoney(selectedPlan.priceEgp, lang)})`}
+              </button>
+            </div>
           </div>
+
+          {/* Submitted Receipts Tracker */}
+          {(myReceiptsQuery.data?.length ?? 0) > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                {lang === 'ar' ? 'حالة إيصالات التحويل المرفوعة:' : 'Your Submitted Transfer Receipts:'}
+              </p>
+              {myReceiptsQuery.data!.slice(0, 4).map((r) => (
+                <div
+                  key={r.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px]"
+                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                >
+                  <div>
+                    <span className="font-bold">{r.planNameAr}</span> · <span dir="ltr" className="font-mono-code">{r.transferReference}</span>
+                    {r.reviewNotes && <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{r.reviewNotes}</p>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-num font-bold">{fmtMoney(r.finalAmountEgp, lang)}</span>
+                    <span
+                      className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                      style={{
+                        backgroundColor: r.status === 'Approved' ? 'var(--semantic-success-bg)' : r.status === 'Rejected' ? 'var(--bg-coral-tint)' : 'var(--semantic-warning-bg)',
+                        color: r.status === 'Approved' ? 'var(--semantic-success)' : r.status === 'Rejected' ? 'var(--accent-coral-ink)' : 'var(--semantic-warning)',
+                      }}
+                    >
+                      {r.status === 'Pending'
+                        ? lang === 'ar' ? 'قيد المراجعة' : 'Pending'
+                        : r.status === 'Approved'
+                          ? lang === 'ar' ? 'معتمد' : 'Approved'
+                          : lang === 'ar' ? 'مرفوض' : 'Rejected'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
