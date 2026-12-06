@@ -8,7 +8,7 @@ namespace DentERP.Api.Middleware;
 
 /// <summary>
 /// Blocks operational laboratory API requests with HTTP 402 Payment Required once the 30-day free trial
-/// or monthly paid subscription (2,000 EGP/month) expires or is suspended.
+/// or the paid package expires or is suspended.
 /// Auth, subscription billing, admin, system health, and OpenAPI routes remain accessible.
 /// </summary>
 public sealed class SubscriptionGuardMiddleware(RequestDelegate next)

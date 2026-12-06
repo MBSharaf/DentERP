@@ -223,20 +223,23 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
               </p>
               <div className="grid grid-cols-3 gap-1.5 rounded-2xl border border-[#76ABAE]/35 bg-[#76ABAE]/12 p-2.5 text-center text-[10px] sm:text-xs">
                 <div>
-                  <p className="text-white/70">{lang === 'ar' ? 'شهري' : 'Monthly'}</p>
-                  <p className="font-num font-bold text-white">2,000 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                  <p className="text-white/70">{lang === 'ar' ? '3 شهور + شهر مجاناً' : '3 mo + 1 free'}</p>
+                  <p className="font-num text-[10px] text-white/50 line-through">6,250</p>
+                  <p className="font-num font-bold text-white">4,700 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
                 </div>
                 <div className="border-x border-white/15">
-                  <p className="text-[#9FD0D3]">{lang === 'ar' ? '6 شهور' : '6 Months'}</p>
-                  <p className="font-num font-bold text-white">10,000 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                  <p className="text-[#9FD0D3]">{lang === 'ar' ? '6 شهور + شهرين مجاناً' : '6 mo + 2 free'}</p>
+                  <p className="font-num text-[10px] text-white/50 line-through">12,000</p>
+                  <p className="font-num font-bold text-white">9,000 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
                 </div>
                 <div>
-                  <p className="text-[#FFAB91]">{lang === 'ar' ? 'سنوي (الأوفر)' : 'Annual'}</p>
-                  <p className="font-num font-bold text-white">20,000 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
+                  <p className="text-[#FFAB91]">{lang === 'ar' ? 'سنة + 3 شهور مجاناً' : '12 mo + 3 free'}</p>
+                  <p className="font-num text-[10px] text-white/50 line-through">25,000</p>
+                  <p className="font-num font-bold text-white">18,750 {lang === 'ar' ? 'ج.م' : 'EGP'}</p>
                 </div>
               </div>
               <p className="text-[11px] font-bold text-[#9FD0D3]">
-                {lang === 'ar' ? '🎁 شهر تجريبي مجاني (30 يوم) يبدأ فور تسجيل معمل جديد!' : '🎁 30-Day Free Trial starts immediately upon registering a new lab!'}
+                {lang === 'ar' ? '🎁 خصم 25% على كل الباقات + شهر تجريبي مجاني (30 يوم) بعد موافقة فريق Dent ERP' : '🎁 25% off every package + a 30-day free trial once the Dent ERP team approves your lab'}
               </p>
             </div>
 
@@ -647,8 +650,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
                     >
                       {lang === 'ar'
-                        ? 'فترة تجريبية مجانية لمدة 30 يوماً تبدأ فور إنشاء الحساب (مرة واحدة لكل رقم موبايل مصري) — وبعدها الاشتراك 2,000 ج.م / شهرياً.'
-                        : '30-Day Free Trial (once per unique Egyptian mobile) — 2,000 EGP/month after trial.'}
+                        ? 'بعد التسجيل فريق Dent ERP هيتواصل معاك للموافقة، والفترة التجريبية المجانية (30 يوم) بتبدأ من وقت الموافقة (مرة واحدة لكل رقم موبايل). بعدها الباقات من 4,700 ج.م لـ 4 شهور.'
+                        : 'After sign-up the Dent ERP team contacts you for approval; the 30-day free trial starts on approval (once per mobile). Packages then start at 4,700 EGP for 4 months.'}
                     </div>
                   </div>
 

@@ -253,7 +253,7 @@ public sealed partial class TenantOnboardingService(
     }
 
     /// <summary>
-    /// Pays and activates one of the 3 packages (Monthly 2,000 / 6-Month 10,000 / Annual 20,000 EGP).
+    /// Pays and activates one of the 3 packages in <see cref="SubscriptionPlanCatalog.PaidPlans"/>.
     /// When paid BEFORE current period expires, stacks the new package cleanly starting at the end of the remaining time
     /// so the lab never loses a single day and never experiences any lock or downtime!
     /// </summary>

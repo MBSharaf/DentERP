@@ -59,7 +59,7 @@ public sealed class Laboratory : BaseEntity
     public string? FinancePinHash { get; set; }
     public DateTimeOffset? FinancePinSetAtUtc { get; set; }
 
-    // SaaS Subscription (1-Month Free Trial upon registration, then Monthly 2,000 / 6-Mo 10,000 / Annual 20,000 EGP)
+    // SaaS Subscription (30-day free trial from platform approval, then the packages in SubscriptionPlanCatalog)
     public string SubscriptionPlanCode { get; set; } = SubscriptionPlanCatalog.TrialCode;
     public string SubscriptionPlan { get; set; } = "فترة تجريبية مجانية (شهر)";
     public decimal MonthlySubscriptionPrice { get; set; } = 2000m;

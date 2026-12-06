@@ -101,7 +101,8 @@ export function LegalDocsModal({ lang, initialTab = 'terms', onClose }: LegalDoc
                   </h3>
                   <ul className="list-disc space-y-1 ps-5">
                     <li>يحق لكل معمل <strong>فترة تجريبية مجانية واحدة فقط لمدة 30 يوماً</strong> برقم موبايل مصري وبريد إلكتروني فريدين؛ ويُحظر فتح حسابات متكررة للتحايل على الفترة المجانية.</li>
-                    <li>الباقات الرسمية: <strong>2,000 ج.م / شهر</strong>، أو <strong>10,000 ج.م / 6 شهور</strong>، أو <strong>20,000 ج.م / سنة</strong>.</li>
+                    <li>الباقات الرسمية (خصم 25% + شهور مجانية): <strong>4,700 ج.م لـ 3 شهور + شهر مجاناً</strong>، أو <strong>9,000 ج.م لـ 6 شهور + شهرين مجاناً</strong>، أو <strong>18,750 ج.م لسنة + 3 شهور مجاناً</strong>.</li>
+                    <li>المعمل الجديد بيكون <strong>في انتظار موافقة إدارة المنصة</strong> بعد التسجيل، والفترة التجريبية بتبدأ من تاريخ الموافقة.</li>
                     <li>يتم التحقق من إيصالات التحويل (InstaPay / فودافون كاش / تحويل بنكي) وتفعيل الاشتراك خلال <strong>5 إلى 10 دقائق بحد أقصى</strong>.</li>
                     <li>عند انتهاء الاشتراك يتوقف النظام تلقائياً عن التشغيل حتى التجديد، مع إتاحة <strong>طلب مهلة واحدة بحد أقصى 7 أيام</strong> في دورة الاشتراك الخاضعة لموافقة الإدارة.</li>
                   </ul>
@@ -150,8 +151,8 @@ export function LegalDocsModal({ lang, initialTab = 'terms', onClose }: LegalDoc
                     2. Free Trial, Packages & Verification SLA
                   </h3>
                   <p>
-                    Each lab receives one 30-day free trial bound to a unique verified Egyptian mobile number and email. Paid plans are 2,000 EGP/month,
-                    10,000 EGP/6 months, or 20,000 EGP/year. Transfer receipts are verified within 5–10 minutes max. Expired workspaces automatically lock
+                    Each lab receives one 30-day free trial bound to a unique verified Egyptian mobile number and email. New labs await platform approval and the trial starts on approval.
+                    Paid plans (25% off + free months): 4,700 EGP for 3 months + 1 free, 9,000 EGP for 6 months + 2 free, or 18,750 EGP for 12 months + 3 free. Transfer receipts are verified within 5–10 minutes max. Expired workspaces automatically lock
                     until renewed or granted a one-time approved grace period (up to 7 days).
                   </p>
                 </section>

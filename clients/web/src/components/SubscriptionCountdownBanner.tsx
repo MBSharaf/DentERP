@@ -331,7 +331,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
         ))}
       </div>
 
-      {/* TAB 1: 3 Subscription Packages (Monthly 2,000 / 6-Mo 10,000 / Annual 20,000) */}
+      {/* TAB 1: 3 Subscription Packages (3-Mo 4,700 / 6-Mo 9,000 / Annual 18,750) */}
       {modalTab === 'packages' && (
         <div className="space-y-4">
           {!isExpired && (
@@ -872,8 +872,8 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                 </h3>
                 <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {lang === 'ar'
-                    ? 'يظهر لصاحب المعمل والمسئول فقط · الباقات: شهري 2,000 ج.م · 6 شهور 10,000 ج.م · سنوي 20,000 ج.م'
-                    : 'Visible strictly to Lab Owner & Supervisor · Monthly 2,000 / 6-Mo 10,000 / Annual 20,000 EGP'}
+                    ? 'يظهر لصاحب المعمل والمسئول فقط · الباقات: 3 شهور 4,700 ج.م · 6 شهور 9,000 ج.م · سنوي 18,750 ج.م (خصم 25% + شهور مجانية)'
+                    : 'Visible strictly to Lab Owner & Supervisor · 3-Mo 4,700 / 6-Mo 9,000 / Annual 18,750 EGP (25% off + free months)'}
                 </p>
               </div>
               <button

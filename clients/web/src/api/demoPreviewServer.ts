@@ -37,39 +37,9 @@ import {
 const PREVIEW_DB_KEY = 'denterp_preview_db_v1'
 
 const AVAILABLE_PLANS: SubscriptionPlan[] = [
-  {
-    code: 'MONTHLY',
-    nameAr: 'الباقة الشهرية',
-    nameEn: 'Monthly Plan',
-    durationDays: 30,
-    months: 1,
-    priceEgp: 2000,
-    savingsEgp: 0,
-    badgeAr: 'مرنة',
-    badgeEn: 'Flexible',
-  },
-  {
-    code: 'SEMI_ANNUAL',
-    nameAr: 'باقة 6 شهور',
-    nameEn: '6-Month Plan',
-    durationDays: 180,
-    months: 6,
-    priceEgp: 10000,
-    savingsEgp: 2000,
-    badgeAr: 'وفر 2,000 ج.م',
-    badgeEn: 'Save 2,000 EGP',
-  },
-  {
-    code: 'ANNUAL',
-    nameAr: 'الباقة السنوية (الأوفر)',
-    nameEn: 'Annual Plan (Best Value)',
-    durationDays: 365,
-    months: 12,
-    priceEgp: 20000,
-    savingsEgp: 4000,
-    badgeAr: 'وفر شهرين مجاناً',
-    badgeEn: '2 Months Free',
-  },
+  { code: 'QUARTERLY', nameAr: 'باقة 3 شهور', nameEn: '3-Month Plan', durationDays: 120, months: 4, priceEgp: 4700, savingsEgp: 1550, basePriceEgp: 6250, discountPercent: 25, paidMonths: 3, freeMonths: 1, badgeAr: 'خصم 25% + شهر مجاناً', badgeEn: '25% off + 1 month free' },
+  { code: 'SEMIANNUAL', nameAr: 'باقة 6 شهور', nameEn: '6-Month Plan', durationDays: 240, months: 8, priceEgp: 9000, savingsEgp: 3000, basePriceEgp: 12000, discountPercent: 25, paidMonths: 6, freeMonths: 2, badgeAr: 'خصم 25% + شهرين مجاناً', badgeEn: '25% off + 2 months free' },
+  { code: 'ANNUAL', nameAr: 'الباقة السنوية', nameEn: 'Annual Plan', durationDays: 455, months: 15, priceEgp: 18750, savingsEgp: 6250, basePriceEgp: 25000, discountPercent: 25, paidMonths: 12, freeMonths: 3, badgeAr: 'الأكثر توفيراً · خصم 25% + 3 شهور مجاناً', badgeEn: 'Best value · 25% off + 3 months free' },
 ]
 
 const FULL_LAB_PERMS: UserPermissions = {
@@ -667,7 +637,7 @@ function buildInitialDb(): PreviewDb {
       ownerFullName: 'م. حازم الجندي',
       ownerEmail: 'owner@alexlab.eg',
       ownerPhone: '01288990011',
-      subscriptionPlanCode: 'SEMI_ANNUAL',
+      subscriptionPlanCode: 'SEMIANNUAL',
       subscriptionPlan: 'باقة 6 شهور',
       subscriptionPlanEn: '6-Month Plan',
       monthlyPriceEgp: 2000,
@@ -1901,7 +1871,7 @@ function buildInitialDb(): PreviewDb {
     {
       id: 'sp-2',
       tenantId: 'tenant-alex',
-      planCode: 'SEMI_ANNUAL',
+      planCode: 'SEMIANNUAL',
       planNameAr: 'باقة 6 شهور',
       durationDays: 180,
       amountEgp: 9500,
@@ -1921,7 +1891,7 @@ function buildInitialDb(): PreviewDb {
       tenantId: 'tenant-cairo',
       labNameAr: 'معمل القاهرة الدقيق',
       submittedByName: 'د. عمر عبد العزيز',
-      planCode: 'SEMI_ANNUAL',
+      planCode: 'SEMIANNUAL',
       planNameAr: 'باقة 6 شهور',
       durationDays: 180,
       originalPriceEgp: 10000,
@@ -4409,7 +4379,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
 
   if (pathname === '/api/v1/lab/subscription/validate-promo' && method === 'GET') {
     const code = (qs.get('code') ?? '').trim().toUpperCase()
-    const planCode = qs.get('planCode') || 'MONTHLY'
+    const planCode = qs.get('planCode') || 'QUARTERLY'
     const plan = AVAILABLE_PLANS.find((p) => p.code === planCode) ?? AVAILABLE_PLANS[0]
     const promo = db.promoCodes.find((p) => p.code.toUpperCase() === code && p.isActive)
     if (!promo) {
@@ -4441,7 +4411,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
 
   if (pathname === '/api/v1/lab/subscription/submit-receipt' && method === 'POST') {
     const fd = init.body instanceof FormData ? init.body : null
-    const planCode = String(fd?.get('planCode') || 'MONTHLY')
+    const planCode = String(fd?.get('planCode') || 'QUARTERLY')
     const plan = AVAILABLE_PLANS.find((p) => p.code === planCode) ?? AVAILABLE_PLANS[0]
     const promoCode = fd?.get('promoCode') ? String(fd.get('promoCode')).toUpperCase() : null
     const promo = promoCode ? db.promoCodes.find((p) => p.code.toUpperCase() === promoCode && p.isActive) : null
@@ -4597,7 +4567,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       activePromoCodesCount: db.promoCodes.filter((p) => p.isActive).length,
       planBreakdown: [
         { planCode: 'MONTHLY', planNameAr: 'الباقة الشهرية', labsCount: db.tenants.filter((t) => t.subscriptionPlanCode === 'MONTHLY').length, revenueEgp: 12000 },
-        { planCode: 'SEMI_ANNUAL', planNameAr: 'باقة 6 شهور', labsCount: db.tenants.filter((t) => t.subscriptionPlanCode === 'SEMI_ANNUAL').length, revenueEgp: 19500 },
+        { planCode: 'SEMIANNUAL', planNameAr: 'باقة 6 شهور', labsCount: db.tenants.filter((t) => t.subscriptionPlanCode === 'SEMIANNUAL').length, revenueEgp: 19500 },
         { planCode: 'TRIAL', planNameAr: 'تجريبي مجاني', labsCount: trialLabs.length, revenueEgp: 0 },
       ],
       monthlySeries: [
@@ -4654,7 +4624,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       ],
       planBreakdown: [
         { planCode: 'MONTHLY', planNameAr: 'الباقة الشهرية', labsCount: 1, revenueEgp: 2000 },
-        { planCode: 'SEMI_ANNUAL', planNameAr: 'باقة 6 شهور', labsCount: 1, revenueEgp: 9500 },
+        { planCode: 'SEMIANNUAL', planNameAr: 'باقة 6 شهور', labsCount: 1, revenueEgp: 9500 },
       ],
       monthlySeries: [
         { labelAr: 'أكتوبر', labelEn: 'Oct', cashCollectedEgp: 12000, newLabsCount: 2, paymentsCount: 5 },

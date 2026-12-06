@@ -13,7 +13,7 @@ Decisions:
 - Staff CRUD exists at `api/v1/lab/staff`, allowed for LabOwner and LabManager.
 - Inventory has generic `InventoryItem` rows. Nothing is specific to milling blocks, and nothing links a block to a case.
 - Doctors are records only. They have no login.
-- Plans live in `SubscriptionPlanCatalog`: Monthly 2,000, 6-month 10,000, Annual 20,000, plus a Trial.
+- Plans live in `SubscriptionPlanCatalog`. Before this work they were Monthly 2,000, 6-month 10,000, Annual 20,000, plus a Trial (replaced in Phase 4).
 - A new lab is active and in trial the moment it registers. There is no approval step.
 
 ## Phase 1: Lab user control and permissions
