@@ -12,10 +12,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -29,7 +29,44 @@ jobs:
         run: dotnet test tests/Denttag.Domain.Tests/Denttag.Domain.Tests.csproj -c Release --no-build --verbosity minimal
 
       - name: Check Vulnerable NuGet Packages
-        run: dotnet list src/Denttag.Api/Denttag.Api.csproj package --vulnerable --include-transitive
+        run: |
+          dotnet list src/Denttag.Api/Denttag.Api.csproj package --vulnerable --include-transitive | tee vulnerable.txt
+          if grep -q "has the following vulnerable packages" vulnerable.txt; then
+            echo "SECURITY GATE FAILED: vulnerable NuGet packages"
+            exit 1
+          fi
+
+  integration-tests:
+    name: Integration Tests (API + SQL Server)
+    runs-on: ubuntu-latest
+    services:
+      sqlserver:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          # Throwaway password for the ephemeral CI container only.
+          MSSQL_SA_PASSWORD: "Ci_Only_Throwaway_Pass_123!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P 'Ci_Only_Throwaway_Pass_123!' -C -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      ConnectionStrings__DefaultConnection: "Server=localhost,1433;Database=DenttagCiDb;User Id=sa;Password=Ci_Only_Throwaway_Pass_123!;TrustServerCertificate=True;MultipleActiveResultSets=True"
+      Storage__RootPath: ${{ github.workspace }}/ci-storage
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Run Integration Tests (tenant isolation, billing, approvals, portal, security)
+        run: dotnet test tests/Denttag.Integration.Tests/Denttag.Integration.Tests.csproj -c Release --verbosity minimal
 
   frontend-build-and-security-gate:
     name: React Web Production Build, Lint & Leak Gate
@@ -39,10 +76,10 @@ jobs:
         working-directory: clients/web
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: 'npm'

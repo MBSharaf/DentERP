@@ -23,6 +23,18 @@ if (builder.Environment.IsProduction())
         throw new InvalidOperationException("Production requires a cryptographically strong Jwt:SigningKey (>= 32 chars).");
 }
 
+// Error monitoring. Disabled unless Sentry:Dsn is set (env Sentry__Dsn). The lab data includes
+// patient names, so no PII, cookies or request bodies are sent; events carry user/tenant ids only.
+builder.WebHost.UseSentry(o =>
+{
+    o.Dsn = builder.Configuration["Sentry:Dsn"] ?? string.Empty;
+    o.Environment = builder.Environment.EnvironmentName;
+    o.Release = builder.Configuration["Sentry:Release"];
+    o.SendDefaultPii = false;
+    o.MaxRequestBodySize = Sentry.Extensibility.RequestSize.None;
+    o.TracesSampleRate = builder.Configuration.GetValue<double?>("Sentry:TracesSampleRate") ?? 0.1;
+});
+
 // Configure Kestrel & multipart upload limits to safely allow 50 MB 3D STL/OBJ/PLY/PDF files (55 MB envelope)
 const long MaxUploadEnvelopeBytes = 55L * 1024 * 1024;
 builder.WebHost.ConfigureKestrel(options =>

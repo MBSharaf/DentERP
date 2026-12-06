@@ -19,6 +19,7 @@
     <PackageVersion Include="QRCoder" Version="1.9.0" />
     <PackageVersion Include="QuestPDF" Version="2026.9.2" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.4.1" />
+    <PackageVersion Include="Sentry.AspNetCore" Version="7.1.0" />
     <PackageVersion Include="WPF-UI" Version="4.3.0" />
     <PackageVersion Include="xunit" Version="2.9.3" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="3.1.4" />

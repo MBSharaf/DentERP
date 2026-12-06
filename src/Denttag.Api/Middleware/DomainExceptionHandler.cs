@@ -36,6 +36,18 @@ public sealed class DomainExceptionHandler(
             logger.LogError(exception, "Unhandled exception [{CorrelationId}] on {Method} {Path}",
                 correlationId, httpContext.Request.Method, httpContext.Request.Path);
 
+            // Report to Sentry (no-op when Sentry:Dsn is not set). Ids only: no emails or request bodies.
+            SentrySdk.CaptureException(exception, scope =>
+            {
+                scope.SetTag("correlation_id", correlationId);
+                var tenant = httpContext.User.FindFirstValue("tenant_id");
+                if (!string.IsNullOrEmpty(tenant))
+                    scope.SetTag("tenant_id", tenant);
+                var user = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                if (!string.IsNullOrEmpty(user))
+                    scope.User = new SentryUser { Id = user };
+            });
+
             // Persist unhandled error in SystemErrorLogs for live CEO monitoring
             try
             {

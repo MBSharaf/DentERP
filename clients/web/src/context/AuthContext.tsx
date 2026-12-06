@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { setMonitoringUser } from '../lib/monitoring'
 import {
   authedJson,
   loadStoredAuth,
@@ -44,6 +45,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [auth, setAuth] = useState<StoredAuth | null>(() => loadStoredAuth())
   const [expiredNotice, setExpiredNotice] = useState<string | null>(() => sessionStorage.getItem(EXPIRED_NOTICE_KEY))
+
+  const monitoredUser = auth?.user
+  useEffect(() => {
+    setMonitoringUser(monitoredUser ? { id: monitoredUser.userId, tenantId: monitoredUser.tenantId, role: monitoredUser.role } : null)
+  }, [monitoredUser])
 
   const clearExpiredNotice = useCallback(() => {
     sessionStorage.removeItem(EXPIRED_NOTICE_KEY)
