@@ -57,6 +57,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorizationBuilder().AddDentErpPolicies();
+builder.Services.AddScoped<Microsoft.AspNetCore.Authorization.IAuthorizationHandler, LabPermissionHandler>();
 
 // Enterprise Rate Limiting (strict brute-force protection on Auth + general API guard)
 builder.Services.AddRateLimiter(options =>
@@ -161,6 +162,7 @@ else
 
 app.UseCors("DentErpClients");
 app.UseAuthentication();
+app.UseMiddleware<ActiveUserMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.UseMiddleware<SubscriptionGuardMiddleware>();

@@ -16,6 +16,8 @@ public static class AppRoles
     public const string Technician = "Technician";
     public const string Accountant = "Accountant";
     public const string Courier = "Courier";
+    public const string DataEntry = "DataEntry";   // Case & doctor data entry only
+    public const string Milling = "Milling";       // CAD/CAM milling: block stock and case-to-block traceability
 
     public static readonly string[] PlatformRoles =
     [
@@ -34,6 +36,8 @@ public static class AppRoles
         Technician,
         Accountant,
         Courier,
+        DataEntry,
+        Milling,
     ];
 
     public static bool IsPlatformRole(string? role) =>

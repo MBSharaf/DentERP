@@ -16,7 +16,7 @@ namespace DentERP.Api.Controllers;
 public sealed class StaffController(IStaffService staffService) : ControllerBase
 {
     [HttpGet]
-    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [Authorize(Policy = PermissionPolicies.UserManagement)]
     [ProducesResponseType(typeof(PagedResult<StaffMemberDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<StaffMemberDto>>> List([FromQuery] PagedQuery query, CancellationToken ct) =>
         Ok(await staffService.ListAsync(query, ct));
@@ -28,7 +28,7 @@ public sealed class StaffController(IStaffService staffService) : ControllerBase
         Ok(await staffService.ListTechniciansAsync(ct));
 
     [HttpPost]
-    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [Authorize(Policy = PermissionPolicies.UserManagement)]
     [ProducesResponseType(typeof(StaffMemberDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<StaffMemberDto>> Create([FromBody] CreateStaffMemberRequest request, CancellationToken ct)
     {
@@ -37,17 +37,27 @@ public sealed class StaffController(IStaffService staffService) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [Authorize(Policy = PermissionPolicies.UserManagement)]
     [ProducesResponseType(typeof(StaffMemberDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<StaffMemberDto>> Update(Guid id, [FromBody] UpdateStaffMemberRequest request, CancellationToken ct) =>
         Ok(await staffService.UpdateAsync(id, request, ct));
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [Authorize(Policy = PermissionPolicies.UserManagement)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await staffService.DeleteAsync(id, ct);
+        return NoContent();
+    }
+
+    /// <summary>Lab Owner sets a new password for a user. All of that user's sessions are signed out.</summary>
+    [HttpPost("{id:guid}/reset-password")]
+    [Authorize(Policy = PermissionPolicies.UserManagement)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResetPassword(Guid id, [FromBody] ResetStaffPasswordRequest request, CancellationToken ct)
+    {
+        await staffService.ResetPasswordAsync(id, request, ct);
         return NoContent();
     }
 }

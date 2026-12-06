@@ -12,7 +12,9 @@ public sealed record UserPermissionsDto(
     bool CanManageInventory = false,
     bool CanViewFinance = false,
     bool CanViewPrices = false,
-    bool OnlyAssignedCases = false);
+    bool OnlyAssignedCases = false,
+    bool CanManageBlocks = false,
+    bool CanLinkCaseBlocks = false);
 
 public sealed record StaffMemberDto(
     Guid Id,
@@ -51,6 +53,17 @@ public sealed record UpdateStaffMemberRequest(
     string? AllowedCategoriesCsv = null,
     UserPermissionsDto? Permissions = null);
 
+public sealed record ResetStaffPasswordRequest(string NewPassword);
+
+/// <summary>Live access state of a user, re-read from the database (briefly cached) so owner changes apply immediately.</summary>
+public sealed record UserAccessSnapshot(bool IsActive, string Role, Guid? TenantId, UserPermissionsDto Permissions);
+
+public interface IUserAccessResolver
+{
+    Task<UserAccessSnapshot?> GetAsync(Guid userId, CancellationToken ct = default);
+    void Invalidate(Guid userId);
+}
+
 public sealed record TechnicianSummaryDto(
     Guid Id,
     string FullName,
@@ -69,6 +82,7 @@ public interface IStaffService
     Task<StaffMemberDto> CreateAsync(CreateStaffMemberRequest request, CancellationToken ct = default);
     Task<StaffMemberDto> UpdateAsync(Guid staffUserId, UpdateStaffMemberRequest request, CancellationToken ct = default);
     Task DeleteAsync(Guid staffUserId, CancellationToken ct = default);
+    Task ResetPasswordAsync(Guid staffUserId, ResetStaffPasswordRequest request, CancellationToken ct = default);
 }
 
 public sealed record AuditLogDto(

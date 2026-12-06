@@ -18,6 +18,8 @@ export interface UserPermissions {
   canViewFinance: boolean
   canViewPrices: boolean
   onlyAssignedCases: boolean
+  canManageBlocks?: boolean
+  canLinkCaseBlocks?: boolean
 }
 
 export interface PlatformPermissions {

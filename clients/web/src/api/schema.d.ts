@@ -4739,6 +4739,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lab/staff/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResetStaffPasswordRequest"];
+                    "text/json": components["schemas"]["ResetStaffPasswordRequest"];
+                    "application/*+json": components["schemas"]["ResetStaffPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/audit-logs": {
         parameters: {
             query?: never;
@@ -7176,6 +7219,9 @@ export interface components {
             code: string;
             newPassword: string;
         };
+        ResetStaffPasswordRequest: {
+            newPassword: string;
+        };
         RestorationMixItemDto: {
             nameAr: string;
             nameEn: string;
@@ -7986,6 +8032,10 @@ export interface components {
             canViewPrices: boolean;
             /** @default false */
             onlyAssignedCases: boolean;
+            /** @default false */
+            canManageBlocks: boolean;
+            /** @default false */
+            canLinkCaseBlocks: boolean;
         };
         VerifyFinancePinRequest: {
             pin: string;

@@ -133,6 +133,8 @@ function defaultPermissionsForRole(role: string): UserPermissions {
         canViewFinance: true,
         canViewPrices: true,
         onlyAssignedCases: false,
+        canManageBlocks: true,
+        canLinkCaseBlocks: true,
       }
     case 'Supervisor':
       return {
@@ -173,6 +175,34 @@ function defaultPermissionsForRole(role: string): UserPermissions {
         canViewPrices: false,
         onlyAssignedCases: false,
       }
+    case 'DataEntry':
+      return {
+        canViewAllCases: true,
+        canCreateCases: true,
+        canAssignTechnicians: false,
+        canManageCatalog: false,
+        canManageDoctors: true,
+        canManageInvoices: false,
+        canManageInventory: false,
+        canViewFinance: false,
+        canViewPrices: false,
+        onlyAssignedCases: false,
+      }
+    case 'Milling':
+      return {
+        canViewAllCases: true,
+        canCreateCases: false,
+        canAssignTechnicians: false,
+        canManageCatalog: false,
+        canManageDoctors: false,
+        canManageInvoices: false,
+        canManageInventory: false,
+        canViewFinance: false,
+        canViewPrices: false,
+        onlyAssignedCases: false,
+        canManageBlocks: true,
+        canLinkCaseBlocks: true,
+      }
     default: // Technician
       return {
         canViewAllCases: false,
@@ -191,7 +221,9 @@ function defaultPermissionsForRole(role: string): UserPermissions {
 
 export function LabProfileView({ lang }: { lang: Lang }) {
   const queryClient = useQueryClient()
-  const { refreshMe } = useAuth()
+  const { refreshMe, user } = useAuth()
+  const isLabOwner = user?.role === 'LabOwner'
+  const [resetPw, setResetPw] = useState('')
   const [tab, setTab] = useState<'profile' | 'catalog' | 'staff' | 'audit'>('profile')
   const [draft, setDraft] = useState<LabProfileDto | null>(null)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
@@ -247,7 +279,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
   const staffQuery = useQuery({
     queryKey: ['lab-staff'],
     queryFn: () => authedJson<{ items: StaffMemberDto[] }>('/api/v1/lab/staff?pageSize=100'),
-    enabled: tab === 'staff',
+    enabled: tab === 'staff' && isLabOwner,
   })
 
   const resetRequestsQuery = useQuery({
@@ -264,7 +296,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
           createdAtUtc: string
         }[]
       >('/api/v1/auth/reset-requests'),
-    enabled: tab === 'staff',
+    enabled: tab === 'staff' && isLabOwner,
   })
 
   const issueResetCodeMutation = useMutation({
@@ -455,6 +487,19 @@ export function LabProfileView({ lang }: { lang: Lang }) {
     onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
 
+  const resetStaffPasswordMutation = useMutation({
+    mutationFn: ({ id, newPassword }: { id: string; newPassword: string }) =>
+      authedJson(`/api/v1/lab/staff/${id}/reset-password`, {
+        method: 'POST',
+        body: JSON.stringify({ newPassword }),
+      }),
+    onSuccess: () => {
+      setResetPw('')
+      showToast(lang === 'ar' ? 'تم تغيير كلمة المرور وتسجيل خروج المستخدم من كل الأجهزة.' : 'Password changed and all sessions signed out.')
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
+  })
+
   const toggleStageInList = (csv: string, code: string) => {
     const parts = csv
       .split(',')
@@ -476,6 +521,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
     { key: 'canManageInventory', ar: 'إدارة المخزن والمشتريات', en: 'Manage Warehouse' },
     { key: 'canViewFinance', ar: 'عرض الأرباح والمحاسبة', en: 'View Finance & P&L' },
     { key: 'canViewPrices', ar: 'رؤية الأسعار والتكاليف', en: 'View Case Prices' },
+    { key: 'canManageBlocks', ar: 'إدارة مخزون البلوكات (الخرط)', en: 'Manage Milling Blocks' },
+    { key: 'canLinkCaseBlocks', ar: 'ربط الحالات بالبلوكات', en: 'Link Cases to Blocks' },
   ]
 
   return (
@@ -495,7 +542,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
             ['staff', UsersThree, lang === 'ar' ? 'الفنيين والصلاحيات' : 'Technicians & Permissions'],
             ['audit', ClockCounterClockwise, lang === 'ar' ? 'سجل الرقابة (Audit Log)' : 'Audit Log'],
           ] as const
-        ).map(([key, Icon, label]) => (
+        ).filter(([key]) => key !== 'staff' || isLabOwner).map(([key, Icon, label]) => (
           <button
             key={key}
             type="button"
@@ -1022,7 +1069,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
       )}
 
       {/* Tab 3: Technicians, Supervisors & Granular Permissions */}
-      {tab === 'staff' && (
+      {tab === 'staff' && isLabOwner && (
         <div className="space-y-4">
           <SpotlightCard interactive={false} className="p-4 space-y-3">
             <div className="flex items-center gap-2">
@@ -1052,6 +1099,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 <option value="LabManager">{lang === 'ar' ? 'مدير المعمل (LabManager)' : 'Lab Manager'}</option>
                 <option value="Accountant">{lang === 'ar' ? 'محاسب (Accountant)' : 'Accountant'}</option>
                 <option value="Receptionist">{lang === 'ar' ? 'استقبال (Receptionist)' : 'Receptionist'}</option>
+                <option value="DataEntry">{lang === 'ar' ? 'إدخال بيانات (Data Entry)' : 'Data Entry'}</option>
+                <option value="Milling">{lang === 'ar' ? 'مسئول الخرط (Milling)' : 'Milling Operator'}</option>
               </select>
               <button
                 type="button"
@@ -1339,6 +1388,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                   <option value="LabManager">{lang === 'ar' ? 'مدير المعمل (LabManager)' : 'Lab Manager'}</option>
                   <option value="Accountant">{lang === 'ar' ? 'محاسب (Accountant)' : 'Accountant'}</option>
                   <option value="Receptionist">{lang === 'ar' ? 'استقبال (Receptionist)' : 'Receptionist'}</option>
+                <option value="DataEntry">{lang === 'ar' ? 'إدخال بيانات (Data Entry)' : 'Data Entry'}</option>
+                <option value="Milling">{lang === 'ar' ? 'مسئول الخرط (Milling)' : 'Milling Operator'}</option>
                 </select>
               </div>
               <div>
@@ -1406,6 +1457,21 @@ export function LabProfileView({ lang }: { lang: Lang }) {
               />
               {lang === 'ar' ? 'الحساب نشط (يمكنه تسجيل الدخول)' : 'Account Active'}
             </label>
+
+            <div className="flex items-end gap-2 border-t pt-3" style={{ borderColor: 'var(--border-hairline)' }}>
+              <div className="flex-1">
+                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'كلمة مرور جديدة' : 'New password'}</label>
+                <input type="password" value={resetPw} onChange={(e) => setResetPw(e.target.value)} autoComplete="new-password" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              </div>
+              <button
+                type="button"
+                disabled={resetPw.length < 8 || resetStaffPasswordMutation.isPending}
+                onClick={() => resetStaffPasswordMutation.mutate({ id: editingStaff.id, newPassword: resetPw })}
+                className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
+              >
+                {lang === 'ar' ? 'تغيير كلمة المرور' : 'Reset password'}
+              </button>
+            </div>
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingStaff(null)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold">

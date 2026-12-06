@@ -16,7 +16,8 @@ public sealed class StaffService(
     AppDbContext db,
     UserManager<AppUser> userManager,
     ITenantContext tenantContext,
-    ICurrentUser currentUser) : IStaffService
+    ICurrentUser currentUser,
+    IUserAccessResolver accessResolver) : IStaffService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -81,6 +82,8 @@ public sealed class StaffService(
         var tenantId = tenantContext.GetRequiredTenantId();
         if (!AppRoles.IsValidLabRole(request.Role))
             throw new DomainRuleException($"Invalid laboratory role '{request.Role}'.");
+        if (request.Role == AppRoles.LabOwner)
+            throw new DomainRuleException("لا يمكن إضافة صاحب معمل ثانٍ. كل معمل له صاحب واحد.", "single_lab_owner");
 
         var normalizedEmail = request.Email.Trim().ToUpperInvariant();
         if (await userManager.Users.AnyAsync(u => u.NormalizedEmail == normalizedEmail, ct))
@@ -127,6 +130,8 @@ public sealed class StaffService(
 
         if (user.Id == currentUser.UserId && !request.IsActive)
             throw new DomainRuleException("You cannot deactivate your own account.");
+        if ((user.Role == AppRoles.LabOwner) != (request.Role == AppRoles.LabOwner))
+            throw new DomainRuleException("لا يمكن تغيير دور صاحب المعمل أو منح دور صاحب المعمل لمستخدم آخر.", "single_lab_owner");
 
         var perms = request.Permissions ?? AppUser.DefaultPermissionsForRole(request.Role, request.CanViewPrices);
         var effectiveCanViewPrices = request.Role is AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Accountant
@@ -147,6 +152,9 @@ public sealed class StaffService(
         if (!result.Succeeded)
             throw new DomainRuleException(string.Join("; ", result.Errors.Select(e => e.Description)));
 
+        accessResolver.Invalidate(user.Id);
+        if (!user.IsActive)
+            await RevokeSessionsAsync(user.Id, ct);
         return MapDto(user);
     }
 
@@ -162,6 +170,32 @@ public sealed class StaffService(
 
         user.IsActive = false;
         await userManager.UpdateAsync(user);
+        accessResolver.Invalidate(user.Id);
+        await RevokeSessionsAsync(user.Id, ct);
+    }
+
+    public async Task ResetPasswordAsync(Guid staffUserId, ResetStaffPasswordRequest request, CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var user = await userManager.Users.FirstOrDefaultAsync(
+                       u => u.Id == staffUserId && u.TenantId == tenantId, ct)
+                   ?? throw new NotFoundException("StaffMember", staffUserId);
+
+        var token = await userManager.GeneratePasswordResetTokenAsync(user);
+        var result = await userManager.ResetPasswordAsync(user, token, request.NewPassword);
+        if (!result.Succeeded)
+            throw new DomainRuleException(string.Join("; ", result.Errors.Select(e => e.Description)));
+
+        accessResolver.Invalidate(user.Id);
+        await RevokeSessionsAsync(user.Id, ct);
+    }
+
+    private Task<int> RevokeSessionsAsync(Guid userId, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, now), ct);
     }
 
     private static StaffMemberDto MapDto(AppUser u) => new(

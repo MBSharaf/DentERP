@@ -128,6 +128,8 @@ export const ROLE_LABELS: Record<string, { ar: string; en: string }> = {
   Technician: { ar: 'فني معمل', en: 'Lab Technician' },
   Accountant: { ar: 'محاسب', en: 'Accountant' },
   Courier: { ar: 'مندوب', en: 'Courier' },
+  DataEntry: { ar: 'إدخال بيانات', en: 'Data Entry' },
+  Milling: { ar: 'مسئول الخرط (Milling)', en: 'Milling Operator' },
 }
 
 export const CASE_STATUS_META: Record<number, { ar: string; en: string; bg: string; fg: string }> = {

@@ -103,6 +103,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantOnboardingService, TenantOnboardingService>();
         services.AddScoped<IStaffService, StaffService>();
+        services.AddScoped<IUserAccessResolver, UserAccessResolver>();
         services.AddScoped<IAuditLogQueryService, AuditLogQueryService>();
         services.AddScoped<ILabProfileService, LabProfileService>();
         services.AddScoped<ILabServiceCatalog, LabServiceCatalog>();

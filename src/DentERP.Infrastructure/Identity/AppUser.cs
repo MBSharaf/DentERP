@@ -51,17 +51,31 @@ public sealed class AppUser : IdentityUser<Guid>
         AppRoles.PlatformAdmin or AppRoles.LabOwner => new UserPermissionsDto(
             CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
             CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: true,
-            CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false),
+            CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false,
+            CanManageBlocks: true, CanLinkCaseBlocks: true),
 
         AppRoles.LabManager => new UserPermissionsDto(
             CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
             CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: true,
-            CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false),
+            CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false,
+            CanManageBlocks: true, CanLinkCaseBlocks: true),
 
         AppRoles.Supervisor => new UserPermissionsDto(
             CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
             CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: false,
-            CanManageInventory: true, CanViewFinance: false, CanViewPrices: canViewPrices, OnlyAssignedCases: false),
+            CanManageInventory: true, CanViewFinance: false, CanViewPrices: canViewPrices, OnlyAssignedCases: false,
+            CanManageBlocks: false, CanLinkCaseBlocks: true),
+
+        AppRoles.DataEntry => new UserPermissionsDto(
+            CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: false,
+            CanManageCatalog: false, CanManageDoctors: true, CanManageInvoices: false,
+            CanManageInventory: false, CanViewFinance: false, CanViewPrices: canViewPrices, OnlyAssignedCases: false),
+
+        AppRoles.Milling => new UserPermissionsDto(
+            CanViewAllCases: true, CanCreateCases: false, CanAssignTechnicians: false,
+            CanManageCatalog: false, CanManageDoctors: false, CanManageInvoices: false,
+            CanManageInventory: false, CanViewFinance: false, CanViewPrices: false, OnlyAssignedCases: false,
+            CanManageBlocks: true, CanLinkCaseBlocks: true),
 
         AppRoles.Accountant => new UserPermissionsDto(
             CanViewAllCases: true, CanCreateCases: false, CanAssignTechnicians: false,
