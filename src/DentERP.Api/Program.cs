@@ -36,11 +36,17 @@ builder.Services.Configure<FormOptions>(options =>
     options.ValueLengthLimit = 10 * 1024 * 1024;
 });
 
+// Only honour X-Forwarded-* from trusted reverse proxies. Trusting every sender lets a client
+// spoof its IP and bypass the per-IP auth rate limiter. Loopback is trusted by default; private
+// ranges cover the Nginx container on the Docker network. Override via ReverseProxy:KnownNetworks.
+var knownProxyNetworks = builder.Configuration.GetSection("ReverseProxy:KnownNetworks").Get<string[]>()
+                         ?? ["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.KnownIPNetworks.Clear();
-    options.KnownProxies.Clear();
+    options.ForwardLimit = 1;
+    foreach (var cidr in knownProxyNetworks)
+        options.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(cidr));
 });
 
 builder.Services.AddApplication();

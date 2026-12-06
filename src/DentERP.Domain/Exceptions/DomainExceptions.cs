@@ -15,5 +15,10 @@ public sealed class ConflictException(string message, string code = "conflict") 
     public string Code { get; } = code;
 }
 
+public sealed class TooManyAttemptsException(string message, string code = "too_many_attempts") : Exception(message)
+{
+    public string Code { get; } = code;
+}
+
 public sealed class UnbalancedJournalException(decimal totalDebit, decimal totalCredit)
     : Exception($"Journal entry is unbalanced: TotalDebit={totalDebit:0.#####}, TotalCredit={totalCredit:0.#####}.");

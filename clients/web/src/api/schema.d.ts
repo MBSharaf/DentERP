@@ -472,6 +472,65 @@ export interface paths {
                         "application/json": components["schemas"]["FinancePinVerifyResult"];
                     };
                 };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyPasswordRequest"];
+                    "text/json": components["schemas"]["VerifyPasswordRequest"];
+                    "application/*+json": components["schemas"]["VerifyPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FinancePinVerifyResult"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -716,6 +775,49 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/shade-diagram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateShadeDiagramRequest"];
+                    "text/json": components["schemas"]["UpdateShadeDiagramRequest"];
+                    "application/*+json": components["schemas"]["UpdateShadeDiagramRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
         trace?: never;
     };
     "/api/v1/cases/{id}/stages/{stageId}": {
@@ -6925,6 +7027,14 @@ export interface components {
             notes?: null | string;
         };
         PriceSource: number;
+        ProblemDetails: {
+            type?: null | string;
+            title?: null | string;
+            /** Format: int32 */
+            status?: null | number | string;
+            detail?: null | string;
+            instance?: null | string;
+        };
         ProductionStage: number;
         ProfitAndLossDto: {
             /** Format: date-time */
@@ -7673,6 +7783,11 @@ export interface components {
             isActive: boolean;
             permissions?: null | components["schemas"]["PlatformPermissionsDto"];
         };
+        UpdateShadeDiagramRequest: {
+            shadeDiagramImageBase64: null | string;
+            shadeDiagramNotesJson: null | string;
+            notes?: null | string;
+        };
         UpdateStaffMemberRequest: {
             fullName: string;
             phone: string;
@@ -7878,6 +7993,9 @@ export interface components {
         VerifyLabContactRequest: {
             isPhoneVerified: boolean;
             isEmailVerified: boolean;
+        };
+        VerifyPasswordRequest: {
+            password: string;
         };
         VoidInvoiceRequest: {
             reason: string;

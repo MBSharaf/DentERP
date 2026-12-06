@@ -39,6 +39,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
 
         services.AddHttpContextAccessor();
+        services.AddMemoryCache();
         services.AddDataProtection();
 
         services.AddScoped<ITenantContext, HttpTenantContext>();

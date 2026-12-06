@@ -23,6 +23,7 @@ public sealed class DomainExceptionHandler(
             ConflictException ce => (StatusCodes.Status409Conflict, "Conflict", ce.Code),
             TenantViolationException => (StatusCodes.Status403Forbidden, "Tenant access violation", "tenant_violation"),
             UnbalancedJournalException => (StatusCodes.Status422UnprocessableEntity, "Unbalanced accounting entry", "unbalanced_journal"),
+            TooManyAttemptsException tme => (StatusCodes.Status429TooManyRequests, "Too Many Requests", tme.Code),
             UnauthorizedAccessException => (StatusCodes.Status401Unauthorized, "Unauthorized", "unauthorized"),
             _ => (StatusCodes.Status500InternalServerError, "Internal server error", "internal_error"),
         };

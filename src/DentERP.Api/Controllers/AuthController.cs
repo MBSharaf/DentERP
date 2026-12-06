@@ -103,7 +103,9 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
 
     [HttpPost("finance-pin/verify")]
     [Authorize]
+    [EnableRateLimiting("auth-strict")]
     [ProducesResponseType(typeof(FinancePinVerifyResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<FinancePinVerifyResult>> VerifyFinancePin(
         [FromBody] VerifyFinancePinRequest request,
         CancellationToken ct) =>

@@ -10,6 +10,7 @@ using DentERP.Domain.Exceptions;
 using DentERP.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace DentERP.Infrastructure.Identity;
 
@@ -19,9 +20,15 @@ public sealed class AuthService(
     JwtTokenService jwtTokens,
     ICurrentUser currentUser,
     ITenantOnboardingService onboardingService,
-    INotificationService notifications) : IAuthService
+    INotificationService notifications,
+    IMemoryCache cache) : IAuthService
 {
+    private const int MaxFinancePinFailures = 5;
+    private static readonly TimeSpan FinancePinLockout = TimeSpan.FromMinutes(15);
+
     private readonly PasswordHasher<Laboratory> _pinHasher = new();
+
+    private static string FinancePinFailuresKey(Guid tenantId) => $"finance-pin-failures:{tenantId}";
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
@@ -92,8 +99,18 @@ public sealed class AuthService(
             throw new UnauthorizedAccessException("Refresh token is required.");
 
         var hash = JwtTokenService.HashToken(request.RefreshToken);
-        var existing = await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
-        if (existing is null || !existing.IsActive)
+        var existing = await db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
+        if (existing is null)
+            throw new UnauthorizedAccessException("Refresh token is invalid or expired.");
+
+        if (existing.RevokedAtUtc is not null && existing.ReplacedByTokenId is not null)
+        {
+            // An already-rotated token was presented again: it was copied. Revoke every live session of the user.
+            await RevokeAllActiveRefreshTokensAsync(existing.UserId, ct);
+            throw new UnauthorizedAccessException("Refresh token reuse detected. All sessions were signed out.");
+        }
+
+        if (!existing.IsActive)
             throw new UnauthorizedAccessException("Refresh token is invalid or expired.");
 
         var user = await userManager.FindByIdAsync(existing.UserId.ToString());
@@ -107,27 +124,52 @@ public sealed class AuthService(
                 .FirstOrDefaultAsync(l => l.Id == user.TenantId.Value && l.IsActive, ct);
             if (lab is null)
                 throw new UnauthorizedAccessException("Laboratory workspace is inactive.");
+
+            // Same rule as login: non-management staff cannot keep a session alive once the subscription lapsed.
+            var isExpiredOrSuspended = lab.SubscriptionStatus == SubscriptionStatus.Suspended ||
+                                       lab.SubscriptionEndsAtUtc <= DateTimeOffset.UtcNow;
+            if (isExpiredOrSuspended && !AppRoles.CanViewSubscription(user.Role))
+                throw new UnauthorizedAccessException("انتهت مدة اشتراك المعمل. يرجى التواصل مع صاحب المعمل أو المسئول لتجديد الاشتراك.");
         }
 
-        // Rotate refresh token atomically
+        // Rotate: claim the old token with a conditional UPDATE so two concurrent refreshes
+        // with the same token cannot both succeed.
         var (newRaw, newHash, newExp) = jwtTokens.CreateRefreshToken();
-        var replacement = new RefreshToken
+        var replacementId = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            UserId = user.Id,
-            TenantId = user.TenantId,
-            TokenHash = newHash,
-            DeviceInfo = existing.DeviceInfo,
-            ExpiresAtUtc = newExp,
-        };
-        existing.RevokedAtUtc = DateTimeOffset.UtcNow;
-        existing.ReplacedByTokenId = replacement.Id;
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var claimed = await db.RefreshTokens
+                .Where(t => t.Id == existing.Id && t.RevokedAtUtc == null)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(t => t.RevokedAtUtc, now)
+                    .SetProperty(t => t.ReplacedByTokenId, replacementId), ct);
+            if (claimed != 1)
+                throw new UnauthorizedAccessException("Refresh token is invalid or expired.");
 
-        db.RefreshTokens.Add(replacement);
-        await db.SaveChangesAsync(ct);
+            db.RefreshTokens.Add(new RefreshToken
+            {
+                Id = replacementId,
+                UserId = user.Id,
+                TenantId = user.TenantId,
+                TokenHash = newHash,
+                DeviceInfo = existing.DeviceInfo,
+                ExpiresAtUtc = newExp,
+            });
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+        });
 
         var (accessToken, accessExp) = jwtTokens.CreateAccessToken(user);
         return new AuthResponse(accessToken, newRaw, accessExp, await MapUserAsync(user, lab, ct));
     }
+
+    private Task<int> RevokeAllActiveRefreshTokensAsync(Guid userId, CancellationToken ct) =>
+        db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, DateTimeOffset.UtcNow), ct);
 
     public async Task LogoutAsync(LogoutRequest request, CancellationToken ct = default)
     {
@@ -208,6 +250,7 @@ public sealed class AuthService(
         }
 
         await db.SaveChangesAsync(ct);
+        cache.Remove(FinancePinFailuresKey(tenantId));
     }
 
     public async Task<bool> VerifyFinancePinAsync(VerifyFinancePinRequest request, CancellationToken ct = default)
@@ -219,8 +262,21 @@ public sealed class AuthService(
         if (string.IsNullOrWhiteSpace(lab.FinancePinHash))
             return true;
 
-        var result = _pinHasher.VerifyHashedPassword(lab, lab.FinancePinHash, request.Pin.Trim());
-        return result is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
+        // A 4-digit PIN has only 10,000 values: lock the lab's PIN after repeated failures.
+        var key = FinancePinFailuresKey(tenantId);
+        var failures = cache.TryGetValue(key, out int count) ? count : 0;
+        if (failures >= MaxFinancePinFailures)
+            throw new TooManyAttemptsException(
+                "تم إيقاف التحقق من الرقم السري للمالية مؤقتاً بسبب محاولات خاطئة متكررة. حاول بعد 15 دقيقة.",
+                "finance_pin_locked");
+
+        var result = _pinHasher.VerifyHashedPassword(lab, lab.FinancePinHash, (request.Pin ?? string.Empty).Trim());
+        var valid = result is PasswordVerificationResult.Success or PasswordVerificationResult.SuccessRehashNeeded;
+        if (valid)
+            cache.Remove(key);
+        else
+            cache.Set(key, failures + 1, FinancePinLockout);
+        return valid;
     }
 
     public async Task<bool> VerifyCurrentPasswordAsync(VerifyPasswordRequest request, CancellationToken ct = default)
