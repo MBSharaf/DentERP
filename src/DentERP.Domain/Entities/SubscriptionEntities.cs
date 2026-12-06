@@ -49,6 +49,7 @@ public static class SubscriptionPlanCatalog
     /// <summary>
     /// The launch flash sale (25% off + free months) ends at midnight Cairo time, 31 Dec 2026
     /// (Cairo is UTC+2 in winter). The web app counts down to it.
+    /// Owner decision (Dec 2026): prices stay discounted after the deadline; only the countdown banner disappears.
     /// </summary>
     public static readonly DateTimeOffset FlashSaleEndsAtUtc = new(2026, 12, 31, 22, 0, 0, TimeSpan.Zero);
 
