@@ -16,7 +16,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import { DoctorPortalAccess } from '../components/DoctorPortalAccess'
 import { useAuth } from '../context/AuthContext'
@@ -165,7 +165,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       ),
   })
 
-  const doctors = doctorsQuery.data?.items ?? []
+  const doctors = useMemo(() => doctorsQuery.data?.items ?? [], [doctorsQuery.data])
 
   useEffect(() => {
     if (!selectedDoctorId && doctors.length > 0) {

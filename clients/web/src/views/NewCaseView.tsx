@@ -11,7 +11,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent, useMemo } from 'react'
 import { authedFetch, authedJson } from '../api/client'
 import {
   AttachmentCategory,
@@ -156,8 +156,8 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     enabled: isSupervisor,
   })
 
-  const doctors = doctorsQuery.data?.items ?? []
-  const services = servicesQuery.data ?? []
+  const doctors = useMemo(() => doctorsQuery.data?.items ?? [], [doctorsQuery.data])
+  const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data])
 
   useEffect(() => {
     if (!doctorId && doctors.length > 0) {
