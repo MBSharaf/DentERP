@@ -1,11 +1,11 @@
 using System.Windows;
 using Wpf.Ui.Appearance;
 
-namespace DentERP.Desktop;
+namespace Denttag.Desktop;
 
 public partial class App : System.Windows.Application
 {
-    public static void ApplyDentErpTheme(bool dark)
+    public static void ApplyDenttagTheme(bool dark)
     {
         ApplicationThemeManager.Apply(dark ? ApplicationTheme.Dark : ApplicationTheme.Light);
         var dicts = Current.Resources.MergedDictionaries;
@@ -13,7 +13,7 @@ public partial class App : System.Windows.Application
         {
             dicts[2] = new ResourceDictionary
             {
-                Source = new Uri(dark ? "Themes/DentErpDark.xaml" : "Themes/DentErpLight.xaml", UriKind.Relative),
+                Source = new Uri(dark ? "Themes/DenttagDark.xaml" : "Themes/DenttagLight.xaml", UriKind.Relative),
             };
         }
     }

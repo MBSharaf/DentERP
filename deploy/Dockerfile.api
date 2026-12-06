@@ -1,17 +1,17 @@
-# Multi-stage production Dockerfile for Dent ERP .NET 10 API
+# Multi-stage production Dockerfile for Denttag .NET 10 API
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 COPY Directory.Build.props Directory.Packages.props ./
-COPY src/DentERP.Domain/DentERP.Domain.csproj src/DentERP.Domain/
-COPY src/DentERP.Application/DentERP.Application.csproj src/DentERP.Application/
-COPY src/DentERP.Infrastructure/DentERP.Infrastructure.csproj src/DentERP.Infrastructure/
-COPY src/DentERP.Api/DentERP.Api.csproj src/DentERP.Api/
+COPY src/Denttag.Domain/Denttag.Domain.csproj src/Denttag.Domain/
+COPY src/Denttag.Application/Denttag.Application.csproj src/Denttag.Application/
+COPY src/Denttag.Infrastructure/Denttag.Infrastructure.csproj src/Denttag.Infrastructure/
+COPY src/Denttag.Api/Denttag.Api.csproj src/Denttag.Api/
 
-RUN dotnet restore src/DentERP.Api/DentERP.Api.csproj
+RUN dotnet restore src/Denttag.Api/Denttag.Api.csproj
 
 COPY src/ src/
-RUN dotnet publish src/DentERP.Api/DentERP.Api.csproj -c Release -o /app/publish --no-restore
+RUN dotnet publish src/Denttag.Api/Denttag.Api.csproj -c Release -o /app/publish --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
@@ -33,4 +33,4 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD curl -fsS http://localhost:8080/health || exit 1
 
-ENTRYPOINT ["dotnet", "DentERP.Api.dll"]
+ENTRYPOINT ["dotnet", "Denttag.Api.dll"]

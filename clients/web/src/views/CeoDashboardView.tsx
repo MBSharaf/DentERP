@@ -53,7 +53,7 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
   const handleExportExcel = async () => {
     setExporting(true)
     try {
-      await downloadAuthedFile('/api/v1/platform/reports/collections-excel', `DentERP-Collections-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      await downloadAuthedFile('/api/v1/platform/reports/collections-excel', `Denttag-Collections-${new Date().toISOString().slice(0, 10)}.xlsx`)
     } finally {
       setExporting(false)
     }

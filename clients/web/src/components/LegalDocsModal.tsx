@@ -35,11 +35,11 @@ export function LegalDocsModal({ lang, initialTab = 'terms', onClose }: LegalDoc
               <h2 className="text-base font-extrabold">
                 {tab === 'terms'
                   ? isAr
-                    ? 'شروط وأحكام استخدام منصة Dent ERP'
-                    : 'Dent ERP Terms of Service'
+                    ? 'شروط وأحكام استخدام منصة تاج'
+                    : 'Denttag Terms of Service'
                   : isAr
                     ? 'سياسة الخصوصية وحماية بيانات المعامل'
-                    : 'Dent ERP Privacy & Data Protection Policy'}
+                    : 'Denttag Privacy & Data Protection Policy'}
               </h2>
               <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
                 {isAr ? 'الإصدار القانوني: 2026-12-v1 · جمهورية مصر العربية' : 'Version 2026-12-v1 · Arab Republic of Egypt'}
@@ -91,7 +91,7 @@ export function LegalDocsModal({ lang, initialTab = 'terms', onClose }: LegalDoc
                     1. نطاق الخدمة والترخيص
                   </h3>
                   <p>
-                    تمنح منصة <strong>Dent ERP</strong> معمل الأسنان المسجل ترخيصاً غير حصري لاستخدام نظام إدارة المعمل السحابي (إدارة
+                    تمنح منصة <strong>تاج</strong> معمل الأسنان المسجل ترخيصاً غير حصري لاستخدام نظام إدارة المعمل السحابي (إدارة
                     الحالات، خطوط الإنتاج، المخزن، الفواتير، المحاسبة، وعمولات الفنيين) وفقاً لباقة الاشتراك المفعلة.
                   </p>
                 </section>
@@ -142,7 +142,7 @@ export function LegalDocsModal({ lang, initialTab = 'terms', onClose }: LegalDoc
                     1. Service License & Scope
                   </h3>
                   <p>
-                    <strong>Dent ERP</strong> grants each registered dental laboratory a non-exclusive subscription license to operate its cloud workspace
+                    <strong>Denttag</strong> grants each registered dental laboratory a non-exclusive subscription license to operate its cloud workspace
                     (cases, production workflow, inventory, invoicing, accounting, and technician payroll).
                   </p>
                 </section>

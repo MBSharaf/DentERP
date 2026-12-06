@@ -35,7 +35,7 @@ const UNITS: { key: keyof Remaining; ar: string; en: string }[] = [
   { key: 'seconds', ar: 'ثانية', en: 'sec' },
 ]
 
-/** Live countdown to the end of the Dent ERP flash sale; renders nothing once it is over. */
+/** Live countdown to the end of the Denttag flash sale; renders nothing once it is over. */
 export function FlashSaleCountdown({ endsAtUtc, discountPercent, lang }: { endsAtUtc: string; discountPercent: number; lang: Lang }) {
   const [left, setLeft] = useState(() => remainingUntil(endsAtUtc))
 

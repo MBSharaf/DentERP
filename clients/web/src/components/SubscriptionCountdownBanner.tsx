@@ -156,7 +156,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
     if (!subscription.showExpiryWarning && daysLeft > 7 && !subscription.isInGracePeriod) return
 
     const todayKey = new Date().toISOString().slice(0, 10)
-    const storageKey = `denterp_sub_daily_popup_${user?.tenantId ?? 'lab'}_${todayKey}`
+    const storageKey = `denttag_sub_daily_popup_${user?.tenantId ?? 'lab'}_${todayKey}`
     if (!localStorage.getItem(storageKey)) {
       setDailyPopupOpen(true)
     }
@@ -164,7 +164,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
 
   const dismissDailyPopupForToday = () => {
     const todayKey = new Date().toISOString().slice(0, 10)
-    const storageKey = `denterp_sub_daily_popup_${user?.tenantId ?? 'lab'}_${todayKey}`
+    const storageKey = `denttag_sub_daily_popup_${user?.tenantId ?? 'lab'}_${todayKey}`
     localStorage.setItem(storageKey, '1')
     setDailyPopupOpen(false)
   }
@@ -179,6 +179,11 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
   const selectedPlan = plans.find((p) => p.code === selectedPlanCode) ?? plans[0]
   const offerEndsAtUtc = plans.find((p) => p.offerEndsAtUtc)?.offerEndsAtUtc ?? null
   const maxDiscountPercent = Math.max(0, ...plans.map((p) => p.discountPercent ?? 0))
+  // Trial labs have no plan price yet: advertise the cheapest package instead of a stale figure.
+  const cheapestPlanPrice = Math.min(...plans.map((p) => p.priceEgp))
+  const fromLabel = lang === 'ar' ? 'من' : 'from'
+  const bannerPriceLabel =
+    subscription.currentPlanPriceEgp > 0 ? fmtPrice(subscription.currentPlanPriceEgp, lang) : `${fromLabel} ${fmtPrice(cheapestPlanPrice, lang)}`
 
   const validatePromoMutation = useMutation({
     mutationFn: () =>
@@ -766,7 +771,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               />
             </div>
             <span className="font-num text-[11px] font-bold" style={{ color: accentText }}>
-              {fmtPrice(subscription.currentPlanPriceEgp || 2000, lang)}
+              {bannerPriceLabel}
             </span>
           </div>
 
@@ -884,7 +889,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               <div>
                 <h3 className="font-display flex items-center gap-2 text-lg font-bold">
                   <Crown weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
-                  {lang === 'ar' ? 'باقات Dent ERP والعد التنازلي' : 'Dent ERP Packages & Countdown'}
+                  {lang === 'ar' ? 'باقات تاج والعد التنازلي' : 'Denttag Packages & Countdown'}
                 </h3>
                 <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {lang === 'ar'

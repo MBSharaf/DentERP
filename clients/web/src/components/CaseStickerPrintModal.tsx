@@ -150,7 +150,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
   const isAr = lang === 'ar'
 
   const barcodeSvg = useMemo(() => buildCode128SvgMarkup(info.caseNumber, 36), [info.caseNumber])
-  const qrSvg = useMemo(() => buildQrMatrixSvg(`DENTERP:CASE:${info.caseNumber}`, preset === 'a5-ticket' ? 82 : 62), [info.caseNumber, preset])
+  const qrSvg = useMemo(() => buildQrMatrixSvg(`DENTTAG:CASE:${info.caseNumber}`, preset === 'a5-ticket' ? 82 : 62), [info.caseNumber, preset])
   const shadePins = useMemo(() => parseShadeDiagramJson(info.shadeDiagramNotesJson).pins, [info.shadeDiagramNotesJson])
 
   const diagramSrc = useMemo(() => {
@@ -183,7 +183,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
       <div class="sticker">
         <div class="top">
           <div>
-            <div class="lab">${escapeHtml(info.labNameAr || 'Dent ERP Lab')}</div>
+            <div class="lab">${escapeHtml(info.labNameAr || 'Denttag Lab')}</div>
             <div class="case-no" dir="ltr">${escapeHtml(info.caseNumber)}</div>
           </div>
           ${urgentTag}
@@ -250,7 +250,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
       <div class="a5-sheet">
         <div class="a5-header">
           <div>
-            <div class="lab-title">${escapeHtml(info.labNameAr || 'Dent ERP Lab')}</div>
+            <div class="lab-title">${escapeHtml(info.labNameAr || 'Denttag Lab')}</div>
             <div class="doc-subtitle">تذكرة تشغيل معمل (A5) · Lab Job Ticket + QR</div>
             <div class="case-no-lg" dir="ltr">${escapeHtml(info.caseNumber)}</div>
             ${badgeHtml}
@@ -342,7 +342,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8" />
-<title>Dent ERP A5 Ticket — ${escapeHtml(info.caseNumber)}</title>
+<title>Denttag A5 Ticket — ${escapeHtml(info.caseNumber)}</title>
 <style>
   ${pageCss}
   * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
@@ -461,7 +461,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
             <div className="flex items-start justify-between gap-2 border-b border-slate-200 pb-2.5">
               <div>
                 <div className="text-[10px] font-bold text-slate-500">
-                  {info.labNameAr || 'Dent ERP Lab'} · {preset === 'a5-ticket' ? (isAr ? 'تذكرة معمل A5' : 'A5 Lab Ticket') : isAr ? 'ستيكر علبة' : 'Box Sticker'}
+                  {info.labNameAr || 'Denttag Lab'} · {preset === 'a5-ticket' ? (isAr ? 'تذكرة معمل A5' : 'A5 Lab Ticket') : isAr ? 'ستيكر علبة' : 'Box Sticker'}
                 </div>
                 <bdi dir="ltr" className="font-mono-code text-base font-black text-slate-900">
                   {info.caseNumber}

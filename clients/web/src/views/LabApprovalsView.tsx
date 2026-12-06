@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { authedJson } from '../api/client'
 import type { Lang } from '../i18n/translations'
 
-// Matches DentERP.Domain.Enums.LabApprovalStatus (index = numeric value)
+// Matches Denttag.Domain.Enums.LabApprovalStatus (index = numeric value)
 const APPROVAL_NAMES = ['Approved', 'PendingApproval', 'Rejected'] as const
 type ApprovalName = (typeof APPROVAL_NAMES)[number]
 export const approvalValue = (name: ApprovalName) => APPROVAL_NAMES.indexOf(name)

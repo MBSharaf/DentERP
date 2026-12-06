@@ -22,15 +22,15 @@ export default function LabPendingApprovalView({ lang, rejected }: { lang: Lang;
   const pendingCopy = {
     title: { ar: 'في انتظار الموافقة', en: 'Waiting for approval' },
     body: {
-      ar: `أهلاً ${user?.fullName ?? ''}، طلب تسجيل ${user?.labNameAr ?? 'المعمل'} وصلنا. فريق Dent ERP هيتصل بيك قريب، وبعد الموافقة الفترة التجريبية المجانية (30 يوم) هتبدأ.`,
+      ar: `أهلاً ${user?.fullName ?? ''}، طلب تسجيل ${user?.labNameAr ?? 'المعمل'} وصلنا. فريق تاج هيتصل بيك قريب، وبعد الموافقة الفترة التجريبية المجانية (30 يوم) هتبدأ.`,
       en: `Thanks ${user?.fullName ?? ''}. We received the request for ${user?.labNameEn ?? 'your lab'}. Our team will call you soon; your 30-day free trial starts once approved.`,
     },
   }
   const rejectedCopy = {
     title: { ar: 'طلب التسجيل اترفض', en: 'Registration declined' },
     body: {
-      ar: 'للأسف مقدرناش نوافق على تسجيل المعمل. لو عندك استفسار تواصل مع فريق Dent ERP.',
-      en: 'We could not approve this lab. Contact the Dent ERP team if you have questions.',
+      ar: 'للأسف مقدرناش نوافق على تسجيل المعمل. لو عندك استفسار تواصل مع فريق تاج.',
+      en: 'We could not approve this lab. Contact the Denttag team if you have questions.',
     },
   }
   const copy = rejected ? rejectedCopy : pendingCopy

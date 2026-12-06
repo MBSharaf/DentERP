@@ -1,10 +1,10 @@
-# Dent ERP — Modular Master Implementation Plan
+# Denttag — Modular Master Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended for this multi-module ERP) or `superpowers:executing-plans` to implement this plan phase-by-phase and task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Pause at every **Phase Review Gate** when the owner wants to inspect progress.
 
-**Goal:** Build **Dent ERP**, a production-grade multi-tenant SaaS ERP for Egyptian dental laboratories featuring an exocad-style 32-tooth FDI case workstation, fast global search, doctor Excel exports, single & consolidated lab-branded invoicing with Egyptian ETA e-invoicing, case file storage, automated double-entry accounting, and an executive Bento dashboard across Web (React Vite), Desktop (WPF), and Mobile (.NET MAUI).
+**Goal:** Build **Denttag**, a production-grade multi-tenant SaaS ERP for Egyptian dental laboratories featuring an exocad-style 32-tooth FDI case workstation, fast global search, doctor Excel exports, single & consolidated lab-branded invoicing with Egyptian ETA e-invoicing, case file storage, automated double-entry accounting, and an executive Bento dashboard across Web (React Vite), Desktop (WPF), and Mobile (.NET MAUI).
 
-**Architecture:** Clean Architecture `.NET 10` backend (`Domain ← Application ← Infrastructure / Api`) backed by SQL Server + EF Core 10 with shared-database `TenantId` Global Query Filters and an automated double-entry accounting sub-ledger. A single OpenAPI `/openapi/v1.json` contract generates typed clients for React (`openapi-typescript`) and a shared C# SDK (`src/DentERP.Client`) consumed by both WPF Desktop (`WPF-UI`) and `.NET MAUI` Mobile.
+**Architecture:** Clean Architecture `.NET 10` backend (`Domain ← Application ← Infrastructure / Api`) backed by SQL Server + EF Core 10 with shared-database `TenantId` Global Query Filters and an automated double-entry accounting sub-ledger. A single OpenAPI `/openapi/v1.json` contract generates typed clients for React (`openapi-typescript`) and a shared C# SDK (`src/Denttag.Client`) consumed by both WPF Desktop (`WPF-UI`) and `.NET MAUI` Mobile.
 
 **Tech Stack:** `.NET 10` (`net10.0`), ASP.NET Core Web API, EF Core 10 + SQL Server (`(localdb)\MSSQLLocalDB` dev), ASP.NET Core Identity + JWT Bearer, Scalar OpenAPI, DevExpress Office File API (PDF & Excel), React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` + `21st.dev` (`Origin UI`, `ReUI`, `Tremor/Recharts`, `TanStack Table`, `Three.js`), WPF + `WPF-UI`, `.NET MAUI` + Community Toolkit, xUnit + WebApplicationFactory.
 
@@ -14,13 +14,13 @@
 
 ## Global Constraints
 - Target framework is `net10.0` (machine SDK `10.0.403`); pin all EF Core / ASP.NET NuGet packages to exact `10.0.x` versions via Central Package Management (`Directory.Packages.props`, created **after** all `.csproj` projects via `centralize-packages.ps1`).
-- Dependency flow strictly `DentERP.Domain ← DentERP.Application ← DentERP.Infrastructure / DentERP.Api`. `DentERP.Domain` has zero NuGet or project references.
+- Dependency flow strictly `Denttag.Domain ← Denttag.Application ← Denttag.Infrastructure / Denttag.Api`. `Denttag.Domain` has zero NuGet or project references.
 - Every monetary column uses `decimal(18,5)`; all dates/times are UTC `DateTimeOffset`; every list endpoint is paginated (`PagedResult<T>`).
 - Strict multi-tenancy: every `ITenantEntity` is filtered by `TenantId` from JWT claim `tenant_id` via EF Core Global Query Filter and stamped/validated by `TenantSaveChangesInterceptor`.
 - Bilingual AR/EN UI with native RTL/LTR logical CSS (`ms-`/`me-`/`ps-`/`pe-`) and exact 4-color palette (`#F5F5F5`, `#76ABAE`, `#303841`, `#FF5722`) in both Light and Dark modes.
 - Secrets (JWT key, prod connection strings, ETA client secrets) live strictly in `dotnet user-secrets` or env vars; `config.example.env` holds placeholders only.
 - Financial records (invoices, payments, journal entries, ETA documents) are never hard-deleted; voids/reversals post balanced counter-entries and audit logs.
-- Every API DTO change regenerates both `clients/web/src/api/schema.d.ts` and `src/DentERP.Client`.
+- Every API DTO change regenerates both `clients/web/src/api/schema.d.ts` and `src/Denttag.Client`.
 
 ## Review Focus (Top 5 Subtle Failure Modes Guarded by Explicit Tests)
 1. **Cross-Tenant ID Guessing (`IDOR`):** Lab B sending a valid `CaseId`, `DoctorId`, `InvoiceId`, or `AttachmentId` belonging to Lab A must always receive `404 Not Found` and zero bytes (never leak existence or data) — pinned in **Phase 1 Task 1.3** and **Phase 4 Task 4.2**.
@@ -35,7 +35,7 @@
 
 ```text
 D:\DentERP\
-├─ DentERP.sln
+├─ Denttag.sln
 ├─ Directory.Build.props
 ├─ Directory.Packages.props
 ├─ DESIGN.md
@@ -46,14 +46,14 @@ D:\DentERP\
 │  ├─ prd.md
 │  └─ plan.md
 ├─ src/
-│  ├─ DentERP.Domain/            # Pure entities, enums, value objects, domain invariants
-│  ├─ DentERP.Application/       # Use cases, DTOs, interfaces, FluentValidation, pricing & accounting services
-│  ├─ DentERP.Infrastructure/    # EF Core AppDbContext, migrations, Identity/JWT, Storage, DevExpress PDF/Excel, Eta/
-│  ├─ DentERP.Api/               # Thin versioned controllers (/api/v1), ProblemDetails, OpenAPI/Scalar, Health
-│  └─ DentERP.Client/            # Shared generated typed C# API client for WPF & MAUI
+│  ├─ Denttag.Domain/            # Pure entities, enums, value objects, domain invariants
+│  ├─ Denttag.Application/       # Use cases, DTOs, interfaces, FluentValidation, pricing & accounting services
+│  ├─ Denttag.Infrastructure/    # EF Core AppDbContext, migrations, Identity/JWT, Storage, DevExpress PDF/Excel, Eta/
+│  ├─ Denttag.Api/               # Thin versioned controllers (/api/v1), ProblemDetails, OpenAPI/Scalar, Health
+│  └─ Denttag.Client/            # Shared generated typed C# API client for WPF & MAUI
 ├─ tests/
-│  ├─ DentERP.Domain.Tests/      # Fast unit tests (pricing, stages, odontogram validation, double-entry, ETA canonical)
-│  └─ DentERP.Integration.Tests/ # WebApplicationFactory + LocalDB tests (tenant isolation, invoicing, exports)
+│  ├─ Denttag.Domain.Tests/      # Fast unit tests (pricing, stages, odontogram validation, double-entry, ETA canonical)
+│  └─ Denttag.Integration.Tests/ # WebApplicationFactory + LocalDB tests (tenant isolation, invoicing, exports)
 └─ clients/
    ├─ web/                       # React 19 + Vite + TypeScript + Tailwind v4 + shadcn/21st.dev
    ├─ desktop/                   # WPF (.NET 10) + WPF-UI Fluent + Print + ETA USB Token Signer Bridge
@@ -85,9 +85,9 @@ D:\DentERP\
 
 ### Task 0.1: Repository Initialization & Solution Layout
 **Files:**
-- Create: `DentERP.sln`, `Directory.Build.props`, `.gitignore`, `config.example.env`, `AGENTS.md`, `README.md`
-- Create: `src/DentERP.Domain/DentERP.Domain.csproj`, `src/DentERP.Application/DentERP.Application.csproj`, `src/DentERP.Infrastructure/DentERP.Infrastructure.csproj`, `src/DentERP.Api/DentERP.Api.csproj`
-- Create: `tests/DentERP.Domain.Tests/DentERP.Domain.Tests.csproj`, `tests/DentERP.Integration.Tests/DentERP.Integration.Tests.csproj`
+- Create: `Denttag.sln`, `Directory.Build.props`, `.gitignore`, `config.example.env`, `AGENTS.md`, `README.md`
+- Create: `src/Denttag.Domain/Denttag.Domain.csproj`, `src/Denttag.Application/Denttag.Application.csproj`, `src/Denttag.Infrastructure/Denttag.Infrastructure.csproj`, `src/Denttag.Api/Denttag.Api.csproj`
+- Create: `tests/Denttag.Domain.Tests/Denttag.Domain.Tests.csproj`, `tests/Denttag.Integration.Tests/Denttag.Integration.Tests.csproj`
 - Create: `Directory.Packages.props` (generated via `centralize-packages.ps1` **after** all `.csproj` files exist)
 
 **Interfaces:**
@@ -98,24 +98,24 @@ D:\DentERP\
 - [ ] **Step 3:** Create `.sln`, `Directory.Build.props` (`net10.0`, `Nullable=enable`, `ImplicitUsings=enable`, `TreatWarningsAsErrors=true` for `src`), all 4 `src/` projects and 2 `tests/` projects, wire project references.
 - [ ] **Step 4:** Run `C:\Users\MMO\.gemini\config\plugins\team-dev-kit\skills\new-project\scripts\centralize-packages.ps1` to generate `Directory.Packages.props` without `NU1008`.
 - [ ] **Step 5:** Add exact `10.0.x` pinned packages (`Microsoft.EntityFrameworkCore.SqlServer`, `Microsoft.EntityFrameworkCore.Design`, `Microsoft.AspNetCore.OpenApi`, `Scalar.AspNetCore`, `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore`, `FluentValidation.DependencyInjectionExtensions`).
-- [ ] **Step 6:** Create `config.example.env`, `AGENTS.md` (from team template tailored to Dent ERP), and `README.md`.
+- [ ] **Step 6:** Create `config.example.env`, `AGENTS.md` (from team template tailored to Denttag), and `README.md`.
 - [ ] **Step 7:** Verify `dotnet build` exits 0 with 0 warnings/errors.
-- [ ] **Step 8:** Commit `chore: scaffold DentERP clean architecture solution`.
+- [ ] **Step 8:** Commit `chore: scaffold Denttag clean architecture solution`.
 
 ### Task 0.2: Base `AppDbContext`, `Program.cs`, OpenAPI, Scalar & `/health`
 **Files:**
-- Create: `src/DentERP.Domain/Common/BaseEntity.cs`, `src/DentERP.Domain/Common/ITenantEntity.cs`, `src/DentERP.Domain/Common/ISoftDeletable.cs`
-- Create: `src/DentERP.Application/Common/PagedResult.cs`, `src/DentERP.Application/Common/PagedQuery.cs`
-- Create: `src/DentERP.Infrastructure/Persistence/AppDbContext.cs`, `src/DentERP.Infrastructure/DependencyInjection.cs`
-- Modify: `src/DentERP.Api/Program.cs`, `src/DentERP.Api/appsettings.Development.json`
-- Test: `tests/DentERP.Integration.Tests/HealthEndpointTests.cs`
+- Create: `src/Denttag.Domain/Common/BaseEntity.cs`, `src/Denttag.Domain/Common/ITenantEntity.cs`, `src/Denttag.Domain/Common/ISoftDeletable.cs`
+- Create: `src/Denttag.Application/Common/PagedResult.cs`, `src/Denttag.Application/Common/PagedQuery.cs`
+- Create: `src/Denttag.Infrastructure/Persistence/AppDbContext.cs`, `src/Denttag.Infrastructure/DependencyInjection.cs`
+- Modify: `src/Denttag.Api/Program.cs`, `src/Denttag.Api/appsettings.Development.json`
+- Test: `tests/Denttag.Integration.Tests/HealthEndpointTests.cs`
 
 **Interfaces:**
 - Produces: `ITenantEntity { Guid TenantId { get; set; } }`, `PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSize, int TotalCount, int TotalPages)`, `GET /health`, `GET /openapi/v1.json`, `GET /scalar`.
 
 - [ ] **Step 1:** Write failing integration test `HealthEndpointTests.GetHealth_ReturnsHealthy()` using `WebApplicationFactory<Program>`.
-- [ ] **Step 2:** Run `dotnet test tests/DentERP.Integration.Tests --filter HealthEndpointTests` → confirm FAIL.
-- [ ] **Step 3:** Implement `BaseEntity`, `ITenantEntity`, `ISoftDeletable`, `PagedResult<T>`, `AppDbContext` configured for LocalDB `DentErpDevDb`, and wire `Program.cs` (`AddProblemDetails`, `UseExceptionHandler`, `AddOpenApi`, `MapScalarApiReference`, CORS from config, `AddHealthChecks().AddDbContextCheck<AppDbContext>()`).
+- [ ] **Step 2:** Run `dotnet test tests/Denttag.Integration.Tests --filter HealthEndpointTests` → confirm FAIL.
+- [ ] **Step 3:** Implement `BaseEntity`, `ITenantEntity`, `ISoftDeletable`, `PagedResult<T>`, `AppDbContext` configured for LocalDB `DenttagDevDb`, and wire `Program.cs` (`AddProblemDetails`, `UseExceptionHandler`, `AddOpenApi`, `MapScalarApiReference`, CORS from config, `AddHealthChecks().AddDbContextCheck<AppDbContext>()`).
 - [ ] **Step 4:** Run `dotnet test` → confirm PASS; verify `/health` returns `Healthy` and `/scalar` loads.
 - [ ] **Step 5:** Commit `feat(core): wire AppDbContext, OpenAPI Scalar, ProblemDetails, and health checks`.
 
@@ -129,16 +129,16 @@ D:\DentERP\
 
 ### Task 1.1: Tenant Context, `Laboratory` & `AppUser` Entities
 **Files:**
-- Create: `src/DentERP.Domain/Entities/Laboratory.cs`, `src/DentERP.Domain/Entities/AuditLog.cs`, `src/DentERP.Domain/Enums/AppRoles.cs`, `src/DentERP.Domain/Enums/SubscriptionStatus.cs`
-- Create: `src/DentERP.Application/Abstractions/ITenantContext.cs`, `src/DentERP.Application/Abstractions/ICurrentUser.cs`
-- Create: `src/DentERP.Infrastructure/Identity/AppUser.cs`, `src/DentERP.Infrastructure/Identity/RefreshToken.cs`
-- Create: `src/DentERP.Infrastructure/Persistence/Interceptors/TenantSaveChangesInterceptor.cs`, `src/DentERP.Infrastructure/Persistence/Interceptors/AuditSaveChangesInterceptor.cs`
-- Modify: `src/DentERP.Infrastructure/Persistence/AppDbContext.cs`
+- Create: `src/Denttag.Domain/Entities/Laboratory.cs`, `src/Denttag.Domain/Entities/AuditLog.cs`, `src/Denttag.Domain/Enums/AppRoles.cs`, `src/Denttag.Domain/Enums/SubscriptionStatus.cs`
+- Create: `src/Denttag.Application/Abstractions/ITenantContext.cs`, `src/Denttag.Application/Abstractions/ICurrentUser.cs`
+- Create: `src/Denttag.Infrastructure/Identity/AppUser.cs`, `src/Denttag.Infrastructure/Identity/RefreshToken.cs`
+- Create: `src/Denttag.Infrastructure/Persistence/Interceptors/TenantSaveChangesInterceptor.cs`, `src/Denttag.Infrastructure/Persistence/Interceptors/AuditSaveChangesInterceptor.cs`
+- Modify: `src/Denttag.Infrastructure/Persistence/AppDbContext.cs`
 
 **Interfaces:**
 - Produces: `ITenantContext { Guid? TenantId { get; } bool IsPlatformAdmin { get; } }`, `ICurrentUser { Guid? UserId { get; } string? Role { get; } string? FullName { get; } }`.
 
-- [ ] **Step 1:** Write failing unit tests in `tests/DentERP.Domain.Tests/Tenancy/TenantInterceptorTests.cs` verifying: (a) new `ITenantEntity` auto-receives current `TenantId`, (b) modifying an entity with mismatched `TenantId` throws `TenantViolationException`.
+- [ ] **Step 1:** Write failing unit tests in `tests/Denttag.Domain.Tests/Tenancy/TenantInterceptorTests.cs` verifying: (a) new `ITenantEntity` auto-receives current `TenantId`, (b) modifying an entity with mismatched `TenantId` throws `TenantViolationException`.
 - [ ] **Step 2:** Run tests → confirm FAIL.
 - [ ] **Step 3:** Implement `Laboratory`, `AppUser`, `RefreshToken`, `AuditLog`, Global Query Filters in `AppDbContext.OnModelCreating` (filtering all `ITenantEntity` by `TenantId` and `ISoftDeletable` by `!IsDeleted`), `TenantSaveChangesInterceptor`, and `AuditSaveChangesInterceptor`.
 - [ ] **Step 4:** Add EF Core migration `InitialIdentityAndTenancy` and update LocalDB.
@@ -147,10 +147,10 @@ D:\DentERP\
 
 ### Task 1.2: JWT Authentication, Refresh Token Rotation & Finance Lock PIN
 **Files:**
-- Create: `src/DentERP.Application/Auth/IAuthService.cs`, `src/DentERP.Application/Auth/AuthDtos.cs`
-- Create: `src/DentERP.Infrastructure/Identity/JwtTokenService.cs`, `src/DentERP.Infrastructure/Identity/AuthService.cs`
-- Create: `src/DentERP.Api/Controllers/AuthController.cs`, `src/DentERP.Api/Authorization/PermissionPolicies.cs`
-- Test: `tests/DentERP.Integration.Tests/Auth/AuthFlowTests.cs`
+- Create: `src/Denttag.Application/Auth/IAuthService.cs`, `src/Denttag.Application/Auth/AuthDtos.cs`
+- Create: `src/Denttag.Infrastructure/Identity/JwtTokenService.cs`, `src/Denttag.Infrastructure/Identity/AuthService.cs`
+- Create: `src/Denttag.Api/Controllers/AuthController.cs`, `src/Denttag.Api/Authorization/PermissionPolicies.cs`
+- Test: `tests/Denttag.Integration.Tests/Auth/AuthFlowTests.cs`
 
 **Interfaces:**
 - Produces: `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `POST /api/v1/auth/change-password`, `POST /api/v1/auth/finance-pin/verify`.
@@ -163,10 +163,10 @@ D:\DentERP\
 
 ### Task 1.3: Multi-Tenant Onboarding, Staff Management & Cross-Tenant Isolation Proof
 **Files:**
-- Create: `src/DentERP.Application/Tenants/ITenantOnboardingService.cs`, `src/DentERP.Application/Staff/IStaffService.cs`
-- Create: `src/DentERP.Infrastructure/Services/TenantOnboardingService.cs`, `src/DentERP.Infrastructure/Services/StaffService.cs`
-- Create: `src/DentERP.Api/Controllers/AdminTenantsController.cs`, `src/DentERP.Api/Controllers/StaffController.cs`, `src/DentERP.Api/Controllers/AuditLogsController.cs`
-- Test: `tests/DentERP.Integration.Tests/Tenancy/CrossTenantIsolationTests.cs`
+- Create: `src/Denttag.Application/Tenants/ITenantOnboardingService.cs`, `src/Denttag.Application/Staff/IStaffService.cs`
+- Create: `src/Denttag.Infrastructure/Services/TenantOnboardingService.cs`, `src/Denttag.Infrastructure/Services/StaffService.cs`
+- Create: `src/Denttag.Api/Controllers/AdminTenantsController.cs`, `src/Denttag.Api/Controllers/StaffController.cs`, `src/Denttag.Api/Controllers/AuditLogsController.cs`
+- Test: `tests/Denttag.Integration.Tests/Tenancy/CrossTenantIsolationTests.cs`
 
 **Interfaces:**
 - Produces: `POST /api/v1/admin/tenants` (creates lab + owner + seeds defaults), `CRUD /api/v1/lab/staff`, `GET /api/v1/lab/audit-logs`.
@@ -187,10 +187,10 @@ D:\DentERP\
 
 ### Task 2.1: Lab Profile & Invoice Branding Management
 **Files:**
-- Create: `src/DentERP.Application/LabProfile/ILabProfileService.cs`, `src/DentERP.Application/LabProfile/LabProfileDtos.cs`, `src/DentERP.Application/LabProfile/UpdateLabProfileValidator.cs`
-- Create: `src/DentERP.Infrastructure/Services/LabProfileService.cs`
-- Create: `src/DentERP.Api/Controllers/LabProfileController.cs`
-- Test: `tests/DentERP.Integration.Tests/LabProfile/LabProfileTests.cs`
+- Create: `src/Denttag.Application/LabProfile/ILabProfileService.cs`, `src/Denttag.Application/LabProfile/LabProfileDtos.cs`, `src/Denttag.Application/LabProfile/UpdateLabProfileValidator.cs`
+- Create: `src/Denttag.Infrastructure/Services/LabProfileService.cs`
+- Create: `src/Denttag.Api/Controllers/LabProfileController.cs`
+- Test: `tests/Denttag.Integration.Tests/LabProfile/LabProfileTests.cs`
 
 **Interfaces:**
 - Produces: `GET /api/v1/lab/profile`, `PUT /api/v1/lab/profile` (includes add/edit/delete of `CustomInvoiceFields`, `PaymentInstructions`, `InvoiceDisplayOptions`), `POST/DELETE /api/v1/lab/profile/logo`, `POST/DELETE /api/v1/lab/profile/stamp`.
@@ -203,11 +203,11 @@ D:\DentERP\
 
 ### Task 2.2: Dental Restoration Service Catalog & Default Egyptian Lab Seeder
 **Files:**
-- Create: `src/DentERP.Domain/Entities/LabService.cs`, `src/DentERP.Domain/Enums/ServiceUnitType.cs`
-- Create: `src/DentERP.Application/Services/ILabServiceCatalog.cs`, `src/DentERP.Application/Services/LabServiceDtos.cs`
-- Create: `src/DentERP.Infrastructure/Persistence/Seeders/DefaultLabCatalogSeeder.cs`, `src/DentERP.Infrastructure/Services/LabServiceCatalog.cs`
-- Create: `src/DentERP.Api/Controllers/LabServicesController.cs`
-- Test: `tests/DentERP.Integration.Tests/Services/LabServiceCatalogTests.cs`
+- Create: `src/Denttag.Domain/Entities/LabService.cs`, `src/Denttag.Domain/Enums/ServiceUnitType.cs`
+- Create: `src/Denttag.Application/Services/ILabServiceCatalog.cs`, `src/Denttag.Application/Services/LabServiceDtos.cs`
+- Create: `src/Denttag.Infrastructure/Persistence/Seeders/DefaultLabCatalogSeeder.cs`, `src/Denttag.Infrastructure/Services/LabServiceCatalog.cs`
+- Create: `src/Denttag.Api/Controllers/LabServicesController.cs`
+- Test: `tests/Denttag.Integration.Tests/Services/LabServiceCatalogTests.cs`
 
 **Interfaces:**
 - Produces: `CRUD /api/v1/lab/services`, `DefaultLabCatalogSeeder.SeedForLabAsync(Guid tenantId)` (seeds all 14 standard Egyptian dental prosthetics including Digital Mockup).
@@ -220,11 +220,11 @@ D:\DentERP\
 
 ### Task 2.3: Doctors, Multi-Clinic Branches & Per-Doctor Custom Price Lists
 **Files:**
-- Create: `src/DentERP.Domain/Entities/Doctor.cs`, `src/DentERP.Domain/Entities/DoctorClinic.cs`, `src/DentERP.Domain/Entities/DoctorServicePrice.cs`
-- Create: `src/DentERP.Application/Doctors/IDoctorService.cs`, `src/DentERP.Application/Doctors/DoctorDtos.cs`, `src/DentERP.Application/Pricing/IPriceResolver.cs`
-- Create: `src/DentERP.Infrastructure/Services/DoctorService.cs`, `src/DentERP.Application/Pricing/PriceResolver.cs`
-- Create: `src/DentERP.Api/Controllers/DoctorsController.cs`
-- Test: `tests/DentERP.Domain.Tests/Pricing/PriceResolverTests.cs`, `tests/DentERP.Integration.Tests/Doctors/DoctorsCrudTests.cs`
+- Create: `src/Denttag.Domain/Entities/Doctor.cs`, `src/Denttag.Domain/Entities/DoctorClinic.cs`, `src/Denttag.Domain/Entities/DoctorServicePrice.cs`
+- Create: `src/Denttag.Application/Doctors/IDoctorService.cs`, `src/Denttag.Application/Doctors/DoctorDtos.cs`, `src/Denttag.Application/Pricing/IPriceResolver.cs`
+- Create: `src/Denttag.Infrastructure/Services/DoctorService.cs`, `src/Denttag.Application/Pricing/PriceResolver.cs`
+- Create: `src/Denttag.Api/Controllers/DoctorsController.cs`
+- Test: `tests/Denttag.Domain.Tests/Pricing/PriceResolverTests.cs`, `tests/Denttag.Integration.Tests/Doctors/DoctorsCrudTests.cs`
 
 **Interfaces:**
 - Produces: `CRUD /api/v1/doctors`, `CRUD /api/v1/doctors/{id}/clinics`, `GET/PUT /api/v1/doctors/{id}/prices`, `IPriceResolver.ResolveUnitPriceAsync(Guid doctorId, Guid serviceId) -> ResolvedPrice(decimal UnitPrice, PriceSource Source)`.
@@ -245,10 +245,10 @@ D:\DentERP\
 
 ### Task 3.1: `DentalCase`, `CaseItem`, `CaseStage` Entities & FDI Domain Rules
 **Files:**
-- Create: `src/DentERP.Domain/Entities/DentalCase.cs`, `src/DentERP.Domain/Entities/CaseItem.cs`, `src/DentERP.Domain/Entities/CaseStage.cs`, `src/DentERP.Domain/Entities/CaseHistory.cs`
-- Create: `src/DentERP.Domain/Enums/CaseEnums.cs` (`CaseStatus`, `ProductionStage`, `StageStatus`, `ImpressionMode`, `DeliveryMethod`, `RemakeFaultParty`, `PriceSource`)
-- Create: `src/DentERP.Domain/Rules/FdiToothValidator.cs`, `src/DentERP.Domain/Rules/CasePricingCalculator.cs`
-- Test: `tests/DentERP.Domain.Tests/Cases/FdiToothValidatorTests.cs`, `tests/DentERP.Domain.Tests/Cases/CasePricingTests.cs`
+- Create: `src/Denttag.Domain/Entities/DentalCase.cs`, `src/Denttag.Domain/Entities/CaseItem.cs`, `src/Denttag.Domain/Entities/CaseStage.cs`, `src/Denttag.Domain/Entities/CaseHistory.cs`
+- Create: `src/Denttag.Domain/Enums/CaseEnums.cs` (`CaseStatus`, `ProductionStage`, `StageStatus`, `ImpressionMode`, `DeliveryMethod`, `RemakeFaultParty`, `PriceSource`)
+- Create: `src/Denttag.Domain/Rules/FdiToothValidator.cs`, `src/Denttag.Domain/Rules/CasePricingCalculator.cs`
+- Test: `tests/Denttag.Domain.Tests/Cases/FdiToothValidatorTests.cs`, `tests/Denttag.Domain.Tests/Cases/CasePricingTests.cs`
 
 **Interfaces:**
 - Produces: `FdiToothValidator.ParseAndValidate(string csv) -> IReadOnlyList<int>` (validates FDI 11–18, 21–28, 31–38, 41–48, rejects duplicates/invalid like `19` or `00`), `CasePricingCalculator.Calculate(...)`.
@@ -261,10 +261,10 @@ D:\DentERP\
 
 ### Task 3.2: Case Creation, Sequential Lab Case Numbering & Production Stage Transitions
 **Files:**
-- Create: `src/DentERP.Application/Cases/ICaseService.cs`, `src/DentERP.Application/Cases/CaseDtos.cs`, `src/DentERP.Application/Cases/CreateCaseValidator.cs`
-- Create: `src/DentERP.Infrastructure/Services/CaseService.cs`
-- Create: `src/DentERP.Api/Controllers/CasesController.cs`
-- Test: `tests/DentERP.Integration.Tests/Cases/CaseLifecycleTests.cs`
+- Create: `src/Denttag.Application/Cases/ICaseService.cs`, `src/Denttag.Application/Cases/CaseDtos.cs`, `src/Denttag.Application/Cases/CreateCaseValidator.cs`
+- Create: `src/Denttag.Infrastructure/Services/CaseService.cs`
+- Create: `src/Denttag.Api/Controllers/CasesController.cs`
+- Test: `tests/Denttag.Integration.Tests/Cases/CaseLifecycleTests.cs`
 
 **Interfaces:**
 - Consumes: `IPriceResolver`.
@@ -278,10 +278,10 @@ D:\DentERP\
 
 ### Task 3.3: Fast Global Search (`⌘K`) & Multi-Facet Case Filtering
 **Files:**
-- Create: `src/DentERP.Application/Cases/IGlobalSearchService.cs`, `src/DentERP.Application/Cases/CaseFilterQuery.cs`
-- Create: `src/DentERP.Infrastructure/Services/GlobalSearchService.cs`
-- Modify: `src/DentERP.Api/Controllers/CasesController.cs`
-- Test: `tests/DentERP.Integration.Tests/Cases/CaseSearchTests.cs`
+- Create: `src/Denttag.Application/Cases/IGlobalSearchService.cs`, `src/Denttag.Application/Cases/CaseFilterQuery.cs`
+- Create: `src/Denttag.Infrastructure/Services/GlobalSearchService.cs`
+- Modify: `src/Denttag.Api/Controllers/CasesController.cs`
+- Test: `tests/Denttag.Integration.Tests/Cases/CaseSearchTests.cs`
 
 **Interfaces:**
 - Produces: `GET /api/v1/cases/search?q=...` (grouped Cases, Doctors, Invoices), `GET /api/v1/cases` (filters: `q`, `doctorId`, `status`, `stage`, `shade`, `serviceId`, `fromDate`, `toDate`, `overdueOnly`, `urgentOnly`, `billingState`).
@@ -302,10 +302,10 @@ D:\DentERP\
 
 ### Task 4.1: `IFileStorageService` & File Security Validator
 **Files:**
-- Create: `src/DentERP.Domain/Entities/CaseAttachment.cs`, `src/DentERP.Domain/Enums/AttachmentCategory.cs`
-- Create: `src/DentERP.Application/Abstractions/IFileStorageService.cs`, `src/DentERP.Application/Attachments/FileSignatureValidator.cs`
-- Create: `src/DentERP.Infrastructure/Storage/LocalFileStorageService.cs`
-- Test: `tests/DentERP.Domain.Tests/Attachments/FileSignatureValidatorTests.cs`
+- Create: `src/Denttag.Domain/Entities/CaseAttachment.cs`, `src/Denttag.Domain/Enums/AttachmentCategory.cs`
+- Create: `src/Denttag.Application/Abstractions/IFileStorageService.cs`, `src/Denttag.Application/Attachments/FileSignatureValidator.cs`
+- Create: `src/Denttag.Infrastructure/Storage/LocalFileStorageService.cs`
+- Test: `tests/Denttag.Domain.Tests/Attachments/FileSignatureValidatorTests.cs`
 
 **Interfaces:**
 - Produces: `IFileStorageService { SaveAsync(Stream, StoragePath, CancellationToken); OpenReadAsync(string storageKey, CancellationToken); DeleteAsync(string storageKey, CancellationToken); }`, `FileSignatureValidator.Validate(string fileName, ReadOnlySpan<byte> headerBytes, long sizeBytes)`.
@@ -318,10 +318,10 @@ D:\DentERP\
 
 ### Task 4.2: Case Attachment Upload, Listing, Download & Tenant Security Tests
 **Files:**
-- Create: `src/DentERP.Application/Attachments/ICaseAttachmentService.cs`, `src/DentERP.Application/Attachments/AttachmentDtos.cs`
-- Create: `src/DentERP.Infrastructure/Services/CaseAttachmentService.cs`
-- Create: `src/DentERP.Api/Controllers/CaseAttachmentsController.cs`
-- Test: `tests/DentERP.Integration.Tests/Attachments/CaseAttachmentTests.cs`
+- Create: `src/Denttag.Application/Attachments/ICaseAttachmentService.cs`, `src/Denttag.Application/Attachments/AttachmentDtos.cs`
+- Create: `src/Denttag.Infrastructure/Services/CaseAttachmentService.cs`
+- Create: `src/Denttag.Api/Controllers/CaseAttachmentsController.cs`
+- Test: `tests/Denttag.Integration.Tests/Attachments/CaseAttachmentTests.cs`
 
 **Interfaces:**
 - Produces: `POST /api/v1/cases/{caseId}/attachments`, `GET /api/v1/cases/{caseId}/attachments`, `GET /api/v1/cases/{caseId}/attachments/{id}/download`, `DELETE /api/v1/cases/{caseId}/attachments/{id}`.
@@ -342,11 +342,11 @@ D:\DentERP\
 
 ### Task 5.1: Invoice Aggregate, Single & Consolidated Issuance & Double-Billing Guard
 **Files:**
-- Create: `src/DentERP.Domain/Entities/Invoice.cs`, `src/DentERP.Domain/Entities/InvoiceLine.cs`, `src/DentERP.Domain/Enums/InvoiceEnums.cs`
-- Create: `src/DentERP.Application/Invoices/IInvoiceService.cs`, `src/DentERP.Application/Invoices/InvoiceDtos.cs`
-- Create: `src/DentERP.Infrastructure/Services/InvoiceService.cs`
-- Create: `src/DentERP.Api/Controllers/InvoicesController.cs`
-- Test: `tests/DentERP.Integration.Tests/Invoices/InvoiceIssuanceTests.cs`
+- Create: `src/Denttag.Domain/Entities/Invoice.cs`, `src/Denttag.Domain/Entities/InvoiceLine.cs`, `src/Denttag.Domain/Enums/InvoiceEnums.cs`
+- Create: `src/Denttag.Application/Invoices/IInvoiceService.cs`, `src/Denttag.Application/Invoices/InvoiceDtos.cs`
+- Create: `src/Denttag.Infrastructure/Services/InvoiceService.cs`
+- Create: `src/Denttag.Api/Controllers/InvoicesController.cs`
+- Test: `tests/Denttag.Integration.Tests/Invoices/InvoiceIssuanceTests.cs`
 
 **Interfaces:**
 - Produces: `POST /api/v1/invoices/single-case`, `POST /api/v1/invoices/consolidated`, `GET /api/v1/invoices`, `GET /api/v1/invoices/{id}`, `POST /api/v1/invoices/{id}/void`, `POST /api/v1/invoices/{id}/credit-note`.
@@ -359,10 +359,10 @@ D:\DentERP\
 
 ### Task 5.2: Branded Lab PDF Invoice & Lab Job Ticket Generator (DevExpress Office File API)
 **Files:**
-- Create: `src/DentERP.Application/Documents/IDocumentExportService.cs`
-- Create: `src/DentERP.Infrastructure/Documents/InvoicePdfRenderer.cs`, `src/DentERP.Infrastructure/Documents/JobTicketPdfRenderer.cs`
-- Modify: `src/DentERP.Api/Controllers/InvoicesController.cs`, `src/DentERP.Api/Controllers/CasesController.cs`
-- Test: `tests/DentERP.Integration.Tests/Documents/InvoicePdfTests.cs`
+- Create: `src/Denttag.Application/Documents/IDocumentExportService.cs`
+- Create: `src/Denttag.Infrastructure/Documents/InvoicePdfRenderer.cs`, `src/Denttag.Infrastructure/Documents/JobTicketPdfRenderer.cs`
+- Modify: `src/Denttag.Api/Controllers/InvoicesController.cs`, `src/Denttag.Api/Controllers/CasesController.cs`
+- Test: `tests/Denttag.Integration.Tests/Documents/InvoicePdfTests.cs`
 
 **Interfaces:**
 - Produces: `GET /api/v1/invoices/{id}/pdf?format=a4|thermal80&lang=ar|en`, `GET /api/v1/cases/{id}/job-ticket.pdf`.
@@ -375,9 +375,9 @@ D:\DentERP\
 
 ### Task 5.3: Doctor Cases Portfolio & Formatted Excel Export (`.xlsx`)
 **Files:**
-- Create: `src/DentERP.Infrastructure/Documents/DoctorCasesExcelExporter.cs`
-- Modify: `src/DentERP.Api/Controllers/DoctorsController.cs`
-- Test: `tests/DentERP.Integration.Tests/Documents/DoctorExcelExportTests.cs`
+- Create: `src/Denttag.Infrastructure/Documents/DoctorCasesExcelExporter.cs`
+- Modify: `src/Denttag.Api/Controllers/DoctorsController.cs`
+- Test: `tests/Denttag.Integration.Tests/Documents/DoctorExcelExportTests.cs`
 
 **Interfaces:**
 - Produces: `GET /api/v1/doctors/{id}/cases` (paginated + uninvoiced filter), `GET /api/v1/doctors/{id}/cases/export-excel?from=...&to=...&status=...&lang=ar|en`.
@@ -394,14 +394,14 @@ D:\DentERP\
 
 ## Phase 6: Automated Double-Entry Accounting & Executive Dashboard APIs
 
-**Phase Goal:** Turn Dent ERP into a real accounting ERP: automatic balanced double-entry journals on every invoice/payment/expense, doctor statements, aging receivables, P&L, and Bento dashboard analytics.
+**Phase Goal:** Turn Denttag into a real accounting ERP: automatic balanced double-entry journals on every invoice/payment/expense, doctor statements, aging receivables, P&L, and Bento dashboard analytics.
 
 ### Task 6.1: Chart of Accounts & Double-Entry `JournalEntry` Engine
 **Files:**
-- Create: `src/DentERP.Domain/Entities/LedgerAccount.cs`, `src/DentERP.Domain/Entities/JournalEntry.cs`, `src/DentERP.Domain/Entities/JournalLine.cs`
-- Create: `src/DentERP.Application/Accounting/IAccountingEngine.cs`
-- Create: `src/DentERP.Infrastructure/Persistence/Seeders/DefaultChartOfAccountsSeeder.cs`, `src/DentERP.Infrastructure/Accounting/AccountingEngine.cs`
-- Test: `tests/DentERP.Domain.Tests/Accounting/JournalInvariantTests.cs`
+- Create: `src/Denttag.Domain/Entities/LedgerAccount.cs`, `src/Denttag.Domain/Entities/JournalEntry.cs`, `src/Denttag.Domain/Entities/JournalLine.cs`
+- Create: `src/Denttag.Application/Accounting/IAccountingEngine.cs`
+- Create: `src/Denttag.Infrastructure/Persistence/Seeders/DefaultChartOfAccountsSeeder.cs`, `src/Denttag.Infrastructure/Accounting/AccountingEngine.cs`
+- Test: `tests/Denttag.Domain.Tests/Accounting/JournalInvariantTests.cs`
 
 **Interfaces:**
 - Produces: `IAccountingEngine.PostJournalAsync(PostJournalRequest)` (enforces `Lines.Count >= 2` and `SUM(Debit) == SUM(Credit)` in `decimal(18,5)`).
@@ -414,11 +414,11 @@ D:\DentERP\
 
 ### Task 6.2: Doctor Payments, Multi-Invoice Allocation & Lab Expenses
 **Files:**
-- Create: `src/DentERP.Domain/Entities/Payment.cs`, `src/DentERP.Domain/Entities/PaymentAllocation.cs`, `src/DentERP.Domain/Entities/Expense.cs`
-- Create: `src/DentERP.Application/Accounting/IPaymentService.cs`, `src/DentERP.Application/Accounting/IExpenseService.cs`
-- Create: `src/DentERP.Infrastructure/Services/PaymentService.cs`, `src/DentERP.Infrastructure/Services/ExpenseService.cs`
-- Create: `src/DentERP.Api/Controllers/PaymentsController.cs`, `src/DentERP.Api/Controllers/ExpensesController.cs`
-- Test: `tests/DentERP.Integration.Tests/Accounting/PaymentsAndExpensesTests.cs`
+- Create: `src/Denttag.Domain/Entities/Payment.cs`, `src/Denttag.Domain/Entities/PaymentAllocation.cs`, `src/Denttag.Domain/Entities/Expense.cs`
+- Create: `src/Denttag.Application/Accounting/IPaymentService.cs`, `src/Denttag.Application/Accounting/IExpenseService.cs`
+- Create: `src/Denttag.Infrastructure/Services/PaymentService.cs`, `src/Denttag.Infrastructure/Services/ExpenseService.cs`
+- Create: `src/Denttag.Api/Controllers/PaymentsController.cs`, `src/Denttag.Api/Controllers/ExpensesController.cs`
+- Test: `tests/Denttag.Integration.Tests/Accounting/PaymentsAndExpensesTests.cs`
 
 **Interfaces:**
 - Consumes: `IAccountingEngine`.
@@ -432,10 +432,10 @@ D:\DentERP\
 
 ### Task 6.3: Financial Reports (Doctor Statement, P&L, Aging, Trial Balance) & Bento Dashboard APIs
 **Files:**
-- Create: `src/DentERP.Application/Accounting/IFinancialReportService.cs`, `src/DentERP.Application/Dashboard/IDashboardService.cs`, `src/DentERP.Application/Dashboard/DashboardDtos.cs`
-- Create: `src/DentERP.Infrastructure/Services/FinancialReportService.cs`, `src/DentERP.Infrastructure/Services/DashboardService.cs`
-- Create: `src/DentERP.Api/Controllers/AccountingReportsController.cs`, `src/DentERP.Api/Controllers/DashboardController.cs`
-- Test: `tests/DentERP.Integration.Tests/Dashboard/AccountingAndDashboardTests.cs`
+- Create: `src/Denttag.Application/Accounting/IFinancialReportService.cs`, `src/Denttag.Application/Dashboard/IDashboardService.cs`, `src/Denttag.Application/Dashboard/DashboardDtos.cs`
+- Create: `src/Denttag.Infrastructure/Services/FinancialReportService.cs`, `src/Denttag.Infrastructure/Services/DashboardService.cs`
+- Create: `src/Denttag.Api/Controllers/AccountingReportsController.cs`, `src/Denttag.Api/Controllers/DashboardController.cs`
+- Test: `tests/Denttag.Integration.Tests/Dashboard/AccountingAndDashboardTests.cs`
 
 **Interfaces:**
 - Produces: `GET /api/v1/doctors/{id}/statement`, `GET /api/v1/accounting/{pnl,aging-receivables,trial-balance}`, `GET /api/v1/dashboard/{summary,revenue-series,restoration-mix,pipeline,urgent-cases,top-doctors}`.
@@ -456,10 +456,10 @@ D:\DentERP\
 
 ### Task 7.1: Per-Lab Encrypted ETA Configuration & `EtaDocument` Evidence Store
 **Files:**
-- Create: `src/DentERP.Domain/Entities/EtaConfiguration.cs`, `src/DentERP.Domain/Entities/EtaDocument.cs`, `src/DentERP.Domain/Enums/EtaEnums.cs`
-- Create: `src/DentERP.Application/Eta/IEtaConfigService.cs`, `src/DentERP.Infrastructure/Eta/EtaConfigService.cs`
-- Create: `src/DentERP.Api/Controllers/EtaController.cs`
-- Test: `tests/DentERP.Integration.Tests/Eta/EtaConfigTests.cs`
+- Create: `src/Denttag.Domain/Entities/EtaConfiguration.cs`, `src/Denttag.Domain/Entities/EtaDocument.cs`, `src/Denttag.Domain/Enums/EtaEnums.cs`
+- Create: `src/Denttag.Application/Eta/IEtaConfigService.cs`, `src/Denttag.Infrastructure/Eta/EtaConfigService.cs`
+- Create: `src/Denttag.Api/Controllers/EtaController.cs`
+- Test: `tests/Denttag.Integration.Tests/Eta/EtaConfigTests.cs`
 
 **Interfaces:**
 - Produces: `GET/PUT /api/v1/eta/config` (encrypts `ClientId` & `ClientSecret` via `IDataProtectionProvider`, never echoes raw secret back).
@@ -472,8 +472,8 @@ D:\DentERP\
 
 ### Task 7.2: ETA Document Mapper, Canonical Serializer & Golden-File Tests
 **Files:**
-- Create: `src/DentERP.Infrastructure/Eta/EtaInvoiceMapper.cs`, `src/DentERP.Infrastructure/Eta/EtaCanonicalSerializer.cs`, `src/DentERP.Infrastructure/Eta/EtaReceiptUuidBuilder.cs`
-- Test: `tests/DentERP.Domain.Tests/Eta/EtaCanonicalSerializerTests.cs`
+- Create: `src/Denttag.Infrastructure/Eta/EtaInvoiceMapper.cs`, `src/Denttag.Infrastructure/Eta/EtaCanonicalSerializer.cs`, `src/Denttag.Infrastructure/Eta/EtaReceiptUuidBuilder.cs`
+- Test: `tests/Denttag.Domain.Tests/Eta/EtaCanonicalSerializerTests.cs`
 
 **Interfaces:**
 - Produces: `EtaInvoiceMapper.MapToInvoiceV1Json(Invoice, Laboratory, Doctor)`, `EtaCanonicalSerializer.Serialize(JsonElement) -> string`, `EtaReceiptUuidBuilder.ComputeUuid(...)`.
@@ -486,9 +486,9 @@ D:\DentERP\
 
 ### Task 7.3: ETA HTTP Client (Token Cache + Rate Limiter), Signing Flow & Async Status Poller
 **Files:**
-- Create: `src/DentERP.Infrastructure/Eta/EtaTokenClient.cs`, `src/DentERP.Infrastructure/Eta/EtaSubmissionClient.cs`, `src/DentERP.Infrastructure/Eta/EtaStatusPollerService.cs`, `src/DentERP.Application/Eta/IEtaWorkflowService.cs`
-- Modify: `src/DentERP.Api/Controllers/EtaController.cs`
-- Test: `tests/DentERP.Integration.Tests/Eta/EtaWorkflowTests.cs`
+- Create: `src/Denttag.Infrastructure/Eta/EtaTokenClient.cs`, `src/Denttag.Infrastructure/Eta/EtaSubmissionClient.cs`, `src/Denttag.Infrastructure/Eta/EtaStatusPollerService.cs`, `src/Denttag.Application/Eta/IEtaWorkflowService.cs`
+- Modify: `src/Denttag.Api/Controllers/EtaController.cs`
+- Test: `tests/Denttag.Integration.Tests/Eta/EtaWorkflowTests.cs`
 
 **Interfaces:**
 - Produces: `POST /api/v1/eta/invoices/{id}/prepare-canonical` (returns exact bytes + canonical string for Desktop USB e-Token CAdES-BES signing), `POST /api/v1/eta/invoices/{id}/submit-signed` (accepts signature, embeds without re-formatting JSON, submits to ETA, stores full raw evidence), `GET /api/v1/eta/documents/{id}/status`, `POST /api/v1/eta/documents/{id}/cancel`.
@@ -567,36 +567,36 @@ D:\DentERP\
 
 ## Phase 9: Shared C# SDK, WPF Desktop & `.NET MAUI` Mobile + Final QA
 
-**Phase Goal:** Extend Dent ERP to Windows Desktop workstations (with silent printing & local ETA USB e-Token signing) and iOS/Android Mobile companions via one shared typed C# client.
+**Phase Goal:** Extend Denttag to Windows Desktop workstations (with silent printing & local ETA USB e-Token signing) and iOS/Android Mobile companions via one shared typed C# client.
 
-### Task 9A: Shared Typed C# Client Library (`src/DentERP.Client`)
+### Task 9A: Shared Typed C# Client Library (`src/Denttag.Client`)
 **Files:**
-- Create: `src/DentERP.Client/DentERP.Client.csproj`, `src/DentERP.Client/DentErpApiClient.g.cs` (generated from `/openapi/v1.json` via NSwag), `src/DentERP.Client/AuthDelegatingHandler.cs`
-- Test: `tests/DentERP.Integration.Tests/Client/TypedClientContractTests.cs`
+- Create: `src/Denttag.Client/Denttag.Client.csproj`, `src/Denttag.Client/DenttagApiClient.g.cs` (generated from `/openapi/v1.json` via NSwag), `src/Denttag.Client/AuthDelegatingHandler.cs`
+- Test: `tests/Denttag.Integration.Tests/Client/TypedClientContractTests.cs`
 
-- [ ] **Step 1:** Create `src/DentERP.Client`, add to `DentERP.sln`, configure NSwag codegen script (`scripts/gen-csharp-client.ps1`), and implement automatic JWT + refresh `DelegatingHandler`.
-- [ ] **Step 2:** Run integration test calling `/health` and `/api/v1/cases` through `DentErpApiClient`.
+- [ ] **Step 1:** Create `src/Denttag.Client`, add to `Denttag.sln`, configure NSwag codegen script (`scripts/gen-csharp-client.ps1`), and implement automatic JWT + refresh `DelegatingHandler`.
+- [ ] **Step 2:** Run integration test calling `/health` and `/api/v1/cases` through `DenttagApiClient`.
 - [ ] **Step 3:** Commit `feat(client-sdk): add shared OpenAPI-generated C# client for WPF and MAUI`.
 
 ### Task 9B: WPF Desktop Workstation (`clients/desktop` — `WPF-UI` Fluent)
 **Files:**
-- Create: `clients/desktop/DentERP.Desktop.csproj`, `clients/desktop/Themes/{DentErpLight.xaml,DentErpDark.xaml}`
+- Create: `clients/desktop/Denttag.Desktop.csproj`, `clients/desktop/Themes/{DenttagLight.xaml,DenttagDark.xaml}`
 - Create: `clients/desktop/Views/{DashboardView.xaml,NewCaseView.xaml,CasesView.xaml,InvoicesView.xaml,LabProfileView.xaml}`
 - Create: `clients/desktop/Controls/FdiOdontogramControl.xaml`
 - Create: `clients/desktop/Services/{SilentPrintService.cs,EtaUsbTokenSignerService.cs,OfflineDraftQueueService.cs}`
 
-- [ ] **Step 1:** Scaffold WPF (`net10.0-windows`), install `WPF-UI`, `CommunityToolkit.Mvvm`, `LiveChartsCore.SkiaSharpView.WPF`, `Microsoft.Data.Sqlite`, `Pkcs11Interop`, reference `src/DentERP.Client`.
-- [ ] **Step 2:** Map `DESIGN.md` 4-color palette into `DentErpLight.xaml` / `DentErpDark.xaml` + live `FlowDirection` AR/EN toggle + DPAPI token persistence.
+- [ ] **Step 1:** Scaffold WPF (`net10.0-windows`), install `WPF-UI`, `CommunityToolkit.Mvvm`, `LiveChartsCore.SkiaSharpView.WPF`, `Microsoft.Data.Sqlite`, `Pkcs11Interop`, reference `src/Denttag.Client`.
+- [ ] **Step 2:** Map `DESIGN.md` 4-color palette into `DenttagLight.xaml` / `DenttagDark.xaml` + live `FlowDirection` AR/EN toggle + DPAPI token persistence.
 - [ ] **Step 3:** Implement Bento Dashboard, `FdiOdontogramControl` + Fast Case Entry (with local folder STL drag-drop), Cases/Search/Invoicing screens, **`SilentPrintService`** (direct A4 invoice & 80mm thermal job ticket printing), **`OfflineDraftQueueService`** (SQLite queued cases auto-syncing when online), and **`EtaUsbTokenSignerService`** (local PKCS#11 CAdES-BES signing bridge calling `/api/v1/eta/invoices/{id}/prepare-canonical` → signing on local Egypt Trust/MCDR USB token → posting to `/submit-signed`).
 - [ ] **Step 4:** Verify `dotnet build clients/desktop` and run smoke test launching Desktop app against local API.
 - [ ] **Step 5:** Commit `feat(desktop): build WPF Fluent workstation with silent printing and ETA USB signer`.
 
 ### Task 9C: `.NET MAUI` Mobile Companion (`clients/mobile`)
 **Files:**
-- Create: `clients/mobile/DentERP.Mobile.csproj`, `clients/mobile/Resources/Styles/DentErpColors.xaml`
+- Create: `clients/mobile/Denttag.Mobile.csproj`, `clients/mobile/Resources/Styles/DenttagColors.xaml`
 - Create: `clients/mobile/Pages/{OwnerDashboardPage.xaml,CaseSearchPage.xaml,TechnicianScanPage.xaml,CourierRoutePage.xaml,CaseDetailPage.xaml}`
 
-- [ ] **Step 1:** Verify `maui` workload (`dotnet workload list`), scaffold `clients/mobile`, install `CommunityToolkit.Maui`, `CommunityToolkit.Mvvm`, `ZXing.Net.Maui.Controls`, `LiveChartsCore.SkiaSharpView.Maui`, reference `src/DentERP.Client`.
+- [ ] **Step 1:** Verify `maui` workload (`dotnet workload list`), scaffold `clients/mobile`, install `CommunityToolkit.Maui`, `CommunityToolkit.Mvvm`, `ZXing.Net.Maui.Controls`, `LiveChartsCore.SkiaSharpView.Maui`, reference `src/Denttag.Client`.
 - [ ] **Step 2:** Implement `AppThemeBinding` Light/Dark tokens (`DESIGN.md`) + AR/EN RTL flow + `SecureStorage` JWT auth + SwiftPieces-inspired bottom sheets & swipe actions.
 - [ ] **Step 3:** Build role-tailored flows: **Lab Owner** (Executive KPIs, Doctor Balances, Search), **Technician** (QR Job-Ticket scanner → 1-tap start/complete stage + camera clinical photo upload), **Courier** (daily pickup/delivery checklist + proof-of-delivery photo).
 - [ ] **Step 4:** Verify `dotnet build clients/mobile` passes cleanly.

@@ -1,4 +1,4 @@
-# Dent ERP — Dec 8 Production Launch & V1.5 Feature Plan
+# Denttag — Dec 8 Production Launch & V1.5 Feature Plan
 
 **Target Go-Live Date:** December 8, 2026 (First 5 Real Egyptian Dental Labs)
 **Scope Rules:**
@@ -11,7 +11,7 @@
 ## Track 1: 3 High-Impact Dental Lab Features
 
 ### 1.1 Technician Productivity, Commissions & Quality Score (Remake Rate)
-- **Database & Domain (`src/DentERP.Domain`, `src/DentERP.Infrastructure`):**
+- **Database & Domain (`src/Denttag.Domain`, `src/Denttag.Infrastructure`):**
   - `TechnicianCompensationProfile` entity (per `TenantId` + `TechnicianUserId`):
     - `PayModel`: `PerUnitFixed`, `PerServiceRate`, `BaseSalaryPlusPerUnit`, `FixedSalaryOnly`
     - `BaseMonthlySalary` (`decimal(18,5)`), `DefaultRatePerUnit` (`decimal(18,5)`)
@@ -36,7 +36,7 @@
 - **Sticker Printing (`clients/web/src/components/CaseStickerPrintModal.tsx` — lazy-loaded):**
   - Triggered directly from Case Details, Cases Table, and Production Board (`"طباعة ستيكر العلبة"`).
   - Supports **Thermal Label sizes (`50×30mm`, `60×40mm`)** and **A4 Sticker Sheet**, crisp black-on-white print CSS (`@media print`).
-  - Pure SVG **QR Code** (encodes `DENTERP:CASE:<CaseNumber>`) + **Code128 Barcode** (encodes `<CaseNumber>`) — zero external API calls, works offline!
+  - Pure SVG **QR Code** (encodes `DENTTAG:CASE:<CaseNumber>`) + **Code128 Barcode** (encodes `<CaseNumber>`) — zero external API calls, works offline!
   - Displays: Lab Name, Case Number, Doctor + Clinic Branch, Patient Name, Restoration Summary + Units + Shade, Due Date, and bold **REMAKE** alert banner when applicable.
 - **Quick Scan (`clients/web/src/components/QuickScanModal.tsx` — lazy-loaded):**
   - Header button `"مسح باركود"` + shortcut on Production Board & Technician Dashboard.
@@ -95,7 +95,7 @@
 
 ### 2.4 Error Monitoring, Structured Logging, Deployment & Automated Backups
 - **Error Monitoring & Structured Logging:**
-  - Add `Serilog.AspNetCore` + `Serilog.Sinks.File` (rolling daily logs under `logs/denterp-.log`, retained 30 days) + `X-Correlation-Id` middleware.
+  - Add `Serilog.AspNetCore` + `Serilog.Sinks.File` (rolling daily logs under `logs/denttag-.log`, retained 30 days) + `X-Correlation-Id` middleware.
   - Add `SystemErrorLog` table populated automatically inside `DomainExceptionHandler` for every unhandled 500 error (correlation ID, path, method, user, tenant, exception message, stack trace).
   - Add **"صحة النظام وسجل الأخطاء (System Health & Errors)"** section in CEO Control Center (`GET /api/v1/platform/system-health`) displaying DB status, free disk space, storage usage, active error count (24h), last backup timestamp, and searchable 500 error log!
 - **Deployment & Automated Backup Pack (`deploy/`):**
@@ -103,7 +103,7 @@
   - `deploy/Dockerfile.web` + `deploy/nginx.conf` (multi-stage Vite build + Nginx gzip, immutable asset caching, `client_max_body_size 55M`, SPA fallback, `/api/` proxy, security headers)
   - `deploy/docker-compose.prod.yml` (SQL Server 2022 + API + Web Nginx + persistent volumes)
   - `deploy/publish-windows.ps1` + `deploy/iis-web.config` (for direct Windows Server + IIS hosting)
-  - `deploy/backup-denterp.ps1` & `deploy/backup-denterp.sh` (daily compressed SQL Server `BACKUP DATABASE ... WITH CHECKSUM` + `storage/` archive + 14-day retention pruning + optional off-site copy + writes `last-backup.json` read by `/api/v1/platform/system-health`) + `deploy/restore-denterp.ps1` + updated `config.example.env` & `docs/deployment-and-backups.md`.
+  - `deploy/backup-denttag.ps1` & `deploy/backup-denttag.sh` (daily compressed SQL Server `BACKUP DATABASE ... WITH CHECKSUM` + `storage/` archive + 14-day retention pruning + optional off-site copy + writes `last-backup.json` read by `/api/v1/platform/system-health`) + `deploy/restore-denttag.ps1` + updated `config.example.env` & `docs/deployment-and-backups.md`.
 
 ### 2.5 Terms of Service & Privacy Policy (`شروط الاستخدام وسياسة الخصوصية`)
 - Bilingual (`AR` / `EN`) Legal Document Modal (`clients/web/src/components/LegalDocsModal.tsx` — lazy-loaded) covering Egyptian dental lab SaaS terms: Lab data ownership, patient/clinic confidentiality, 30-day trial after platform approval + 4,700 / 9,000 / 18,750 EGP packages (25% off + free months) + 7-day grace rules, manual payment verification SLA, backups & liability, and Egyptian law.
@@ -114,11 +114,11 @@
 - Convert ALL 17 views & heavy modals (`AdminTenantsView`, `CeoDashboardView`, `PlatformFinanceView`, `SupportTicketsView`, `ProductionBoardView`, `CasesView`, `NewCaseView`, `AccountingView`, `InventoryView`, `InvoicesView`, `DoctorsView`, `LabProfileView`, `LabBillingView`, `TechniciansPayrollView`, `StlModelViewer3D`, `QuickScanModal`, `CaseStickerPrintModal`, `DentalCrown3D`, `LegalDocsModal`) to `React.lazy()` with instant skeleton fallbacks.
 - Configure `vite.config.ts` `build.rollupOptions.output.manualChunks` to isolate `vendor-three`, `vendor-recharts`, `vendor-motion`, `vendor-icons`, `vendor-react`.
 - **Performance Goal:** Drop initial entry JS from **~2,226 KB** to **< 450 KB** (> 75% reduction!) so Egyptian 4G & lab desktops load almost instantaneously.
-- Add `public/manifest.webmanifest` + app icons so labs can install Dent ERP on mobile & desktop as a PWA.
+- Add `public/manifest.webmanifest` + app icons so labs can install Denttag on mobile & desktop as a PWA.
 
 ---
 
 ## Verification Plan Before Dec 8 Sign-Off
-1. **Backend Integration Tests (`dotnet test DentERP.slnx`):** Add full tests for Technician Commissions & Remake Rate & Post-to-Expenses, Case Lookup by Number for Quick Scan, STL/OBJ/PLY upload security checks, Forgot/Reset Password flow (expiry, max attempts, role-scoped approval), Duplicate Egyptian Phone Trial Blocking, Rate Limiting `429`, Security Headers, and System Health/Error Log.
+1. **Backend Integration Tests (`dotnet test Denttag.slnx`):** Add full tests for Technician Commissions & Remake Rate & Post-to-Expenses, Case Lookup by Number for Quick Scan, STL/OBJ/PLY upload security checks, Forgot/Reset Password flow (expiry, max attempts, role-scoped approval), Duplicate Egyptian Phone Trial Blocking, Rate Limiting `429`, Security Headers, and System Health/Error Log.
 2. **Frontend Production Build Audit (`npm.cmd run build`):** Verify chunk sizes (initial entry chunk < 450 KB, `vendor-three` strictly lazy, zero demo login buttons in production bundle).
 3. **Live Multi-Role Browser Verification (Desktop `1440×900` & Mobile `390×844`):** Test Commissions & Excel export, Sticker Print preview, Quick Scan modal, real 3D `.stl` upload & interactive viewer, Forgot Password + Legal Modal, CEO System Health & Error Monitor — with 0 console errors, 0 HTTP 4xx/5xx, and 0 layout overflow.

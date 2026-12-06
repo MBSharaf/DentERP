@@ -10,7 +10,7 @@ export function BrandMark({ size = 38 }: BrandMarkProps) {
       viewBox="0 0 40 40"
       fill="none"
       role="img"
-      aria-label="Dent ERP"
+      aria-label="Denttag"
       className="shrink-0"
     >
       <rect width="40" height="40" rx="11" fill="#303841" />
@@ -20,5 +20,15 @@ export function BrandMark({ size = 38 }: BrandMarkProps) {
       />
       <circle cx="29.5" cy="10.5" r="3.2" fill="#FF5722" />
     </svg>
+  )
+}
+
+/** Product name lockup: "تاج" in Arabic UI, "Dent" + teal "tag" in English. */
+export function BrandWordmark({ lang }: { lang: 'ar' | 'en' }) {
+  if (lang === 'ar') return <span style={{ color: 'var(--brand-teal)' }}>تاج</span>
+  return (
+    <>
+      Dent<span style={{ color: 'var(--brand-teal)' }}>tag</span>
+    </>
   )
 }

@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.IO;
 
-namespace DentERP.Desktop.Services;
+namespace Denttag.Desktop.Services;
 
-/// <summary>Silently spools generated Dent ERP A4 invoices and 80mm thermal tickets to a local Windows printer.</summary>
+/// <summary>Silently spools generated Denttag A4 invoices and 80mm thermal tickets to a local Windows printer.</summary>
 public sealed class SilentPrintService
 {
     public async Task<string> SaveAndPrintPdfAsync(
@@ -12,7 +12,7 @@ public sealed class SilentPrintService
         string? printerName = null,
         CancellationToken ct = default)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "DentERP", "PrintSpool");
+        var dir = Path.Combine(Path.GetTempPath(), "Denttag", "PrintSpool");
         Directory.CreateDirectory(dir);
         var filePath = Path.Combine(dir, $"{DateTime.UtcNow:yyyyMMddHHmmss}_{suggestedFileName}");
         await File.WriteAllBytesAsync(filePath, pdfBytes, ct);

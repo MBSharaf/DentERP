@@ -347,7 +347,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
         </div>
         <button
           type="button"
-          onClick={() => void downloadAuthedFile('/api/v1/inventory/export-excel', `DentERP-Warehouse-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+          onClick={() => void downloadAuthedFile('/api/v1/inventory/export-excel', `Denttag-Warehouse-${new Date().toISOString().slice(0, 10)}.xlsx`)}
           className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
           style={{ color: 'var(--semantic-success)' }}
         >

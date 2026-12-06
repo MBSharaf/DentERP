@@ -4,7 +4,7 @@ import { useRef, useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
 import type { Lang } from '../i18n/translations'
 
-// Matches DentERP.Domain.Entities.DesignReviewStatus / DesignDirection
+// Matches Denttag.Domain.Entities.DesignReviewStatus / DesignDirection
 // (order matters: the index is the server's numeric enum value)
 const DESIGN_STATUS_NAMES = ['PendingReview', 'Approved', 'Rejected', 'Shared'] as const
 const DESIGN_DIRECTION_NAMES = ['LabToDoctor', 'DoctorToLab'] as const

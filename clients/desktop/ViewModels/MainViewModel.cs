@@ -3,33 +3,33 @@ using System.Net.Http;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using DentERP.Application.Cases;
-using DentERP.Application.Dashboard;
-using DentERP.Application.Invoices;
-using DentERP.Client;
-using DentERP.Desktop.Services;
+using Denttag.Application.Cases;
+using Denttag.Application.Dashboard;
+using Denttag.Application.Invoices;
+using Denttag.Client;
+using Denttag.Desktop.Services;
 
-namespace DentERP.Desktop.ViewModels;
+namespace Denttag.Desktop.ViewModels;
 
 public sealed partial class MainViewModel : ObservableObject
 {
-    private readonly DentErpApiClient _api;
+    private readonly DenttagApiClient _api;
     private readonly SilentPrintService _printer = new();
     private readonly OfflineDraftQueueService _offlineQueue = new();
 
     public MainViewModel()
     {
         var http = new HttpClient { BaseAddress = new Uri("http://localhost:5280") };
-        _api = new DentErpApiClient(http);
+        _api = new DenttagApiClient(http);
     }
 
     [ObservableProperty] private string _email = "owner@nilelab.eg";
-    [ObservableProperty] private string _password = "DentErp@123";
+    [ObservableProperty] private string _password = "Denttag@123";
     [ObservableProperty] private bool _isAuthenticated;
     [ObservableProperty] private bool _isBusy;
     [ObservableProperty] private bool _isArabic = true;
     [ObservableProperty] private bool _isDarkTheme;
-    [ObservableProperty] private string _labTitle = "Dent ERP Desktop";
+    [ObservableProperty] private string _labTitle = "Denttag Desktop";
     [ObservableProperty] private string _statusBanner = "جاهز لتسجيل الدخول — متصل بـ http://localhost:5280";
     [ObservableProperty] private string _searchQuery = string.Empty;
     [ObservableProperty] private int _pendingOfflineCount;
@@ -47,7 +47,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             IsBusy = true;
             StatusBanner = IsArabic ? "جاري تسجيل الدخول..." : "Signing in...";
-            var auth = await _api.LoginAsync(Email, Password, "DentERP WPF Desktop");
+            var auth = await _api.LoginAsync(Email, Password, "Denttag WPF Desktop");
             IsAuthenticated = true;
             LabTitle = IsArabic
                 ? auth.User.LabNameAr ?? "معمل الأسنان"
@@ -158,6 +158,6 @@ public sealed partial class MainViewModel : ObservableObject
     private void ToggleTheme()
     {
         IsDarkTheme = !IsDarkTheme;
-        App.ApplyDentErpTheme(IsDarkTheme);
+        App.ApplyDenttagTheme(IsDarkTheme);
     }
 }

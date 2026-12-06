@@ -11,12 +11,12 @@ param(
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path $PSScriptRoot -Parent
 
-Write-Host "[1/4] Publishing DentERP.Api (.NET 10 Release)..."
+Write-Host "[1/4] Publishing Denttag.Api (.NET 10 Release)..."
 $apiOut = Join-Path $OutputDir "api"
-dotnet publish (Join-Path $RepoRoot "src\DentERP.Api\DentERP.Api.csproj") -c Release -o $apiOut
+dotnet publish (Join-Path $RepoRoot "src\Denttag.Api\Denttag.Api.csproj") -c Release -o $apiOut
 if ($LASTEXITCODE -ne 0) { throw "API publish failed" }
 
-Write-Host "[2/4] Building DentERP React Web SPA (Production)..."
+Write-Host "[2/4] Building Denttag React Web SPA (Production)..."
 Push-Location (Join-Path $RepoRoot "clients\web")
 try {
     $env:VITE_API_BASE_URL = ""
@@ -33,7 +33,7 @@ Copy-Item -Recurse -Force (Join-Path $RepoRoot "clients\web\dist") $webOut
 Copy-Item -Force (Join-Path $PSScriptRoot "iis-web.config") (Join-Path $webOut "web.config")
 
 Write-Host "[4/4] Verifying zero dev demo credentials exist in production web bundle..."
-$leaks = Select-String -Path (Join-Path $webOut "assets\*.js") -Pattern "DentErp@123|Admin@12345|owner@nilelab\.eg" -ErrorAction SilentlyContinue
+$leaks = Select-String -Path (Join-Path $webOut "assets\*.js") -Pattern "Denttag@123|Admin@12345|owner@nilelab\.eg" -ErrorAction SilentlyContinue
 if ($leaks) {
     throw "SECURITY CHECK FAILED: Dev demo strings found in production bundle!"
 }

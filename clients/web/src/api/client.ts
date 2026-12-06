@@ -5,7 +5,7 @@ import type { paths } from './schema'
 const configuredApiUrl = (import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '').trim()
 export const API_BASE_URL = configuredApiUrl.replace(/\/+$/, '')
 
-const STORAGE_KEY = 'denterp_auth_v1'
+const STORAGE_KEY = 'denttag_auth_v1'
 
 export interface UserPermissions {
   canViewAllCases: boolean

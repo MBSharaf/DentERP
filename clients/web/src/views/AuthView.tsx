@@ -16,7 +16,7 @@ import {
 import { motion } from 'framer-motion'
 import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { authedJson } from '../api/client'
-import { BrandMark } from '../components/BrandMark'
+import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { PwaInstallBanner } from '../components/PwaInstallBanner'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
@@ -40,7 +40,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>('login')
   const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request')
   const [email, setEmail] = useState(SHOW_DEV_DEMO ? 'owner@nilelab.eg' : '')
-  const [password, setPassword] = useState(SHOW_DEV_DEMO ? 'DentErp@123' : '')
+  const [password, setPassword] = useState(SHOW_DEV_DEMO ? 'Denttag@123' : '')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [infoMsg, setInfoMsg] = useState<string | null>(null)
@@ -79,11 +79,11 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
   const handleQuickDemoLogin = async (demoEmail: string) => {
     if (!SHOW_DEV_DEMO) return
     setEmail(demoEmail)
-    setPassword('DentErp@123')
+    setPassword('Denttag@123')
     setError(null)
     setBusy(true)
     try {
-      await login(demoEmail, 'DentErp@123')
+      await login(demoEmail, 'Denttag@123')
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Demo login failed')
     } finally {
@@ -176,7 +176,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
             <BrandMark size={40} />
             <div>
               <p className="font-display text-lg font-bold leading-tight">
-                Dent <span style={{ color: 'var(--brand-teal)' }}>ERP</span>
+                <BrandWordmark lang={lang} />
               </p>
               <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {lang === 'ar' ? 'نظام إدارة معامل الأسنان في مصر · Multi-Tenant SaaS' : 'Egyptian Dental Laboratory ERP · Multi-Tenant SaaS'}
@@ -239,7 +239,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                 </div>
               </div>
               <p className="text-[11px] font-bold text-[#9FD0D3]">
-                {lang === 'ar' ? '🎁 خصم 25% على كل الباقات + شهر تجريبي مجاني (30 يوم) بعد موافقة فريق Dent ERP' : '🎁 25% off every package + a 30-day free trial once the Dent ERP team approves your lab'}
+                {lang === 'ar' ? '🎁 خصم 25% على كل الباقات + شهر تجريبي مجاني (30 يوم) بعد موافقة فريق تاج' : '🎁 25% off every package + a 30-day free trial once the Denttag team approves your lab'}
               </p>
             </div>
 
@@ -316,8 +316,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { email: 'admin@denterp.eg', ar: 'صاحب المشروع (CEO)', en: 'CEO (Full Control)', accent: '#FF8A65' },
-                    { email: 'ops@denterp.eg', ar: 'أدمن المنصة (الإدارة والتحصيل والدعم)', en: 'Platform Admin (Unified)', accent: '#9FD0D3' },
+                    { email: 'admin@denttag.eg', ar: 'صاحب المشروع (CEO)', en: 'CEO (Full Control)', accent: '#FF8A65' },
+                    { email: 'ops@denttag.eg', ar: 'أدمن المنصة (الإدارة والتحصيل والدعم)', en: 'Platform Admin (Unified)', accent: '#9FD0D3' },
                   ].map((acct) => (
                     <button
                       key={acct.email}
@@ -650,8 +650,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
                     >
                       {lang === 'ar'
-                        ? 'بعد التسجيل فريق Dent ERP هيتواصل معاك للموافقة، والفترة التجريبية المجانية (30 يوم) بتبدأ من وقت الموافقة (مرة واحدة لكل رقم موبايل). بعدها الباقات من 4,700 ج.م لـ 4 شهور.'
-                        : 'After sign-up the Dent ERP team contacts you for approval; the 30-day free trial starts on approval (once per mobile). Packages then start at 4,700 EGP for 4 months.'}
+                        ? 'بعد التسجيل فريق تاج هيتواصل معاك للموافقة، والفترة التجريبية المجانية (30 يوم) بتبدأ من وقت الموافقة (مرة واحدة لكل رقم موبايل). بعدها الباقات من 4,700 ج.م لـ 4 شهور.'
+                        : 'After sign-up the Denttag team contacts you for approval; the 30-day free trial starts on approval (once per mobile). Packages then start at 4,700 EGP for 4 months.'}
                     </div>
                   </div>
 
@@ -758,8 +758,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       ? 'وضع المعاينة التفاعلية · اضغط على أي حساب أعلاه للتجربة الفورية'
                       : 'Interactive Preview · Click any role above to explore live'
                     : lang === 'ar'
-                      ? 'بيئة تطوير · كلمة مرور التجربة: DentErp@123'
-                      : 'Dev Mode · Demo Password: DentErp@123'}
+                      ? 'بيئة تطوير · كلمة مرور التجربة: Denttag@123'
+                      : 'Dev Mode · Demo Password: Denttag@123'}
                 </span>
               )}
             </div>

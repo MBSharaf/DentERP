@@ -1,4 +1,4 @@
-name: Dent ERP CI — Build, Tests & Security Gate
+name: Denttag CI — Build, Tests & Security Gate
 
 on:
   push:
@@ -21,15 +21,15 @@ jobs:
 
       - name: Restore & Build Core Projects
         run: |
-          dotnet restore src/DentERP.Api/DentERP.Api.csproj
-          dotnet build src/DentERP.Api/DentERP.Api.csproj -c Release --no-restore
-          dotnet build tests/DentERP.Domain.Tests/DentERP.Domain.Tests.csproj -c Release
+          dotnet restore src/Denttag.Api/Denttag.Api.csproj
+          dotnet build src/Denttag.Api/Denttag.Api.csproj -c Release --no-restore
+          dotnet build tests/Denttag.Domain.Tests/Denttag.Domain.Tests.csproj -c Release
 
       - name: Run Domain Unit Tests
-        run: dotnet test tests/DentERP.Domain.Tests/DentERP.Domain.Tests.csproj -c Release --no-build --verbosity minimal
+        run: dotnet test tests/Denttag.Domain.Tests/Denttag.Domain.Tests.csproj -c Release --no-build --verbosity minimal
 
       - name: Check Vulnerable NuGet Packages
-        run: dotnet list src/DentERP.Api/DentERP.Api.csproj package --vulnerable --include-transitive
+        run: dotnet list src/Denttag.Api/Denttag.Api.csproj package --vulnerable --include-transitive
 
   frontend-build-and-security-gate:
     name: React Web Production Build, Lint & Leak Gate
@@ -61,7 +61,7 @@ jobs:
 
       - name: Verify Zero Dev Demo Credentials in Production Bundle
         run: |
-          if grep -rnE "DentErp@123|Admin@12345|owner@nilelab\.eg|ops@denterp\.eg|porcelain@nilelab\.eg" dist/assets/*.js; then
+          if grep -rnE "Denttag@123|Admin@12345|owner@nilelab\.eg|ops@denttag\.eg|porcelain@nilelab\.eg" dist/assets/*.js; then
             echo "SECURITY GATE FAILED: Dev demo credentials found in production bundle!"
             exit 1
           fi

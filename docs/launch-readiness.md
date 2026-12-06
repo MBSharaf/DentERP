@@ -1,4 +1,4 @@
-# Dent ERP — Launch Readiness Review (6 Dec 2026)
+# Denttag — Launch Readiness Review (6 Dec 2026)
 
 ## What was checked
 
@@ -33,7 +33,7 @@ doctor-portal allow-list.
 
 ## Should fix in the first weeks
 
-5. ✅ **Fixed — `sql-init` creates `denterp_app` (db_owner of DentErpProdDb only); the API no longer uses `sa`.** Was: **SQL runs as `sa`.** Create a least-privileged `denterp_app` login (the env template already
+5. ✅ **Fixed — `sql-init` creates `denttag_app` (db_owner of DenttagProdDb only); the API no longer uses `sa`.** Was: **SQL runs as `sa`.** Create a least-privileged `denttag_app` login (the env template already
    expects it).
 6. ✅ **Fixed — keys persist to `DataProtection:KeysPath` (`/data/dataprotection`), covered by `DataProtectionKeysTests`.** Was: **Data-protection keys are not persisted.** `AddDataProtection()` is called without
    `PersistKeysToFileSystem("/data/dataprotection")`, although the volume is mounted.

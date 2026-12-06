@@ -1,4 +1,4 @@
-# Dent ERP (`دنت إي آر بي`)
+# تاج (`Denttag`)
 
 Production-ready multi-tenant SaaS ERP for dental laboratories in Egypt, built with Clean Architecture on **`.NET 10`**, **SQL Server + EF Core 10**, **React 19 + TypeScript + Tailwind v4 + Three.js WebGL (PWA)**, **WPF Fluent Desktop**, and **`.NET MAUI` Mobile**.
 
@@ -6,7 +6,7 @@ Production-ready multi-tenant SaaS ERP for dental laboratories in Egypt, built w
 
 ## Core Modules & Capabilities
 
-- **Multi-Tenant Dental Lab Operations (`src/DentERP.*`, `clients/web`):**
+- **Multi-Tenant Dental Lab Operations (`src/Denttag.*`, `clients/web`):**
   - Exocad-style 32-tooth FDI odontogram, lab-managed restoration catalog, doctor profiles with multiple clinic branches & custom price lists, central incisor shade diagram canvas.
   - **A5 Lab Job Tickets (PDF)** with QR + **Thermal Case Box Barcode/QR Stickers (`50×30mm`, `60×40mm`, `A4`)** + **Quick Barcode/QR Scanner** (USB handheld + mobile camera).
   - **Built-in 3D CAD Viewer (`STL / OBJ / PLY`)** with dental materials (Zirconia, Stone, Wireframe, X-Ray), camera presets, and live `mm` dimensions HUD (max 50 MB upload with magic-byte validation).
@@ -25,16 +25,16 @@ Production-ready multi-tenant SaaS ERP for dental laboratories in Egypt, built w
 
 | Path | Description |
 |---|---|
-| `src/DentERP.Domain` | Pure domain entities, enums, FDI tooth validator, pricing rules |
-| `src/DentERP.Application` | Use-case interfaces, DTOs, file signature validator |
-| `src/DentERP.Infrastructure` | EF Core 10 + SQL Server, migrations, Identity/JWT, atomic sequences, QuestPDF, ClosedXML, accounting engine |
-| `src/DentERP.Api` | ASP.NET Core Web API (`net10.0`), rate limiting, security headers, subscription guard, `/health` |
-| `src/DentERP.Client` | Shared typed C# SDK consumed by Desktop & Mobile |
+| `src/Denttag.Domain` | Pure domain entities, enums, FDI tooth validator, pricing rules |
+| `src/Denttag.Application` | Use-case interfaces, DTOs, file signature validator |
+| `src/Denttag.Infrastructure` | EF Core 10 + SQL Server, migrations, Identity/JWT, atomic sequences, QuestPDF, ClosedXML, accounting engine |
+| `src/Denttag.Api` | ASP.NET Core Web API (`net10.0`), rate limiting, security headers, subscription guard, `/health` |
+| `src/Denttag.Client` | Shared typed C# SDK consumed by Desktop & Mobile |
 | `clients/web` | Bilingual (`AR RTL` / `EN LTR`), Light/Dark React 19 + Vite PWA |
 | `clients/desktop` | Windows WPF (`WPF-UI`) Fluent Desktop workstation |
 | `clients/mobile` | `.NET MAUI` mobile companion (`net10.0-android;net10.0-ios`) |
 | `deploy/` | Production Docker (`docker-compose.prod.yml`, Nginx), Windows IIS publisher, and automated SQL/Storage Backup & Restore scripts |
-| `tests/` | `DentERP.Domain.Tests` (10 unit tests) + `DentERP.Integration.Tests` (22 E2E, security & concurrency stress tests) |
+| `tests/` | `Denttag.Domain.Tests` (10 unit tests) + `Denttag.Integration.Tests` (22 E2E, security & concurrency stress tests) |
 
 ---
 
@@ -42,7 +42,7 @@ Production-ready multi-tenant SaaS ERP for dental laboratories in Egypt, built w
 
 ```powershell
 # 1. Start Backend API (http://localhost:5280 — auto-migrates and seeds demo labs in Development only)
-dotnet run --project src/DentERP.Api --launch-profile http
+dotnet run --project src/Denttag.Api --launch-profile http
 
 # 2. Start React Web App (http://localhost:5173)
 Set-Location clients/web
@@ -50,7 +50,7 @@ npm install
 npm run dev
 
 # 3. Run All Domain, Integration, Security & Concurrency Tests
-dotnet test DentERP.slnx
+dotnet test Denttag.slnx
 ```
 
 ## Production Deployment (Docker or Windows IIS)
@@ -64,7 +64,7 @@ dotnet test DentERP.slnx
    ```powershell
    .\deploy\publish-windows.ps1
    ```
-4. **Automated Daily Backups:** Schedule [`deploy/backup-denterp.ps1`](./deploy/backup-denterp.ps1) (Windows Task Scheduler) or [`deploy/backup-denterp.sh`](./deploy/backup-denterp.sh) (Linux cron).
+4. **Automated Daily Backups:** Schedule [`deploy/backup-denttag.ps1`](./deploy/backup-denttag.ps1) (Windows Task Scheduler) or [`deploy/backup-denttag.sh`](./deploy/backup-denttag.sh) (Linux cron).
 
 ## Documentation
 

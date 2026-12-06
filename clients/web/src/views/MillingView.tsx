@@ -5,10 +5,10 @@ import { authedJson } from '../api/client'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
 
-// Matches DentERP.Domain.Entities.BlockTranslucency
+// Matches Denttag.Domain.Entities.BlockTranslucency
 const Translucency = { HtWhite: 0, StWhite: 1, Stc: 2, Multilayer: 3, ThreeDPro: 4, FourDPro: 5 } as const
 
-// Matches DentERP.Domain.Entities.MillingBlockStatus
+// Matches Denttag.Domain.Entities.MillingBlockStatus
 const BlockStatus = { InStock: 0, InUse: 1, Finished: 2 } as const
 
 export const TRANSLUCENCY_OPTIONS = [

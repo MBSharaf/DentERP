@@ -180,7 +180,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
 
             <button
               type="button"
-              onClick={() => void downloadAuthedFile('/api/v1/invoices/export-excel', `DentERP-Invoices-${new Date().toISOString().slice(0, 10)}.xlsx`)}
+              onClick={() => void downloadAuthedFile('/api/v1/invoices/export-excel', `Denttag-Invoices-${new Date().toISOString().slice(0, 10)}.xlsx`)}
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
               style={{ color: 'var(--semantic-success)' }}
             >

@@ -180,7 +180,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             <CheckCircle weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <div className="mt-2 text-sm font-black">
-            {h?.lastBackupAtUtc ? fmtDate(h.lastBackupAtUtc) : isAr ? 'شغّل deploy/backup-denterp.ps1' : 'Not recorded yet'}
+            {h?.lastBackupAtUtc ? fmtDate(h.lastBackupAtUtc) : isAr ? 'شغّل deploy/backup-denttag.ps1' : 'Not recorded yet'}
           </div>
           <div className="mt-1 truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
             {h?.lastBackupFileName || (isAr ? 'السكريبت التلقائي جاهز داخل مجلد deploy/' : 'Automated script ready in deploy/')}

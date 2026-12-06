@@ -1,6 +1,6 @@
-using DentERP.Client;
+using Denttag.Client;
 
-namespace DentERP.Mobile;
+namespace Denttag.Mobile;
 
 public static class MauiProgram
 {
@@ -14,7 +14,7 @@ public static class MauiProgram
             var baseUrl = DeviceInfo.Platform == DevicePlatform.Android
                 ? "http://10.0.2.2:5280"
                 : "http://localhost:5280";
-            return new DentErpApiClient(new HttpClient { BaseAddress = new Uri(baseUrl) });
+            return new DenttagApiClient(new HttpClient { BaseAddress = new Uri(baseUrl) });
         });
 
         builder.Services.AddSingleton<AppShell>();

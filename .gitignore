@@ -481,7 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Dent ERP — Node / Vite / Env / Local Storage
+# Denttag — Node / Vite / Env / Local Storage
 node_modules/
 clients/web/dist/
 clients/web/.vite/
@@ -492,7 +492,7 @@ clients/web/.vite/
 storage/
 .superpowers/
 
-# Dent ERP deployment artifacts & backups
+# Denttag deployment artifacts & backups
 deploy/backups/
 deploy/out/
 deploy/last-backup.json

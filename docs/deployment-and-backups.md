@@ -1,4 +1,4 @@
-# Dent ERP — Production Deployment, Backups & Operations Runbook
+# Denttag — Production Deployment, Backups & Operations Runbook
 
 ## 1. Environment & Secrets Checklist
 
@@ -19,15 +19,15 @@ Never commit secrets to Git. Configure production settings via environment varia
 Apply EF Core migrations cleanly during release deployment (never run `EnsureCreated` in production):
 
 ```powershell
-dotnet ef database update --project src/DentERP.Infrastructure --startup-project src/DentERP.Api
+dotnet ef database update --project src/Denttag.Infrastructure --startup-project src/Denttag.Api
 ```
 
 ## 3. SQL Server Automated Backups & Restore Drill
 
 1. **Daily Full Backup (02:00 Cairo Time)** + **Hourly Transaction Log Backup**:
    ```sql
-   BACKUP DATABASE [DentErpProdDb]
-   TO DISK = N'E:\SqlBackups\DentErpProdDb_Full.bak'
+   BACKUP DATABASE [DenttagProdDb]
+   TO DISK = N'E:\SqlBackups\DenttagProdDb_Full.bak'
    WITH COMPRESSION, CHECKSUM, INIT, STATS = 10;
    ```
 2. **Off-site Replication:** Copy `.bak` + `.trn` files and the `Storage__RootPath` attachment directory nightly to encrypted object storage (S3/Azure Blob/GCS).
@@ -36,11 +36,11 @@ dotnet ef database update --project src/DentERP.Infrastructure --startup-project
 ## 4. Client Packaging
 
 - **React Web (`clients/web`):** `npm.cmd run build` → serve `dist/` behind IIS / Nginx / Caddy with HTTPS and SPA fallback to `index.html`.
-- **WPF Desktop (`clients/desktop`):** `dotnet publish clients/desktop/DentERP.Desktop.csproj -c Release -r win-x64 --self-contained false` (install on lab reception PCs with Egypt Trust / MCDR USB e-Token drivers for live ETA CAdES-BES signing).
+- **WPF Desktop (`clients/desktop`):** `dotnet publish clients/desktop/Denttag.Desktop.csproj -c Release -r win-x64 --self-contained false` (install on lab reception PCs with Egypt Trust / MCDR USB e-Token drivers for live ETA CAdES-BES signing).
 - **`.NET MAUI` Mobile (`clients/mobile`):** Requires the `.NET MAUI` workload:
   ```powershell
   dotnet workload install maui
-  dotnet build clients/mobile/DentERP.Mobile.csproj -f net10.0-android
+  dotnet build clients/mobile/Denttag.Mobile.csproj -f net10.0-android
   ```
 
 ## 5. Security & Multi-Tenant Guarantees

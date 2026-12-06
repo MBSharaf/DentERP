@@ -1,4 +1,4 @@
-# Multi-stage production Dockerfile for Dent ERP React Web + Nginx
+# Multi-stage production Dockerfile for Denttag React Web + Nginx
 FROM node:22-alpine AS build
 WORKDIR /web
 

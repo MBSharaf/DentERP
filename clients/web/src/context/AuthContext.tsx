@@ -36,7 +36,7 @@ interface AuthContextValue {
   refreshMe: () => Promise<void>
 }
 
-const EXPIRED_NOTICE_KEY = 'denterp_sub_expired_notice'
+const EXPIRED_NOTICE_KEY = 'denttag_sub_expired_notice'
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
@@ -98,7 +98,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (email: string, password: string): Promise<StoredAuth> => {
       const res = await authedJson<StoredAuth>('/api/v1/auth/login', {
         method: 'POST',
-        body: JSON.stringify({ email: email.trim(), password, deviceInfo: 'DentERP Web' }),
+        body: JSON.stringify({ email: email.trim(), password, deviceInfo: 'Denttag Web' }),
       })
       clearExpiredNotice()
       queryClient.clear()

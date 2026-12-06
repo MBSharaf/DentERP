@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Denttag.Api/Denttag.Api.csproj" />
+    <Project Path="src/Denttag.Application/Denttag.Application.csproj" />
+    <Project Path="src/Denttag.Client/Denttag.Client.csproj" />
+    <Project Path="src/Denttag.Domain/Denttag.Domain.csproj" />
+    <Project Path="src/Denttag.Infrastructure/Denttag.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/clients/">
+    <Project Path="clients/desktop/Denttag.Desktop.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Denttag.Domain.Tests/Denttag.Domain.Tests.csproj" />
+    <Project Path="tests/Denttag.Integration.Tests/Denttag.Integration.Tests.csproj" />
+  </Folder>
+</Solution>

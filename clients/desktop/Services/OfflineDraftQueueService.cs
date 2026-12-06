@@ -1,10 +1,10 @@
 using System.IO;
 using System.Text.Json;
-using DentERP.Application.Cases;
-using DentERP.Client;
+using Denttag.Application.Cases;
+using Denttag.Client;
 using Microsoft.Data.Sqlite;
 
-namespace DentERP.Desktop.Services;
+namespace Denttag.Desktop.Services;
 
 public sealed record QueuedCaseDraft(long Id, string PatientName, string PayloadJson, DateTimeOffset CreatedAtUtc);
 
@@ -17,7 +17,7 @@ public sealed class OfflineDraftQueueService
     {
         var folder = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "DentERP");
+            "Denttag");
         Directory.CreateDirectory(folder);
         _connectionString = $"Data Source={Path.Combine(folder, "offline_queue.db")}";
         EnsureSchema();
@@ -70,7 +70,7 @@ public sealed class OfflineDraftQueueService
         return items;
     }
 
-    public async Task<int> SyncAllAsync(DentErpApiClient api, CancellationToken ct = default)
+    public async Task<int> SyncAllAsync(DenttagApiClient api, CancellationToken ct = default)
     {
         var pending = await ListPendingAsync(ct);
         var synced = 0;

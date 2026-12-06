@@ -1,7 +1,7 @@
 ---
 version: 1.0.0
-name: Dent-ERP-Design-System
-product: Dent ERP (دنت إي آر بي)
+name: Denttag-Design-System
+product: تاج (Denttag)
 description: >-
   Clinical precision meets modern Egyptian dental-lab operations. Built around a
   strict 4-color core palette — Alabaster Canvas (#F5F5F5), Clinical Teal (#76ABAE),
@@ -98,25 +98,25 @@ radius:
 spacing_scale: [4, 8, 12, 16, 20, 24, 32, 40, 48, 64]
 ---
 
-# Dent ERP — Brand Identity & Design System
+# Denttag — Brand Identity & Design System
 
 ## 1. Brand Identity
 
 ### 1.1 Brand Essence & Positioning
-- **Brand Name:** **Dent ERP** (`دنت إي آر بي`)
+- **Brand Name:** **تاج** (`Denttag`)
 - **Tagline (EN):** *Precision Operations for Modern Dental Labs.*
 - **Tagline (AR):** *إدارة دقيقة لمعامل الأسنان الحديثة.*
 - **Archetype:** **The Precision Craftsperson** — clinical calm, zero visual clutter, authoritative accounting clarity, and tactile CAD/CAM confidence.
-- **What makes Dent ERP feel distinct:** Traditional ERPs feel like grey 2005 spreadsheets; consumer medical apps feel overly soft or childish. Dent ERP fuses **clinical architectural calm** (`#F5F5F5` + `#76ABAE` + `#303841`) with **sharp operational urgency** (`#FF5722`) and **modern Bento SaaS ergonomics**.
+- **What makes Denttag feel distinct:** Traditional ERPs feel like grey 2005 spreadsheets; consumer medical apps feel overly soft or childish. Denttag fuses **clinical architectural calm** (`#F5F5F5` + `#76ABAE` + `#303841`) with **sharp operational urgency** (`#FF5722`) and **modern Bento SaaS ergonomics**.
 
 ### 1.2 Logo System & Mark Specification
-The **Dent ERP** mark is a minimalist geometric monogram combining:
+The **Denttag** mark is a minimalist geometric monogram combining:
 1. A precision **stylized dental crown / molar silhouette** carved into a crisp rounded squircle (`rx="10"` on a `40×40` grid).
 2. A subtle **CAD caliper notch / letter "D" contour** forming the outer frame, evoking digital milling precision.
 
 **Reference SVG Mark (Primary Light & Dark):**
 ```xml
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="Dent ERP">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" role="img" aria-label="Denttag">
   <rect width="40" height="40" rx="11" fill="#303841"/>
   <!-- Stylized precision crown / molar silhouette -->
   <path d="M12.5 12.2C14.6 10.4 17 11.1 20 12.2C23 11.1 25.4 10.4 27.5 12.2C29.8 14.2 29.2 18.2 28 21.4C27.1 23.8 26.6 26.8 25.4 28.6C24.6 29.8 23.2 29.7 22.7 28.2L21.5 24C21.1 22.8 18.9 22.8 18.5 24L17.3 28.2C16.8 29.7 15.4 29.8 14.6 28.6C13.4 26.8 12.9 23.8 12 21.4C10.8 18.2 10.2 14.2 12.5 12.2Z" fill="#76ABAE"/>
@@ -127,10 +127,10 @@ The **Dent ERP** mark is a minimalist geometric monogram combining:
 
 **Logo Lockup Rules:**
 - **Horizontal Lockup (EN):** `[Mark 36px]` + `10px gap` + **Dent** (`#303841` in Light / `#F5F5F5` in Dark, Bold 700) + **ERP** (`#76ABAE`, Semibold 600, tracked `+0.04em`).
-- **Horizontal Lockup (AR):** `[Mark 36px]` + `10px gap` + **Dent** + **ERP** (brand name stays crisp Latin in the mark, paired with subtitle `إدارة معامل الأسنان` on login/splash screens; Arabic copy reads `دنت إي آر بي` in body text when needed).
+- **Horizontal Lockup:** `[Mark 36px]` + `10px gap` + **Dent** + teal **tag** in English, or **تاج** in Arabic UI; paired with subtitle `إدارة معامل الأسنان` on login/splash screens.
 - **Clear Space:** Minimum padding equal to `0.5 × Mark height` on all 4 sides.
 - **Minimum Size:** `24×24px` (icon only), `120px` width (full lockup).
-- **Multi-Tenant White-Label Rule (Invoices & Exports):** Inside the ERP workspace, the **Dent ERP** wordmark lives quietly in the sidebar header, while the **active Lab's name and uploaded logo** appear prominently in the top workspace switcher and **exclusively** on all exported PDF invoices, Excel statements, and case job tickets (no forced Dent ERP branding on a lab's client-facing invoice unless the lab enables a small footer credit).
+- **Multi-Tenant White-Label Rule (Invoices & Exports):** Inside the ERP workspace, the **Denttag** wordmark lives quietly in the sidebar header, while the **active Lab's name and uploaded logo** appear prominently in the top workspace switcher and **exclusively** on all exported PDF invoices, Excel statements, and case job tickets (no forced Denttag branding on a lab's client-facing invoice unless the lab enables a small footer credit).
 
 ### 1.3 Brand Voice & Bilingual Copy Guidelines
 - **Tone:** Direct, respectful, practical Egyptian/Modern Standard Arabic for UI labels (clear, everyday dental-lab terms Egyptian technicians actually use: `حالة`، `تركيبة`، `طبعة`، `لون الأسنان`، `كشف حساب`، `فاتورة مجمعة`).
@@ -142,7 +142,7 @@ The **Dent ERP** mark is a minimalist geometric monogram combining:
 ## 2. Color System & Contrast Discipline
 
 ### 2.1 Core 4-Color Palette Contract
-Every color in **Dent ERP** derives strictly from the owner's chosen 4-color palette:
+Every color in **Denttag** derives strictly from the owner's chosen 4-color palette:
 
 | Token | Hex | RGB | Brand Role | Usage Budget |
 |---|---|---|---|---|
@@ -272,7 +272,7 @@ Every color in **Dent ERP** derives strictly from the owner's chosen 4-color pal
 
 ## 4. Layout System & Bento Dashboard Architecture
 
-Synthesizing the 3 owner-supplied visual references into one coherent **Dent ERP** spatial system:
+Synthesizing the 3 owner-supplied visual references into one coherent **Denttag** spatial system:
 
 ### 4.1 App Shell Structure
 - **Canvas:** Full-viewport `#F5F5F5` (Light) / `#1B2026` (Dark) with generous `20px–24px` outer gutters.
@@ -307,13 +307,13 @@ A 12-column responsive Bento grid (`gap: 16px`, cards `rounded-[22px]`, padding 
 
 ## 5. Signature Workstation Spec: Exocad-Style Case Entry Screen
 
-Directly preserving the exact layout and workflow of the owner's proven `LabStage` reference (`desktop-order-form-full.png`), upgraded for **Dent ERP's lab-side multi-tenant workflow** and **Light/Dark Bento styling**:
+Directly preserving the exact layout and workflow of the owner's proven `LabStage` reference (`desktop-order-form-full.png`), upgraded for **Denttag's lab-side multi-tenant workflow** and **Light/Dark Bento styling**:
 
 ### 5.1 Two-Column Split (`grid-cols-1 lg:grid-cols-12`, gap `20px`)
 - **Start Pane (`7 cols` — "حالة جديدة / New Case"):**
   - Header: Title + Auto-generated Preview Case # (`CASE-2026-XXXXX`) + Creation Date (`<bdi dir="ltr">`).
   - **Box 1 — Doctor, Patient & Delivery:**
-    - **Doctor Combobox** (searchable by name/phone/clinic + inline `+ إضافة دكتور جديد` quick modal — replaces LabStage's Lab selector because in Dent ERP the Lab is logged in!).
+    - **Doctor Combobox** (searchable by name/phone/clinic + inline `+ إضافة دكتور جديد` quick modal — replaces LabStage's Lab selector because in تاج the Lab is logged in!).
     - **Clinic Branch** (auto-populated from selected doctor's clinics; auto-fills delivery address).
     - **Patient Name** (required, max 120 chars).
     - **Due Date** (auto-defaulted to `Today + Service.EstimatedDays`) + **Urgent Flag toggle** (`حالة مستعجلة` — highlights case in `#FF5722`).
@@ -352,7 +352,7 @@ Directly preserving the exact layout and workflow of the owner's proven `LabStag
 | Platform | Core UI Foundation | Curated Extensions & Visual Libraries | Charts & Data Grids |
 |---|---|---|---|
 | **Web (`clients/web`)** — React 19 + Vite + Tailwind CSS v4 | `shadcn/ui` (Radix UI primitives — full RTL & accessibility) | **21st.dev** registry: **Origin UI** (advanced comboboxes, file dropzones, input masks), **ReUI** (filter bars, badges), **Magic UI / React Bits** (subtle KPI number tickers & smooth transitions — zero gimmick bloat) | **TanStack Table v8** (server pagination, multi-select for batch invoicing), **Recharts / Tremor** (Bento charts), **Three.js** (`@react-three/fiber` lightweight STL/OBJ viewer), **Lucide React** icons |
-| **Desktop (`clients/desktop`)** — WPF on `.NET 10` | **WPF-UI (`lepo.co/wpf-ui`)** — Windows 11 Fluent Design, native Mica/Dark/Light theme engine | Custom `DentErp.Tokens.xaml` (`ResourceDictionary`) mirroring `DESIGN.md` 1:1; `FlowDirection` bound to AR/EN; custom Canvas/Path FDI Odontogram | **LiveChartsCore.SkiaSharpView.WPF** (smooth Bento charts), **DevExpress Office File API** (A4/Thermal PDF & `.xlsx` exports) |
+| **Desktop (`clients/desktop`)** — WPF on `.NET 10` | **WPF-UI (`lepo.co/wpf-ui`)** — Windows 11 Fluent Design, native Mica/Dark/Light theme engine | Custom `Denttag.Tokens.xaml` (`ResourceDictionary`) mirroring `DESIGN.md` 1:1; `FlowDirection` bound to AR/EN; custom Canvas/Path FDI Odontogram | **LiveChartsCore.SkiaSharpView.WPF** (smooth Bento charts), **DevExpress Office File API** (A4/Thermal PDF & `.xlsx` exports) |
 | **Mobile (`clients/mobile`)** — `.NET MAUI` on `.NET 10` | **.NET MAUI Community Toolkit** (`AppThemeBinding` Light/Dark, popups, validation) | **SwiftPieces-inspired** mobile ergonomics (tactile bottom sheets, floating glass action bar, swipe-to-advance stage gestures, Syncfusion open-source MAUI page patterns) | **LiveChartsCore.SkiaSharpView.Maui** + SkiaSharp interactive FDI Odontogram + **ZXing.Net.Maui** (QR case job-ticket scanner) |
 
 ---

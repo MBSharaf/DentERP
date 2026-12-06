@@ -842,7 +842,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
               {canExport && (
                 <button
                   type="button"
-                  onClick={() => void downloadAuthedFile('/api/v1/platform/reports/collections-excel', 'DentERP-Collections.xlsx')}
+                  onClick={() => void downloadAuthedFile('/api/v1/platform/reports/collections-excel', 'Denttag-Collections.xlsx')}
                   className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
                   style={{ color: 'var(--semantic-success)' }}
                 >

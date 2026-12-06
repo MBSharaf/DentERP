@@ -98,7 +98,7 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
   const handleExport = async () => {
     setExporting(true)
     try {
-      await downloadAuthedFile('/api/v1/platform/reports/collections-excel', `DentERP-Platform-Finance-${new Date().toISOString().slice(0, 10)}.xlsx`)
+      await downloadAuthedFile('/api/v1/platform/reports/collections-excel', `Denttag-Platform-Finance-${new Date().toISOString().slice(0, 10)}.xlsx`)
     } finally {
       setExporting(false)
     }
@@ -310,7 +310,7 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'حساب إنستاباي (InstaPay Handle)' : 'InstaPay Handle'}</label>
-            <input dir="ltr" value={instaPayHandle} onChange={(e) => setInstaPayHandle(e.target.value)} placeholder="denterp@instapay" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            <input dir="ltr" value={instaPayHandle} onChange={(e) => setInstaPayHandle(e.target.value)} placeholder="denttag@instapay" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الاسم الظاهر في إنستاباي' : 'InstaPay Account Name'}</label>

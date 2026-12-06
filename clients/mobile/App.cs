@@ -1,4 +1,4 @@
-namespace DentERP.Mobile;
+namespace Denttag.Mobile;
 
 public sealed class App : Microsoft.Maui.Controls.Application
 {
@@ -10,10 +10,10 @@ public sealed class App : Microsoft.Maui.Controls.Application
 
 public sealed class AppShell : Shell
 {
-    public AppShell(DentERP.Client.DentErpApiClient api)
+    public AppShell(Denttag.Client.DenttagApiClient api)
     {
         FlowDirection = FlowDirection.RightToLeft;
-        Title = "Dent ERP";
+        Title = "Denttag";
 
         Items.Add(new TabBar
         {
@@ -29,14 +29,14 @@ public sealed class AppShell : Shell
 
 public sealed class OwnerDashboardPage : ContentPage
 {
-    public OwnerDashboardPage(DentERP.Client.DentErpApiClient api)
+    public OwnerDashboardPage(Denttag.Client.DenttagApiClient api)
     {
-        Title = "Dent ERP — متابعة المعمل";
+        Title = "تاج — متابعة المعمل";
         var summary = new Label { Text = "سجّل الدخول لعرض إيرادات المعمل والحالات النشطة.", FontSize = 15 };
         var loginBtn = new Button { Text = "دخول تجريبي (معمل النيل)", BackgroundColor = Color.FromArgb("#FF5722"), TextColor = Colors.White };
         loginBtn.Clicked += async (_, _) =>
         {
-            await api.LoginAsync("owner@nilelab.eg", "DentErp@123", "DentERP MAUI Mobile");
+            await api.LoginAsync("owner@nilelab.eg", "Denttag@123", "Denttag MAUI Mobile");
             var dash = await api.GetExecutiveDashboardAsync();
             summary.Text = $"إيراد الشهر: {dash.MonthlyRevenue:N0} ج.م\nالحالات النشطة: {dash.ActiveCasesCount}\nالمستحقات: {dash.TotalReceivables:N0} ج.م";
         };
@@ -46,7 +46,7 @@ public sealed class OwnerDashboardPage : ContentPage
 
 public sealed class TechnicianScanPage : ContentPage
 {
-    public TechnicianScanPage(DentERP.Client.DentErpApiClient api)
+    public TechnicianScanPage(Denttag.Client.DenttagApiClient api)
     {
         Title = "مسح تذكرة الحالة (QR)";
         var codeEntry = new Entry { Placeholder = "أدخل أو امسح رقم الحالة (مثال: NL-2026-00001)" };
@@ -66,7 +66,7 @@ public sealed class TechnicianScanPage : ContentPage
 
 public sealed class CourierRoutePage : ContentPage
 {
-    public CourierRoutePage(DentERP.Client.DentErpApiClient api)
+    public CourierRoutePage(Denttag.Client.DenttagApiClient api)
     {
         Title = "مسار المندوب اليومي";
         var list = new Label { Text = "اضغط تحديث لتحميل الحالات الجاهزة للتسليم.", FontSize = 14 };

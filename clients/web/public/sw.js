@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denterp-pwa-shell-v3'
+const CACHE_NAME = 'denttag-pwa-shell-v3'
 const SCOPE_PATH = new URL(self.registration.scope).pathname.replace(/\/?$/, '/')
 const INDEX_URL = `${SCOPE_PATH}index.html`
 const APP_SHELL = [
@@ -56,7 +56,7 @@ self.addEventListener('fetch', (event) => {
           (res) =>
             res ||
             new Response(
-              '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dent ERP</title><style>body{font-family:system-ui,sans-serif;background:#303841;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}.card{background:#3A4750;border-radius:20px;padding:28px;max-width:360px}button{margin-top:16px;background:#FF5722;color:#fff;border:0;padding:10px 22px;border-radius:12px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h2>Dent ERP</h2><p>لا يوجد اتصال بالإنترنت حالياً. تأكد من الاتصال بالشبكة ثم أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>',
+              '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Denttag</title><style>body{font-family:system-ui,sans-serif;background:#303841;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:24px;text-align:center}.card{background:#3A4750;border-radius:20px;padding:28px;max-width:360px}button{margin-top:16px;background:#FF5722;color:#fff;border:0;padding:10px 22px;border-radius:12px;font-weight:700;cursor:pointer}</style></head><body><div class="card"><h2>تاج</h2><p>لا يوجد اتصال بالإنترنت حالياً. تأكد من الاتصال بالشبكة ثم أعد المحاولة.</p><button onclick="location.reload()">إعادة المحاولة</button></div></body></html>',
               { headers: { 'Content-Type': 'text/html; charset=utf-8' } },
             ),
         )

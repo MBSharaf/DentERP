@@ -48,7 +48,7 @@ import {
   type PlatformGlobalSearchResult,
 } from './api/client'
 import { isPlatformRole, ROLE_LABELS, setGlobalFinanceMasked } from './api/enums'
-import { BrandMark } from './components/BrandMark'
+import { BrandMark, BrandWordmark } from './components/BrandMark'
 import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
@@ -79,7 +79,7 @@ const TechniciansPayrollView = lazy(() => import('./views/TechniciansPayrollView
 const SystemHealthView = lazy(() => import('./views/SystemHealthView').then((m) => ({ default: m.SystemHealthView })))
 const QuickScanModal = lazy(() => import('./components/QuickScanModal').then((m) => ({ default: m.QuickScanModal })))
 const LegalDocsModal = lazy(() => import('./components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
-// Matches DentERP.Domain.Enums.LabApprovalStatus
+// Matches Denttag.Domain.Enums.LabApprovalStatus
 const LAB_APPROVAL_STATES = ['Approved', 'PendingApproval', 'Rejected'] as const
 const LAB_APPROVED = LAB_APPROVAL_STATES.indexOf('Approved')
 const LAB_REJECTED = LAB_APPROVAL_STATES.indexOf('Rejected')
@@ -199,7 +199,7 @@ export function App() {
       return
     }
     try {
-      setFinanceLocked(localStorage.getItem(`denterp_finance_locked_${user.userId}`) === '1')
+      setFinanceLocked(localStorage.getItem(`denttag_finance_locked_${user.userId}`) === '1')
     } catch {
       setFinanceLocked(false)
     }
@@ -210,8 +210,8 @@ export function App() {
     setFinanceLocked(locked)
     if (!user?.userId) return
     try {
-      if (locked) localStorage.setItem(`denterp_finance_locked_${user.userId}`, '1')
-      else localStorage.removeItem(`denterp_finance_locked_${user.userId}`)
+      if (locked) localStorage.setItem(`denttag_finance_locked_${user.userId}`, '1')
+      else localStorage.removeItem(`denttag_finance_locked_${user.userId}`)
     } catch {
       // ignore storage quota errors
     }
@@ -220,7 +220,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-    document.title = lang === 'ar' ? 'Dent ERP — إدارة معامل الأسنان' : 'Dent ERP — Dental Lab Operations'
+    document.title = lang === 'ar' ? 'تاج — إدارة معامل الأسنان' : 'Denttag — Dental Lab Operations'
   }, [lang])
 
   useEffect(() => {
@@ -376,8 +376,8 @@ export function App() {
 
   const labDisplayName = isPlatformTeam
     ? lang === 'ar'
-      ? 'مركز إدارة منصة Dent ERP'
-      : 'Dent ERP Platform Control Center'
+      ? 'مركز إدارة منصة تاج'
+      : 'Denttag Platform Control Center'
     : lang === 'ar'
       ? user?.labNameAr || t.labWorkspace
       : user?.labNameEn || t.labWorkspace
@@ -542,7 +542,7 @@ export function App() {
                 {!railCollapsed && (
                   <div className="min-w-0 truncate">
                     <p className="font-display text-base font-bold leading-tight">
-                      Dent <span style={{ color: 'var(--brand-teal)' }}>ERP</span>
+                      <BrandWordmark lang={lang} />
                     </p>
                     <p className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                       {t.brandSubtitle}
@@ -971,7 +971,7 @@ export function App() {
 
             {/* Compact Legal Footer */}
             <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
-              <span>Dent ERP © 2026</span>
+              <span>Denttag © 2026</span>
               <div className="flex items-center gap-3">
                 <button type="button" onClick={() => setLegalModalTab('terms')} className="cursor-pointer font-semibold hover:underline">
                   {lang === 'ar' ? 'شروط الاستخدام' : 'Terms of Service'}
@@ -1010,7 +1010,7 @@ export function App() {
                     <BrandMark size={36} />
                     <div>
                       <p className="font-display text-base font-bold leading-tight">
-                        Dent <span style={{ color: 'var(--brand-teal)' }}>ERP</span>
+                        <BrandWordmark lang={lang} />
                       </p>
                       <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.brandSubtitle}</p>
                     </div>

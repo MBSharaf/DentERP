@@ -1,6 +1,6 @@
 using Wpf.Ui.Controls;
 
-namespace DentERP.Desktop;
+namespace Denttag.Desktop;
 
 public partial class MainWindow : FluentWindow
 {

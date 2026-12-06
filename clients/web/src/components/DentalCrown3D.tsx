@@ -26,7 +26,7 @@ interface StageLook {
   metal: number
 }
 
-// Tailored strictly to Dent ERP palette (#76ABAE Clinical Teal, #303841 Slate, #FF5722 Coral Laser, Porcelain)
+// Tailored strictly to Denttag palette (#76ABAE Clinical Teal, #303841 Slate, #FF5722 Coral Laser, Porcelain)
 const STAGE_LOOKS: StageLook[] = [
   // 0: CAD Design — luminous translucent clinical teal glass + precision wireframe + coral scan plane
   { color: '#76ABAE', rough: 0.08, coat: 1.0, wire: 0.58, ring: 0.25, scan: 0.95, trans: 0.85, metal: 0.05 },

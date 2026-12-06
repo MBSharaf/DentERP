@@ -34,7 +34,7 @@ import {
   StockMovementType,
 } from './enums'
 
-const PREVIEW_DB_KEY = 'denterp_preview_db_v1'
+const PREVIEW_DB_KEY = 'denttag_preview_db_v1'
 
 // Mirrors SubscriptionPlanCatalog.FlashSaleEndsAtUtc (midnight Cairo, 31 Dec 2026)
 const DEMO_FLASH_SALE_END = '2026-12-31T22:00:00Z'
@@ -679,7 +679,7 @@ function buildInitialDb(): PreviewDb {
       id: 'user-ceo',
       tenantId: null,
       fullName: 'م. محمد شرف (صاحب المشروع)',
-      email: 'admin@denterp.eg',
+      email: 'admin@denttag.eg',
       phone: '01000000001',
       password: 'Admin@12345',
       role: 'PlatformAdmin',
@@ -695,7 +695,7 @@ function buildInitialDb(): PreviewDb {
       id: 'user-ops',
       tenantId: null,
       fullName: 'أ. سلمى حسام (أدمن المنصة)',
-      email: 'ops@denterp.eg',
+      email: 'ops@denttag.eg',
       phone: '01000000002',
       password: 'Admin@12345',
       role: 'PlatformOps',
@@ -713,7 +713,7 @@ function buildInitialDb(): PreviewDb {
       fullName: 'م. طارق الشناوي',
       email: 'owner@nilelab.eg',
       phone: '01012345678',
-      password: 'DentErp@123',
+      password: 'Denttag@123',
       role: 'LabOwner',
       isActive: true,
       canViewPrices: true,
@@ -729,7 +729,7 @@ function buildInitialDb(): PreviewDb {
       fullName: 'أ. مصطفى الجمال',
       email: 'supervisor@nilelab.eg',
       phone: '01022334411',
-      password: 'DentErp@123',
+      password: 'Denttag@123',
       role: 'Supervisor',
       isActive: true,
       canViewPrices: false,
@@ -745,7 +745,7 @@ function buildInitialDb(): PreviewDb {
       fullName: 'م. كريم عادل',
       email: 'porcelain@nilelab.eg',
       phone: '01055667788',
-      password: 'DentErp@123',
+      password: 'Denttag@123',
       role: 'Technician',
       isActive: true,
       canViewPrices: false,
@@ -761,7 +761,7 @@ function buildInitialDb(): PreviewDb {
       fullName: 'م. زياد محمود',
       email: 'cadcam@nilelab.eg',
       phone: '01099887766',
-      password: 'DentErp@123',
+      password: 'Denttag@123',
       role: 'Technician',
       isActive: true,
       canViewPrices: false,
@@ -777,7 +777,7 @@ function buildInitialDb(): PreviewDb {
       fullName: 'م. ياسمين نبيل',
       email: 'qc@nilelab.eg',
       phone: '01033445599',
-      password: 'DentErp@123',
+      password: 'Denttag@123',
       role: 'Technician',
       isActive: true,
       canViewPrices: false,
@@ -793,7 +793,7 @@ function buildInitialDb(): PreviewDb {
       fullName: 'د. عمر عبد العزيز',
       email: 'owner@cairolab.eg',
       phone: '01122334455',
-      password: 'DentErp@123',
+      password: 'Denttag@123',
       role: 'LabOwner',
       isActive: true,
       canViewPrices: true,
@@ -809,7 +809,7 @@ function buildInitialDb(): PreviewDb {
       fullName: 'م. أحمد صبحي',
       email: 'tech@cairolab.eg',
       phone: '01177889900',
-      password: 'DentErp@123',
+      password: 'Denttag@123',
       role: 'Technician',
       isActive: true,
       canViewPrices: false,
@@ -1987,7 +1987,7 @@ function buildInitialDb(): PreviewDb {
   const announcements: PlatformAnnouncementItem[] = [
     {
       id: 'ann-1',
-      title: 'تحديث Dent ERP الجديد: عارض 3D STL + ستيكر الباركود + عمولات الفنيين',
+      title: 'تحديث تاج الجديد: عارض 3D STL + ستيكر الباركود + عمولات الفنيين',
       message: 'تم تفعيل معاينة ملفات 3D (STL/OBJ/PLY) مباشرة داخل كل حالة، وطباعة ستيكر الباركود للعلب مع المسح السريع بالكاميرا وحساب إنتاجية وعمولات الفنيين تلقائياً!',
       severity: 'Success',
       targetTenantId: null,
@@ -2115,7 +2115,7 @@ function buildInitialDb(): PreviewDb {
       category: 'Support',
       severity: 'Success',
       titleAr: 'رد جديد من الدعم الفني على SUP-2026-0014',
-      bodyAr: 'رد فريق دعم Dent ERP بخصوص إعداد طابعة الباركود الحرارية.',
+      bodyAr: 'رد فريق دعم تاج بخصوص إعداد طابعة الباركود الحرارية.',
       actionRoute: 'lab-support',
       entityId: 'tkt-1',
       isRead: false,
@@ -2186,9 +2186,9 @@ function buildInitialDb(): PreviewDb {
   return {
     version: 1,
     paymentConfig: {
-      companyNameAr: 'Dent ERP للحلول الطبية الرقمية',
-      instaPayHandle: 'denterp.egypt@instapay',
-      instaPayAccountName: 'Dent ERP Egypt',
+      companyNameAr: 'تاج للحلول الطبية الرقمية',
+      instaPayHandle: 'denttag.egypt@instapay',
+      instaPayAccountName: 'Denttag Egypt',
       vodafoneCashNumber: '01009988776',
       bankName: 'البنك التجاري الدولي CIB',
       bankAccountNumber: '100048921045',
@@ -2295,7 +2295,7 @@ function generateDentalCrownAsciiStl(): string {
     pts.push(ring)
   }
 
-  const lines: string[] = ['solid DentERP_Zirconia_Crown']
+  const lines: string[] = ['solid Denttag_Zirconia_Crown']
   const addTri = (a: [number, number, number], b: [number, number, number], c: [number, number, number]) => {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2]
     const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]
@@ -2338,7 +2338,7 @@ function generateDentalCrownAsciiStl(): string {
     addTri(baseRing[sn], baseRing[s], baseCenter)
   }
 
-  lines.push('endsolid DentERP_Zirconia_Crown')
+  lines.push('endsolid Denttag_Zirconia_Crown')
   return lines.join('\n')
 }
 
@@ -2359,7 +2359,7 @@ function buildMinimalPdfResponse(fileName: string, heading: string, bodyLines: s
     `(${esc(heading)}) Tj`,
     '/F1 10 Tf',
     '0 -22 Td',
-    '(Dent ERP Interactive Preview Document) Tj',
+    '(Denttag Interactive Preview Document) Tj',
     '0 -16 Td',
     '(------------------------------------------------------------------------) Tj',
   ]
@@ -2429,7 +2429,7 @@ function buildReceiptSvgBlob(receipt: PaymentReceiptItem): Response {
     <text x="475" y="220" text-anchor="end" font-family="monospace" font-size="13" fill="#303841">Ref: ${receipt.transferReference}</text>
     <text x="475" y="248" text-anchor="end" font-family="system-ui,sans-serif" font-size="12" fill="#6B7280">Submitted by: ${receipt.submittedByName}</text>
     <rect x="44" y="268" width="432" height="34" rx="8" fill="#ECFDF5"/>
-    <text x="260" y="290" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#047857">Dent ERP Verified Preview Receipt · Status: ${receipt.status}</text>
+    <text x="260" y="290" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#047857">Denttag Verified Preview Receipt · Status: ${receipt.status}</text>
   </svg>`
   return new Response(new Blob([svg], { type: 'image/svg+xml' }), {
     status: 200,
@@ -2530,7 +2530,7 @@ function resolveCurrentUser(db: PreviewDb, init?: RequestInit): PreviewUser | nu
     return db.users.find((u) => u.id === match[1]) ?? null
   }
   try {
-    const raw = localStorage.getItem('denterp_auth_v1')
+    const raw = localStorage.getItem('denttag_auth_v1')
     if (raw) {
       const parsed = JSON.parse(raw) as StoredAuth
       const uidMatch = /preview-jwt::([^\s]+)/.exec(parsed.accessToken ?? '')
@@ -2706,8 +2706,8 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const email = (body.email ?? '').trim().toLowerCase()
     const user = db.users.find((u) => u.email.toLowerCase() === email && u.isActive)
     if (!user) return errRes('البريد الإلكتروني أو كلمة المرور غير صحيحة.', 401)
-    if (body.password && body.password !== user.password && body.password !== 'DentErp@123' && body.password !== 'Admin@12345') {
-      return errRes('كلمة المرور غير صحيحة (في المعاينة استخدم DentErp@123 أو Admin@12345).', 401)
+    if (body.password && body.password !== user.password && body.password !== 'Denttag@123' && body.password !== 'Admin@12345') {
+      return errRes('كلمة المرور غير صحيحة (في المعاينة استخدم Denttag@123 أو Admin@12345).', 401)
     }
     return jsonRes(buildAuthResponse(db, user))
   }
@@ -2772,7 +2772,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       fullName: body.ownerFullName.trim(),
       email: body.ownerEmail.trim().toLowerCase(),
       phone: body.phonePrimary.trim(),
-      password: body.password || 'DentErp@123',
+      password: body.password || 'Denttag@123',
       role: 'LabOwner',
       isActive: true,
       canViewPrices: true,
@@ -3166,7 +3166,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
         fullName: body.fullName || 'موظف جديد',
         email: (body.email || `staff-${Date.now()}@nilelab.eg`).toLowerCase(),
         phone: body.phone || '01000000000',
-        password: body.password || 'DentErp@123',
+        password: body.password || 'Denttag@123',
         role: body.role || 'Technician',
         isActive: true,
         canViewPrices: Boolean(body.canViewPrices ?? body.permissions?.canViewPrices),
@@ -3659,7 +3659,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const c = db.cases.find((x) => x.id === caseJobTicketMatch[1])
     const doc = db.doctors.find((d) => d.id === c?.doctorId)
     return buildMinimalPdfResponse(`${c?.caseNumber || 'ticket'}-A5.pdf`, `JOB TICKET: ${c?.caseNumber || ''}`, [
-      `Lab: ${db.tenants.find((t) => t.id === c?.tenantId)?.nameEn || 'Dent ERP Lab'}`,
+      `Lab: ${db.tenants.find((t) => t.id === c?.tenantId)?.nameEn || 'Denttag Lab'}`,
       `Doctor: ${doc?.fullNameEn || ''}`,
       `Patient: ${c?.patientName || ''}`,
       `Service: ${c?.items[0]?.serviceNameEn || ''} | Units: ${c?.items[0]?.unitCount || 1}`,
@@ -3746,7 +3746,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
         const doc = db.doctors.find((d) => d.id === i.doctorId)
         return [i.invoiceNumber, doc?.fullNameAr ?? '', i.issueDateUtc.slice(0, 10), i.totalAmount, i.paidAmount, i.totalAmount - i.paidAmount]
       })
-    return buildCsvExcelResponse('DentERP-Invoices.csv', ['Invoice #', 'Doctor', 'Date', 'Total EGP', 'Paid EGP', 'Balance Due'], rows)
+    return buildCsvExcelResponse('Denttag-Invoices.csv', ['Invoice #', 'Doctor', 'Date', 'Total EGP', 'Paid EGP', 'Balance Due'], rows)
   }
 
   if (pathname === '/api/v1/invoices' && method === 'GET') {
@@ -3827,7 +3827,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const inv = db.invoices.find((i) => i.id === invPdfMatch[1])
     const doc = db.doctors.find((d) => d.id === inv?.doctorId)
     return buildMinimalPdfResponse(`${inv?.invoiceNumber || 'invoice'}.pdf`, `INVOICE: ${inv?.invoiceNumber || ''}`, [
-      `Lab: ${db.tenants.find((t) => t.id === inv?.tenantId)?.nameEn || 'Dent ERP Lab'}`,
+      `Lab: ${db.tenants.find((t) => t.id === inv?.tenantId)?.nameEn || 'Denttag Lab'}`,
       `Doctor: ${doc?.fullNameEn || ''}`,
       `Issue Date: ${inv?.issueDateUtc.slice(0, 10) || ''} | Due Date: ${inv?.dueDateUtc.slice(0, 10) || ''}`,
       `Lines: ${inv?.lineCount || 1}`,
@@ -3987,7 +3987,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
 
   if (pathname === '/api/v1/accounting/export-excel' && method === 'GET') {
     const rows = db.expenses.filter((e) => e.tenantId === tenantId).map((e) => [e.expenseDateUtc.slice(0, 10), e.accountCode, e.vendorName, e.description, e.amount])
-    return buildCsvExcelResponse('DentERP-Accounting.csv', ['Date', 'Account', 'Vendor', 'Description', 'Amount EGP'], rows)
+    return buildCsvExcelResponse('Denttag-Accounting.csv', ['Date', 'Account', 'Vendor', 'Description', 'Amount EGP'], rows)
   }
 
   // -------------------- INVENTORY / WAREHOUSE --------------------
@@ -4184,7 +4184,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
 
   if (pathname === '/api/v1/inventory/export-excel' && method === 'GET') {
     const rows = db.inventoryItems.filter((i) => i.tenantId === tenantId).map((i) => [i.name, i.category, i.supplierName, i.quantityOnHand, i.unit, i.unitCost, i.quantityOnHand * i.unitCost])
-    return buildCsvExcelResponse('DentERP-Warehouse.csv', ['Product', 'Category', 'Supplier', 'Qty', 'Unit', 'Unit Cost', 'Stock Value'], rows)
+    return buildCsvExcelResponse('Denttag-Warehouse.csv', ['Product', 'Category', 'Supplier', 'Qty', 'Unit', 'Unit Cost', 'Stock Value'], rows)
   }
 
   // -------------------- TECHNICIAN COMMISSIONS & QUALITY SCORE --------------------
@@ -4371,7 +4371,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   if (pathname === '/api/v1/lab/technician-commissions/export-excel' && method === 'GET') {
     const rep = buildCommissionReport()
     const rows = rep.rows.map((r) => [r.technicianName, r.specialtyLabel, r.completedCasesCount, r.totalUnitsProduced, r.remakesCausedCount, `${r.qualityRatePercent}%`, r.grossCommissionAmount, r.remakeDeductionAmount, r.netPayoutAmount])
-    return buildCsvExcelResponse('DentERP-Technician-Commissions.csv', ['Technician', 'Specialty', 'Cases', 'Units', 'Remakes', 'Quality %', 'Gross EGP', 'Remake Deduction', 'Net Payout EGP'], rows)
+    return buildCsvExcelResponse('Denttag-Technician-Commissions.csv', ['Technician', 'Specialty', 'Cases', 'Units', 'Remakes', 'Quality %', 'Gross EGP', 'Remake Deduction', 'Net Payout EGP'], rows)
   }
 
   // -------------------- LAB SUBSCRIPTION & RECEIPTS --------------------
@@ -4652,7 +4652,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
 
   if (pathname === '/api/v1/platform/reports/collections-excel' && method === 'GET') {
     const rows = db.subscriptionPayments.map((p) => [p.paidAtUtc.slice(0, 10), db.tenants.find((t) => t.id === p.tenantId)?.nameAr ?? '', p.planNameAr, p.paymentMethod, p.referenceNumber, p.amountEgp])
-    return buildCsvExcelResponse('DentERP-Platform-Collections.csv', ['Date', 'Lab', 'Plan', 'Method', 'Reference', 'Amount EGP'], rows)
+    return buildCsvExcelResponse('Denttag-Platform-Collections.csv', ['Date', 'Lab', 'Plan', 'Method', 'Reference', 'Amount EGP'], rows)
   }
 
   if (pathname === '/api/v1/platform/search' && method === 'GET') {
@@ -4954,7 +4954,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
         id: uid('pusr'),
         tenantId: null,
         fullName: body.fullName || 'أدمن منصة',
-        email: (body.email || `admin-${Date.now()}@denterp.eg`).toLowerCase(),
+        email: (body.email || `admin-${Date.now()}@denttag.eg`).toLowerCase(),
         phone: body.phone || '01000000000',
         password: body.password || 'Admin@12345',
         role: body.role || 'PlatformOps',
@@ -5012,7 +5012,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       unhandledErrorsLast24h: 0,
       unhandledErrorsLast7d: 0,
       lastBackupAtUtc: isoOffsetDays(0, 3),
-      lastBackupFileName: 'DentErpDb_2026-12-03_0300.bak.gz',
+      lastBackupFileName: 'DenttagDb_2026-12-03_0300.bak.gz',
       lastBackupSizeBytes: 14_820_400,
       securityStatusSummaryAr:
         'حالة الأمان 100% — وضع المعاينة التفاعلية يعمل محلياً داخل المتصفح بدون أي اتصال بسيرفر الإنتاج الحقيقي. نسخة الإنتاج المحمية بـ Rate Limiting + Security Headers + Strict Multi-Tenant Isolation جاهزة بالكامل.',

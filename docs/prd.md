@@ -1,6 +1,6 @@
-# Dent ERP — Product Requirements Document (PRD) & Technical Architecture
+# Denttag — Product Requirements Document (PRD) & Technical Architecture
 
-- **Product:** Dent ERP (`دنت إي آر بي`)
+- **Product:** تاج (`Denttag`)
 - **Version:** 1.0 — Master Specification
 - **Target Market:** Dental Laboratories in Egypt (Multi-Tenant B2B SaaS)
 - **Design System Reference:** [`DESIGN.md`](../DESIGN.md)
@@ -10,7 +10,7 @@
   - **Web Client:** React 19 + Vite + TypeScript + Tailwind CSS v4 + `shadcn/ui` + `21st.dev` (`clients/web`)
   - **Desktop Client:** WPF on `.NET 10` + `WPF-UI` Fluent Design (`clients/desktop`)
   - **Mobile Client:** `.NET MAUI` on `.NET 10` + Community Toolkit (`clients/mobile`)
-  - **Shared C# Client SDK:** `src/DentERP.Client` (generated from `/openapi/v1.json`)
+  - **Shared C# Client SDK:** `src/Denttag.Client` (generated from `/openapi/v1.json`)
   - **PDF & Excel Engine:** DevExpress Office File API (Spreadsheet & PDF/Reporting)
   - **Egyptian Tax Integration:** ETA E-Invoicing v1.0 & E-Receipt v1.2 (`Infrastructure/Eta/`)
 
@@ -27,7 +27,7 @@ Most Egyptian dental labs manage hundreds of active prosthetic cases per month a
 - Friction complying with Egypt's Tax Authority (**ETA — مصلحة الضرائب المصرية**) e-invoicing mandate.
 
 ### 1.2 Product Goal
-**Dent ERP** is a **multi-tenant SaaS ERP** built specifically for dental laboratories in Egypt. Any dental lab can subscribe, sign in to its isolated workspace, configure its brand identity for invoices, register incoming cases using a familiar **exocad-inspired interactive 32-tooth FDI workstation**, attach digital scans and clinical files, track production stages across technicians, search any case in milliseconds, export doctor case sheets to Excel, issue **single-case or consolidated multi-case lab-branded invoices (including ETA e-invoices)**, and monitor real-time accounting & cash flow across **Web, Windows Desktop, and Mobile**.
+**Denttag** is a **multi-tenant SaaS ERP** built specifically for dental laboratories in Egypt. Any dental lab can subscribe, sign in to its isolated workspace, configure its brand identity for invoices, register incoming cases using a familiar **exocad-inspired interactive 32-tooth FDI workstation**, attach digital scans and clinical files, track production stages across technicians, search any case in milliseconds, export doctor case sheets to Excel, issue **single-case or consolidated multi-case lab-branded invoices (including ETA e-invoices)**, and monitor real-time accounting & cash flow across **Web, Windows Desktop, and Mobile**.
 
 ### 1.3 Success Metrics
 - New case intake completed in **< 45 seconds** (mirroring the owner's `LabStage` 2-column form ergonomics).
@@ -45,7 +45,7 @@ Most Egyptian dental labs manage hundreds of active prosthetic cases per month a
 | **Multi-Tenancy Isolation** | **Shared SQL Server DB + Mandatory `TenantId` (`LabId`) + EF Core Global Query Filters** (verified by `ITenantContext` from signed JWT claim) | Database-per-Tenant | Dramatically simpler EF Core migrations, lower hosting cost for dozens/hundreds of Egyptian labs, easy SuperAdmin analytics, while Global Query Filters + mandatory composite indexes (`TenantId, ...`) + integration tests guarantee strict isolation. |
 | **Desktop Framework** | **WPF on `.NET 10` + `WPF-UI` (Fluent Design)** | WinUI 3 / Tauri | WPF has rock-solid compatibility across Windows 10/11 PCs found in Egyptian dental labs, seamless native silent printing (A4 + 80mm thermal), mature DevExpress & PKCS#11 USB e-Token support for Egyptian ETA signing, and zero WinAppSDK deployment headaches. |
 | **Accounting Model** | **Automated Double-Entry Sub-Ledger** (clean business UI for Lab Owners + automatic balanced `JournalEntries` in DB) | Manual-only GL / Simple single-table sum | Lab owners never need to type debit/credit codes manually, yet accountants get true trial balances, immutable audit trails, doctor statements, aging receivables, and accurate P&L. |
-| **Client API Contract** | **Single OpenAPI `/openapi/v1.json` → Generated Typed Clients** (`openapi-typescript` for React; NSwag/Refit in `src/DentERP.Client` for WPF & MAUI) | Handwritten `fetch` / `HttpClient` calls | Zero contract drift across 3 frontends; every backend DTO update surfaces compile-time errors in all clients immediately. |
+| **Client API Contract** | **Single OpenAPI `/openapi/v1.json` → Generated Typed Clients** (`openapi-typescript` for React; NSwag/Refit in `src/Denttag.Client` for WPF & MAUI) | Handwritten `fetch` / `HttpClient` calls | Zero contract drift across 3 frontends; every backend DTO update surfaces compile-time errors in all clients immediately. |
 | **File Storage** | **`IFileStorageService` Abstraction** (Local structured storage in Dev/On-Prem; S3/Cloudflare R2/Azure Blob in Cloud SaaS) | Storing blobs in SQL Server `varbinary` | Keeps SQL Server fast and backups small even with 50–150 MB `.stl`/`.ply` intraoral scans. |
 
 ---

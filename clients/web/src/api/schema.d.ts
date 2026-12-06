@@ -6954,7 +6954,7 @@ export interface components {
             ownerFullName: string;
             ownerEmail: string;
             ownerPassword: string;
-            /** @default Dent ERP Monthly */
+            /** @default Denttag Monthly */
             subscriptionPlan: string;
             /**
              * Format: int32
