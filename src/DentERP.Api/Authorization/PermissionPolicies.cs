@@ -19,6 +19,7 @@ public static class PermissionPolicies
     public const string UserManagement = "UserManagement";
     public const string BlockManagement = "BlockManagement";
     public const string BlockLinking = "BlockLinking";
+    public const string DoctorPortal = "DoctorPortal";
 
     public static AuthorizationBuilder AddDentErpPolicies(this AuthorizationBuilder builder)
     {
@@ -29,6 +30,7 @@ public static class PermissionPolicies
         builder.AddPolicy(LabManagement, p => p.RequireRole(AppRoles.LabOwner, AppRoles.LabManager));
         // Only the Lab Owner adds, edits, disables users and changes their permissions.
         builder.AddPolicy(UserManagement, p => p.RequireRole(AppRoles.LabOwner));
+        builder.AddPolicy(DoctorPortal, p => p.RequireRole(AppRoles.Doctor));
 
         // Capability policies follow the per-user permissions the Lab Owner sets (role defaults apply until changed).
         builder.AddPolicy(StageAssignment, p => p.AddRequirements(new LabPermissionRequirement(StageAssignment, x => x.CanAssignTechnicians)));

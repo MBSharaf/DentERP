@@ -138,7 +138,9 @@ public sealed record CurrentUserDto(
     string AllowedCategoriesCsv,
     UserPermissionsDto Permissions,
     TenantSubscriptionDto? Subscription = null,
-    PlatformPermissionsDto? PlatformPermissions = null);
+    PlatformPermissionsDto? PlatformPermissions = null,
+    bool MustChangePassword = false,
+    Guid? DoctorId = null);
 
 public sealed record AuthResponse(
     string AccessToken,

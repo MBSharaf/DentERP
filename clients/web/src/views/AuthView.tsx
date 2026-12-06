@@ -445,10 +445,11 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                   <div>
                     <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
                       <EnvelopeSimple weight="duotone" size={15} />
-                      {lang === 'ar' ? 'البريد الإلكتروني' : 'Email Address'}
+                      {lang === 'ar' ? 'البريد الإلكتروني أو موبايل الدكتور' : 'Email or doctor mobile'}
                     </label>
                     <input
-                      type="email"
+                      type="text"
+                      autoComplete="username"
                       dir="ltr"
                       required
                       value={email}

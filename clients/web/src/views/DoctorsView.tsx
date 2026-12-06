@@ -18,6 +18,8 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
+import { DoctorPortalAccess } from '../components/DoctorPortalAccess'
+import { useAuth } from '../context/AuthContext'
 import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
@@ -121,6 +123,8 @@ interface DoctorsViewProps {
 
 export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }: DoctorsViewProps) {
   const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const isLabOwner = user?.role === 'LabOwner'
   const [search, setSearch] = useState('')
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(initialDoctorId ?? null)
   const [activeTab, setActiveTab] = useState<'cases' | 'invoices' | 'prices' | 'statement' | 'clinics'>('cases')
@@ -502,6 +506,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {isLabOwner && <DoctorPortalAccess key={detail.id} lang={lang} doctorId={detail.id} defaultPhone={detail.phone ?? ''} />}
                   <button
                     type="button"
                     onClick={() =>

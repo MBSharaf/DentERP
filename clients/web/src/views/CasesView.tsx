@@ -39,6 +39,7 @@ import {
   fmtDate,
   fmtMoney,
 } from '../api/enums'
+import { CaseDesignsPanel } from '../components/CaseDesignsPanel'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
@@ -1198,6 +1199,21 @@ export function CasesView({
                       )
                     })}
                   </div>
+                </div>
+
+                {/* Design approval with the doctor (HTML exports only) */}
+                <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="text-xs font-bold">{lang === 'ar' ? 'تصميمات للدكتور (موافقة / رفض)' : 'Designs for doctor approval'}</p>
+                  <CaseDesignsPanel
+                    key={detail.id}
+                    lang={lang}
+                    uploadLabel={lang === 'ar' ? 'ارفع تصميم HTML للدكتور' : 'Upload HTML design'}
+                    endpoints={{
+                      list: `/api/v1/cases/${detail.id}/designs`,
+                      upload: `/api/v1/cases/${detail.id}/designs`,
+                      download: (id) => `/api/v1/cases/${detail.id}/designs/${id}/download`,
+                    }}
+                  />
                 </div>
 
                 {/* Attachments Vault + 3D STL Viewer (50MB Strict Cap) */}

@@ -59,6 +59,7 @@ const AccountingView = lazy(() => import('./views/AccountingView').then((m) => (
 const AdminTenantsView = lazy(() => import('./views/AdminTenantsView').then((m) => ({ default: m.AdminTenantsView })))
 const AuthView = lazy(() => import('./views/AuthView').then((m) => ({ default: m.AuthView })))
 const CasesView = lazy(() => import('./views/CasesView').then((m) => ({ default: m.CasesView })))
+const DoctorPortalView = lazy(() => import('./views/DoctorPortalView'))
 const CeoDashboardView = lazy(() => import('./views/CeoDashboardView').then((m) => ({ default: m.CeoDashboardView })))
 const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })))
 const DoctorsView = lazy(() => import('./views/DoctorsView').then((m) => ({ default: m.DoctorsView })))
@@ -263,7 +264,7 @@ export function App() {
   const labBroadcastsQuery = useQuery({
     queryKey: ['lab-active-announcements', user?.tenantId],
     queryFn: () => authedJson<PlatformAnnouncementItem[]>('/api/v1/lab/announcements/active'),
-    enabled: isAuthenticated && !isPlatformTeam && Boolean(user?.tenantId),
+    enabled: isAuthenticated && !isPlatformTeam && user?.role !== 'Doctor' && Boolean(user?.tenantId),
     staleTime: 60_000,
   })
 
@@ -278,6 +279,14 @@ export function App() {
           onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
           onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
         />
+      </Suspense>
+    )
+  }
+
+  if (user?.role === 'Doctor') {
+    return (
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+        <DoctorPortalView lang={lang} onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))} />
       </Suspense>
     )
   }

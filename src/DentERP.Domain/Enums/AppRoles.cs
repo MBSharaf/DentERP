@@ -19,6 +19,9 @@ public static class AppRoles
     public const string DataEntry = "DataEntry";   // Case & doctor data entry only
     public const string Milling = "Milling";       // CAD/CAM milling: block stock and case-to-block traceability
 
+    // External: a referring dentist with read access to their own cases in one lab (doctor portal)
+    public const string Doctor = "Doctor";
+
     public static readonly string[] PlatformRoles =
     [
         PlatformAdmin,

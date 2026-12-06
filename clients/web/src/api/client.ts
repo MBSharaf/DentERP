@@ -420,6 +420,8 @@ export interface StoredAuth {
     permissions?: UserPermissions
     subscription?: TenantSubscription | null
     platformPermissions?: PlatformPermissions | null
+    mustChangePassword?: boolean
+    doctorId?: string | null
   }
 }
 

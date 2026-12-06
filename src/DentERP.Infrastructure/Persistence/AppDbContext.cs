@@ -58,6 +58,7 @@ public sealed class AppDbContext(
     public DbSet<SystemErrorLog> SystemErrorLogs => Set<SystemErrorLog>();
     public DbSet<MillingBlock> MillingBlocks => Set<MillingBlock>();
     public DbSet<CaseBlockUsage> CaseBlockUsages => Set<CaseBlockUsage>();
+    public DbSet<CaseDesign> CaseDesigns => Set<CaseDesign>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -271,6 +272,8 @@ public sealed class AppDbContext(
         modelBuilder.Entity<AppUser>(b =>
         {
             b.HasIndex(x => x.TenantId);
+            b.HasIndex(x => new { x.Role, x.PhoneNumber });
+            b.HasIndex(x => new { x.TenantId, x.DoctorId });
             b.Property(x => x.FullName).HasMaxLength(160).IsRequired();
             b.Property(x => x.Role).HasMaxLength(40).IsRequired();
             b.Property(x => x.PreferredLang).HasMaxLength(8);

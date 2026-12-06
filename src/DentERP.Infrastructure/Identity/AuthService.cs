@@ -32,9 +32,31 @@ public sealed class AuthService(
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken ct = default)
     {
-        var normalizedEmail = request.Email.Trim().ToUpperInvariant();
-        var user = await userManager.Users.FirstOrDefaultAsync(
-            u => u.NormalizedEmail == normalizedEmail, ct);
+        var login = request.Email.Trim();
+        AppUser? user;
+        if (login.Contains('@'))
+        {
+            var normalizedEmail = login.ToUpperInvariant();
+            user = await userManager.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail, ct);
+        }
+        else
+        {
+            // Doctor portal: sign in with the mobile number. The same doctor may have a login at several labs,
+            // so pick the active account whose password matches.
+            var candidates = await userManager.Users
+                .Where(u => u.Role == AppRoles.Doctor && u.PhoneNumber == login && u.IsActive)
+                .ToListAsync(ct);
+            user = null;
+            foreach (var candidate in candidates)
+            {
+                if (await userManager.IsLockedOutAsync(candidate)) continue;
+                if (await userManager.CheckPasswordAsync(candidate, request.Password)) { user = candidate; break; }
+                await userManager.AccessFailedAsync(candidate);
+            }
+
+            if (user is null)
+                throw new UnauthorizedAccessException("Invalid mobile number or password.");
+        }
 
         if (user is null || !user.IsActive)
             throw new UnauthorizedAccessException("Invalid email or password.");
@@ -210,6 +232,12 @@ public sealed class AuthService(
         var result = await userManager.ChangePasswordAsync(user, request.CurrentPassword, request.NewPassword);
         if (!result.Succeeded)
             throw new DomainRuleException(string.Join("; ", result.Errors.Select(e => e.Description)), "password_change_failed");
+
+        if (user.MustChangePassword)
+        {
+            user.MustChangePassword = false;
+            await userManager.UpdateAsync(user);
+        }
 
         // Revoke active refresh tokens on password change
         var activeTokens = await db.RefreshTokens
@@ -605,7 +633,9 @@ public sealed class AuthService(
             AllowedCategoriesCsv: user.AllowedCategoriesCsv,
             Permissions: perms,
             Subscription: subscription,
-            PlatformPermissions: AppRoles.IsPlatformRole(user.Role) ? user.ResolvePlatformPermissions() : null);
+            PlatformPermissions: AppRoles.IsPlatformRole(user.Role) ? user.ResolvePlatformPermissions() : null,
+            MustChangePassword: user.MustChangePassword,
+            DoctorId: user.DoctorId);
     }
 
     internal static TenantSubscriptionDto MapSubscription(

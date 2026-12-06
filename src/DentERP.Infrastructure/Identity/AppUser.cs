@@ -31,6 +31,12 @@ public sealed class AppUser : IdentityUser<Guid>
     /// <summary>Serialized UserPermissionsDto set by LabOwner/LabManager.</summary>
     public string PermissionsJson { get; set; } = string.Empty;
 
+    /// <summary>For doctor-portal users: the Doctor record (in this lab) whose cases they can see.</summary>
+    public Guid? DoctorId { get; set; }
+
+    /// <summary>Set when someone else chose the password (e.g. the lab created a doctor login); cleared on change.</summary>
+    public bool MustChangePassword { get; set; }
+
     public UserPermissionsDto ResolvePermissions()
     {
         if (!string.IsNullOrWhiteSpace(PermissionsJson))

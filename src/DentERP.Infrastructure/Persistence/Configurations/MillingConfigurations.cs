@@ -37,3 +37,20 @@ public sealed class CaseBlockUsageConfiguration : IEntityTypeConfiguration<CaseB
         b.HasOne(x => x.Case).WithMany().HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public sealed class CaseDesignConfiguration : IEntityTypeConfiguration<CaseDesign>
+{
+    public void Configure(EntityTypeBuilder<CaseDesign> b)
+    {
+        b.HasKey(x => x.Id);
+        b.HasIndex(x => new { x.TenantId, x.CaseId, x.CreatedAtUtc });
+        b.HasIndex(x => new { x.TenantId, x.Status });
+        b.Property(x => x.FileName).HasMaxLength(255).IsRequired();
+        b.Property(x => x.StorageKey).HasMaxLength(400).IsRequired();
+        b.Property(x => x.Message).HasMaxLength(1000);
+        b.Property(x => x.UploadedByName).HasMaxLength(160);
+        b.Property(x => x.RejectionReason).HasMaxLength(1000);
+        b.Property(x => x.ReviewedByName).HasMaxLength(160);
+        b.HasOne(x => x.Case).WithMany().HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Restrict);
+    }
+}

@@ -646,7 +646,15 @@ public static class DemoDataSeeder
         }
 
         // Backfill NormalizedPhonePrimary & verification flags ONLY on seeded labs that actually need it
+        // (never real/self-registered labs: those must go through verification, and touching them here
+        // races with their own live requests)
+        string[] seededOwnerEmails = ["owner@nilelab.eg", "owner@cairolab.eg"];
+        var seededLabIds = await userManager.Users
+            .Where(u => u.TenantId != null && u.Email != null && seededOwnerEmails.Contains(u.Email))
+            .Select(u => u.TenantId!.Value)
+            .ToListAsync();
         var labsToPatch = await db.Laboratories
+            .Where(l => seededLabIds.Contains(l.Id))
             .Where(l => l.NormalizedPhonePrimary == null || l.TermsAcceptedAtUtc == null || !l.IsPhoneVerified)
             .ToListAsync();
         if (labsToPatch.Count > 0)
@@ -671,7 +679,15 @@ public static class DemoDataSeeder
                 l.IsPhoneVerified = true;
                 l.IsEmailVerified = true;
             }
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Best-effort dev backfill: a lab changed under us (e.g. another host or a live request
+                // touched it). Skip it; the next startup patches whatever still needs it.
+            }
         }
     }
 }
