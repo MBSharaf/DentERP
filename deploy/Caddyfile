@@ -1,0 +1,19 @@
+# Public TLS edge for Dent ERP. Caddy obtains and renews a free Let's Encrypt
+# certificate for {$DOMAIN} automatically (ports 80 and 443 must reach this host,
+# and the domain's DNS A record must point at it before first start).
+{
+	email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# Caddy replaces any client-sent X-Forwarded-For with the real client IP
+	# and sets X-Forwarded-Proto https; nginx passes both through to the API.
+	reverse_proxy denterp-web:80
+}

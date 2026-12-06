@@ -1,3 +1,7 @@
+# Dent ERP production stack.
+#   caddy (TLS, ports 80/443) -> denterp-web (nginx: SPA + /api proxy) -> denterp-api -> sqlserver
+# Fill deploy/.env from config.example.env, point the domain's DNS at this server, then:
+#   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
 services:
   sqlserver:
     image: mcr.microsoft.com/mssql/server:2022-latest
@@ -12,10 +16,31 @@ services:
       - denterp_sql_data:/var/opt/mssql
       - ./backups:/var/opt/mssql/backups
     healthcheck:
-      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 10
+
+  # One-shot: creates the database and the least-privileged app login (never sa for the API).
+  sql-init:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: denterp-sql-init
+    restart: "no"
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SA_PASSWORD: "${SQL_SA_PASSWORD}"
+      APP_PASSWORD: "${SQL_APP_PASSWORD:?Set strong SQL_APP_PASSWORD in .env}"
+    volumes:
+      - ./sql-init.sql:/init/sql-init.sql:ro
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >-
+        /opt/mssql-tools18/bin/sqlcmd -S sqlserver -U sa -P "$$SA_PASSWORD" -C -b
+        -v DbName=DentErpProdDb AppLogin=denterp_app AppPassword="$$APP_PASSWORD"
+        -i /init/sql-init.sql
 
   denterp-api:
     build:
@@ -24,17 +49,19 @@ services:
     container_name: denterp-api
     restart: unless-stopped
     depends_on:
-      sqlserver:
-        condition: service_healthy
+      sql-init:
+        condition: service_completed_successfully
     environment:
       ASPNETCORE_ENVIRONMENT: "Production"
-      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=DentErpProdDb;User Id=sa;Password=${SQL_SA_PASSWORD};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=True;Max Pool Size=200;"
+      ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=DentErpProdDb;User Id=denterp_app;Password=${SQL_APP_PASSWORD};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=True;Max Pool Size=200;"
       Jwt__Issuer: "DentERP"
       Jwt__Audience: "DentERP.Clients"
       Jwt__SigningKey: "${JWT_SIGNING_KEY:?Set >= 48-char random JWT_SIGNING_KEY in .env}"
-      Cors__AllowedOrigins__0: "${PROD_WEB_ORIGIN:?Set https://your-domain.com in .env}"
-      AllowedHosts: "${PROD_ALLOWED_HOSTS:-*}"
+      Cors__AllowedOrigins__0: "https://${DOMAIN:?Set DOMAIN (e.g. erp.example.com) in .env}"
+      # localhost keeps the container's own healthcheck working.
+      AllowedHosts: "${DOMAIN};localhost"
       Database__AutoMigrateOnStartup: "true"
+      DataProtection__KeysPath: "/data/dataprotection"
       PlatformBootstrap__CeoEmail: "${CEO_EMAIL:?Set initial CEO email in .env}"
       PlatformBootstrap__CeoPassword: "${CEO_PASSWORD:?Set strong initial CEO password in .env}"
       PlatformBootstrap__CeoFullName: "${CEO_FULL_NAME:-صاحب المشروع (CEO)}"
@@ -56,11 +83,32 @@ services:
     restart: unless-stopped
     depends_on:
       - denterp-api
+    # Not published: only Caddy (below) is reachable from the internet.
+    expose:
+      - "80"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: denterp-caddy
+    restart: unless-stopped
+    depends_on:
+      - denterp-web
+    environment:
+      DOMAIN: "${DOMAIN}"
+      ACME_EMAIL: "${ACME_EMAIL:?Set ACME_EMAIL (Let's Encrypt expiry notices) in .env}"
     ports:
-      - "${HTTP_PORT:-80}:80"
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   denterp_sql_data:
   denterp_storage:
   denterp_dataprotection:
   denterp_logs:
+  caddy_data:
+  caddy_config:

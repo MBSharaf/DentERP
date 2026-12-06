@@ -55,7 +55,7 @@ dotnet test DentERP.slnx
 
 ## Production Deployment (Docker or Windows IIS)
 
-1. Copy [`config.example.env`](./config.example.env) to `deploy/.env` and fill strong production secrets (`SQL_SA_PASSWORD`, `JWT_SIGNING_KEY`, `PROD_WEB_ORIGIN`, `CEO_EMAIL`, `CEO_PASSWORD`).
+1. Copy [`config.example.env`](./config.example.env) to `deploy/.env` and fill strong production secrets (`SQL_SA_PASSWORD`, `SQL_APP_PASSWORD`, `JWT_SIGNING_KEY`, `DOMAIN`, `ACME_EMAIL`, `CEO_EMAIL`, `CEO_PASSWORD`). Point the domain's DNS at the server first: Caddy issues the HTTPS certificate automatically.
 2. **Docker (Linux/Windows VPS):**
    ```bash
    docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build

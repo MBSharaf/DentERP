@@ -20,22 +20,22 @@ doctor-portal allow-list.
 
 ## Launch blockers (must fix before selling)
 
-1. **No HTTPS in the production stack.** `deploy/nginx.conf` listens on port 80 only and nothing
+1. ✅ **Fixed — HTTPS.** Caddy now fronts the stack and issues/renews Let's Encrypt certificates (`deploy/Caddyfile`). Was: **No HTTPS in the production stack.** `deploy/nginx.conf` listens on port 80 only and nothing
    terminates TLS. Passwords and JWTs would travel in clear text. Add TLS (Caddy/certbot in the
    compose file, or Cloudflare in front with `X-Forwarded-Proto` passed through).
 2. **The production stack has never been run end to end.** Docker is not installed on the dev
    machine, so `docker compose -f deploy/docker-compose.prod.yml up` was not tested. Needs one real
    deploy to a staging server: migrations, CEO bootstrap, register → approve → pay → use.
-3. **API container healthcheck always fails.** `Dockerfile.api` runs `curl`, which the
+3. ✅ **Fixed — `curl` installed in `Dockerfile.api`; `localhost` allowed in `AllowedHosts`.** Was: **API container healthcheck always fails.** `Dockerfile.api` runs `curl`, which the
    `aspnet:10.0` image does not ship. The container will report `unhealthy`.
 4. **Hosting, domain and backups not decided.** Server/VPS, domain, and an off-site copy of the
    nightly backup (scripts exist in `deploy/`) must be set up and one restore drill done.
 
 ## Should fix in the first weeks
 
-5. **SQL runs as `sa`.** Create a least-privileged `denterp_app` login (the env template already
+5. ✅ **Fixed — `sql-init` creates `denterp_app` (db_owner of DentErpProdDb only); the API no longer uses `sa`.** Was: **SQL runs as `sa`.** Create a least-privileged `denterp_app` login (the env template already
    expects it).
-6. **Data-protection keys are not persisted.** `AddDataProtection()` is called without
+6. ✅ **Fixed — keys persist to `DataProtection:KeysPath` (`/data/dataprotection`), covered by `DataProtectionKeysTests`.** Was: **Data-protection keys are not persisted.** `AddDataProtection()` is called without
    `PersistKeysToFileSystem("/data/dataprotection")`, although the volume is mounted.
 7. **No error monitoring.** No Sentry / Application Insights / Seq; production errors are only in
    container logs.

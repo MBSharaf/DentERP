@@ -16,6 +16,9 @@ RUN dotnet publish src/DentERP.Api/DentERP.Api.csproj -c Release -o /app/publish
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 WORKDIR /app
 
+# curl is needed by HEALTHCHECK below; the aspnet base image does not ship it.
+RUN apt-get update     && apt-get install -y --no-install-recommends curl     && rm -rf /var/lib/apt/lists/*
+
 # Create durable directories owned by non-root app user
 RUN mkdir -p /data/storage /data/dataprotection /data/logs && chown -R app:app /data /app
 USER app

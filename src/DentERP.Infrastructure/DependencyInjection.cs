@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Text;
 using DentERP.Application.Abstractions;
 using DentERP.Application.Accounting;
@@ -42,7 +43,12 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddMemoryCache();
-        services.AddDataProtection();
+        // Persist the key ring to a durable volume in production (DataProtection:KeysPath), otherwise
+        // every container restart would invalidate anything protected with the previous keys.
+        var dataProtection = services.AddDataProtection().SetApplicationName("DentERP");
+        var keysPath = configuration["DataProtection:KeysPath"];
+        if (!string.IsNullOrWhiteSpace(keysPath))
+            dataProtection.PersistKeysToFileSystem(new DirectoryInfo(keysPath));
 
         services.AddScoped<ITenantContext, HttpTenantContext>();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
