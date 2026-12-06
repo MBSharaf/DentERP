@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Denttag.Application.Accounting;
@@ -95,7 +95,9 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
         Assert.True(pdfRes.IsSuccessStatusCode, $"PDF failed ({pdfRes.StatusCode}): {Encoding.UTF8.GetString(pdfBytes)}");
         Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
 
-        var ticketBytes = await (await client.GetAsync($"/api/v1/cases/{c1.Id}/job-ticket.pdf")).Content.ReadAsByteArrayAsync();
+        var ticketRes = await client.GetAsync($"/api/v1/cases/{c1.Id}/job-ticket.pdf");
+        var ticketBytes = await ticketRes.Content.ReadAsByteArrayAsync();
+        Assert.True(ticketRes.IsSuccessStatusCode, $"Job ticket failed ({ticketRes.StatusCode}): {Encoding.UTF8.GetString(ticketBytes)}");
         Assert.Equal("%PDF-", Encoding.ASCII.GetString(ticketBytes, 0, 5));
 
         // 5. Review Focus #5: Over-allocation guard + FIFO payment + Expense + Balanced Trial Balance

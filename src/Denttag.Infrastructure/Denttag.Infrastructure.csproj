@@ -17,4 +17,9 @@
     <PackageReference Include="QuestPDF" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Bundled PDF fonts: Linux servers have no Windows fonts. -->
+    <EmbeddedResource Include="Documents\Fonts\*.ttf" />
+  </ItemGroup>
+
 </Project>

@@ -8,6 +8,7 @@ using Denttag.Domain.Exceptions;
 using Denttag.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using QRCoder;
+using QuestPDF.Drawing;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -24,9 +25,20 @@ public sealed class DocumentExportService(
     static DocumentExportService()
     {
         QuestPDF.Settings.License = LicenseType.Community;
-        QuestPDF.Settings.UseSystemFonts = true;
+        QuestPDF.Settings.UseSystemFonts = false; // Linux servers have no Segoe UI: rely only on bundled fonts.
         QuestPDF.Settings.ThrowOnMissingTextGlyphs = false;
+
+        // Bundled Arabic font (SIL OFL, see Fonts/OFL.txt); Latin glyphs fall back to QuestPDF's built-in Lato.
+        var assembly = typeof(DocumentExportService).Assembly;
+        foreach (var name in assembly.GetManifestResourceNames().Where(n => n.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase)))
+        {
+            using var stream = assembly.GetManifestResourceStream(name)!;
+            FontManager.RegisterFont(stream);
+        }
     }
+
+    private const string ArabicFont = "Noto Sans Arabic";
+    private const string LatinFont = "Lato";
 
     public async Task<(byte[] Bytes, string FileName)> RenderInvoicePdfAsync(
         Guid invoiceId,
@@ -75,7 +87,7 @@ public sealed class DocumentExportService(
                 }
 
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontFamily("Segoe UI").FontSize(isThermal ? 8.5f : 10f).FontColor("#303841"));
+                page.DefaultTextStyle(x => x.FontFamily(ArabicFont, LatinFont).FontSize(isThermal ? 8.5f : 10f).FontColor("#303841"));
                 if (isAr) page.ContentFromRightToLeft();
 
                 page.Header().Column(col =>
@@ -378,7 +390,7 @@ public sealed class DocumentExportService(
                 page.Size(PageSizes.A5);
                 page.Margin(18);
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontFamily("Segoe UI").FontSize(10f).FontColor("#303841"));
+                page.DefaultTextStyle(x => x.FontFamily(ArabicFont, LatinFont).FontSize(10f).FontColor("#303841"));
                 if (isAr) page.ContentFromRightToLeft();
 
                 page.Content().Column(col =>
@@ -472,7 +484,7 @@ public sealed class DocumentExportService(
                         tbl.Header(h =>
                         {
                             static IContainer H(IContainer c2) => c2.Background("#303841").Padding(4);
-                            h.Cell().Element(H).Text("✓").FontColor(Colors.White).Bold();
+                            h.Cell().Element(H).Text("[X]").FontColor(Colors.White).Bold();
                             h.Cell().Element(H).Text(isAr ? "المرحلة" : "Stage").FontColor(Colors.White).Bold().FontSize(8.5f);
                             h.Cell().Element(H).Text(isAr ? "الفني المسئول" : "Technician").FontColor(Colors.White).Bold().FontSize(8.5f);
                             h.Cell().Element(H).Text(isAr ? "الحالة" : "Status").FontColor(Colors.White).Bold().FontSize(8.5f);
