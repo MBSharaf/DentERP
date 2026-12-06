@@ -67,6 +67,8 @@ services:
       PlatformBootstrap__CeoFullName: "${CEO_FULL_NAME:-صاحب المشروع (CEO)}"
       PlatformBootstrap__CeoPhone: "${CEO_PHONE:-01000000000}"
       Storage__RootPath: "/data/storage"
+      # Error tracking: empty DSN keeps Sentry off.
+      Sentry__Dsn: "${SENTRY_DSN_API:-}"
     volumes:
       - denttag_storage:/data/storage
       - denttag_dataprotection:/data/dataprotection
@@ -79,6 +81,7 @@ services:
       dockerfile: deploy/Dockerfile.web
       args:
         VITE_API_BASE_URL: ""
+        VITE_SENTRY_DSN: "${SENTRY_DSN_WEB:-}"
     container_name: denttag-web
     restart: unless-stopped
     depends_on:
