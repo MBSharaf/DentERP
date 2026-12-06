@@ -66,7 +66,16 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Run Integration Tests (tenant isolation, billing, approvals, portal, security)
-        run: dotnet test tests/Denttag.Integration.Tests/Denttag.Integration.Tests.csproj -c Release --verbosity minimal
+        shell: bash
+        run: |
+          set -o pipefail
+          dotnet test tests/Denttag.Integration.Tests/Denttag.Integration.Tests.csproj -c Release \
+            --logger "console;verbosity=normal" 2>&1 | tee test-output.txt || {
+            # Surface each failing test (name + first error lines) as a check annotation.
+            grep -A6 -E "^\s+Failed [A-Za-z]" test-output.txt | head -c 60000 | tr '\n' ' ' | sed 's/--/\n/g' |
+              while read -r line; do echo "::error title=Integration test failed::${line:0:900}"; done
+            exit 1
+          }
 
   frontend-build-and-security-gate:
     name: React Web Production Build, Lint & Leak Gate
