@@ -1261,9 +1261,9 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                     style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                   >
                     <option value="">{lang === 'ar' ? 'كل الباقات' : 'All Paid Plans'}</option>
-                    <option value="MONTHLY">{lang === 'ar' ? 'شهري (2,000)' : 'Monthly'}</option>
-                    <option value="SEMIANNUAL">{lang === 'ar' ? '6 شهور (10,000)' : '6 Months'}</option>
-                    <option value="ANNUAL">{lang === 'ar' ? 'سنوي (20,000)' : 'Annual'}</option>
+                    <option value="QUARTERLY">{lang === 'ar' ? '3 شهور (4,700)' : '3 Months'}</option>
+                    <option value="SEMIANNUAL">{lang === 'ar' ? '6 شهور (9,000)' : '6 Months'}</option>
+                    <option value="ANNUAL">{lang === 'ar' ? 'سنوي (18,750)' : 'Annual'}</option>
                   </select>
                 </div>
                 <div>

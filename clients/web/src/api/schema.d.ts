@@ -8273,6 +8273,26 @@ export interface components {
             savingsEgp: number | string;
             badgeAr: string;
             badgeEn: string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            basePriceEgp: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            discountPercent: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            paidMonths: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            freeMonths: number | string;
         };
         SubscriptionStatus: number;
         SupplierDto: {

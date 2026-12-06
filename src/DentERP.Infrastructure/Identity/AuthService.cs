@@ -675,7 +675,8 @@ public sealed class AuthService(
 
         var plans = SubscriptionPlanCatalog.PaidPlans
             .Select(p => new SubscriptionPlanDto(
-                p.Code, p.NameAr, p.NameEn, p.DurationDays, p.Months, p.PriceEgp, p.SavingsEgp, p.BadgeAr, p.BadgeEn))
+                p.Code, p.NameAr, p.NameEn, p.DurationDays, p.Months, p.PriceEgp, p.SavingsEgp, p.BadgeAr, p.BadgeEn,
+                p.BasePriceEgp, p.DiscountPercent, p.PaidMonths, p.FreeMonths))
             .ToList();
 
         var graceDto = latestGrace is null ? null : MapGraceRequest(latestGrace);

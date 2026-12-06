@@ -332,7 +332,7 @@ export function TenantProfile360Drawer({
                           className="btn-surface cursor-pointer rounded-xl px-3 py-1.5 text-[11px] font-bold"
                           style={{ color: 'var(--brand-teal-ink)' }}
                         >
-                          {lang === 'ar' ? '6 شهور (10,000)' : '+6 Months'}
+                          {lang === 'ar' ? '6 شهور (9,000)' : '+6 Months'}
                         </button>
                         <button
                           type="button"
@@ -341,7 +341,7 @@ export function TenantProfile360Drawer({
                           className="btn-surface cursor-pointer rounded-xl px-3 py-1.5 text-[11px] font-bold"
                           style={{ color: 'var(--semantic-success)' }}
                         >
-                          {lang === 'ar' ? 'سنة (20,000)' : '+1 Year'}
+                          {lang === 'ar' ? 'سنة + 3 شهور (18,750)' : '+15 Months'}
                         </button>
                         <button
                           type="button"

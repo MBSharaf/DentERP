@@ -263,7 +263,7 @@ public sealed partial class TenantOnboardingService(
             throw new TenantViolationException("Only the Lab Owner or Manager/Supervisor can pay for subscriptions.");
 
         var plan = SubscriptionPlanCatalog.FindPaidPlan(request.PlanCode)
-                   ?? throw new DomainRuleException("Invalid subscription package code. Choose MONTHLY, SEMIANNUAL, or ANNUAL.", "invalid_plan");
+                   ?? throw new DomainRuleException("Invalid subscription package code. Choose QUARTERLY, SEMIANNUAL, or ANNUAL.", "invalid_plan");
 
         var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
         var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
@@ -562,10 +562,7 @@ public sealed partial class TenantOnboardingService(
         var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                   ?? throw new NotFoundException(nameof(Laboratory), tenantId);
 
-        var plan = SubscriptionPlanCatalog.FindPaidPlan(planCode)
-                   ?? (months >= 12 ? SubscriptionPlanCatalog.FindPaidPlan(SubscriptionPlanCatalog.AnnualCode)
-                       : months >= 6 ? SubscriptionPlanCatalog.FindPaidPlan(SubscriptionPlanCatalog.SemiAnnualCode)
-                       : SubscriptionPlanCatalog.FindPaidPlan(SubscriptionPlanCatalog.MonthlyCode))!;
+        var plan = SubscriptionPlanCatalog.FindAnyPlan(planCode) ?? SubscriptionPlanCatalog.PlanForMonths(months);
 
         var durationDays = planCode is not null ? plan.DurationDays : Math.Clamp(months, 1, 24) * 30;
         var amount = planCode is not null ? plan.PriceEgp : Math.Clamp(months, 1, 24) * (lab.MonthlySubscriptionPrice > 0 ? lab.MonthlySubscriptionPrice : 2000m);

@@ -41,41 +41,19 @@ interface CountdownParts {
   totalMs: number
 }
 
+// Fallback only; the server's catalog (availablePlans) is the source of truth.
 const DEFAULT_PLANS: SubscriptionPlan[] = [
-  {
-    code: 'MONTHLY',
-    nameAr: 'الباقة الشهرية',
-    nameEn: 'Monthly Plan',
-    durationDays: 30,
-    months: 1,
-    priceEgp: 2000,
-    savingsEgp: 0,
-    badgeAr: 'دفع شهري مرن',
-    badgeEn: 'Flexible Monthly',
-  },
-  {
-    code: 'SEMIANNUAL',
-    nameAr: 'باقة 6 شهور',
-    nameEn: '6-Month Plan',
-    durationDays: 180,
-    months: 6,
-    priceEgp: 10000,
-    savingsEgp: 2000,
-    badgeAr: 'وفّر 2,000 ج.م (شهر مجاناً)',
-    badgeEn: 'Save 2,000 EGP (1 Mo Free)',
-  },
-  {
-    code: 'ANNUAL',
-    nameAr: 'الباقة السنوية',
-    nameEn: 'Annual Plan',
-    durationDays: 365,
-    months: 12,
-    priceEgp: 20000,
-    savingsEgp: 4000,
-    badgeAr: 'الأكثر توفيراً · وفّر 4,000 ج.م',
-    badgeEn: 'Best Value · Save 4,000 EGP',
-  },
+  { code: 'QUARTERLY', nameAr: 'باقة 3 شهور', nameEn: '3-Month Plan', durationDays: 120, months: 4, priceEgp: 4700, savingsEgp: 1550, basePriceEgp: 6250, discountPercent: 25, paidMonths: 3, freeMonths: 1, badgeAr: 'خصم 25% + شهر مجاناً', badgeEn: '25% off + 1 month free' },
+  { code: 'SEMIANNUAL', nameAr: 'باقة 6 شهور', nameEn: '6-Month Plan', durationDays: 240, months: 8, priceEgp: 9000, savingsEgp: 3000, basePriceEgp: 12000, discountPercent: 25, paidMonths: 6, freeMonths: 2, badgeAr: 'خصم 25% + شهرين مجاناً', badgeEn: '25% off + 2 months free' },
+  { code: 'ANNUAL', nameAr: 'الباقة السنوية', nameEn: 'Annual Plan', durationDays: 455, months: 15, priceEgp: 18750, savingsEgp: 6250, basePriceEgp: 25000, discountPercent: 25, paidMonths: 12, freeMonths: 3, badgeAr: 'الأكثر توفيراً · خصم 25% + 3 شهور مجاناً', badgeEn: 'Best value · 25% off + 3 months free' },
 ]
+
+function planLengthLabel(p: SubscriptionPlan, lang: 'ar' | 'en') {
+  const paid = p.paidMonths ?? p.months
+  const free = p.freeMonths ?? 0
+  if (free === 0) return lang === 'ar' ? `${p.months} شهر` : `${p.months} mo`
+  return lang === 'ar' ? `${paid} شهور + ${free} مجاناً = ${p.months} شهر` : `${paid} mo + ${free} free = ${p.months} mo`
+}
 
 function computeCountdown(endsAtUtc: string): CountdownParts {
   const diff = new Date(endsAtUtc).getTime() - Date.now()
@@ -114,7 +92,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
 
   // Package checkout & transfer receipt state
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>(
-    subscription.planCode && subscription.planCode !== 'TRIAL' ? subscription.planCode : 'MONTHLY',
+    subscription.planCode && subscription.planCode !== 'TRIAL' && subscription.planCode !== 'MONTHLY' ? subscription.planCode : 'SEMIANNUAL',
   )
   const [paymentMethod, setPaymentMethod] = useState('InstaPay')
   const [transferRef, setTransferRef] = useState('')
@@ -397,11 +375,16 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                         </span>
                       )}
                     </div>
-                    <p className="font-num mt-2 text-xl font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                    {(p.basePriceEgp ?? 0) > p.priceEgp && (
+                      <p className="font-num mt-2 text-xs line-through" style={{ color: 'var(--ink-muted)' }}>
+                        {fmtMoney(p.basePriceEgp ?? 0, lang)}
+                      </p>
+                    )}
+                    <p className="font-num text-xl font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
                       {fmtMoney(p.priceEgp, lang)}
                     </p>
                     <p className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                      {lang === 'ar' ? `لمدة ${p.durationDays} يوم (${p.months} شهر)` : `${p.durationDays} days (${p.months} mo)`}
+                      {planLengthLabel(p, lang)}
                     </p>
                   </div>
                   <div className="mt-3 pt-2 border-t text-[10px] font-bold" style={{ borderColor: 'var(--border-hairline)', color: p.savingsEgp > 0 ? 'var(--semantic-success)' : 'var(--ink-muted)' }}>

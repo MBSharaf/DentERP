@@ -65,7 +65,11 @@ public sealed record SubscriptionPlanDto(
     decimal PriceEgp,
     decimal SavingsEgp,
     string BadgeAr,
-    string BadgeEn);
+    string BadgeEn,
+    decimal BasePriceEgp = 0m,
+    int DiscountPercent = 0,
+    int PaidMonths = 0,
+    int FreeMonths = 0);
 
 public sealed record GraceRequestSummaryDto(
     Guid Id,

@@ -288,23 +288,23 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         var expiredTechLogin = await techClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(techEmail, "Staff@123"));
         Assert.Equal(HttpStatusCode.Unauthorized, expiredTechLogin.StatusCode);
 
-        // 6. Owner pays for 6-Month Package (10,000 EGP) -> unlocks immediately (180 days)
+        // 6. Owner pays for 6-Month Package (9,000 EGP = 6 paid + 2 free months) -> unlocks immediately (240 days)
         var pay6Res = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/pay", new PaySubscriptionPackageRequest("SEMIANNUAL", "InstaPay", "IPN-10000"));
         Assert.Equal(HttpStatusCode.OK, pay6Res.StatusCode);
         var paid6Sub = await pay6Res.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
         Assert.Equal("SEMIANNUAL", paid6Sub!.PlanCode);
-        Assert.Equal(10_000m, paid6Sub.CurrentPlanPriceEgp);
-        Assert.InRange(paid6Sub.DaysRemaining, 179, 181);
+        Assert.Equal(9_000m, paid6Sub.CurrentPlanPriceEgp);
+        Assert.InRange(paid6Sub.DaysRemaining, 239, 241);
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync("/api/v1/cases")).StatusCode);
 
-        // 7. Early payment stacking: paying Annual (20,000 EGP) BEFORE expiry stacks +365 days AFTER existing 180 days (~545 days total!)
+        // 7. Early payment stacking: paying Annual (18,750 EGP, 15 months) BEFORE expiry stacks +455 days AFTER the existing 240 (~695 days)
         var payAnnualEarly = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/pay", new PaySubscriptionPackageRequest("ANNUAL", "Card", "VISA-20000"));
         Assert.Equal(HttpStatusCode.OK, payAnnualEarly.StatusCode);
         var stackedSub = await payAnnualEarly.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
         Assert.Equal("ANNUAL", stackedSub!.PlanCode);
-        Assert.Equal(20_000m, stackedSub.CurrentPlanPriceEgp);
+        Assert.Equal(18_750m, stackedSub.CurrentPlanPriceEgp);
         Assert.NotNull(stackedSub.QueuedPlanStartsAtUtc);
-        Assert.InRange(stackedSub.DaysRemaining, 543, 547);
+        Assert.InRange(stackedSub.DaysRemaining, 693, 697);
     }
 
     [Fact]
@@ -377,7 +377,7 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
             $"/api/v1/lab/subscription/validate-promo?code={promoCode}&planCode=SEMIANNUAL");
         Assert.True(promoCheck!.IsValid);
         Assert.Equal(1000m, promoCheck.DiscountAmountEgp);
-        Assert.Equal(9000m, promoCheck.FinalPriceEgp);
+        Assert.Equal(8000m, promoCheck.FinalPriceEgp); // 9,000 package - 1,000 promo
 
         // Lab submits a transfer receipt image (valid PNG header) with promo code
         using var form = new MultipartFormDataContent();
@@ -394,7 +394,7 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         var submitRes = await labClient.PostAsync("/api/v1/lab/subscription/submit-receipt", form);
         Assert.Equal(HttpStatusCode.Created, submitRes.StatusCode);
         var submittedReceipt = await submitRes.Content.ReadFromJsonAsync<PaymentReceiptDto>();
-        Assert.Equal(9000m, submittedReceipt!.FinalAmountEgp);
+        Assert.Equal(8000m, submittedReceipt!.FinalAmountEgp);
         Assert.Equal("Pending", submittedReceipt.Status);
         Assert.True(submittedReceipt.HasReceiptImage);
 
@@ -409,7 +409,7 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
 
         var labSubAfter = await labClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
         Assert.Equal("SEMIANNUAL", labSubAfter!.PlanCode);
-        Assert.InRange(labSubAfter.DaysRemaining, 208, 212); // stacked 30d trial + 180d plan!
+        Assert.InRange(labSubAfter.DaysRemaining, 268, 272); // stacked 30d trial + 240d plan!
 
         // Billing Admin exports Collections Excel workbook (.xlsx)
         var excelRes = await billingClient.GetAsync("/api/v1/platform/reports/collections-excel");
@@ -452,7 +452,7 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         // 6. CEO opens Tenant 360° profile + revokes Support staff sessions + sees High-Severity Alert in Immutable Audit Log!
         var profile360 = await ceoClient.GetFromJsonAsync<TenantProfile360Dto>($"/api/v1/platform/tenants/{labId}/profile-360");
         Assert.NotNull(profile360);
-        Assert.True(profile360!.Payments.Sum(p => p.AmountEgp) >= 9000m);
+        Assert.True(profile360!.Payments.Sum(p => p.AmountEgp) >= 8000m); // the promo-discounted 6-month receipt
 
         var revokeRes = await ceoClient.PostAsJsonAsync(
             $"/api/v1/platform/staff/{supportDto!.Id}/revoke-sessions",

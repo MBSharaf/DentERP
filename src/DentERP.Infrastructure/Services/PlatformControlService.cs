@@ -142,6 +142,7 @@ public sealed class PlatformControlService(
         {
             [SubscriptionPlanCatalog.TrialCode] = (0, 0m),
             [SubscriptionPlanCatalog.MonthlyCode] = (0, 0m),
+            [SubscriptionPlanCatalog.QuarterlyCode] = (0, 0m),
             [SubscriptionPlanCatalog.SemiAnnualCode] = (0, 0m),
             [SubscriptionPlanCatalog.AnnualCode] = (0, 0m),
         };
@@ -198,13 +199,7 @@ public sealed class PlatformControlService(
             else
             {
                 activePaid++;
-                var monthlyEq = planCode.ToUpperInvariant() switch
-                {
-                    SubscriptionPlanCatalog.AnnualCode => Math.Round(20_000m / 12m, 2),
-                    SubscriptionPlanCatalog.SemiAnnualCode => Math.Round(10_000m / 6m, 2),
-                    _ => l.MonthlySubscriptionPrice > 0 ? l.MonthlySubscriptionPrice : 2_000m,
-                };
-                mrr += monthlyEq;
+                mrr += SubscriptionPlanCatalog.MonthlyEquivalentEgp(planCode, l.MonthlySubscriptionPrice);
 
                 if (daysLeft <= 7)
                 {
@@ -232,10 +227,12 @@ public sealed class PlatformControlService(
         var planBreakdown = new List<PlanBreakdownDto>
         {
             new(SubscriptionPlanCatalog.TrialCode, "فترة تجريبية مجانية", planCounts[SubscriptionPlanCatalog.TrialCode].Count, 0m),
-            new(SubscriptionPlanCatalog.MonthlyCode, "الباقة الشهرية (2,000)", planCounts[SubscriptionPlanCatalog.MonthlyCode].Count, planCounts[SubscriptionPlanCatalog.MonthlyCode].Revenue),
-            new(SubscriptionPlanCatalog.SemiAnnualCode, "باقة 6 شهور (10,000)", planCounts[SubscriptionPlanCatalog.SemiAnnualCode].Count, planCounts[SubscriptionPlanCatalog.SemiAnnualCode].Revenue),
-            new(SubscriptionPlanCatalog.AnnualCode, "الباقة السنوية (20,000)", planCounts[SubscriptionPlanCatalog.AnnualCode].Count, planCounts[SubscriptionPlanCatalog.AnnualCode].Revenue),
+            BreakdownRow(SubscriptionPlanCatalog.MonthlyCode, "الباقة الشهرية (قديمة)"),
         };
+        planBreakdown.AddRange(SubscriptionPlanCatalog.PaidPlans.Select(p => BreakdownRow(p.Code, $"{p.NameAr} ({p.PriceEgp:N0})")));
+
+        PlanBreakdownDto BreakdownRow(string code, string label) =>
+            new(code, label, planCounts[code].Count, planCounts[code].Revenue);
 
         // 6-month revenue & growth trend (SQL-aggregated payments!)
         var arCulture = new CultureInfo("ar-EG");
@@ -544,7 +541,7 @@ public sealed class PlatformControlService(
             throw new TenantViolationException("فقط صاحب المعمل أو المسئول يمكنه رفع إيصال دفع الاشتراك.");
 
         var plan = SubscriptionPlanCatalog.FindPaidPlan(input.PlanCode)
-                   ?? throw new DomainRuleException("كود الباقة غير صحيح. اختر MONTHLY أو SEMIANNUAL أو ANNUAL.", "invalid_plan");
+                   ?? throw new DomainRuleException("كود الباقة غير صحيح. اختر QUARTERLY أو SEMIANNUAL أو ANNUAL.", "invalid_plan");
 
         if (string.IsNullOrWhiteSpace(input.TransferReference))
             throw new DomainRuleException("يرجى كتابة رقم مرجع التحويل أو اسم المحوّل.", "transfer_reference_required");
@@ -1280,6 +1277,7 @@ public sealed class PlatformControlService(
         var planCounts = new Dictionary<string, (int Count, decimal Revenue)>(StringComparer.OrdinalIgnoreCase)
         {
             [SubscriptionPlanCatalog.MonthlyCode] = (0, 0m),
+            [SubscriptionPlanCatalog.QuarterlyCode] = (0, 0m),
             [SubscriptionPlanCatalog.SemiAnnualCode] = (0, 0m),
             [SubscriptionPlanCatalog.AnnualCode] = (0, 0m),
             [SubscriptionPlanCatalog.TrialCode] = (0, 0m),
@@ -1292,20 +1290,9 @@ public sealed class PlatformControlService(
                 : l.SubscriptionPlanCode;
             if (!isExpired && l.SubscriptionStatus == SubscriptionStatus.Active)
             {
-                mrr += code.ToUpperInvariant() switch
-                {
-                    SubscriptionPlanCatalog.AnnualCode => 20_000m / 12m,
-                    SubscriptionPlanCatalog.SemiAnnualCode => 10_000m / 6m,
-                    _ => l.MonthlySubscriptionPrice > 0 ? l.MonthlySubscriptionPrice : 2_000m,
-                };
+                mrr += SubscriptionPlanCatalog.MonthlyEquivalentEgp(code, l.MonthlySubscriptionPrice);
             }
-            var planRev = code.ToUpperInvariant() switch
-            {
-                SubscriptionPlanCatalog.AnnualCode => 20_000m,
-                SubscriptionPlanCatalog.SemiAnnualCode => 10_000m,
-                SubscriptionPlanCatalog.MonthlyCode => 2_000m,
-                _ => 0m,
-            };
+            var planRev = SubscriptionPlanCatalog.FindAnyPlan(code)?.PriceEgp ?? 0m;
             if (!planCounts.ContainsKey(code)) planCounts[code] = (0, 0m);
             var cur = planCounts[code];
             planCounts[code] = (cur.Count + 1, cur.Revenue + planRev);

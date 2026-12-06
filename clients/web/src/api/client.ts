@@ -339,6 +339,10 @@ export interface SubscriptionPlan {
   savingsEgp: number
   badgeAr: string
   badgeEn: string
+  basePriceEgp?: number
+  discountPercent?: number
+  paidMonths?: number
+  freeMonths?: number
 }
 
 export interface GraceRequestSummary {
