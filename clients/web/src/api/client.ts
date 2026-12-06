@@ -343,6 +343,7 @@ export interface SubscriptionPlan {
   discountPercent?: number
   paidMonths?: number
   freeMonths?: number
+  offerEndsAtUtc?: string | null
 }
 
 export interface GraceRequestSummary {

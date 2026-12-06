@@ -233,6 +233,11 @@ export function fmtMoney(n: number | null | undefined, lang: Lang): string {
   return `${rounded.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${lang === 'ar' ? 'ج.م' : 'EGP'}`
 }
 
+/** Dent ERP package prices are public: never masked by the lab's finance lock. */
+export function fmtPrice(n: number, lang: Lang): string {
+  return `${n.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${lang === 'ar' ? 'ج.م' : 'EGP'}`
+}
+
 export function fmtDate(iso: string | null | undefined): string {
   if (!iso) return '—'
   const d = new Date(iso)

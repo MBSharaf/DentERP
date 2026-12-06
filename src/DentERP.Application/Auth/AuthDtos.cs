@@ -70,7 +70,8 @@ public sealed record SubscriptionPlanDto(
     decimal BasePriceEgp = 0m,
     int DiscountPercent = 0,
     int PaidMonths = 0,
-    int FreeMonths = 0);
+    int FreeMonths = 0,
+    DateTimeOffset? OfferEndsAtUtc = null);
 
 public sealed record GraceRequestSummaryDto(
     Guid Id,

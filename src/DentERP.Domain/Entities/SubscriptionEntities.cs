@@ -46,6 +46,18 @@ public static class SubscriptionPlanCatalog
 
     private const decimal LegacyMonthlyPriceEgp = 2_000m;
 
+    /// <summary>
+    /// The launch flash sale (25% off + free months) ends at midnight Cairo time, 31 Dec 2026
+    /// (Cairo is UTC+2 in winter). The web app counts down to it.
+    /// </summary>
+    public static readonly DateTimeOffset FlashSaleEndsAtUtc = new(2026, 12, 31, 22, 0, 0, TimeSpan.Zero);
+
+    public static bool IsFlashSaleActive(DateTimeOffset nowUtc) => nowUtc < FlashSaleEndsAtUtc;
+
+    /// <summary>The deadline to show, or null once the sale is over.</summary>
+    public static DateTimeOffset? FlashSaleEndsAt(DateTimeOffset nowUtc) =>
+        IsFlashSaleActive(nowUtc) ? FlashSaleEndsAtUtc : null;
+
     /// <summary>The packages a lab can buy (Dec 2026 pricing: 25% off + free months).</summary>
     public static readonly IReadOnlyList<SubscriptionPlanDefinition> PaidPlans =
     [

@@ -45,4 +45,15 @@ public sealed class SubscriptionPlanCatalogTests
     {
         Assert.Equal(expected, SubscriptionPlanCatalog.MonthlyEquivalentEgp(code, 0m));
     }
+
+    [Fact]
+    public void FlashSale_IsActiveUntilItsDeadline_ThenEnds()
+    {
+        var ends = SubscriptionPlanCatalog.FlashSaleEndsAtUtc;
+
+        Assert.True(SubscriptionPlanCatalog.IsFlashSaleActive(ends.AddMinutes(-1)));
+        Assert.False(SubscriptionPlanCatalog.IsFlashSaleActive(ends));
+        Assert.Equal(ends, SubscriptionPlanCatalog.FlashSaleEndsAt(ends.AddDays(-3)));
+        Assert.Null(SubscriptionPlanCatalog.FlashSaleEndsAt(ends.AddSeconds(1)));
+    }
 }

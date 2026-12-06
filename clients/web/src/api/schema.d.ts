@@ -8464,6 +8464,8 @@ export interface components {
              * @default 0
              */
             freeMonths: number | string;
+            /** Format: date-time */
+            offerEndsAtUtc?: null | string;
         };
         SubscriptionStatus: number;
         SupplierDto: {

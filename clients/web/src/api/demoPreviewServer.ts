@@ -36,10 +36,12 @@ import {
 
 const PREVIEW_DB_KEY = 'denterp_preview_db_v1'
 
+// Mirrors SubscriptionPlanCatalog.FlashSaleEndsAtUtc (midnight Cairo, 31 Dec 2026)
+const DEMO_FLASH_SALE_END = '2026-12-31T22:00:00Z'
 const AVAILABLE_PLANS: SubscriptionPlan[] = [
-  { code: 'QUARTERLY', nameAr: 'باقة 3 شهور', nameEn: '3-Month Plan', durationDays: 120, months: 4, priceEgp: 4700, savingsEgp: 1550, basePriceEgp: 6250, discountPercent: 25, paidMonths: 3, freeMonths: 1, badgeAr: 'خصم 25% + شهر مجاناً', badgeEn: '25% off + 1 month free' },
-  { code: 'SEMIANNUAL', nameAr: 'باقة 6 شهور', nameEn: '6-Month Plan', durationDays: 240, months: 8, priceEgp: 9000, savingsEgp: 3000, basePriceEgp: 12000, discountPercent: 25, paidMonths: 6, freeMonths: 2, badgeAr: 'خصم 25% + شهرين مجاناً', badgeEn: '25% off + 2 months free' },
-  { code: 'ANNUAL', nameAr: 'الباقة السنوية', nameEn: 'Annual Plan', durationDays: 455, months: 15, priceEgp: 18750, savingsEgp: 6250, basePriceEgp: 25000, discountPercent: 25, paidMonths: 12, freeMonths: 3, badgeAr: 'الأكثر توفيراً · خصم 25% + 3 شهور مجاناً', badgeEn: 'Best value · 25% off + 3 months free' },
+  { code: 'QUARTERLY', nameAr: 'باقة 3 شهور', nameEn: '3-Month Plan', durationDays: 120, months: 4, priceEgp: 4700, savingsEgp: 1550, basePriceEgp: 6250, discountPercent: 25, paidMonths: 3, freeMonths: 1, badgeAr: 'خصم 25% + شهر مجاناً', badgeEn: '25% off + 1 month free', offerEndsAtUtc: DEMO_FLASH_SALE_END },
+  { code: 'SEMIANNUAL', nameAr: 'باقة 6 شهور', nameEn: '6-Month Plan', durationDays: 240, months: 8, priceEgp: 9000, savingsEgp: 3000, basePriceEgp: 12000, discountPercent: 25, paidMonths: 6, freeMonths: 2, badgeAr: 'خصم 25% + شهرين مجاناً', badgeEn: '25% off + 2 months free', offerEndsAtUtc: DEMO_FLASH_SALE_END },
+  { code: 'ANNUAL', nameAr: 'الباقة السنوية', nameEn: 'Annual Plan', durationDays: 455, months: 15, priceEgp: 18750, savingsEgp: 6250, basePriceEgp: 25000, discountPercent: 25, paidMonths: 12, freeMonths: 3, badgeAr: 'الأكثر توفيراً · خصم 25% + 3 شهور مجاناً', badgeEn: 'Best value · 25% off + 3 months free', offerEndsAtUtc: DEMO_FLASH_SALE_END },
 ]
 
 const FULL_LAB_PERMS: UserPermissions = {

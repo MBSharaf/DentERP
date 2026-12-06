@@ -685,10 +685,11 @@ public sealed class AuthService(
         // Show daily 7-day notification & popup when <= 7 days remain (or during grace period)
         var showExpiryWarning = !isExpired && (daysRemaining <= 7 || isInGrace);
 
+        var offerEndsAtUtc = SubscriptionPlanCatalog.FlashSaleEndsAt(DateTimeOffset.UtcNow);
         var plans = SubscriptionPlanCatalog.PaidPlans
             .Select(p => new SubscriptionPlanDto(
                 p.Code, p.NameAr, p.NameEn, p.DurationDays, p.Months, p.PriceEgp, p.SavingsEgp, p.BadgeAr, p.BadgeEn,
-                p.BasePriceEgp, p.DiscountPercent, p.PaidMonths, p.FreeMonths))
+                p.BasePriceEgp, p.DiscountPercent, p.PaidMonths, p.FreeMonths, offerEndsAtUtc))
             .ToList();
 
         var graceDto = latestGrace is null ? null : MapGraceRequest(latestGrace);

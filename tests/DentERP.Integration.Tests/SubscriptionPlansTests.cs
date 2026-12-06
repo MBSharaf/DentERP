@@ -27,6 +27,9 @@ public sealed class SubscriptionPlansTests(WebApplicationFactory<Program> factor
         var annual = plans[2];
         Assert.Equal((25_000m, 18_750m, 3, 15), (annual.BasePriceEgp, annual.PriceEgp, annual.FreeMonths, annual.Months));
         Assert.All(plans, p => Assert.Equal(25, p.DiscountPercent));
+
+        var expectedOfferEnd = Domain.Entities.SubscriptionPlanCatalog.FlashSaleEndsAt(DateTimeOffset.UtcNow);
+        Assert.All(plans, p => Assert.Equal(expectedOfferEnd, p.OfferEndsAtUtc));
     }
 
     [Fact]

@@ -29,7 +29,8 @@ import {
   type SubscriptionPlan,
   type TenantSubscription,
 } from '../api/client'
-import { fmtDate, fmtMoney } from '../api/enums'
+import { fmtDate, fmtPrice } from '../api/enums'
+import { FlashSaleCountdown } from './FlashSaleCountdown'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
@@ -176,6 +177,8 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
 
   const plans = subscription.availablePlans && subscription.availablePlans.length > 0 ? subscription.availablePlans : DEFAULT_PLANS
   const selectedPlan = plans.find((p) => p.code === selectedPlanCode) ?? plans[0]
+  const offerEndsAtUtc = plans.find((p) => p.offerEndsAtUtc)?.offerEndsAtUtc ?? null
+  const maxDiscountPercent = Math.max(0, ...plans.map((p) => p.discountPercent ?? 0))
 
   const validatePromoMutation = useMutation({
     mutationFn: () =>
@@ -188,8 +191,8 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
         setErrorMsg(null)
         showToast(
           lang === 'ar'
-            ? `تم تطبيق كود "${res.code}" بنجاح — وفّرت ${fmtMoney(res.discountAmountEgp, lang)}!`
-            : `Promo "${res.code}" applied — saved ${fmtMoney(res.discountAmountEgp, lang)}!`,
+            ? `تم تطبيق كود "${res.code}" بنجاح — وفّرت ${fmtPrice(res.discountAmountEgp, lang)}!`
+            : `Promo "${res.code}" applied — saved ${fmtPrice(res.discountAmountEgp, lang)}!`,
         )
       } else {
         setAppliedPromo(null)
@@ -334,6 +337,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
       {/* TAB 1: 3 Subscription Packages (3-Mo 4,700 / 6-Mo 9,000 / Annual 18,750) */}
       {modalTab === 'packages' && (
         <div className="space-y-4">
+          {offerEndsAtUtc && <FlashSaleCountdown endsAtUtc={offerEndsAtUtc} discountPercent={maxDiscountPercent} lang={lang} />}
           {!isExpired && (
             <div
               className="rounded-xl border px-3.5 py-2.5 text-[11px] font-semibold"
@@ -369,20 +373,32 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                   <div>
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-display text-sm font-bold">{lang === 'ar' ? p.nameAr : p.nameEn}</span>
-                      {isBest && (
-                        <span className="rounded-full px-2 py-0.5 text-[9px] font-bold text-white" style={{ backgroundColor: 'var(--accent-coral)' }}>
-                          {lang === 'ar' ? 'الأوفر' : 'Best'}
-                        </span>
-                      )}
+                      <span className="flex gap-1">
+                        {(p.discountPercent ?? 0) > 0 && (
+                          <span dir="ltr" className="font-num rounded-full px-2 py-0.5 text-[10px] font-black text-white" style={{ backgroundColor: 'var(--semantic-success)' }}>
+                            -{p.discountPercent}%
+                          </span>
+                        )}
+                        {isBest && (
+                          <span className="rounded-full px-2 py-0.5 text-[9px] font-bold text-white" style={{ backgroundColor: 'var(--accent-coral)' }}>
+                            {lang === 'ar' ? 'الأوفر' : 'Best'}
+                          </span>
+                        )}
+                      </span>
                     </div>
                     {(p.basePriceEgp ?? 0) > p.priceEgp && (
                       <p className="font-num mt-2 text-xs line-through" style={{ color: 'var(--ink-muted)' }}>
-                        {fmtMoney(p.basePriceEgp ?? 0, lang)}
+                        {fmtPrice(p.basePriceEgp ?? 0, lang)}
                       </p>
                     )}
                     <p className="font-num text-xl font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                      {fmtMoney(p.priceEgp, lang)}
+                      {fmtPrice(p.priceEgp, lang)}
                     </p>
+                    {p.savingsEgp > 0 && (
+                      <p className="font-num mt-0.5 text-[11px] font-bold" style={{ color: 'var(--semantic-success)' }}>
+                        {lang === 'ar' ? `وفّر ${fmtPrice(p.savingsEgp, lang)}` : `Save ${fmtPrice(p.savingsEgp, lang)}`}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                       {planLengthLabel(p, lang)}
                     </p>
@@ -418,8 +434,8 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             {appliedPromo?.isValid && (
               <span className="rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
                 {lang === 'ar'
-                  ? `خصم ${fmtMoney(appliedPromo.discountAmountEgp, lang)} → الصافي ${fmtMoney(appliedPromo.finalPriceEgp, lang)}`
-                  : `-${fmtMoney(appliedPromo.discountAmountEgp, lang)} → ${fmtMoney(appliedPromo.finalPriceEgp, lang)}`}
+                  ? `خصم ${fmtPrice(appliedPromo.discountAmountEgp, lang)} → الصافي ${fmtPrice(appliedPromo.finalPriceEgp, lang)}`
+                  : `-${fmtPrice(appliedPromo.discountAmountEgp, lang)} → ${fmtPrice(appliedPromo.finalPriceEgp, lang)}`}
               </span>
             )}
           </div>
@@ -535,8 +551,8 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               {submitReceiptMutation.isPending
                 ? lang === 'ar' ? 'جاري رفع الإيصال للمراجعة...' : 'Uploading receipt...'
                 : lang === 'ar'
-                  ? `رفع الإيصال للمراجعة وتأكيد الدفع (${fmtMoney(effectiveFinalPrice, lang)}) — التفعيل خلال 5 إلى 10 دقائق`
-                  : `Upload Receipt & Confirm Payment (${fmtMoney(effectiveFinalPrice, lang)}) — 5–10 min SLA`}
+                  ? `رفع الإيصال للمراجعة وتأكيد الدفع (${fmtPrice(effectiveFinalPrice, lang)}) — التفعيل خلال 5 إلى 10 دقائق`
+                  : `Upload Receipt & Confirm Payment (${fmtPrice(effectiveFinalPrice, lang)}) — 5–10 min SLA`}
             </button>
           </div>
         </div>
@@ -750,7 +766,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               />
             </div>
             <span className="font-num text-[11px] font-bold" style={{ color: accentText }}>
-              {fmtMoney(subscription.currentPlanPriceEgp || 2000, lang)}
+              {fmtPrice(subscription.currentPlanPriceEgp || 2000, lang)}
             </span>
           </div>
 
