@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using Denttag.Application.Abstractions;
 using Denttag.Domain.Common;
 using Denttag.Domain.Entities;
@@ -95,7 +95,6 @@ public sealed class AppDbContext(
             b.Property(x => x.CurrencyCode).HasMaxLength(8);
             b.Property(x => x.InvoicePrefix).HasMaxLength(16);
             b.Property(x => x.CasePrefix).HasMaxLength(16);
-            b.Property(x => x.DefaultVatRate).HasPrecision(5, 2);
             b.Property(x => x.SubscriptionPlanCode).HasMaxLength(32);
             b.Property(x => x.MonthlySubscriptionPrice).HasPrecision(18, 2);
             b.Property(x => x.LastRenewalReference).HasMaxLength(200);

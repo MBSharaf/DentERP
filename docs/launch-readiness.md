@@ -48,8 +48,6 @@ doctor-portal allow-list.
 
 ## Not built yet (roadmap gaps)
 
-- **ETA e-invoicing (Phase 7)** — no implementation. The UI does not advertise it, so it is not a
-  blocker, but labs registered for the e-invoice system will ask for it.
 - **Desktop (WPF) and Mobile (MAUI) clients** are scaffolds only. The web app is responsive and is
   the product for launch.
 - Landing page has no flash-sale countdown (only the in-app packages modal has it).

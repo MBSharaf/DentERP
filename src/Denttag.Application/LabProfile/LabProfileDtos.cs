@@ -1,4 +1,4 @@
-namespace Denttag.Application.LabProfile;
+﻿namespace Denttag.Application.LabProfile;
 
 public sealed record CustomInvoiceField(string Key, string LabelAr, string LabelEn, string Value);
 
@@ -29,9 +29,7 @@ public sealed record LabProfileDto(
     string? WhatsApp,
     string? Email,
     string? Website,
-    string? TaxRegistrationNumber,
     string? CommercialRegister,
-    decimal DefaultVatRate,
     string CurrencyCode,
     string InvoicePrefix,
     string CasePrefix,
@@ -54,9 +52,7 @@ public sealed record UpdateLabProfileRequest(
     string? WhatsApp,
     string? Email,
     string? Website,
-    string? TaxRegistrationNumber,
     string? CommercialRegister,
-    decimal DefaultVatRate,
     string InvoicePrefix,
     string CasePrefix,
     string? InvoiceFooterAr,

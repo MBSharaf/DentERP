@@ -1,6 +1,6 @@
 # Denttag — Project Rules & Context
 
-Multi-tenant SaaS ERP for dental laboratories in Egypt: case intake (FDI 32-tooth odontogram), production tracking, file attachments, doctor portfolios, Excel exports, single/consolidated lab-branded invoicing, automated double-entry accounting, and Egyptian Tax Authority (ETA) e-invoicing.
+Multi-tenant SaaS ERP for dental laboratories in Egypt: case intake (FDI 32-tooth odontogram), production tracking, file attachments, doctor portfolios, Excel exports, single/consolidated lab-branded invoicing, and automated double-entry accounting. Tax (VAT, tax registration numbers, ETA e-invoicing) is out of scope by owner decision.
 
 ## Stack
 

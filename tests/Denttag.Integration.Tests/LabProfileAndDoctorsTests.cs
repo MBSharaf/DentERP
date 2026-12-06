@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using Denttag.Application.Doctors;
 using Denttag.Application.LabProfile;
@@ -39,9 +39,7 @@ public sealed class LabProfileAndDoctorsTests(WebApplicationFactory<Program> fac
             WhatsApp: "01022223333",
             Email: "billing@elitelab.eg",
             Website: "https://elitelab.eg",
-            TaxRegistrationNumber: "123456789",
             CommercialRegister: "CR-88921",
-            DefaultVatRate: 14m,
             InvoicePrefix: "ELT",
             CasePrefix: "EC",
             InvoiceFooterAr: "ضمان 5 سنوات على تركيبات الزيركون",
@@ -53,7 +51,7 @@ public sealed class LabProfileAndDoctorsTests(WebApplicationFactory<Program> fac
         Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
         var updated = await updateRes.Content.ReadFromJsonAsync<LabProfileDto>();
         Assert.NotNull(updated);
-        Assert.Equal("123456789", updated.TaxRegistrationNumber);
+        Assert.Equal("CR-88921", updated.CommercialRegister);
         Assert.Single(updated.CustomInvoiceFields);
         Assert.Single(updated.PaymentInstructions);
 

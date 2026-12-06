@@ -57,7 +57,7 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
 
         // 2. Issue Consolidated Invoice for c1 + c2 (2800 + 4200 = 7000 EGP)
         var consRes = await client.PostAsJsonAsync("/api/v1/invoices/consolidated",
-            new IssueConsolidatedInvoiceRequest(doc.Id, [c1.Id, c2.Id], DiscountAmount: 0m, VatRate: 0m));
+            new IssueConsolidatedInvoiceRequest(doc.Id, [c1.Id, c2.Id], DiscountAmount: 0m));
         Assert.Equal(HttpStatusCode.Created, consRes.StatusCode);
         var inv1 = await consRes.Content.ReadFromJsonAsync<InvoiceDetailDto>();
         Assert.NotNull(inv1);
@@ -76,7 +76,7 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
         await client.PutAsJsonAsync("/api/v1/lab/profile", new UpdateLabProfileRequest(
             "معمل الاسم الجديد", "Renamed Lab Brand", null, null,
             "Cairo", "Maadi", "Road 9", "01000001111", null, null, null, null,
-            "987654321", "CR-555", 0m, "NEW", "NC", null, null, [], [], new InvoiceDisplayOptions()));
+            "CR-555", "NEW", "NC", null, null, [], [], new InvoiceDisplayOptions()));
 
         var inv1Reloaded = await client.GetFromJsonAsync<InvoiceDetailDto>($"/api/v1/invoices/{inv1.Id}");
         Assert.Contains(originalNameEn, inv1Reloaded!.LabProfileSnapshotJson);
@@ -125,6 +125,8 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
         Assert.True(tb.IsBalanced);
         Assert.Equal(tb.SumDebit, tb.SumCredit);
         Assert.True(tb.SumDebit > 0m);
+        // Tax was removed from the product: no VAT Payable account in a new lab's chart.
+        Assert.DoesNotContain(tb.Lines, l => l.Code == "2100");
 
         // Profit & Loss: GrossRevenue = 8400 (7000+1400), Expenses = 1500, NetProfit = 6900
         var pnl = await client.GetFromJsonAsync<ProfitAndLossDto>("/api/v1/accounting/pnl");

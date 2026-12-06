@@ -133,7 +133,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  // Add Doctor form (Arabic name + Clinic Name only — no English name / no ETA)
+  // Add Doctor form (Arabic name + Clinic Name only — no English name)
   const [nameAr, setNameAr] = useState('')
   const [phone, setPhone] = useState('')
   const [clinicName, setClinicName] = useState('')
@@ -1032,7 +1032,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
         </SpotlightCard>
       </div>
 
-      {/* Add Doctor Modal (Arabic Name + Clinic Name — NO English Name, NO ETA) */}
+      {/* Add Doctor Modal (Arabic Name + Clinic Name — NO English Name) */}
       {addModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setAddModalOpen(false)}>
           <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>

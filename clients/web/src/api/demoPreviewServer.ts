@@ -146,9 +146,7 @@ interface PreviewTenant {
   whatsApp: string
   email: string
   website: string
-  taxRegistrationNumber: string
   commercialRegister: string
-  defaultVatRate: number
   invoicePrefix: string
   casePrefix: string
   invoiceFooterAr: string
@@ -502,9 +500,7 @@ function buildInitialDb(): PreviewDb {
       whatsApp: '01012345678',
       email: 'info@nilelab.eg',
       website: 'https://nilelab.eg',
-      taxRegistrationNumber: '482-910-334',
       commercialRegister: '98412',
-      defaultVatRate: 0,
       invoicePrefix: 'INV-NDL',
       casePrefix: 'NDL',
       invoiceFooterAr: 'شكراً لتعاملكم مع معمل النيل الرقمي — الضمان 5 سنوات على تركيبات الزيركون.',
@@ -567,9 +563,7 @@ function buildInitialDb(): PreviewDb {
       whatsApp: '01122334455',
       email: 'contact@cairolab.eg',
       website: '',
-      taxRegistrationNumber: '311-502-719',
       commercialRegister: '64201',
-      defaultVatRate: 0,
       invoicePrefix: 'INV-CPL',
       casePrefix: 'CPL',
       invoiceFooterAr: 'معمل القاهرة الدقيق — الدقي.',
@@ -627,9 +621,7 @@ function buildInitialDb(): PreviewDb {
       whatsApp: '01288990011',
       email: 'info@alexlab.eg',
       website: '',
-      taxRegistrationNumber: '',
       commercialRegister: '',
-      defaultVatRate: 0,
       invoicePrefix: 'INV-ALX',
       casePrefix: 'ALX',
       invoiceFooterAr: 'معمل الإسكندرية الرقمي.',

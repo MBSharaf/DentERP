@@ -1,4 +1,4 @@
-using Denttag.Application.Abstractions;
+﻿using Denttag.Application.Abstractions;
 using Denttag.Application.Common;
 using Denttag.Application.Doctors;
 using Denttag.Application.Services;
@@ -242,7 +242,6 @@ public sealed class DoctorService(
             WhatsApp = request.WhatsApp?.Trim() ?? request.Phone.Trim(),
             Email = request.Email?.Trim(),
             SyndicateNumber = request.SyndicateNumber?.Trim(),
-            TaxRegistrationNumber = request.TaxRegistrationNumber?.Trim(),
             OpeningBalance = decimal.Round(request.OpeningBalance, 5, MidpointRounding.AwayFromZero),
             CreditLimit = request.CreditLimit,
             DefaultDiscountPercent = Math.Clamp(request.DefaultDiscountPercent, 0m, 100m),
@@ -282,7 +281,6 @@ public sealed class DoctorService(
         doctor.WhatsApp = request.WhatsApp?.Trim();
         doctor.Email = request.Email?.Trim();
         doctor.SyndicateNumber = request.SyndicateNumber?.Trim();
-        doctor.TaxRegistrationNumber = request.TaxRegistrationNumber?.Trim();
         doctor.OpeningBalance = decimal.Round(request.OpeningBalance, 5, MidpointRounding.AwayFromZero);
         doctor.CreditLimit = request.CreditLimit;
         doctor.DefaultDiscountPercent = Math.Clamp(request.DefaultDiscountPercent, 0m, 100m);
@@ -423,7 +421,6 @@ public sealed class DoctorService(
         d.WhatsApp,
         d.Email,
         d.SyndicateNumber,
-        d.TaxRegistrationNumber,
         d.OpeningBalance,
         d.CreditLimit,
         d.DefaultDiscountPercent,

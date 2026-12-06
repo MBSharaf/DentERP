@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Denttag.Application.Abstractions;
 using Denttag.Application.LabProfile;
 using Denttag.Domain.Entities;
@@ -32,21 +32,6 @@ public sealed class LabProfileService(
         if (string.IsNullOrWhiteSpace(request.NameAr) || string.IsNullOrWhiteSpace(request.NameEn))
             throw new DomainRuleException("Laboratory Arabic and English names are required.");
 
-        if (!string.IsNullOrWhiteSpace(request.TaxRegistrationNumber))
-        {
-            var digits = new string(request.TaxRegistrationNumber.Where(char.IsDigit).ToArray());
-            if (digits.Length != 9)
-                throw new DomainRuleException("Egyptian Tax Registration Number must be exactly 9 digits.", "invalid_tax_number");
-            lab.TaxRegistrationNumber = digits;
-        }
-        else
-        {
-            lab.TaxRegistrationNumber = null;
-        }
-
-        if (request.DefaultVatRate is < 0m or > 30m)
-            throw new DomainRuleException("VAT rate must be between 0 and 30%.");
-
         lab.NameAr = request.NameAr.Trim();
         lab.NameEn = request.NameEn.Trim();
         lab.TaglineAr = request.TaglineAr?.Trim();
@@ -60,7 +45,6 @@ public sealed class LabProfileService(
         lab.Email = request.Email?.Trim();
         lab.Website = request.Website?.Trim();
         lab.CommercialRegister = request.CommercialRegister?.Trim();
-        lab.DefaultVatRate = request.DefaultVatRate;
         lab.InvoicePrefix = string.IsNullOrWhiteSpace(request.InvoicePrefix) ? "INV" : request.InvoicePrefix.Trim().ToUpperInvariant();
         lab.CasePrefix = string.IsNullOrWhiteSpace(request.CasePrefix) ? "CASE" : request.CasePrefix.Trim().ToUpperInvariant();
         lab.InvoiceFooterAr = request.InvoiceFooterAr?.Trim();
@@ -173,9 +157,7 @@ public sealed class LabProfileService(
         lab.WhatsApp,
         lab.Email,
         lab.Website,
-        lab.TaxRegistrationNumber,
         lab.CommercialRegister,
-        lab.DefaultVatRate,
         lab.CurrencyCode,
         lab.InvoicePrefix,
         lab.CasePrefix,

@@ -1,4 +1,4 @@
-using Denttag.Application.Common;
+﻿using Denttag.Application.Common;
 
 namespace Denttag.Application.Doctors;
 
@@ -46,7 +46,6 @@ public sealed record DoctorDetailDto(
     string? WhatsApp,
     string? Email,
     string? SyndicateNumber,
-    string? TaxRegistrationNumber,
     decimal OpeningBalance,
     decimal? CreditLimit,
     decimal DefaultDiscountPercent,
@@ -62,7 +61,6 @@ public sealed record UpsertDoctorRequest(
     string? WhatsApp = null,
     string? Email = null,
     string? SyndicateNumber = null,
-    string? TaxRegistrationNumber = null,
     decimal OpeningBalance = 0m,
     decimal? CreditLimit = null,
     decimal DefaultDiscountPercent = 0m,

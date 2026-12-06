@@ -1,4 +1,4 @@
-using Denttag.Application.Abstractions;
+﻿using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Domain.Entities;
 using Denttag.Infrastructure.Persistence;
@@ -15,7 +15,6 @@ public sealed class DefaultChartOfAccountsSeeder(AppDbContext db) : ITenantDataS
         (SystemAccountCodes.Cash, "الخزينة النقدية", "Cash Treasury", AccountType.Asset),
         (SystemAccountCodes.BankAndWallets, "البنك / إنستا باي / المحافظ", "Bank / InstaPay / Wallets", AccountType.Asset),
         (SystemAccountCodes.AccountsReceivable, "ذمم الدكاترة (العملاء)", "Accounts Receivable — Doctors", AccountType.Asset),
-        (SystemAccountCodes.VatPayable, "ضريبة القيمة المضافة المستحقة", "VAT Payable", AccountType.Liability),
         (SystemAccountCodes.DoctorAdvances, "دفعات مقدمة من الدكاترة", "Doctor Advance Deposits", AccountType.Liability),
         (SystemAccountCodes.AccountsPayable, "دائنون — مستحقات شركات الخامات", "Accounts Payable — Material Suppliers", AccountType.Liability),
         (SystemAccountCodes.ProstheticRevenue, "إيرادات التركيبات والحالات", "Prosthetic Cases Revenue", AccountType.Revenue),

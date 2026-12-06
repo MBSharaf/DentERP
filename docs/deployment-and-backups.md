@@ -12,7 +12,7 @@ Never commit secrets to Git. Configure production settings via environment varia
 | `Cors__AllowedOrigins__0` | Production HTTPS origin of React web client |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
 
-> **Data Protection Key Ring:** Persist ASP.NET Core DataProtection keys to a durable encrypted volume or Azure Key Vault (`PersistKeysToFileSystem` / `ProtectKeysWithCertificate`) so per-lab encrypted Egypt ETA credentials remain readable across container/server restarts.
+> **Data Protection Key Ring:** Persist ASP.NET Core DataProtection keys to a durable encrypted volume or Azure Key Vault (`PersistKeysToFileSystem` / `ProtectKeysWithCertificate`) so encrypted data and sign-in tokens remain readable across container/server restarts.
 
 ## 2. Database Migrations
 
@@ -36,7 +36,7 @@ dotnet ef database update --project src/Denttag.Infrastructure --startup-project
 ## 4. Client Packaging
 
 - **React Web (`clients/web`):** `npm.cmd run build` → serve `dist/` behind IIS / Nginx / Caddy with HTTPS and SPA fallback to `index.html`.
-- **WPF Desktop (`clients/desktop`):** `dotnet publish clients/desktop/Denttag.Desktop.csproj -c Release -r win-x64 --self-contained false` (install on lab reception PCs with Egypt Trust / MCDR USB e-Token drivers for live ETA CAdES-BES signing).
+- **WPF Desktop (`clients/desktop`):** `dotnet publish clients/desktop/Denttag.Desktop.csproj -c Release -r win-x64 --self-contained false` (install on lab reception PCs).
 - **`.NET MAUI` Mobile (`clients/mobile`):** Requires the `.NET MAUI` workload:
   ```powershell
   dotnet workload install maui

@@ -1,4 +1,4 @@
-using Denttag.Application.Abstractions;
+﻿using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Application.Cases;
 using Denttag.Application.Doctors;
@@ -126,9 +126,7 @@ public static class DemoDataSeeder
                     WhatsApp: "01012345678",
                     Email: "billing@nilelab.eg",
                     Website: "https://nilelab.eg",
-                    TaxRegistrationNumber: "456789123",
                     CommercialRegister: "CR-2026-4410",
-                    DefaultVatRate: 0m,
                     InvoicePrefix: "NILE",
                     CasePrefix: "NL",
                     InvoiceFooterAr: "ضمان 5 سنوات على تركيبات الزيركون والإيماكس — شكراً لتعاملكم معنا.",

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended for this multi-module ERP) or `superpowers:executing-plans` to implement this plan phase-by-phase and task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking. Pause at every **Phase Review Gate** when the owner wants to inspect progress.
 
-**Goal:** Build **Denttag**, a production-grade multi-tenant SaaS ERP for Egyptian dental laboratories featuring an exocad-style 32-tooth FDI case workstation, fast global search, doctor Excel exports, single & consolidated lab-branded invoicing with Egyptian ETA e-invoicing, case file storage, automated double-entry accounting, and an executive Bento dashboard across Web (React Vite), Desktop (WPF), and Mobile (.NET MAUI).
+**Goal:** Build **Denttag**, a production-grade multi-tenant SaaS ERP for Egyptian dental laboratories featuring an exocad-style 32-tooth FDI case workstation, fast global search, doctor Excel exports, single & consolidated lab-branded invoicing, case file storage, automated double-entry accounting, and an executive Bento dashboard across Web (React Vite), Desktop (WPF), and Mobile (.NET MAUI).
 
 **Architecture:** Clean Architecture `.NET 10` backend (`Domain ← Application ← Infrastructure / Api`) backed by SQL Server + EF Core 10 with shared-database `TenantId` Global Query Filters and an automated double-entry accounting sub-ledger. A single OpenAPI `/openapi/v1.json` contract generates typed clients for React (`openapi-typescript`) and a shared C# SDK (`src/Denttag.Client`) consumed by both WPF Desktop (`WPF-UI`) and `.NET MAUI` Mobile.
 
@@ -18,15 +18,15 @@
 - Every monetary column uses `decimal(18,5)`; all dates/times are UTC `DateTimeOffset`; every list endpoint is paginated (`PagedResult<T>`).
 - Strict multi-tenancy: every `ITenantEntity` is filtered by `TenantId` from JWT claim `tenant_id` via EF Core Global Query Filter and stamped/validated by `TenantSaveChangesInterceptor`.
 - Bilingual AR/EN UI with native RTL/LTR logical CSS (`ms-`/`me-`/`ps-`/`pe-`) and exact 4-color palette (`#F5F5F5`, `#76ABAE`, `#303841`, `#FF5722`) in both Light and Dark modes.
-- Secrets (JWT key, prod connection strings, ETA client secrets) live strictly in `dotnet user-secrets` or env vars; `config.example.env` holds placeholders only.
-- Financial records (invoices, payments, journal entries, ETA documents) are never hard-deleted; voids/reversals post balanced counter-entries and audit logs.
+- Secrets (JWT key, prod connection strings) live strictly in `dotnet user-secrets` or env vars; `config.example.env` holds placeholders only.
+- Financial records (invoices, payments, journal entries) are never hard-deleted; voids/reversals post balanced counter-entries and audit logs.
 - Every API DTO change regenerates both `clients/web/src/api/schema.d.ts` and `src/Denttag.Client`.
 
 ## Review Focus (Top 5 Subtle Failure Modes Guarded by Explicit Tests)
 1. **Cross-Tenant ID Guessing (`IDOR`):** Lab B sending a valid `CaseId`, `DoctorId`, `InvoiceId`, or `AttachmentId` belonging to Lab A must always receive `404 Not Found` and zero bytes (never leak existence or data) — pinned in **Phase 1 Task 1.3** and **Phase 4 Task 4.2**.
 2. **Double-Billing Race Condition on Consolidated Invoicing:** Two concurrent requests attempting to invoice the same `CaseId` (either twice in two single invoices, or one single + one consolidated) must allow only one to succeed and fail the second with `409 Conflict` via DB concurrency/unique check — pinned in **Phase 5 Task 5.1**.
-3. **Lab Profile Mutation After Invoice Issuance:** Editing or deleting a lab's name, address, or tax number in Lab Profile must NOT mutate historical issued invoices (which render from their immutable `LabProfileSnapshotJson` while new invoices use the updated profile) — pinned in **Phase 5 Task 5.2**.
-4. **ETA Canonical Rounding & Duplicate Submission Trap:** Line-level rounding vs document-level totals (`10.50` vs `10.5` literal text hashing) and retrying a timed-out HTTP 202 submission within 10 minutes must remain strictly idempotent by `internalId` and match ETA's ±0.5 tolerance — pinned in **Phase 7 Task 7.2**.
+3. **Lab Profile Mutation After Invoice Issuance:** Editing or deleting a lab's name or address in Lab Profile must NOT mutate historical issued invoices (which render from their immutable `LabProfileSnapshotJson` while new invoices use the updated profile) — pinned in **Phase 5 Task 5.2**.
+4. *(Removed with Phase 7: ETA canonical rounding no longer applies.)*
 5. **Unbalanced Double-Entry Ledger or Stale Partial Payment Allocation:** Over-allocating a payment beyond its `UnallocatedAmount`, allocating more than an invoice's `BalanceDue`, or posting any `JournalEntry` where `SUM(Debit) != SUM(Credit)` must throw a domain invariant error and roll back atomically — pinned in **Phase 6 Task 6.1 & 6.2**.
 
 ---
@@ -48,15 +48,15 @@ D:\DentERP\
 ├─ src/
 │  ├─ Denttag.Domain/            # Pure entities, enums, value objects, domain invariants
 │  ├─ Denttag.Application/       # Use cases, DTOs, interfaces, FluentValidation, pricing & accounting services
-│  ├─ Denttag.Infrastructure/    # EF Core AppDbContext, migrations, Identity/JWT, Storage, DevExpress PDF/Excel, Eta/
+│  ├─ Denttag.Infrastructure/    # EF Core AppDbContext, migrations, Identity/JWT, Storage, DevExpress PDF/Excel
 │  ├─ Denttag.Api/               # Thin versioned controllers (/api/v1), ProblemDetails, OpenAPI/Scalar, Health
 │  └─ Denttag.Client/            # Shared generated typed C# API client for WPF & MAUI
 ├─ tests/
-│  ├─ Denttag.Domain.Tests/      # Fast unit tests (pricing, stages, odontogram validation, double-entry, ETA canonical)
+│  ├─ Denttag.Domain.Tests/      # Fast unit tests (pricing, stages, odontogram validation, double-entry)
 │  └─ Denttag.Integration.Tests/ # WebApplicationFactory + LocalDB tests (tenant isolation, invoicing, exports)
 └─ clients/
    ├─ web/                       # React 19 + Vite + TypeScript + Tailwind v4 + shadcn/21st.dev
-   ├─ desktop/                   # WPF (.NET 10) + WPF-UI Fluent + Print + ETA USB Token Signer Bridge
+   ├─ desktop/                   # WPF (.NET 10) + WPF-UI Fluent + Print
    └─ mobile/                    # .NET MAUI (.NET 10) + Community Toolkit + QR Scanner
 ```
 
@@ -73,9 +73,9 @@ D:\DentERP\
 | **Phase 4** | Case File Attachments & Secure Digital Storage | Upload/Stream/Download STL/OBJ/PLY/Images/PDF with magic-byte & tenant checks |
 | **Phase 5** | Invoicing Engine, Lab-Branded PDF & Excel Exports | Single & Consolidated invoices, double-billing guard, DevExpress PDF & `.xlsx` |
 | **Phase 6** | Automated Double-Entry Accounting & Dashboard APIs | Chart of Accounts, Journal Entries, Payments, Expenses, P&L, Aging, Bento KPI APIs |
-| **Phase 7** | Egyptian Tax Authority (ETA) E-Invoicing & E-Receipt | PreProd ETA v1.0 & v1.2, canonical serializer, CAdES-BES signing flow, poller |
+| **Phase 7** | ~~Egyptian Tax Authority (ETA) E-Invoicing~~ | Removed by owner decision (2026-12-06) |
 | **Phase 8** | Web Application (`clients/web` — React Vite) | Full Bilingual RTL/LTR Dark/Light Bento ERP UI + LabStage-style Odontogram + 3D STL |
-| **Phase 9** | Shared C# SDK, WPF Desktop & `.NET MAUI` Mobile | Desktop printing + ETA USB signer + offline drafts; Mobile KPI/QR/Courier; Final QA |
+| **Phase 9** | Shared C# SDK, WPF Desktop & `.NET MAUI` Mobile | Desktop printing + offline drafts; Mobile KPI/QR/Courier; Final QA |
 
 ---
 
@@ -195,9 +195,9 @@ D:\DentERP\
 **Interfaces:**
 - Produces: `GET /api/v1/lab/profile`, `PUT /api/v1/lab/profile` (includes add/edit/delete of `CustomInvoiceFields`, `PaymentInstructions`, `InvoiceDisplayOptions`), `POST/DELETE /api/v1/lab/profile/logo`, `POST/DELETE /api/v1/lab/profile/stamp`.
 
-- [ ] **Step 1:** Write failing integration test verifying adding, updating, and removing custom invoice fields, payment instructions, tax ID, and logo/stamp upload + retrieval strictly scoped to the logged-in lab.
+- [ ] **Step 1:** Write failing integration test verifying adding, updating, and removing custom invoice fields, payment instructions, and logo/stamp upload + retrieval strictly scoped to the logged-in lab.
 - [ ] **Step 2:** Run tests → confirm FAIL.
-- [ ] **Step 3:** Implement `LabProfileService` (validating Egyptian 9-digit tax number when set, PNG/SVG/WEBP logo validation) and `LabProfileController`.
+- [ ] **Step 3:** Implement `LabProfileService` (PNG/SVG/WEBP logo validation) and `LabProfileController`.
 - [ ] **Step 4:** Run tests → confirm PASS.
 - [ ] **Step 5:** Commit `feat(lab-profile): implement customizable lab profile and invoice branding endpoints`.
 
@@ -369,7 +369,7 @@ D:\DentERP\
 
 - [ ] **Step 1:** Write failing integration tests verifying: (a) generated PDF starts with `%PDF-` magic bytes and is non-empty for both `ar` (RTL) and `en` (LTR) formats, (b) (**Review Focus #3**) mutating Lab Profile name after Invoice #1 is issued leaves Invoice #1's PDF using the snapshotted original lab name while Invoice #2 uses the new lab name.
 - [ ] **Step 2:** Run tests → confirm FAIL.
-- [ ] **Step 3:** Implement `InvoicePdfRenderer` (rendering Lab Logo, Name, Tax ID, Commercial Register, Stamp, Custom Fields, Payment Instructions, Itemized Case Lines, VAT/Totals, QR code via DevExpress Office File API) and `JobTicketPdfRenderer` (case box slip with QR code + tooth list + shade).
+- [ ] **Step 3:** Implement `InvoicePdfRenderer` (rendering Lab Logo, Name, Commercial Register, Stamp, Custom Fields, Payment Instructions, Itemized Case Lines, Totals, QR code via DevExpress Office File API) and `JobTicketPdfRenderer` (case box slip with QR code + tooth list + shade).
 - [ ] **Step 4:** Run tests → confirm PASS.
 - [ ] **Step 5:** Commit `feat(pdf): add lab-branded bilingual PDF invoice and case job ticket generator`.
 
@@ -450,56 +450,9 @@ D:\DentERP\
 
 ---
 
-## Phase 7: Egyptian Tax Authority (ETA) E-Invoicing v1.0 & E-Receipt v1.2
+## Phase 7: Removed — Tax & ETA E-Invoicing
 
-**Phase Goal:** Build a compliant, resilient, tax-audit-ready `Infrastructure/Eta/` module following the team's `eta-einvoicing` skill (PreProd first).
-
-### Task 7.1: Per-Lab Encrypted ETA Configuration & `EtaDocument` Evidence Store
-**Files:**
-- Create: `src/Denttag.Domain/Entities/EtaConfiguration.cs`, `src/Denttag.Domain/Entities/EtaDocument.cs`, `src/Denttag.Domain/Enums/EtaEnums.cs`
-- Create: `src/Denttag.Application/Eta/IEtaConfigService.cs`, `src/Denttag.Infrastructure/Eta/EtaConfigService.cs`
-- Create: `src/Denttag.Api/Controllers/EtaController.cs`
-- Test: `tests/Denttag.Integration.Tests/Eta/EtaConfigTests.cs`
-
-**Interfaces:**
-- Produces: `GET/PUT /api/v1/eta/config` (encrypts `ClientId` & `ClientSecret` via `IDataProtectionProvider`, never echoes raw secret back).
-
-- [ ] **Step 1:** Write failing test proving raw `ClientSecret` is stored encrypted in SQL Server and masked (`••••`) on `GET`.
-- [ ] **Step 2:** Run tests → confirm FAIL.
-- [ ] **Step 3:** Implement `EtaConfiguration`, `EtaDocument`, EF migration `AddEtaInvoicing`, and `EtaConfigService`.
-- [ ] **Step 4:** Run tests → confirm PASS.
-- [ ] **Step 5:** Commit `feat(eta): add encrypted per-lab ETA configuration and evidence schema`.
-
-### Task 7.2: ETA Document Mapper, Canonical Serializer & Golden-File Tests
-**Files:**
-- Create: `src/Denttag.Infrastructure/Eta/EtaInvoiceMapper.cs`, `src/Denttag.Infrastructure/Eta/EtaCanonicalSerializer.cs`, `src/Denttag.Infrastructure/Eta/EtaReceiptUuidBuilder.cs`
-- Test: `tests/Denttag.Domain.Tests/Eta/EtaCanonicalSerializerTests.cs`
-
-**Interfaces:**
-- Produces: `EtaInvoiceMapper.MapToInvoiceV1Json(Invoice, Laboratory, Doctor)`, `EtaCanonicalSerializer.Serialize(JsonElement) -> string`, `EtaReceiptUuidBuilder.ComputeUuid(...)`.
-
-- [ ] **Step 1:** Write failing golden-file unit tests (**Review Focus #4a**) verifying exact uppercase property-name concatenation, exact 5-decimal formatting (`round per line then sum`), VAT `T1` (`V009`) calculation within ±0.5 EGP tolerance, and deterministic SHA-256 hash.
-- [ ] **Step 2:** Run tests → confirm FAIL.
-- [ ] **Step 3:** Implement `EtaInvoiceMapper`, `EtaCanonicalSerializer`, and `EtaReceiptUuidBuilder`.
-- [ ] **Step 4:** Run tests → confirm PASS.
-- [ ] **Step 5:** Commit `feat(eta): add invoice v1.0 mapper, canonical serializer, and golden-file tests`.
-
-### Task 7.3: ETA HTTP Client (Token Cache + Rate Limiter), Signing Flow & Async Status Poller
-**Files:**
-- Create: `src/Denttag.Infrastructure/Eta/EtaTokenClient.cs`, `src/Denttag.Infrastructure/Eta/EtaSubmissionClient.cs`, `src/Denttag.Infrastructure/Eta/EtaStatusPollerService.cs`, `src/Denttag.Application/Eta/IEtaWorkflowService.cs`
-- Modify: `src/Denttag.Api/Controllers/EtaController.cs`
-- Test: `tests/Denttag.Integration.Tests/Eta/EtaWorkflowTests.cs`
-
-**Interfaces:**
-- Produces: `POST /api/v1/eta/invoices/{id}/prepare-canonical` (returns exact bytes + canonical string for Desktop USB e-Token CAdES-BES signing), `POST /api/v1/eta/invoices/{id}/submit-signed` (accepts signature, embeds without re-formatting JSON, submits to ETA, stores full raw evidence), `GET /api/v1/eta/documents/{id}/status`, `POST /api/v1/eta/documents/{id}/cancel`.
-
-- [ ] **Step 1:** Write failing tests with mocked `HttpMessageHandler` covering: (a) token caching + `429 Retry-After` backoff, (b) (**Review Focus #4b**) idempotent `internalId` guard preventing duplicate submission within 10 minutes, (c) HTTP 202 → background poller transitions `Submitted → Valid` (or `Invalid` with Arabic error details from `Accept-Language: ar`).
-- [ ] **Step 2:** Run tests → confirm FAIL.
-- [ ] **Step 3:** Implement `EtaTokenClient`, `EtaSubmissionClient`, `EtaWorkflowService`, `EtaStatusPollerService` (`BackgroundService`), and wire `EtaController`.
-- [ ] **Step 4:** Run tests → confirm PASS.
-- [ ] **Step 5:** Commit `feat(eta): add ETA submission client, signing bridge endpoints, and status poller`.
-
-> **Phase 7 Review Gate:** Canonical serialization passes golden tests; full PreProd submission & Arabic error lifecycle verified (ready for live PreProd credential smoke test).
+**Owner decision (2026-12-06):** Denttag does not handle tax. ETA e-invoicing, VAT and tax registration numbers were removed from the product (migration `RemoveTaxAndVat`). Do not re-add them without a new owner decision.
 
 ---
 
@@ -525,8 +478,8 @@ D:\DentERP\
 - Create: `clients/web/src/features/lab-profile/{LabProfilePage.tsx,InvoiceLivePreview.tsx,StaffPage.tsx,ServiceCatalogPage.tsx}`
 
 - [ ] **Step 1:** Build clean bilingual Login screen + role-protected route guard + Finance PIN unlock modal.
-- [ ] **Step 2:** Build **Lab Profile & Invoice Branding Studio** with live side-by-side Invoice Preview updating immediately as the owner adds/edits/deletes Lab Name, Logo, Stamp, Tax ID, Bank/InstaPay details, and Custom Fields.
-- [ ] **Step 3:** Build **Lab Service Catalog** (prices, estimated days, default stages, ETA codes) and **Staff & Roles** pages.
+- [ ] **Step 2:** Build **Lab Profile & Invoice Branding Studio** with live side-by-side Invoice Preview updating immediately as the owner adds/edits/deletes Lab Name, Logo, Stamp, Bank/InstaPay details, and Custom Fields.
+- [ ] **Step 3:** Build **Lab Service Catalog** (prices, estimated days, default stages) and **Staff & Roles** pages.
 - [ ] **Step 4:** Verify build + interactive visual check in both AR-RTL/EN-LTR and Light/Dark modes.
 - [ ] **Step 5:** Commit `feat(web-setup): add auth, lab profile branding studio, catalog, and staff UI`.
 
@@ -544,10 +497,10 @@ D:\DentERP\
 ### Task 8D: Doctors Portfolio, Excel Export & Single/Consolidated Invoicing Studio
 **Files:**
 - Create: `clients/web/src/features/doctors/{DoctorsPage.tsx,DoctorDetailPage.tsx,DoctorPriceListTab.tsx}`
-- Create: `clients/web/src/features/invoices/{InvoicesPage.tsx,CreateConsolidatedInvoiceModal.tsx,InvoiceDetailPage.tsx,EtaStatusCard.tsx}`
+- Create: `clients/web/src/features/invoices/{InvoicesPage.tsx,CreateConsolidatedInvoiceModal.tsx,InvoiceDetailPage.tsx}`
 
 - [ ] **Step 1:** Build `DoctorsPage.tsx` and `DoctorDetailPage.tsx` featuring: Doctor KPI strip, filterable Cases table with multi-row checkboxes, **1-click Export Excel (`.xlsx`)**, **Issue Single-Case Invoice**, **Issue Consolidated Multi-Case Invoice**, Doctor Custom Price List editor, and chronological Account Statement tab.
-- [ ] **Step 2:** Build `InvoicesPage.tsx` and `InvoiceDetailPage.tsx` with embedded Lab-branded PDF preview/print (A4 & Thermal 80mm), Void/Credit Note modals, Payment allocation button, and **ETA E-Invoicing Status Card** (Arabic error details, QR code, submit/refresh/cancel controls).
+- [ ] **Step 2:** Build `InvoicesPage.tsx` and `InvoiceDetailPage.tsx` with embedded Lab-branded PDF preview/print (A4 & Thermal 80mm), Void/Credit Note modals, and Payment allocation button.
 - [ ] **Step 3:** Verify full E2E flow: create 3 cases for a doctor → export `.xlsx` → select 2 cases → issue consolidated invoice → verify 3rd remains uninvoiced while first 2 show billed lock badge → download branded PDF.
 - [ ] **Step 4:** Commit `feat(web-billing): add doctors portfolio, Excel export, and invoicing studio`.
 
@@ -567,7 +520,7 @@ D:\DentERP\
 
 ## Phase 9: Shared C# SDK, WPF Desktop & `.NET MAUI` Mobile + Final QA
 
-**Phase Goal:** Extend Denttag to Windows Desktop workstations (with silent printing & local ETA USB e-Token signing) and iOS/Android Mobile companions via one shared typed C# client.
+**Phase Goal:** Extend Denttag to Windows Desktop workstations (with silent printing) and iOS/Android Mobile companions via one shared typed C# client.
 
 ### Task 9A: Shared Typed C# Client Library (`src/Denttag.Client`)
 **Files:**
@@ -583,13 +536,13 @@ D:\DentERP\
 - Create: `clients/desktop/Denttag.Desktop.csproj`, `clients/desktop/Themes/{DenttagLight.xaml,DenttagDark.xaml}`
 - Create: `clients/desktop/Views/{DashboardView.xaml,NewCaseView.xaml,CasesView.xaml,InvoicesView.xaml,LabProfileView.xaml}`
 - Create: `clients/desktop/Controls/FdiOdontogramControl.xaml`
-- Create: `clients/desktop/Services/{SilentPrintService.cs,EtaUsbTokenSignerService.cs,OfflineDraftQueueService.cs}`
+- Create: `clients/desktop/Services/{SilentPrintService.cs,OfflineDraftQueueService.cs}`
 
 - [ ] **Step 1:** Scaffold WPF (`net10.0-windows`), install `WPF-UI`, `CommunityToolkit.Mvvm`, `LiveChartsCore.SkiaSharpView.WPF`, `Microsoft.Data.Sqlite`, `Pkcs11Interop`, reference `src/Denttag.Client`.
 - [ ] **Step 2:** Map `DESIGN.md` 4-color palette into `DenttagLight.xaml` / `DenttagDark.xaml` + live `FlowDirection` AR/EN toggle + DPAPI token persistence.
-- [ ] **Step 3:** Implement Bento Dashboard, `FdiOdontogramControl` + Fast Case Entry (with local folder STL drag-drop), Cases/Search/Invoicing screens, **`SilentPrintService`** (direct A4 invoice & 80mm thermal job ticket printing), **`OfflineDraftQueueService`** (SQLite queued cases auto-syncing when online), and **`EtaUsbTokenSignerService`** (local PKCS#11 CAdES-BES signing bridge calling `/api/v1/eta/invoices/{id}/prepare-canonical` → signing on local Egypt Trust/MCDR USB token → posting to `/submit-signed`).
+- [ ] **Step 3:** Implement Bento Dashboard, `FdiOdontogramControl` + Fast Case Entry (with local folder STL drag-drop), Cases/Search/Invoicing screens, **`SilentPrintService`** (direct A4 invoice & 80mm thermal job ticket printing), and **`OfflineDraftQueueService`** (SQLite queued cases auto-syncing when online).
 - [ ] **Step 4:** Verify `dotnet build clients/desktop` and run smoke test launching Desktop app against local API.
-- [ ] **Step 5:** Commit `feat(desktop): build WPF Fluent workstation with silent printing and ETA USB signer`.
+- [ ] **Step 5:** Commit `feat(desktop): build WPF Fluent workstation with silent printing`.
 
 ### Task 9C: `.NET MAUI` Mobile Companion (`clients/mobile`)
 **Files:**
@@ -607,8 +560,8 @@ D:\DentERP\
 - Create: `docs/deployment-and-backups.md`
 
 - [ ] **Step 1:** Run full test suite (`dotnet test` + `npm.cmd --prefix clients/web test` + `npm.cmd --prefix clients/web run build`) and verify zero warnings/failures.
-- [ ] **Step 2:** Execute end-to-end verification checklist across all 5 Review Focus items (cross-tenant isolation, double-billing race, lab profile invoice snapshot immutability, ETA canonical golden tests, balanced double-entry ledger).
-- [ ] **Step 3:** Document production deployment (IIS/Kestrel reverse proxy, SQL Server automated daily backup, attachment storage backup, PreProd → Production ETA cutover checklist).
+- [ ] **Step 2:** Execute end-to-end verification checklist across the Review Focus items (cross-tenant isolation, double-billing race, lab profile invoice snapshot immutability, balanced double-entry ledger).
+- [ ] **Step 3:** Document production deployment (IIS/Kestrel reverse proxy, SQL Server automated daily backup, attachment storage backup).
 - [ ] **Step 4:** Commit `docs(release): add production deployment and verification runbook`.
 
 > **Phase 9 Final Release Gate:** Backend, Web, WPF Desktop, and `.NET MAUI` Mobile all verified, tested, and ready for Egyptian dental lab onboarding.

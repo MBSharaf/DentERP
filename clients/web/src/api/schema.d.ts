@@ -7072,7 +7072,6 @@ export interface components {
             whatsApp: null | string;
             email: null | string;
             syndicateNumber: null | string;
-            taxRegistrationNumber: null | string;
             /** Format: double */
             openingBalance: number | string;
             /** Format: double */
@@ -7333,10 +7332,6 @@ export interface components {
             /** Format: double */
             discountAmount: number | string;
             /** Format: double */
-            vatRate: number | string;
-            /** Format: double */
-            vatAmount: number | string;
-            /** Format: double */
             totalAmount: number | string;
             /** Format: double */
             paidAmount: number | string;
@@ -7380,10 +7375,6 @@ export interface components {
             /** Format: double */
             discountAmount: number | string;
             /** Format: double */
-            vatRate: number | string;
-            /** Format: double */
-            vatAmount: number | string;
-            /** Format: double */
             lineTotal: number | string;
         };
         InvoiceMode: number;
@@ -7425,8 +7416,6 @@ export interface components {
              * @default 0
              */
             discountAmount: number | string;
-            /** Format: double */
-            vatRate?: null | number | string;
             notes?: null | string;
         };
         IssueResetCodeResponse: {
@@ -7448,8 +7437,6 @@ export interface components {
             dueDateUtc?: null | string;
             /** Format: double */
             discountAmount?: null | number | string;
-            /** Format: double */
-            vatRate?: null | number | string;
             notes?: null | string;
         };
         LabApprovalRequestDto: {
@@ -7490,10 +7477,7 @@ export interface components {
             whatsApp: null | string;
             email: null | string;
             website: null | string;
-            taxRegistrationNumber: null | string;
             commercialRegister: null | string;
-            /** Format: double */
-            defaultVatRate: number | string;
             currencyCode: string;
             invoicePrefix: string;
             casePrefix: string;
@@ -8917,10 +8901,7 @@ export interface components {
             whatsApp: null | string;
             email: null | string;
             website: null | string;
-            taxRegistrationNumber: null | string;
             commercialRegister: null | string;
-            /** Format: double */
-            defaultVatRate: number | string;
             invoicePrefix: string;
             casePrefix: string;
             invoiceFooterAr: null | string;
@@ -8997,7 +8978,6 @@ export interface components {
             whatsApp?: null | string;
             email?: null | string;
             syndicateNumber?: null | string;
-            taxRegistrationNumber?: null | string;
             /**
              * Format: double
              * @default 0

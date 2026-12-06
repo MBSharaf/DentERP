@@ -134,7 +134,7 @@ The **Denttag** mark is a minimalist geometric monogram combining:
 
 ### 1.3 Brand Voice & Bilingual Copy Guidelines
 - **Tone:** Direct, respectful, practical Egyptian/Modern Standard Arabic for UI labels (clear, everyday dental-lab terms Egyptian technicians actually use: `حالة`، `تركيبة`، `طبعة`، `لون الأسنان`، `كشف حساب`، `فاتورة مجمعة`).
-- **Consistency:** Never mix English jargon unnecessarily inside Arabic labels except established clinical terms technicians expect (`STL / OBJ / PLY`, `Mockup`, `FDI`, `E.max`, `Zirconia`, `PFM`, `CAD/CAM`, `ETA`).
+- **Consistency:** Never mix English jargon unnecessarily inside Arabic labels except established clinical terms technicians expect (`STL / OBJ / PLY`, `Mockup`, `FDI`, `E.max`, `Zirconia`, `PFM`, `CAD/CAM`).
 - **Action Verbs:** Always concrete (`إنشاء حالة جديدة / New Case`, `إصدار فاتورة مجمعة / Issue Consolidated Invoice`, `تصدير Excel / Export Excel`) — never vague (`Submit`, `Save Data`).
 
 ---
@@ -234,10 +234,10 @@ Every color in **Denttag** derives strictly from the owner's chosen 4-color pale
 |---|---|---|
 | **Received / Draft** | `#EEF2F3` / `#4A5562` | `#2A323B` / `#D0D7DE` |
 | **In Production (Design/Milling/Layering/Glazing)** | `#ECF5F5` / `#2F6669` | `#233539` / `#96C7CA` |
-| **Ready for Delivery / Valid (ETA)** | `#EAF8EF` / `#15803D` | `#163024` / `#4ADE80` |
+| **Ready for Delivery** | `#EAF8EF` / `#15803D` | `#163024` / `#4ADE80` |
 | **Delivered / Completed / Paid** | `#303841` / `#F5F5F5` | `#76ABAE` / `#12181C` |
 | **Urgent / Due Today / Partially Paid** | `#FEF5E7` / `#B45309` | `#352915` / `#FBBF24` |
-| **Overdue / Remake / Invalid (ETA) / Unpaid** | `#FFF1EC` / `#C83E12` (accent `#FF5722`) | `#3B2622` / `#FF8A65` |
+| **Overdue / Remake / Unpaid** | `#FFF1EC` / `#C83E12` (accent `#FF5722`) | `#3B2622` / `#FF8A65` |
 
 ---
 
@@ -247,7 +247,7 @@ Every color in **Denttag** derives strictly from the owner's chosen 4-color pale
 - **Arabic UI & Data:** `IBM Plex Sans Arabic` (weights 400, 500, 600, 700) — engineered specifically for crisp numerals, dense financial tables, and clean horizontal baselines.
 - **Arabic Display / KPIs:** `Alexandria` (weights 600, 700) — geometric, modern dashboard headers.
 - **English UI & Display:** `Plus Jakarta Sans` (weights 400, 500, 600, 700) — sleek SaaS clarity matching our dashboard references.
-- **Monospace / Identifiers:** `IBM Plex Mono` (weights 400, 500, 600) — Case IDs (`CASE-2026-00412`), FDI tooth lists (`11, 12, 21`), Invoice numbers, ETA UUIDs, and tabular currency figures.
+- **Monospace / Identifiers:** `IBM Plex Mono` (weights 400, 500, 600) — Case IDs (`CASE-2026-00412`), FDI tooth lists (`11, 12, 21`), Invoice numbers, and tabular currency figures.
 
 ### 3.2 Type Scale
 | Role | Size | Weight | Line Height | Notes |
@@ -264,7 +264,7 @@ Every color in **Denttag** derives strictly from the owner's chosen 4-color pale
 ### 3.3 Mandatory RTL / LTR Engineering Rules
 1. `<html lang="ar" dir="rtl">` or `<html lang="en" dir="ltr">` switched live without page reload, persisted per user profile + `localStorage`.
 2. **Logical CSS ONLY:** Zero `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `text-right`. Always use `ms-`, `me-`, `ps-`, `pe-`, `start-`, `end-`, `text-start`, `text-end`.
-3. **BiDi Isolation:** Wrap phone numbers, FDI tooth lists (`11, 12, 21`), case codes (`CASE-2026-0012`), dates (`2026-12-02`), email addresses, and ETA UUIDs in `<bdi dir="ltr">` so RTL punctuation never scrambles them.
+3. **BiDi Isolation:** Wrap phone numbers, FDI tooth lists (`11, 12, 21`), case codes (`CASE-2026-0012`), dates (`2026-12-02`), and email addresses in `<bdi dir="ltr">` so RTL punctuation never scrambles them.
 4. **Icon Mirroring:** Directional icons (chevrons, back arrows, sidebar collapse arrows) flip with `rtl:rotate-180`; non-directional icons (tooth, printer, check, search, chart) never flip.
 5. **Currency Formatting:** `EGP` / `ج.م` with `tabular-nums` alignment in all accounting columns so decimal points line up vertically.
 
@@ -280,7 +280,7 @@ Synthesizing the 3 owner-supplied visual references into one coherent **Denttag*
   - Expanded (`252px`) or Collapsible Slim Icon Rail (`76px`) — floating rounded container (`rounded-[24px]`, `--bg-surface-1`, `1px solid --border-hairline`).
   - Grouped nav sections (inspired by Reference 1):
     - **OPERATIONS / العمليات:** Dashboard (`لوحة المتابعة`), New Case (`+ حالة جديدة` — Coral quick button), Cases (`الحالات`), Production Board (`خط الإنتاج`), Doctors (`الدكاترة والعيادات`).
-    - **FINANCE / المالية والمحاسبة:** Invoices (`الفواتير`), Doctor Statements (`كشوفات الحساب`), Payments (`المدفوعات`), Expenses (`المصروفات`), ETA E-Invoicing (`الفاتورة الإلكترونية`).
+    - **FINANCE / المالية والمحاسبة:** Invoices (`الفواتير`), Doctor Statements (`كشوفات الحساب`), Payments (`المدفوعات`), Expenses (`المصروفات`).
     - **LAB SETUP / إعدادات المعمل:** Lab Profile & Branding (`ملف المعمل وهوية الفاتورة`), Price List & Services (`قائمة الأسعار`), Staff & Roles (`الفنيون والصلاحيات`), Audit Log (`سجل التدقيق`).
   - Active item uses solid `#303841` pill with `#F5F5F5` text in Light Mode and `#76ABAE` pill with `#12181C` text in Dark Mode.
 - **Top Header Bar (`64px`):**
@@ -367,7 +367,7 @@ Directly preserving the exact layout and workflow of the owner's proven `LabStag
 
 ## 8. Print & Invoice Visual Spec (Lab-Branded Stationery)
 Every exported PDF Invoice & Excel Report follows a strict clean grid:
-- **Header Band:** Active Lab's Logo (up to `160×56px`) + Lab Name (AR/EN) + Address, Phone, WhatsApp, Tax Reg #, Commercial Register.
-- **Invoice Meta Box:** Invoice Number, Issue Date, Due Date, Invoice Type (`فاتورة حالة مفردة` / `فاتورة مجمعة`), ETA UUID & QR Code (when ETA-submitted), Doctor Name & Clinic Address.
+- **Header Band:** Active Lab's Logo (up to `160×56px`) + Lab Name (AR/EN) + Address, Phone, WhatsApp, Commercial Register.
+- **Invoice Meta Box:** Invoice Number, Issue Date, Due Date, Invoice Type (`فاتورة حالة مفردة` / `فاتورة مجمعة`), Doctor Name & Clinic Address.
 - **Itemized Table:** Clean hairline borders, Slate `#303841` header band with white text (or lab's optional custom header accent color), columns: `# | Case # | Patient | Restoration | Teeth (FDI) | Qty | Unit Price | Total`.
-- **Totals & Payment Footer:** Subtotal, Discount, VAT (if applicable), Net Payable, Paid Amount, Balance Due + Lab's Bank/InstaPay details + Lab Stamp/Signature image + Custom Footer Note.
+- **Totals & Payment Footer:** Subtotal, Discount, Net Payable, Paid Amount, Balance Due + Lab's Bank/InstaPay details + Lab Stamp/Signature image + Custom Footer Note.

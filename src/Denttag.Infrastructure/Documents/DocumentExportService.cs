@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using ClosedXML.Excel;
 using Denttag.Application.Abstractions;
 using Denttag.Application.Invoices;
@@ -118,18 +118,10 @@ public sealed class DocumentExportService(
                             if (!string.IsNullOrEmpty(contactLine))
                                 info.Item().Text(contactLine).FontSize(isThermal ? 7.5f : 8.5f).FontColor("#6B7785");
 
-                            if (!string.IsNullOrWhiteSpace(labSnap?.TaxRegistrationNumber) || !string.IsNullOrWhiteSpace(labSnap?.CommercialRegister))
+                            if (!string.IsNullOrWhiteSpace(labSnap?.CommercialRegister))
                             {
-                                var taxLine = string.Join(" | ", new[]
-                                {
-                                    !string.IsNullOrWhiteSpace(labSnap?.TaxRegistrationNumber)
-                                        ? (isAr ? $"الرقم الضريبي: {labSnap.TaxRegistrationNumber}" : $"Tax Reg: {labSnap.TaxRegistrationNumber}")
-                                        : null,
-                                    !string.IsNullOrWhiteSpace(labSnap?.CommercialRegister)
-                                        ? (isAr ? $"سجل تجاري: {labSnap.CommercialRegister}" : $"CR: {labSnap.CommercialRegister}")
-                                        : null,
-                                }.Where(s => s is not null));
-                                info.Item().Text(taxLine).FontSize(isThermal ? 7 : 8).FontColor("#4A5562");
+                                info.Item().Text(isAr ? $"سجل تجاري: {labSnap.CommercialRegister}" : $"CR: {labSnap.CommercialRegister}")
+                                    .FontSize(isThermal ? 7 : 8).FontColor("#4A5562");
                             }
 
                             if (labSnap?.CustomInvoiceFields is { Count: > 0 })
@@ -281,14 +273,6 @@ public sealed class DocumentExportService(
                             {
                                 r.RelativeItem().Text(isAr ? "الخصم:" : "Discount:");
                                 r.ConstantItem(90).AlignRight().Text($"-{invoice.DiscountAmount:N2} EGP").FontColor("#FF5722");
-                            });
-                        }
-                        if (invoice.VatAmount > 0m)
-                        {
-                            tot.Item().Row(r =>
-                            {
-                                r.RelativeItem().Text(isAr ? $"ضريبة القيمة المضافة ({invoice.VatRate:0.##}%):" : $"VAT ({invoice.VatRate:0.##}%):");
-                                r.ConstantItem(90).AlignRight().Text($"{invoice.VatAmount:N2} EGP");
                             });
                         }
                         tot.Item().PaddingVertical(3).LineHorizontal(1).LineColor("#76ABAE");

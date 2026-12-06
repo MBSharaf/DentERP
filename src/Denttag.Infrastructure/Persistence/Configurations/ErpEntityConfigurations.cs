@@ -1,4 +1,4 @@
-using Denttag.Domain.Entities;
+﻿using Denttag.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -135,7 +135,6 @@ public sealed class InvoiceConfig : IEntityTypeConfiguration<Invoice>
         b.HasIndex(x => new { x.TenantId, x.InvoiceNumber }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.DoctorId, x.IssueDateUtc });
         b.Property(x => x.InvoiceNumber).HasMaxLength(40).IsRequired();
-        b.Property(x => x.VatRate).HasPrecision(5, 2);
         b.HasOne(x => x.Doctor).WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
     }
 }
@@ -151,7 +150,6 @@ public sealed class InvoiceLineConfig : IEntityTypeConfiguration<InvoiceLine>
         b.Property(x => x.DescriptionEn).HasMaxLength(260);
         b.Property(x => x.ToothNumbersSnapshot).HasMaxLength(200);
         b.Property(x => x.ShadeSnapshot).HasMaxLength(24);
-        b.Property(x => x.VatRate).HasPrecision(5, 2);
         b.HasOne(x => x.Invoice).WithMany(i => i.Lines).HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.Cascade);
     }
 }

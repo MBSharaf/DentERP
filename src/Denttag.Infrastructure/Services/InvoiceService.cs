@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Application.Common;
@@ -89,7 +89,6 @@ public sealed class InvoiceService(
             issueDateUtc: request.IssueDateUtc,
             dueDateUtc: request.DueDateUtc,
             extraDiscount: request.DiscountAmount ?? 0m,
-            overrideVatRate: request.VatRate,
             notes: request.Notes,
             ct: ct);
     }
@@ -106,7 +105,6 @@ public sealed class InvoiceService(
             issueDateUtc: request.IssueDateUtc,
             dueDateUtc: request.DueDateUtc,
             extraDiscount: request.DiscountAmount,
-            overrideVatRate: request.VatRate,
             notes: request.Notes,
             ct: ct);
     }
@@ -118,7 +116,6 @@ public sealed class InvoiceService(
         DateTimeOffset? issueDateUtc,
         DateTimeOffset? dueDateUtc,
         decimal extraDiscount,
-        decimal? overrideVatRate,
         string? notes,
         CancellationToken ct)
     {
@@ -158,10 +155,6 @@ public sealed class InvoiceService(
                     $"Case '{alreadyBilled.CaseNumber}' is already billed under invoice '{alreadyBilled.Invoice?.InvoiceNumber ?? alreadyBilled.InvoiceId.ToString()}'.",
                     "case_already_invoiced");
 
-            var vatRate = overrideVatRate ?? lab.DefaultVatRate;
-            if (vatRate is < 0m or > 30m)
-                throw new DomainRuleException("VAT rate must be between 0% and 30%.");
-
             var issueDate = issueDateUtc ?? DateTimeOffset.UtcNow;
             var dueDate = dueDateUtc ?? issueDate.AddDays(15);
             var (seq, invPrefix) = await sequences.NextInvoiceAsync(tenantId, ct);
@@ -177,7 +170,6 @@ public sealed class InvoiceService(
                 doctor.FullNameAr,
                 doctor.FullNameEn,
                 doctor.Phone,
-                doctor.TaxRegistrationNumber,
                 ClinicName = defaultClinic?.Name,
                 ClinicGovernorate = defaultClinic?.Governorate,
                 ClinicCity = defaultClinic?.City,
@@ -194,7 +186,6 @@ public sealed class InvoiceService(
                 IssueDateUtc = issueDate,
                 DueDateUtc = dueDate,
                 Status = InvoiceStatus.Issued,
-                VatRate = vatRate,
                 LabProfileSnapshotJson = JsonSerializer.Serialize(labProfileSnapshot, JsonOpts),
                 DoctorSnapshotJson = JsonSerializer.Serialize(doctorSnapshot, JsonOpts),
                 Notes = notes?.Trim(),
@@ -204,7 +195,6 @@ public sealed class InvoiceService(
 
             decimal subtotal = 0m;
             decimal caseLevelDiscounts = 0m;
-            decimal vatTotal = 0m;
 
             foreach (var c in cases.OrderBy(x => x.CreatedAtUtc))
             {
@@ -218,12 +208,10 @@ public sealed class InvoiceService(
                     var salesTotal = decimal.Round(item.UnitPrice * item.UnitCount, 5, MidpointRounding.AwayFromZero);
                     var lineDiscount = Math.Min(salesTotal, perItemCaseDiscount);
                     var netLine = decimal.Round(salesTotal - lineDiscount, 5, MidpointRounding.AwayFromZero);
-                    var lineVat = decimal.Round(netLine * (vatRate / 100m), 5, MidpointRounding.AwayFromZero);
-                    var lineTotal = decimal.Round(netLine + lineVat, 5, MidpointRounding.AwayFromZero);
+                    var lineTotal = netLine;
 
                     subtotal += salesTotal;
                     caseLevelDiscounts += lineDiscount;
-                    vatTotal += lineVat;
 
                     invoice.Lines.Add(new InvoiceLine
                     {
@@ -239,8 +227,6 @@ public sealed class InvoiceService(
                         Quantity = item.UnitCount,
                         UnitPrice = item.UnitPrice,
                         DiscountAmount = lineDiscount,
-                        VatRate = vatRate,
-                        VatAmount = lineVat,
                         LineTotal = lineTotal,
                     });
                 }
@@ -250,16 +236,10 @@ public sealed class InvoiceService(
                 throw new DomainRuleException("Invoice discount cannot be negative.");
 
             var totalDiscount = Math.Min(subtotal, decimal.Round(caseLevelDiscounts + extraDiscount, 5, MidpointRounding.AwayFromZero));
-            var netBeforeVat = decimal.Round(subtotal - totalDiscount, 5, MidpointRounding.AwayFromZero);
-            // Recalculate VAT accurately if an extra invoice-level discount was applied
-            if (extraDiscount > 0m)
-                vatTotal = decimal.Round(netBeforeVat * (vatRate / 100m), 5, MidpointRounding.AwayFromZero);
-
-            var grandTotal = decimal.Round(netBeforeVat + vatTotal, 5, MidpointRounding.AwayFromZero);
+            var grandTotal = decimal.Round(subtotal - totalDiscount, 5, MidpointRounding.AwayFromZero);
 
             invoice.Subtotal = decimal.Round(subtotal, 5, MidpointRounding.AwayFromZero);
             invoice.DiscountAmount = totalDiscount;
-            invoice.VatAmount = decimal.Round(vatTotal, 5, MidpointRounding.AwayFromZero);
             invoice.TotalAmount = grandTotal;
             invoice.PaidAmount = 0m;
             invoice.BalanceDue = grandTotal;
@@ -274,7 +254,7 @@ public sealed class InvoiceService(
                     c.Status = CaseStatus.Completed;
             }
 
-            // Post balanced double-entry journal: Dr AR, Dr SalesDiscounts | Cr Revenue, Cr VAT Payable
+            // Post balanced double-entry journal: Dr AR, Dr SalesDiscounts | Cr Revenue
             if (subtotal > 0m)
             {
                 var journalLines = new List<PostJournalLineInput>
@@ -284,8 +264,6 @@ public sealed class InvoiceService(
                 };
                 if (totalDiscount > 0m)
                     journalLines.Add(new(SystemAccountCodes.SalesDiscounts, totalDiscount, 0m, doctor.Id));
-                if (invoice.VatAmount > 0m)
-                    journalLines.Add(new(SystemAccountCodes.VatPayable, 0m, invoice.VatAmount, doctor.Id));
 
                 await accounting.PostJournalAsync(new PostJournalRequest(
                     SourceType: "Invoice",
@@ -345,8 +323,6 @@ public sealed class InvoiceService(
             };
             if (invoice.DiscountAmount > 0m)
                 reverseLines.Add(new(SystemAccountCodes.SalesDiscounts, 0m, invoice.DiscountAmount, invoice.DoctorId));
-            if (invoice.VatAmount > 0m)
-                reverseLines.Add(new(SystemAccountCodes.VatPayable, invoice.VatAmount, 0m, invoice.DoctorId));
 
             await accounting.PostJournalAsync(new PostJournalRequest(
                 SourceType: "VoidInvoice",
@@ -385,8 +361,6 @@ public sealed class InvoiceService(
             Status = InvoiceStatus.Issued,
             Subtotal = original.Subtotal,
             DiscountAmount = original.DiscountAmount,
-            VatRate = original.VatRate,
-            VatAmount = original.VatAmount,
             TotalAmount = original.TotalAmount,
             PaidAmount = 0m,
             BalanceDue = 0m,
@@ -409,8 +383,6 @@ public sealed class InvoiceService(
                 Quantity = l.Quantity,
                 UnitPrice = l.UnitPrice,
                 DiscountAmount = l.DiscountAmount,
-                VatRate = l.VatRate,
-                VatAmount = l.VatAmount,
                 LineTotal = l.LineTotal,
             }).ToList(),
         };
@@ -426,8 +398,6 @@ public sealed class InvoiceService(
             };
             if (original.DiscountAmount > 0m)
                 revLines.Add(new(SystemAccountCodes.SalesDiscounts, 0m, original.DiscountAmount, original.DoctorId));
-            if (original.VatAmount > 0m)
-                revLines.Add(new(SystemAccountCodes.VatPayable, original.VatAmount, 0m, original.DoctorId));
 
             await accounting.PostJournalAsync(new PostJournalRequest(
                 SourceType: "CreditNote",
@@ -455,8 +425,6 @@ public sealed class InvoiceService(
         i.Status,
         i.Subtotal,
         i.DiscountAmount,
-        i.VatRate,
-        i.VatAmount,
         i.TotalAmount,
         i.PaidAmount,
         i.BalanceDue,
@@ -466,5 +434,5 @@ public sealed class InvoiceService(
         i.Lines.Select(l => new InvoiceLineDto(
             l.Id, l.CaseId, l.CaseNumberSnapshot, l.PatientNameSnapshot,
             l.DescriptionAr, l.DescriptionEn, l.ToothNumbersSnapshot, l.ShadeSnapshot,
-            l.Quantity, l.UnitPrice, l.DiscountAmount, l.VatRate, l.VatAmount, l.LineTotal)).ToList());
+            l.Quantity, l.UnitPrice, l.DiscountAmount, l.LineTotal)).ToList());
 }

@@ -1,4 +1,4 @@
-using Denttag.Domain.Common;
+﻿using Denttag.Domain.Common;
 
 namespace Denttag.Domain.Entities;
 
@@ -12,7 +12,6 @@ public sealed class Doctor : BaseEntity, ITenantEntity, ISoftDeletable
     public string? WhatsApp { get; set; }
     public string? Email { get; set; }
     public string? SyndicateNumber { get; set; }
-    public string? TaxRegistrationNumber { get; set; }
     public decimal OpeningBalance { get; set; }
     public decimal? CreditLimit { get; set; }
     public decimal DefaultDiscountPercent { get; set; }

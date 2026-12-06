@@ -12,7 +12,6 @@
   - **Mobile Client:** `.NET MAUI` on `.NET 10` + Community Toolkit (`clients/mobile`)
   - **Shared C# Client SDK:** `src/Denttag.Client` (generated from `/openapi/v1.json`)
   - **PDF & Excel Engine:** DevExpress Office File API (Spreadsheet & PDF/Reporting)
-  - **Egyptian Tax Integration:** ETA E-Invoicing v1.0 & E-Receipt v1.2 (`Infrastructure/Eta/`)
 
 ---
 
@@ -24,7 +23,6 @@ Most Egyptian dental labs manage hundreds of active prosthetic cases per month a
 - Painful end-of-month billing: manually aggregating 20–80 cases per dentist into Excel or Word invoices — causing calculation errors, double-billing, or forgotten cases.
 - Zero visibility into real lab profitability (invoiced vs. actually collected money, doctor aging debt, material costs, and remake losses).
 - Scattered 3D digital scans (`.stl`, `.ply`, `.obj`) and clinical photos lost on different technician PCs.
-- Friction complying with Egypt's Tax Authority (**ETA — مصلحة الضرائب المصرية**) e-invoicing mandate.
 
 ### 1.2 Product Goal
 **Denttag** is a **multi-tenant SaaS ERP** built specifically for dental laboratories in Egypt. Any dental lab can subscribe, sign in to its isolated workspace, configure its brand identity for invoices, register incoming cases using a familiar **exocad-inspired interactive 32-tooth FDI workstation**, attach digital scans and clinical files, track production stages across technicians, search any case in milliseconds, export doctor case sheets to Excel, issue **single-case or consolidated multi-case lab-branded invoices (including ETA e-invoices)**, and monitor real-time accounting & cash flow across **Web, Windows Desktop, and Mobile**.
@@ -43,7 +41,7 @@ Most Egyptian dental labs manage hundreds of active prosthetic cases per month a
 | Decision Area | Chosen Approach (Recommended) | Alternative Considered | Rationale |
 |---|---|---|---|
 | **Multi-Tenancy Isolation** | **Shared SQL Server DB + Mandatory `TenantId` (`LabId`) + EF Core Global Query Filters** (verified by `ITenantContext` from signed JWT claim) | Database-per-Tenant | Dramatically simpler EF Core migrations, lower hosting cost for dozens/hundreds of Egyptian labs, easy SuperAdmin analytics, while Global Query Filters + mandatory composite indexes (`TenantId, ...`) + integration tests guarantee strict isolation. |
-| **Desktop Framework** | **WPF on `.NET 10` + `WPF-UI` (Fluent Design)** | WinUI 3 / Tauri | WPF has rock-solid compatibility across Windows 10/11 PCs found in Egyptian dental labs, seamless native silent printing (A4 + 80mm thermal), mature DevExpress & PKCS#11 USB e-Token support for Egyptian ETA signing, and zero WinAppSDK deployment headaches. |
+| **Desktop Framework** | **WPF on `.NET 10` + `WPF-UI` (Fluent Design)** | WinUI 3 / Tauri | WPF has rock-solid compatibility across Windows 10/11 PCs found in Egyptian dental labs, seamless native silent printing (A4 + 80mm thermal), mature DevExpress support, and zero WinAppSDK deployment headaches. |
 | **Accounting Model** | **Automated Double-Entry Sub-Ledger** (clean business UI for Lab Owners + automatic balanced `JournalEntries` in DB) | Manual-only GL / Simple single-table sum | Lab owners never need to type debit/credit codes manually, yet accountants get true trial balances, immutable audit trails, doctor statements, aging receivables, and accurate P&L. |
 | **Client API Contract** | **Single OpenAPI `/openapi/v1.json` → Generated Typed Clients** (`openapi-typescript` for React; NSwag/Refit in `src/Denttag.Client` for WPF & MAUI) | Handwritten `fetch` / `HttpClient` calls | Zero contract drift across 3 frontends; every backend DTO update surfaces compile-time errors in all clients immediately. |
 | **File Storage** | **`IFileStorageService` Abstraction** (Local structured storage in Dev/On-Prem; S3/Cloudflare R2/Azure Blob in Cloud SaaS) | Storing blobs in SQL Server `varbinary` | Keeps SQL Server fast and backups small even with 50–150 MB `.stl`/`.ply` intraoral scans. |
@@ -73,7 +71,6 @@ Each user belongs to one Lab Tenant (except `PlatformAdmin` who manages the SaaS
 | View Case Prices & Totals | — | Full* | Full | Optional Flag | Hidden | Full | Hidden |
 | Issue Invoices & Export Excel | — | Full* | Full | — | — | Full | — |
 | Record Payments & Expenses | — | Full* | — | — | — | Full | Cash Collect Request |
-| Submit ETA E-Invoices | — | Full* | — | — | — | Full | — |
 | Executive Financial Dashboard | — | Full* | Ops Only | Ops Only | Own Queue | Finance Only | Own Route |
 | View Audit Log | Platform | Own Lab | Own Lab | — | — | Finance Logs | — |
 
@@ -93,7 +90,7 @@ Each user belongs to one Lab Tenant (except `PlatformAdmin` who manages the SaaS
 Each lab manages its own identity and invoice header/footer freely (**Add / Edit / Delete** fields):
 - **Core Identity:** Lab Name (Arabic & English), Tagline/Specialty, Logo upload (PNG/SVG/WEBP, auto-validated & resized for crisp PDF rendering), Optional Stamp / Signature PNG.
 - **Contact & Location:** Governorate, City, Street Address, Building/Floor, Primary Phone, Secondary Phone, WhatsApp Number, Email, Website.
-- **Tax & Legal (Egypt / ETA):** Tax Registration Number (`الرقم الضريبي` — 9 digits), Commercial Register (`السجل التجاري`), Tax Activity Code (`كود النشاط` e.g. `8690` / lab activity code), Branch Code (`0` default), Default VAT Rate (`0%` or `14%`), Currency (`EGP`).
+- **Legal:** Commercial Register (`السجل التجاري`), Currency (`EGP`).
 - **Invoice Customization Fields:**
   - Invoice Prefix (e.g., `INV-`), Starting Number, Reset Yearly toggle.
   - Custom Bank / InstaPay / Vodafone Cash payment instructions block (can add, edit, or delete lines freely).
@@ -103,7 +100,7 @@ Each lab manages its own identity and invoice header/footer freely (**Add / Edit
   - **Live Invoice Preview Pane:** As the owner edits any lab profile field, the right pane renders a live preview of their printed invoice header/footer instantly!
 
 ### FR-03: Doctors (Dentists/Clinics) & Lab Pricing Catalog
-- **Doctor Entity:** Full Name (AR/EN), Title (`د. / Dr.`), Specialty, Primary Phone, WhatsApp, Email, Dental Syndicate Number, Tax Registration Number & Receiver Type (`P` Person / `B` Business for ETA e-invoicing), Opening Balance (`decimal(18,5)`), Credit Limit (optional alert when exceeded), Default Discount %, Internal Notes, Active/Archived status.
+- **Doctor Entity:** Full Name (AR/EN), Title (`د. / Dr.`), Specialty, Primary Phone, WhatsApp, Email, Dental Syndicate Number, Opening Balance (`decimal(18,5)`), Credit Limit (optional alert when exceeded), Default Discount %, Internal Notes, Active/Archived status.
 - **Multi-Clinic Support:** A single doctor can have 1 or more Clinics (`Name`, `Governorate`, `City`, `Address`, `Phone`, `IsDefault`) so courier pickup/delivery auto-fills accurately.
 - **Lab Service Catalog (`LabService`):**
   - Default Egyptian Dental Lab Catalog seeded per new lab (editable/extensible):
@@ -121,7 +118,7 @@ Each lab manages its own identity and invoice header/footer freely (**Add / Edit
     12. `Chrome Cobalt Partial Denture` / `طقم جزئي كروم كوبالت`
     13. `Flexible Valplast Denture` / `طقم مرن فالبلاست`
     14. `Complete Acrylic Denture (per arch)` / `طقم كامل أكريليك`
-  - Each service has: `Category`, `NameAr`, `NameEn`, `UnitType` (`PerTooth` | `PerArch` | `Flat`), `DefaultPriceEgp` (`decimal(18,5)`), `EstimatedDays`, `DefaultStagesCsv`, `EtaItemType` (`EGS`/`GS1`), `EtaItemCode`, `EtaUnitCode` (`EA`), `IsActive`.
+  - Each service has: `Category`, `NameAr`, `NameEn`, `UnitType` (`PerTooth` | `PerArch` | `Flat`), `DefaultPriceEgp` (`decimal(18,5)`), `EstimatedDays`, `DefaultStagesCsv`, `IsActive`.
 - **Per-Doctor Custom Price List (`DoctorServicePrice`):** Overrides `DefaultPriceEgp` for any specific doctor + service pair. Automatically picked up during Case Entry with a visual badge (`سعر خاص بالدكتور / Doctor Custom Rate`).
 
 ### FR-04: Case Intake Workstation (Feature #1 — Exact LabStage Reference Procedure)
@@ -176,9 +173,9 @@ On any Doctor's profile page (`Doctors → [Dr. Name]`):
 4. **Flexible Invoicing Studio (2 Modes):**
    - **Mode A — Single-Case Invoice:** From any Case row/detail page, click `إصدار فاتورة للحالة / Issue Case Invoice` → generates 1 invoice for that single case.
    - **Mode B — Consolidated Multi-Case Doctor Invoice:** On the Doctor's page, check any subset of uninvoiced cases (or click `تحديد كل الحالات غير المفوترة / Select All Uninvoiced`) → click `إصدار فاتورة مجمعة / Issue Consolidated Invoice` → creates 1 invoice containing every selected case's itemized restoration lines!
-   - **Invoice Controls:** Issue Date, Due Date, Optional Invoice-Level Discount, Optional VAT Rate (default from Lab Profile), Internal/External Notes, Option to record immediate cash/InstaPay payment.
+   - **Invoice Controls:** Issue Date, Due Date, Optional Invoice-Level Discount, Internal/External Notes, Option to record immediate cash/InstaPay payment.
    - **Double-Billing Guard:** Each `Case` has a unique link to its active `InvoiceId` (cleared only if that invoice is Voided/Cancelled). Attempting to invoice an already-invoiced case returns `409 Conflict` with the existing invoice number.
-   - **Lab-Branded PDF Printout:** Dynamically stamps the logged-in Lab's profile (`Name`, `Logo`, `Address`, `Phones`, `TaxRegNo`, `CommercialReg`, `Stamp`, `Bank/InstaPay`, `Custom Footer`) onto crisp A4 or 80mm thermal PDF generated server-side via DevExpress Office File API.
+   - **Lab-Branded PDF Printout:** Dynamically stamps the logged-in Lab's profile (`Name`, `Logo`, `Address`, `Phones`, `CommercialReg`, `Stamp`, `Bank/InstaPay`, `Custom Footer`) onto crisp A4 or 80mm thermal PDF generated server-side via DevExpress Office File API.
 
 ### FR-08: Case File Attachments & Digital Archive (Feature #7)
 - Upload unlimited files per case during creation or anytime later on the Case Detail screen.
@@ -195,7 +192,6 @@ On any Doctor's profile page (`Doctors → [Dr. Name]`):
     - `1100` Cash Treasury (`الخزينة النقدية`)
     - `1110` Bank / InstaPay / Digital Wallets (`البنك / إنستا باي / المحافظ`)
     - `1200` Accounts Receivable — Doctors (`ذمم الدكاترة`)
-    - `2100` VAT Payable (`ضريبة القيمة المضافة المستحقة`)
     - `2200` Doctor Advance Deposits (`دفعات مقدمة من الدكاترة`)
     - `4100` Prosthetic Cases Revenue (`إيرادات التركيبات والحالات`)
     - `4200` Sales Discounts (`خصومات مسموح بها`)
@@ -203,7 +199,7 @@ On any Doctor's profile page (`Doctors → [Dr. Name]`):
     - `5200` Technician Wages & Commissions (`أجور وعمولات الفنيين`)
     - `5300` Operating Expenses (`إيجار، كهرباء، صيانة أجهزة CAD/CAM، مناديب`)
   - **Automatic Journal Postings (Zero Manual Bookkeeping Required):**
-    - *Issue Invoice* → `Dr 1200 AR-Doctor`, `Cr 4100 Revenue`, `Cr 2100 VAT Payable` (+ `Dr 4200 Discount` if any).
+    - *Issue Invoice* → `Dr 1200 AR-Doctor`, `Cr 4100 Revenue` (+ `Dr 4200 Discount` if any).
     - *Record Doctor Payment* → `Dr 1100/1110 Cash/Bank`, `Cr 1200 AR-Doctor`.
     - *Issue Credit Note / Void* → exact reversing `JournalEntry` (never hard-delete financial records!).
     - *Record Lab Expense* → `Dr 5100/5200/5300 Expense`, `Cr 1100/1110 Cash/Bank`.
@@ -215,24 +211,9 @@ On any Doctor's profile page (`Doctors → [Dr. Name]`):
   4. **Technician Productivity & Commission Report:** Completed units/stages per technician per period.
   5. **Trial Balance (`ميزان المراجعة`):** Exportable for the lab's external chartered accountant.
 
-### FR-10: Egyptian Tax Authority (ETA) E-Invoicing & E-Receipt (`Infrastructure/Eta/`)
-Strictly following the team's `eta-einvoicing` skill specification:
-- **Per-Lab Configuration:** Environment toggle (`PreProd` default / `Production`), Client ID, Client Secret, Tax Registration Number, Activity Code, Branch Code, POS Serial/Key (for B2C e-receipts) — all secrets encrypted at rest with ASP.NET Data Protection.
-- **Supported Documents:**
-  - **B2B E-Invoice v1.0:** Invoice (`I`), Credit Note (`C`), Debit Note (`D`) for registered clinics/doctors.
-  - **B2C E-Receipt v1.2:** With SHA-256 UUID chaining and QR code generation when billing non-VAT-registered individual clinics/patients.
-- **Workflow & State Machine:** `Draft → Signed → Submitted (HTTP 202) → Valid | Invalid → Cancelled | Rejected`.
-- **Canonical Serialization & CAdES-BES Signing:**
-  - Exact 5-decimal-place JSON serialization matching ETA's canonical hash rules (`round per line, then sum`).
-  - Pluggable `IEtaDocumentSigner`:
-    - **Desktop USB Token Bridge (Primary for Egyptian Labs):** WPF Desktop client accesses the lab's local Egypt Trust / MCDR USB e-Token via PKCS#11, signs the canonical hash locally without exporting the private key, and returns the CAdES-BES signature to the API.
-    - **Server HSM / Signing Service Adapter:** For labs with cloud/HSM signing certificates.
-- **Resilience & Tax Audit Compliance:**
-  - Token caching (`expires_in` minus safety margin), per-endpoint rate-limit token bucket (`429 Retry-After` & `503` backoff).
-  - Idempotent `internalId` preventing `422 DuplicateSubmission`.
-  - Background `IHostedService` poller checking pending submissions for `Valid`/`Invalid` status.
-  - Raw audit evidence stored in `EtaDocuments` (`RequestJson`, `CanonicalString`, `SignatureBase64`, `SubmissionUuid`, `DocumentUuid`, `LongId`, `ErrorsJson`, `Status`).
-  - Arabic ETA error messages (`Accept-Language: ar`) + direct ETA Portal QR Code & PDF printout link.
+### FR-10: Tax & ETA E-Invoicing — Removed
+
+**Owner decision (2026-12-06):** Denttag does not handle tax. There is no ETA e-invoicing, no VAT, and no tax registration number for labs or doctors. Invoices total as Subtotal − Discount.
 
 ### FR-11: Executive Bento Dashboard (Feature #4)
 Real-time aggregated workspace overview (matching the 3 visual references in `DESIGN.md`):
@@ -246,8 +227,8 @@ Real-time aggregated workspace overview (matching the 3 visual references in `DE
 ### FR-12: Cross-Platform Client Parity (Web, Desktop, Mobile)
 | Platform | Primary Persona | Core Capabilities |
 |---|---|---|
-| **Web (`clients/web` — React Vite)** | Owner, Manager, Reception, Accountant | Complete 100% ERP feature set: Bento Dashboard, Case Entry + 32-Tooth FDI Odontogram, 3D STL Viewer, Production Kanban, Search `⌘K`, Doctors & Custom Prices, Single/Consolidated Invoicing, Excel/PDF Export, Full Accounting, ETA Management, Lab Profile Studio, SuperAdmin Panel. |
-| **Desktop (`clients/desktop` — WPF + `WPF-UI`)** | Front Desk, CAD/CAM Workstation, Accountant | Native Windows Fluent Dark/Light/RTL workstation: High-speed Case Entry + FDI Odontogram, Bulk local STL folder drag-drop, **Direct Silent Printing** (A4 invoices & 80mm/barcode case box job tickets), **Local ETA USB e-Token PKCS#11 Signer Bridge**, SQLite read-cache & offline case draft queue with auto-sync. |
+| **Web (`clients/web` — React Vite)** | Owner, Manager, Reception, Accountant | Complete 100% ERP feature set: Bento Dashboard, Case Entry + 32-Tooth FDI Odontogram, 3D STL Viewer, Production Kanban, Search `⌘K`, Doctors & Custom Prices, Single/Consolidated Invoicing, Excel/PDF Export, Full Accounting, Lab Profile Studio, SuperAdmin Panel. |
+| **Desktop (`clients/desktop` — WPF + `WPF-UI`)** | Front Desk, CAD/CAM Workstation, Accountant | Native Windows Fluent Dark/Light/RTL workstation: High-speed Case Entry + FDI Odontogram, Bulk local STL folder drag-drop, **Direct Silent Printing** (A4 invoices & 80mm/barcode case box job tickets), SQLite read-cache & offline case draft queue with auto-sync. |
 | **Mobile (`clients/mobile` — .NET MAUI)** | Lab Owner, Technician, Courier | Native iOS/Android companion: Owner KPI Dashboard + Doctor Balance Lookup + Approval Alerts; **Technician QR Job-Ticket Scanner** → 1-tap start/complete stage + instant camera clinical photo upload; **Courier Route List** → pickup/delivery check-in with digital signature & proof-of-delivery photo. |
 
 ---
@@ -281,7 +262,6 @@ erDiagram
     DentalCase ||--o{ CaseHistory : logs
     Invoice ||--o{ InvoiceLine : itemizes
     Invoice ||--o{ PaymentAllocation : settled_by
-    Invoice ||--o| EtaDocument : reported_as
     Payment ||--o{ PaymentAllocation : allocates
 
     JournalEntry ||--o{ JournalLine : balances
@@ -291,23 +271,23 @@ erDiagram
 ### 5.2 Key Table Specifications
 *(All monetary columns use `decimal(18,5)`; all timestamps use `datetimeoffset(7)` UTC; all tenant tables include `TenantId uniqueidentifier NOT NULL` + `RowVersion rowversion` concurrency token.)*
 
-1. **`Laboratories` (Tenant Root):** `Id (PK)`, `Slug (UQ)`, `NameAr`, `NameEn`, `LogoStorageKey`, `StampStorageKey`, `Governorate`, `City`, `Address`, `PhonePrimary`, `PhoneSecondary`, `WhatsApp`, `Email`, `TaxRegistrationNumber`, `CommercialRegister`, `EtaActivityCode`, `EtaBranchCode`, `DefaultVatRate (decimal(5,2))`, `CurrencyCode ('EGP')`, `InvoicePrefix`, `NextInvoiceNumber (int)`, `NextCaseNumber (int)`, `InvoiceFooterAr`, `InvoiceFooterEn`, `PaymentInstructionsJson`, `CustomInvoiceFieldsJson`, `InvoiceDisplayOptionsJson`, `FinancePinHash`, `SubscriptionPlan`, `SubscriptionStatus`, `SubscriptionEndsAtUtc`, `IsActive`, `CreatedAtUtc`.
-2. **`EtaConfigurations` (1:1 per Lab):** `Id`, `TenantId (UQ)`, `Environment ('PreProd'|'Production')`, `ClientIdEncrypted`, `ClientSecretEncrypted`, `PosSerial`, `PosOsVersion`, `DefaultDocumentType ('I'|'R')`, `IsEnabled`, `UpdatedAtUtc`.
+1. **`Laboratories` (Tenant Root):** `Id (PK)`, `Slug (UQ)`, `NameAr`, `NameEn`, `LogoStorageKey`, `StampStorageKey`, `Governorate`, `City`, `Address`, `PhonePrimary`, `PhoneSecondary`, `WhatsApp`, `Email`, `CommercialRegister`, `CurrencyCode ('EGP')`, `InvoicePrefix`, `NextInvoiceNumber (int)`, `NextCaseNumber (int)`, `InvoiceFooterAr`, `InvoiceFooterEn`, `PaymentInstructionsJson`, `CustomInvoiceFieldsJson`, `InvoiceDisplayOptionsJson`, `FinancePinHash`, `SubscriptionPlan`, `SubscriptionStatus`, `SubscriptionEndsAtUtc`, `IsActive`, `CreatedAtUtc`.
+2. *(Removed: `EtaConfigurations` — tax is out of scope.)*
 3. **`AppUsers` (ASP.NET Identity extended):** `Id`, `TenantId (nullable for PlatformAdmin)`, `FullName`, `Email`, `Phone`, `Role`, `CanViewPrices (bool)`, `PreferredLang ('ar'|'en')`, `PreferredTheme ('light'|'dark'|'system')`, `IsActive`, `CreatedAtUtc`.
 4. **`RefreshTokens`:** `Id`, `UserId`, `TenantId`, `TokenHash (UQ)`, `DeviceInfo`, `ExpiresAtUtc`, `RevokedAtUtc`, `ReplacedByTokenId`.
-5. **`Doctors`:** `Id`, `TenantId`, `Code`, `FullNameAr`, `FullNameEn`, `Phone`, `WhatsApp`, `Email`, `SyndicateNumber`, `TaxRegistrationNumber`, `EtaReceiverType ('P'|'B')`, `OpeningBalance (decimal(18,5))`, `CreditLimit (decimal(18,5)?)`, `DefaultDiscountPercent (decimal(5,2))`, `Notes`, `IsArchived`, `IsDeleted`, `CreatedAtUtc`.
+5. **`Doctors`:** `Id`, `TenantId`, `Code`, `FullNameAr`, `FullNameEn`, `Phone`, `WhatsApp`, `Email`, `SyndicateNumber`, `OpeningBalance (decimal(18,5))`, `CreditLimit (decimal(18,5)?)`, `DefaultDiscountPercent (decimal(5,2))`, `Notes`, `IsArchived`, `IsDeleted`, `CreatedAtUtc`.
    - *Indexes:* `(TenantId, FullNameAr)`, `(TenantId, FullNameEn)`, `(TenantId, Phone)`.
 6. **`DoctorClinics`:** `Id`, `TenantId`, `DoctorId (FK)`, `Name`, `Governorate`, `City`, `Address`, `Phone`, `IsDefault`.
-7. **`LabServices`:** `Id`, `TenantId`, `Category`, `NameAr`, `NameEn`, `UnitType ('PerTooth'|'PerArch'|'Flat')`, `DefaultPrice (decimal(18,5))`, `EstimatedDays (int)`, `DefaultStagesCsv`, `IsMockupService (bool)`, `EtaItemType`, `EtaItemCode`, `EtaUnitCode`, `IsActive`, `SortOrder`.
+7. **`LabServices`:** `Id`, `TenantId`, `Category`, `NameAr`, `NameEn`, `UnitType ('PerTooth'|'PerArch'|'Flat')`, `DefaultPrice (decimal(18,5))`, `EstimatedDays (int)`, `DefaultStagesCsv`, `IsMockupService (bool)`, `IsActive`, `SortOrder`.
 8. **`DoctorServicePrices`:** `Id`, `TenantId`, `DoctorId (FK)`, `LabServiceId (FK)`, `CustomPrice (decimal(18,5))`, `UpdatedAtUtc`. *Unique Index:* `(TenantId, DoctorId, LabServiceId)`.
 9. **`DentalCases`:** `Id`, `TenantId`, `CaseNumber (nvarchar(32))`, `DoctorId (FK)`, `ClinicId (FK?)`, `PatientName (nvarchar(150))`, `ImpressionMode`, `DeliveryMethod`, `PickupAddress`, `DueDateUtc`, `IsUrgent (bool)`, `IsMockup (bool)`, `Notes`, `Status`, `Subtotal (decimal(18,5))`, `DiscountAmount (decimal(18,5))`, `TotalAmount (decimal(18,5))`, `PriceOverriddenByUserId (Guid?)`, `InvoiceId (FK? — double-billing guard)`, `ParentCaseId (FK? — for remakes)`, `RemakeReason`, `RemakeFaultParty`, `CreatedByUserId`, `CreatedAtUtc`, `CompletedAtUtc`, `DeliveredAtUtc`, `IsDeleted`, `DeletedAtUtc`.
    - *Critical Indexes:* `UQ(TenantId, CaseNumber)`, `(TenantId, PatientName)`, `(TenantId, DoctorId, CreatedAtUtc DESC)`, `(TenantId, Status, DueDateUtc)`, `(TenantId, InvoiceId)`.
 10. **`CaseItems` (Restoration Lines per Case):** `Id`, `TenantId`, `CaseId (FK)`, `LabServiceId (FK)`, `ServiceNameSnapshotAr`, `ServiceNameSnapshotEn`, `ToothNumbersCsv (e.g. '11,12,21')`, `UnitCount (int)`, `Shade (nvarchar(20))`, `ShadeNotes`, `UnitPrice (decimal(18,5))`, `PriceSource ('LabDefault'|'DoctorCustom'|'ManualOverride')`, `LineTotal (decimal(18,5))`.
 11. **`CaseStages`:** `Id`, `TenantId`, `CaseId (FK)`, `Stage ('Design'|'Milling'|'Layering'|'Glazing'|'QC')`, `SortOrder`, `Status`, `AssignedTechnicianId (FK?)`, `Notes`, `StartedAtUtc`, `CompletedAtUtc`.
 12. **`CaseAttachments`:** `Id`, `TenantId`, `CaseId (FK)`, `Stage (nullable)`, `Category`, `OriginalFileName`, `StorageKey (UQ)`, `ContentType`, `Extension`, `SizeBytes (bigint)`, `Sha256Hex (char(64))`, `Caption`, `UploadedByUserId`, `UploadedAtUtc`, `IsDeleted`.
-13. **`Invoices`:** `Id`, `TenantId`, `InvoiceNumber (nvarchar(40))`, `InvoiceMode ('SingleCase'|'Consolidated')`, `DocumentType ('Invoice'|'CreditNote'|'DebitNote')`, `ReferencedInvoiceId (FK?)`, `DoctorId (FK)`, `IssueDateUtc`, `DueDateUtc`, `Status ('Draft'|'Issued'|'PartiallyPaid'|'Paid'|'Voided')`, `Subtotal (decimal(18,5))`, `DiscountAmount (decimal(18,5))`, `VatRate (decimal(5,2))`, `VatAmount (decimal(18,5))`, `TotalAmount (decimal(18,5))`, `PaidAmount (decimal(18,5))`, `BalanceDue (decimal(18,5))`, `LabProfileSnapshotJson` *(frozen copy of lab name/tax/address at issue time for legal immutability!)*, `Notes`, `CreatedByUserId`, `IssuedAtUtc`, `VoidedAtUtc`, `VoidReason`.
+13. **`Invoices`:** `Id`, `TenantId`, `InvoiceNumber (nvarchar(40))`, `InvoiceMode ('SingleCase'|'Consolidated')`, `DocumentType ('Invoice'|'CreditNote'|'DebitNote')`, `ReferencedInvoiceId (FK?)`, `DoctorId (FK)`, `IssueDateUtc`, `DueDateUtc`, `Status ('Draft'|'Issued'|'PartiallyPaid'|'Paid'|'Voided')`, `Subtotal (decimal(18,5))`, `DiscountAmount (decimal(18,5))`, `TotalAmount (decimal(18,5))`, `PaidAmount (decimal(18,5))`, `BalanceDue (decimal(18,5))`, `LabProfileSnapshotJson` *(frozen copy of lab name/address at issue time for legal immutability!)*, `Notes`, `CreatedByUserId`, `IssuedAtUtc`, `VoidedAtUtc`, `VoidReason`.
     - *Unique Index:* `UQ(TenantId, InvoiceNumber)`.
-14. **`InvoiceLines`:** `Id`, `TenantId`, `InvoiceId (FK)`, `CaseId (FK?)`, `CaseItemId (FK?)`, `CaseNumberSnapshot`, `PatientNameSnapshot`, `DescriptionAr`, `DescriptionEn`, `ToothNumbersSnapshot`, `Quantity (decimal(18,5))`, `UnitPrice (decimal(18,5))`, `DiscountAmount (decimal(18,5))`, `VatRate (decimal(5,2))`, `VatAmount (decimal(18,5))`, `LineTotal (decimal(18,5))`, `EtaItemCodeSnapshot`.
+14. **`InvoiceLines`:** `Id`, `TenantId`, `InvoiceId (FK)`, `CaseId (FK?)`, `CaseItemId (FK?)`, `CaseNumberSnapshot`, `PatientNameSnapshot`, `DescriptionAr`, `DescriptionEn`, `ToothNumbersSnapshot`, `Quantity (decimal(18,5))`, `UnitPrice (decimal(18,5))`, `DiscountAmount (decimal(18,5))`, `LineTotal (decimal(18,5))`.
 15. **`Payments` & `PaymentAllocations`:**
     - `Payments`: `Id`, `TenantId`, `ReceiptNumber`, `DoctorId (FK)`, `PaymentDateUtc`, `Method ('Cash'|'InstaPay'|'BankTransfer'|'VodafoneCash'|'Cheque')`, `Amount (decimal(18,5))`, `UnallocatedAmount (decimal(18,5))`, `ReferenceNumber`, `Notes`, `ReceivedByUserId`, `IsReversed`, `CreatedAtUtc`.
     - `PaymentAllocations`: `Id`, `TenantId`, `PaymentId (FK)`, `InvoiceId (FK)`, `AllocatedAmount (decimal(18,5))`, `AllocatedAtUtc`.
@@ -316,7 +296,7 @@ erDiagram
     - `JournalEntries`: `Id`, `TenantId`, `EntryNumber`, `EntryDateUtc`, `SourceType ('Invoice'|'Payment'|'CreditNote'|'Expense'|'Manual')`, `SourceId`, `Description`, `CreatedByUserId`, `CreatedAtUtc`.
     - `JournalLines`: `Id`, `TenantId`, `JournalEntryId (FK)`, `LedgerAccountId (FK)`, `DoctorId (FK?)`, `Debit (decimal(18,5))`, `Credit (decimal(18,5))`.
 17. **`Expenses`:** `Id`, `TenantId`, `Category ('Materials'|'Salaries'|'Rent'|'Utilities'|'Maintenance'|'Courier'|'Other')`, `LedgerAccountId (FK)`, `VendorName`, `Description`, `Amount (decimal(18,5))`, `PaymentMethod`, `ExpenseDateUtc`, `ReceiptStorageKey`, `CreatedByUserId`, `CreatedAtUtc`.
-18. **`EtaDocuments`:** `Id`, `TenantId`, `InvoiceId (FK)`, `InternalId (UQ per Tenant)`, `DocumentType ('I'|'C'|'D'|'R')`, `Status ('Draft'|'Signed'|'Submitted'|'Valid'|'Invalid'|'Cancelled'|'Rejected')`, `SubmissionUuid`, `DocumentUuid`, `LongId`, `PreviousReceiptUuid`, `RequestJson`, `CanonicalSerializedString`, `SignatureBase64`, `ErrorsJson`, `QrPayload`, `SubmittedAtUtc`, `LastPolledAtUtc`, `ValidatedAtUtc`.
+18. *(Removed: `EtaDocuments` — tax is out of scope.)*
 19. **`AuditLogs`:** `Id`, `TenantId (nullable)`, `ActorUserId`, `ActorName`, `ActorRole`, `Action`, `EntityType`, `EntityId`, `BeforeJson`, `AfterJson`, `IpAddress`, `UserAgent`, `CreatedAtUtc`.
 
 ---
@@ -332,7 +312,6 @@ All endpoints return JSON (`camelCase`), use RFC 7807 `ProblemDetails` for error
 - **Attachments:** `/api/v1/cases/{id}/attachments` (multipart & chunked upload), `/api/v1/cases/{id}/attachments/{fileId}/download`
 - **Invoices:** `/api/v1/invoices/single-case`, `/api/v1/invoices/consolidated`, `/api/v1/invoices/{id}`, `/api/v1/invoices/{id}/pdf`, `/api/v1/invoices/{id}/void`, `/api/v1/invoices/{id}/credit-note`
 - **Accounting:** `/api/v1/payments`, `/api/v1/expenses`, `/api/v1/accounting/{accounts,journal-entries,pnl,aging-receivables,trial-balance}`
-- **ETA Egypt:** `/api/v1/eta/config`, `/api/v1/eta/invoices/{id}/prepare-canonical`, `/api/v1/eta/invoices/{id}/submit-signed`, `/api/v1/eta/documents/{id}/status`, `/api/v1/eta/documents/{id}/cancel`
 - **Dashboard:** `/api/v1/dashboard/{summary,revenue-series,restoration-mix,pipeline,urgent-cases,top-doctors}`
 - **Platform Admin:** `/api/v1/admin/tenants`, `/api/v1/admin/tenants/{id}/subscription`
 
@@ -342,4 +321,4 @@ All endpoints return JSON (`camelCase`), use RFC 7807 `ProblemDetails` for error
 - **Security:** HTTPS enforced, HSTS, strict CORS from config, SQL injection immunity via parameterized EF Core queries, XSS-safe React rendering, CSP headers, rate limiting on auth & upload endpoints, secrets exclusively in `dotnet user-secrets` / env vars (never Git).
 - **Data Integrity:** `decimal(18,5)` for every monetary figure, UTC timestamps everywhere (converted to Africa/Cairo in UI display), financial records are append-only (voids/reversals post counter-entries, never destructive delete), optimistic concurrency via `RowVersion`.
 - **Reliability & Backups:** Automated daily SQL Server full backup + attachment storage backup guidance; `/health` endpoint verifying SQL Server connectivity and storage writeability.
-- **Test Coverage Bar:** Unit tests on all Domain invariants (pricing, stage transitions, double-entry balance, ETA canonical hash), Integration tests (WebApplicationFactory + LocalDB) proving Multi-Tenant Isolation, Single/Consolidated Invoicing double-billing lock, and Excel/PDF generation.
+- **Test Coverage Bar:** Unit tests on all Domain invariants (pricing, stage transitions, double-entry balance), Integration tests (WebApplicationFactory + LocalDB) proving Multi-Tenant Isolation, Single/Consolidated Invoicing double-billing lock, and Excel/PDF generation.

@@ -1,4 +1,4 @@
-using Denttag.Domain.Common;
+﻿using Denttag.Domain.Common;
 using Denttag.Domain.Enums;
 using Denttag.Domain.Exceptions;
 
@@ -32,9 +32,7 @@ public sealed class Laboratory : BaseEntity
     public string? Website { get; set; }
 
     // Tax & registration details printed on lab invoices
-    public string? TaxRegistrationNumber { get; set; }
     public string? CommercialRegister { get; set; }
-    public decimal DefaultVatRate { get; set; } = 0m;
     public string CurrencyCode { get; set; } = "EGP";
 
     // Numbering sequences (atomically incremented per lab)

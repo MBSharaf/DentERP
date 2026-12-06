@@ -1,4 +1,4 @@
-using Denttag.Application.Common;
+﻿using Denttag.Application.Common;
 using Denttag.Domain.Entities;
 
 namespace Denttag.Application.Invoices;
@@ -8,7 +8,6 @@ public sealed record IssueSingleCaseInvoiceRequest(
     DateTimeOffset? IssueDateUtc = null,
     DateTimeOffset? DueDateUtc = null,
     decimal? DiscountAmount = null,
-    decimal? VatRate = null,
     string? Notes = null);
 
 public sealed record IssueConsolidatedInvoiceRequest(
@@ -17,7 +16,6 @@ public sealed record IssueConsolidatedInvoiceRequest(
     DateTimeOffset? IssueDateUtc = null,
     DateTimeOffset? DueDateUtc = null,
     decimal DiscountAmount = 0m,
-    decimal? VatRate = null,
     string? Notes = null);
 
 public sealed record VoidInvoiceRequest(string Reason);
@@ -34,8 +32,6 @@ public sealed record InvoiceLineDto(
     decimal Quantity,
     decimal UnitPrice,
     decimal DiscountAmount,
-    decimal VatRate,
-    decimal VatAmount,
     decimal LineTotal);
 
 public sealed record InvoiceSummaryDto(
@@ -68,8 +64,6 @@ public sealed record InvoiceDetailDto(
     InvoiceStatus Status,
     decimal Subtotal,
     decimal DiscountAmount,
-    decimal VatRate,
-    decimal VatAmount,
     decimal TotalAmount,
     decimal PaidAmount,
     decimal BalanceDue,

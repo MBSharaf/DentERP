@@ -1,4 +1,4 @@
-using Denttag.Domain.Common;
+﻿using Denttag.Domain.Common;
 
 namespace Denttag.Domain.Entities;
 
@@ -40,8 +40,6 @@ public sealed class Invoice : BaseEntity, ITenantEntity
 
     public decimal Subtotal { get; set; }
     public decimal DiscountAmount { get; set; }
-    public decimal VatRate { get; set; }
-    public decimal VatAmount { get; set; }
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal BalanceDue { get; set; }
@@ -76,7 +74,5 @@ public sealed class InvoiceLine : BaseEntity, ITenantEntity
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal DiscountAmount { get; set; }
-    public decimal VatRate { get; set; }
-    public decimal VatAmount { get; set; }
     public decimal LineTotal { get; set; }
 }

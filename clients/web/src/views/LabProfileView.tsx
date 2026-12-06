@@ -58,9 +58,7 @@ interface LabProfileDto {
   whatsApp?: string | null
   email?: string | null
   website?: string | null
-  taxRegistrationNumber?: string | null
   commercialRegister?: string | null
-  defaultVatRate: number
   invoicePrefix: string
   casePrefix: string
   invoiceFooterAr?: string | null
@@ -648,16 +646,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 <input dir="ltr" value={draft.phonePrimary} onChange={(e) => setDraft({ ...draft, phonePrimary: e.target.value })} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الرقم الضريبي (اختياري للطباعة)' : 'Tax Reg # (optional)'}</label>
-                <input dir="ltr" value={draft.taxRegistrationNumber ?? ''} onChange={(e) => setDraft({ ...draft, taxRegistrationNumber: e.target.value })} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
                 <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'السجل التجاري' : 'Commercial Register'}</label>
                 <input dir="ltr" value={draft.commercialRegister ?? ''} onChange={(e) => setDraft({ ...draft, commercialRegister: e.target.value })} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'نسبة ضريبة القيمة المضافة %' : 'Default VAT %'}</label>
-                <input type="number" min={0} max={25} value={draft.defaultVatRate} onChange={(e) => setDraft({ ...draft, defaultVatRate: Number(e.target.value) || 0 })} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
               </div>
               <div>
                 <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'بادئة رقم الفاتورة' : 'Invoice Prefix'}</label>
@@ -755,7 +745,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                     <h3 className="text-base font-bold text-[#303841]">{lang === 'ar' ? draft.nameAr : draft.nameEn}</h3>
                     <p className="text-[11px] text-[#5B6470]">{draft.address}</p>
                     <p className="text-[10px] text-[#5B6470]">
-                      {draft.phonePrimary} {draft.taxRegistrationNumber ? `· Tax: ${draft.taxRegistrationNumber}` : ''}
+                      {draft.phonePrimary}
                     </p>
                     {draft.customInvoiceFields.map((cf) => (
                       <p key={cf.key} className="text-[10px] text-[#3A7578] font-semibold">
@@ -802,11 +792,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                     ))}
                 </div>
                 <div className="rounded-xl bg-[#F5F5F5] px-3 py-2 text-end">
-                  <p className="text-[10px] text-[#5B6470]">
-                    VAT ({draft.defaultVatRate}%): {((4400 * draft.defaultVatRate) / 100).toLocaleString('en-US')}
-                  </p>
                   <p className="font-num text-sm font-bold text-[#303841]">
-                    {fmtMoney(4400 * (1 + draft.defaultVatRate / 100), lang)}
+                    {fmtMoney(4400, lang)}
                   </p>
                 </div>
               </div>

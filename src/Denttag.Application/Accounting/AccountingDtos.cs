@@ -1,4 +1,4 @@
-using Denttag.Application.Common;
+﻿using Denttag.Application.Common;
 using Denttag.Domain.Entities;
 
 namespace Denttag.Application.Accounting;
@@ -8,7 +8,6 @@ public static class SystemAccountCodes
     public const string Cash = "1100";
     public const string BankAndWallets = "1110";
     public const string AccountsReceivable = "1200";
-    public const string VatPayable = "2100";
     public const string DoctorAdvances = "2200";
     public const string AccountsPayable = "2300";
     public const string ProstheticRevenue = "4100";

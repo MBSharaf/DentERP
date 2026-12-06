@@ -750,9 +750,6 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<string>("SyndicateNumber")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("TaxRegistrationNumber")
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1107,14 +1104,6 @@ namespace Denttag.Infrastructure.Migrations
                         .HasPrecision(18, 5)
                         .HasColumnType("decimal(18,5)");
 
-                    b.Property<decimal>("VatAmount")
-                        .HasPrecision(18, 5)
-                        .HasColumnType("decimal(18,5)");
-
-                    b.Property<decimal>("VatRate")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
-
                     b.Property<string>("VoidReason")
                         .HasColumnType("nvarchar(max)");
 
@@ -1205,14 +1194,6 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(18, 5)
                         .HasColumnType("decimal(18,5)");
-
-                    b.Property<decimal>("VatAmount")
-                        .HasPrecision(18, 5)
-                        .HasColumnType("decimal(18,5)");
-
-                    b.Property<decimal>("VatRate")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
 
                     b.HasKey("Id");
 
@@ -1444,10 +1425,6 @@ namespace Denttag.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<decimal>("DefaultVatRate")
-                        .HasPrecision(5, 2)
-                        .HasColumnType("decimal(5,2)");
-
                     b.Property<string>("Email")
                         .HasColumnType("nvarchar(max)");
 
@@ -1586,9 +1563,6 @@ namespace Denttag.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("TaglineEn")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("TaxRegistrationNumber")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTimeOffset?>("TermsAcceptedAtUtc")
