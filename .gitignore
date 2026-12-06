@@ -489,7 +489,7 @@ clients/web/.vite/
 .env.*
 !.env.example
 !config.example.env
-storage/
+/storage/
 .superpowers/
 
 # Denttag deployment artifacts & backups
