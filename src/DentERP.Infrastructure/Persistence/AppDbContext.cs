@@ -87,6 +87,10 @@ public sealed class AppDbContext(
                 .IsUnique()
                 .HasFilter("[NormalizedPhonePrimary] IS NOT NULL AND [NormalizedPhonePrimary] <> ''");
             b.HasIndex(x => new { x.SubscriptionStatus, x.SubscriptionEndsAtUtc });
+            b.HasIndex(x => new { x.ApprovalStatus, x.CreatedAtUtc });
+            b.Property(x => x.ApprovalReviewedByName).HasMaxLength(200);
+            b.Property(x => x.ApprovalNotes).HasMaxLength(1000);
+            b.Property(x => x.ApprovalRejectionReason).HasMaxLength(1000);
             b.Property(x => x.TermsVersion).HasMaxLength(32);
             b.Property(x => x.CurrencyCode).HasMaxLength(8);
             b.Property(x => x.InvoicePrefix).HasMaxLength(16);

@@ -4,6 +4,7 @@ using DentERP.Application.Auth;
 using DentERP.Application.Cases;
 using DentERP.Application.Doctors;
 using DentERP.Application.Services;
+using DentERP.Application.Tenants;
 using DentERP.Domain.Entities;
 using DentERP.Domain.Enums;
 
@@ -11,9 +12,17 @@ namespace DentERP.Integration.Tests;
 
 public static class ApiTestHelpers
 {
+    private static readonly SemaphoreSlim AdminTokenLock = new(1, 1);
+    private static AuthResponse? _adminAuth;
+
+    /// <summary>
+    /// Registers a lab through the public sign-up. New labs wait for platform approval, so by default the
+    /// platform admin approves it straight away (pass approve: false to keep it pending).
+    /// </summary>
     public static async Task<AuthResponse> RegisterAndAuthenticateLabAsync(
         HttpClient client,
-        string prefix = "lab")
+        string prefix = "lab",
+        bool approve = true)
     {
         var tag = Guid.NewGuid().ToString("N")[..8];
         var uniquePhone = $"010{Random.Shared.Next(10000000, 99999999)}";
@@ -34,7 +43,54 @@ public static class ApiTestHelpers
         var auth = await res.Content.ReadFromJsonAsync<AuthResponse>()
                    ?? throw new InvalidOperationException("Failed to deserialize AuthResponse.");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        if (approve)
+            await ApproveLabAsync(client, auth.User.TenantId!.Value);
         return auth;
+    }
+
+    /// <summary>Approves a pending lab as the seeded platform admin, without touching the client's own auth.</summary>
+    public static async Task ApproveLabAsync(HttpClient client, Guid labId)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var token = await PlatformAdminTokenAsync(client, forceNew: attempt > 0);
+            using var req = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/admin/lab-approvals/{labId}/approve")
+            {
+                Content = JsonContent.Create(new ApproveLabRequest(null)),
+            };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var res = await client.SendAsync(req);
+            if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized && attempt == 0)
+                continue; // cached admin session was revoked by another test: sign in again
+            if (!res.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Lab approval failed ({(int)res.StatusCode}): {await res.Content.ReadAsStringAsync()}");
+            return;
+        }
+    }
+
+    // One admin sign-in shared by all tests (JWTs are valid on every test host), to stay under the auth rate limit.
+    private static async Task<string> PlatformAdminTokenAsync(HttpClient client, bool forceNew)
+    {
+        await AdminTokenLock.WaitAsync();
+        try
+        {
+            if (forceNew || _adminAuth is null || _adminAuth.AccessTokenExpiresAtUtc <= DateTimeOffset.UtcNow.AddMinutes(1))
+            {
+                using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/login")
+                {
+                    Content = JsonContent.Create(new LoginRequest("admin@denterp.eg", "Admin@12345")),
+                };
+                using var res = await client.SendAsync(req);
+                res.EnsureSuccessStatusCode();
+                _adminAuth = await res.Content.ReadFromJsonAsync<AuthResponse>()
+                             ?? throw new InvalidOperationException("Admin login returned nothing.");
+            }
+            return _adminAuth.AccessToken;
+        }
+        finally
+        {
+            AdminTokenLock.Release();
+        }
     }
 
     /// <summary>Creates a doctor and a one-unit case for that doctor in the authenticated lab.</summary>

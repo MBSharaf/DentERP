@@ -98,7 +98,7 @@ public sealed class AuthService(
         if (!request.AcceptTerms)
             throw new DomainRuleException("يجب الموافقة على شروط الاستخدام وسياسة الخصوصية لإتمام التسجيل.", "terms_required");
 
-        await onboardingService.ProvisionLabAsync(
+        var provisioned = await onboardingService.ProvisionLabAsync(
             new CreateLabTenantRequest(
                 LabNameAr: request.LabNameAr,
                 LabNameEn: request.LabNameEn,
@@ -111,6 +111,16 @@ public sealed class AuthService(
                 OwnerPassword: request.Password,
                 AcceptTerms: request.AcceptTerms),
             ct);
+
+        // Self sign-ups wait for the platform team to contact and approve them; the trial starts at approval.
+        var lab = await db.Laboratories.FirstAsync(l => l.Id == provisioned.Id, ct);
+        lab.MarkPendingApproval();
+        await db.SaveChangesAsync(ct);
+        await notifications.NotifyPlatformTeamAsync(
+            "Tenants", "Info",
+            "طلب معمل جديد",
+            $"{lab.NameAr} ({lab.Governorate}) سجّل ومستني الموافقة. تليفون: {lab.PhonePrimary}",
+            "lab-approvals", lab.Id.ToString(), ct);
 
         return await LoginAsync(new LoginRequest(request.OwnerEmail, request.Password, "WebOnboarding"), ct);
     }
@@ -635,7 +645,9 @@ public sealed class AuthService(
             Subscription: subscription,
             PlatformPermissions: AppRoles.IsPlatformRole(user.Role) ? user.ResolvePlatformPermissions() : null,
             MustChangePassword: user.MustChangePassword,
-            DoctorId: user.DoctorId);
+            DoctorId: user.DoctorId,
+            LabApprovalStatus: lab?.ApprovalStatus,
+            LabRejectionReason: lab?.ApprovalRejectionReason);
     }
 
     internal static TenantSubscriptionDto MapSubscription(

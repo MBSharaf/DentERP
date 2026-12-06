@@ -104,6 +104,7 @@ public static class DependencyInjection
         services.AddScoped<JwtTokenService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantOnboardingService, TenantOnboardingService>();
+        services.AddScoped<ILabApprovalService, LabApprovalService>();
         services.AddScoped<IStaffService, StaffService>();
         services.AddScoped<IUserAccessResolver, UserAccessResolver>();
         services.AddScoped<IMillingService, MillingService>();

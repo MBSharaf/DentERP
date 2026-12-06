@@ -1,5 +1,6 @@
 using DentERP.Domain.Common;
 using DentERP.Domain.Enums;
+using DentERP.Domain.Exceptions;
 
 namespace DentERP.Domain.Entities;
 
@@ -72,6 +73,58 @@ public sealed class Laboratory : BaseEntity
     public bool GraceUsedInCurrentCycle { get; set; } = false;
     public string? LastRenewalReference { get; set; }
     public bool IsActive { get; set; } = true;
+
+    // Platform approval of self-registered labs. Labs the platform creates itself are approved from the start.
+    public const int TrialDays = 30;
+    public const int MinRejectionReasonLength = 3;
+
+    public LabApprovalStatus ApprovalStatus { get; set; } = LabApprovalStatus.Approved;
+    public DateTimeOffset? ApprovalReviewedAtUtc { get; set; }
+    public string? ApprovalReviewedByName { get; set; }
+    public string? ApprovalNotes { get; set; }
+    public string? ApprovalRejectionReason { get; set; }
+
+    /// <summary>A lab that signed up on its own waits for the platform to contact and approve it.</summary>
+    public void MarkPendingApproval()
+    {
+        ApprovalStatus = LabApprovalStatus.PendingApproval;
+        ApprovalReviewedAtUtc = null;
+        ApprovalReviewedByName = null;
+        ApprovalRejectionReason = null;
+    }
+
+    /// <summary>Approves the lab; the free trial starts now, not at registration.</summary>
+    public void Approve(string reviewerName, string? notes, DateTimeOffset nowUtc)
+    {
+        if (ApprovalStatus == LabApprovalStatus.Approved)
+            throw new DomainRuleException("المعمل ده متوافق عليه بالفعل.", "lab_already_approved");
+
+        ApprovalStatus = LabApprovalStatus.Approved;
+        ApprovalReviewedAtUtc = nowUtc;
+        ApprovalReviewedByName = reviewerName;
+        ApprovalNotes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        ApprovalRejectionReason = null;
+
+        SubscriptionPlanCode = SubscriptionPlanCatalog.TrialCode;
+        SubscriptionStatus = SubscriptionStatus.Trial;
+        TrialStartedAtUtc = nowUtc;
+        SubscriptionEndsAtUtc = nowUtc.AddDays(TrialDays);
+        IsActive = true;
+    }
+
+    public void Reject(string? reason, string reviewerName, DateTimeOffset nowUtc)
+    {
+        var trimmed = reason?.Trim() ?? string.Empty;
+        if (trimmed.Length < MinRejectionReasonLength)
+            throw new DomainRuleException("لازم تكتب سبب الرفض.", "rejection_reason_required");
+        if (ApprovalStatus != LabApprovalStatus.PendingApproval)
+            throw new DomainRuleException("الطلب ده اتراجع قبل كده.", "lab_not_pending");
+
+        ApprovalStatus = LabApprovalStatus.Rejected;
+        ApprovalReviewedAtUtc = nowUtc;
+        ApprovalReviewedByName = reviewerName;
+        ApprovalRejectionReason = trimmed;
+    }
 }
 
 public sealed class AuditLog

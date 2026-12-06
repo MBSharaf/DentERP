@@ -11,6 +11,7 @@ import {
   EyeSlash,
   FileText,
   Headset,
+  UserPlus,
   Heartbeat,
   Kanban,
   List,
@@ -60,6 +61,8 @@ const AdminTenantsView = lazy(() => import('./views/AdminTenantsView').then((m) 
 const AuthView = lazy(() => import('./views/AuthView').then((m) => ({ default: m.AuthView })))
 const CasesView = lazy(() => import('./views/CasesView').then((m) => ({ default: m.CasesView })))
 const DoctorPortalView = lazy(() => import('./views/DoctorPortalView'))
+const LabApprovalsView = lazy(() => import('./views/LabApprovalsView'))
+const LabPendingApprovalView = lazy(() => import('./views/LabPendingApprovalView'))
 const CeoDashboardView = lazy(() => import('./views/CeoDashboardView').then((m) => ({ default: m.CeoDashboardView })))
 const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })))
 const DoctorsView = lazy(() => import('./views/DoctorsView').then((m) => ({ default: m.DoctorsView })))
@@ -76,6 +79,11 @@ const TechniciansPayrollView = lazy(() => import('./views/TechniciansPayrollView
 const SystemHealthView = lazy(() => import('./views/SystemHealthView').then((m) => ({ default: m.SystemHealthView })))
 const QuickScanModal = lazy(() => import('./components/QuickScanModal').then((m) => ({ default: m.QuickScanModal })))
 const LegalDocsModal = lazy(() => import('./components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
+// Matches DentERP.Domain.Enums.LabApprovalStatus
+const LAB_APPROVAL_STATES = ['Approved', 'PendingApproval', 'Rejected'] as const
+const LAB_APPROVED = LAB_APPROVAL_STATES.indexOf('Approved')
+const LAB_REJECTED = LAB_APPROVAL_STATES.indexOf('Rejected')
+
 const FinanceUnlockModal = lazy(() => import('./components/FinanceUnlockModal').then((m) => ({ default: m.FinanceUnlockModal })))
 
 function ViewLoadingFallback() {
@@ -142,6 +150,7 @@ export function App() {
     Boolean(pPerms?.canManageTenants || pPerms?.canApproveGraceRequests || pPerms?.canViewCeoAnalytics || pPerms?.canApprovePayments)
   const canSeePlatformTickets = isCeo || Boolean(pPerms?.canManageSupportTickets || pPerms?.canManageTenants)
   const canSeeGrace = isCeo || Boolean(pPerms?.canApproveGraceRequests || pPerms?.canManageTenants)
+  const canApproveLabs = isCeo || Boolean(pPerms?.canManageTenants)
   const canSeePromos = isCeo || Boolean(pPerms?.canManagePromoCodes)
   const canSeeBroadcasts = isCeo || Boolean(pPerms?.canSendBroadcasts)
   const canSeePlatformStaff = isCeo || Boolean(pPerms?.canManagePlatformStaff)
@@ -264,7 +273,7 @@ export function App() {
   const labBroadcastsQuery = useQuery({
     queryKey: ['lab-active-announcements', user?.tenantId],
     queryFn: () => authedJson<PlatformAnnouncementItem[]>('/api/v1/lab/announcements/active'),
-    enabled: isAuthenticated && !isPlatformTeam && user?.role !== 'Doctor' && Boolean(user?.tenantId),
+    enabled: isAuthenticated && !isPlatformTeam && user?.role !== 'Doctor' && (user?.labApprovalStatus ?? LAB_APPROVED) === LAB_APPROVED && Boolean(user?.tenantId),
     staleTime: 60_000,
   })
 
@@ -279,6 +288,15 @@ export function App() {
           onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
           onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
         />
+      </Suspense>
+    )
+  }
+
+  const labApproval = user?.labApprovalStatus ?? LAB_APPROVED
+  if (!isPlatformTeam && labApproval !== LAB_APPROVED) {
+    return (
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+        <LabPendingApprovalView lang={lang} rejected={labApproval === LAB_REJECTED} />
       </Suspense>
     )
   }
@@ -348,6 +366,7 @@ export function App() {
     'admin-tenants': t.navAdminTenants,
     'platform-tickets': t.navPlatformTickets,
     'platform-grace': t.navPlatformGrace,
+    'lab-approvals': t.navLabApprovals,
     'platform-promos': t.navPlatformPromos,
     'platform-broadcasts': t.navPlatformBroadcasts,
     'platform-staff': t.navPlatformStaff,
@@ -393,6 +412,9 @@ export function App() {
             )}
             {canSeeGrace && (
               <SidebarButton active={activeNav === 'platform-grace'} collapsed={collapsed} icon={Headset} label={t.navPlatformGrace} layoutGroup={idSuffix} onClick={() => navigateTo('platform-grace')} />
+            )}
+            {canApproveLabs && (
+              <SidebarButton active={activeNav === 'lab-approvals'} collapsed={collapsed} icon={UserPlus} label={t.navLabApprovals} layoutGroup={idSuffix} onClick={() => navigateTo('lab-approvals')} />
             )}
           </nav>
 
@@ -928,6 +950,7 @@ export function App() {
                 {activeNav === 'platform-grace' && canSeeGrace && (
                   <AdminTenantsView lang={lang} section="grace" />
                 )}
+                {activeNav === 'lab-approvals' && canApproveLabs && <LabApprovalsView lang={lang} />}
                 {activeNav === 'platform-promos' && canSeePromos && (
                   <AdminTenantsView lang={lang} section="promos" />
                 )}

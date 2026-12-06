@@ -273,6 +273,7 @@ export function isValidNavKey(route: string): route is NavKey {
     'admin-tenants',
     'platform-tickets',
     'platform-grace',
+    'lab-approvals',
     'platform-promos',
     'platform-broadcasts',
     'platform-staff',

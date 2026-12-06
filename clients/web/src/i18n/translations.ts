@@ -21,6 +21,7 @@ export type NavKey =
   | 'admin-tenants'
   | 'platform-tickets'
   | 'platform-grace'
+  | 'lab-approvals'
   | 'platform-promos'
   | 'platform-broadcasts'
   | 'platform-staff'
@@ -58,6 +59,7 @@ export const translations = {
     navAdminTenants: 'المعامل وملف 360°',
     navPlatformTickets: 'تذاكر الدعم الفني',
     navPlatformGrace: 'طلبات المهلة',
+    navLabApprovals: 'طلبات المعامل الجديدة',
     navPlatformPromos: 'كوبونات الخصم',
     navPlatformBroadcasts: 'إشعارات المعامل',
     navPlatformStaff: 'فريق الإدارة والصلاحيات',
@@ -170,6 +172,7 @@ export const translations = {
     navAdminTenants: 'Laboratories & 360°',
     navPlatformTickets: 'Support Tickets Desk',
     navPlatformGrace: 'Grace Requests',
+    navLabApprovals: 'New Lab Requests',
     navPlatformPromos: 'Promo Coupons',
     navPlatformBroadcasts: 'Broadcast Announcements',
     navPlatformStaff: 'Admin Team & RBAC',

@@ -5594,6 +5594,136 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/lab-approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Status?: components["schemas"]["LabApprovalStatus"];
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfLabApprovalRequestDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/lab-approvals/{labId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    labId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ApproveLabRequest"];
+                    "text/json": components["schemas"]["ApproveLabRequest"];
+                    "application/*+json": components["schemas"]["ApproveLabRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabApprovalRequestDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/lab-approvals/{labId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    labId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RejectLabRequest"];
+                    "text/json": components["schemas"]["RejectLabRequest"];
+                    "application/*+json": components["schemas"]["RejectLabRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabApprovalRequestDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/tenants": {
         parameters: {
             query?: never;
@@ -6456,6 +6586,9 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        ApproveLabRequest: {
+            notes: null | string;
+        };
         AssignStageRequest: {
             /** Format: uuid */
             technicianId: null | string;
@@ -6904,6 +7037,8 @@ export interface components {
             mustChangePassword: boolean;
             /** Format: uuid */
             doctorId?: null | string;
+            labApprovalStatus?: null | components["schemas"]["LabApprovalStatus"];
+            labRejectionReason?: null | string;
         };
         CustomInvoiceField: {
             key: string;
@@ -7317,6 +7452,26 @@ export interface components {
             vatRate?: null | number | string;
             notes?: null | string;
         };
+        LabApprovalRequestDto: {
+            /** Format: uuid */
+            labId: string;
+            labNameAr: string;
+            labNameEn: string;
+            ownerName: string;
+            ownerEmail: string;
+            phone: string;
+            governorate: string;
+            city: string;
+            /** Format: date-time */
+            registeredAtUtc: string;
+            status: components["schemas"]["LabApprovalStatus"];
+            rejectionReason: null | string;
+            notes: null | string;
+            reviewedByName: null | string;
+            /** Format: date-time */
+            reviewedAtUtc: null | string;
+        };
+        LabApprovalStatus: number;
         LabProfileDto: {
             /** Format: uuid */
             id: string;
@@ -7568,6 +7723,19 @@ export interface components {
         };
         PagedResultOfInvoiceSummaryDto: {
             items: components["schemas"]["InvoiceSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfLabApprovalRequestDto: {
+            items: components["schemas"]["LabApprovalRequestDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -8115,6 +8283,9 @@ export interface components {
             acceptTerms: boolean;
         };
         RejectDesignRequest: {
+            reason: string;
+        };
+        RejectLabRequest: {
             reason: string;
         };
         RemakeFaultParty: number;

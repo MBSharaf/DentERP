@@ -82,8 +82,32 @@ public sealed class AuditLogsController(IAuditLogQueryService auditService) : Co
 [Route("api/v1/admin/tenants")]
 [Authorize(Policy = PermissionPolicies.PlatformTeam)]
 [Produces("application/json")]
-public sealed class AdminTenantsController(ITenantOnboardingService onboardingService) : ControllerBase
+public sealed class AdminTenantsController(ITenantOnboardingService onboardingService, ILabApprovalService labApprovals) : ControllerBase
 {
+    /// <summary>New lab sign-ups waiting for the platform (status defaults to PendingApproval).</summary>
+    [HttpGet("/api/v1/admin/lab-approvals")]
+    [ProducesResponseType(typeof(PagedResult<LabApprovalRequestDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<LabApprovalRequestDto>>> ListLabApprovals(
+        [FromQuery] LabApprovalQuery query,
+        CancellationToken ct) =>
+        Ok(await labApprovals.ListAsync(query, ct));
+
+    [HttpPost("/api/v1/admin/lab-approvals/{labId:guid}/approve")]
+    [ProducesResponseType(typeof(LabApprovalRequestDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<LabApprovalRequestDto>> ApproveLab(
+        Guid labId,
+        [FromBody] ApproveLabRequest request,
+        CancellationToken ct) =>
+        Ok(await labApprovals.ApproveAsync(labId, request, ct));
+
+    [HttpPost("/api/v1/admin/lab-approvals/{labId:guid}/reject")]
+    [ProducesResponseType(typeof(LabApprovalRequestDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<LabApprovalRequestDto>> RejectLab(
+        Guid labId,
+        [FromBody] RejectLabRequest request,
+        CancellationToken ct) =>
+        Ok(await labApprovals.RejectAsync(labId, request, ct));
+
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<LabTenantSummaryDto>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<LabTenantSummaryDto>>> List(

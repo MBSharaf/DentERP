@@ -1,3 +1,4 @@
+using DentERP.Domain.Enums;
 using DentERP.Application.Platform;
 using DentERP.Application.Staff;
 
@@ -144,7 +145,9 @@ public sealed record CurrentUserDto(
     TenantSubscriptionDto? Subscription = null,
     PlatformPermissionsDto? PlatformPermissions = null,
     bool MustChangePassword = false,
-    Guid? DoctorId = null);
+    Guid? DoctorId = null,
+    LabApprovalStatus? LabApprovalStatus = null,
+    string? LabRejectionReason = null);
 
 public sealed record AuthResponse(
     string AccessToken,

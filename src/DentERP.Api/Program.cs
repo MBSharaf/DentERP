@@ -164,6 +164,7 @@ app.UseCors("DentErpClients");
 app.UseAuthentication();
 app.UseMiddleware<ActiveUserMiddleware>();
 app.UseMiddleware<DoctorPortalScopeMiddleware>();
+app.UseMiddleware<LabApprovalGuardMiddleware>();
 app.UseRateLimiter();
 app.UseAuthorization();
 app.UseMiddleware<SubscriptionGuardMiddleware>();
