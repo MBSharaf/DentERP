@@ -9,6 +9,7 @@ export type NavKey =
   | 'doctors'
   | 'invoices'
   | 'inventory'
+  | 'milling'
   | 'accounting'
   | 'commissions'
   | 'lab-billing'
@@ -45,6 +46,7 @@ export const translations = {
     navDoctors: 'الدكاترة والفروع',
     navInvoices: 'الفواتير (PDF & Excel)',
     navInventory: 'المخزن والمشتريات',
+    navMilling: 'الخرط والبلوكات',
     navAccounting: 'المحاسبة والأرباح',
     navCommissions: 'إنتاجية وعمولات الفنيين',
     navLabBilling: 'الاشتراكات وسجل المدفوعات',
@@ -156,6 +158,7 @@ export const translations = {
     navDoctors: 'Doctors & Clinic Branches',
     navInvoices: 'Invoices (PDF & Excel)',
     navInventory: 'Warehouse & Materials',
+    navMilling: 'Milling & Blocks',
     navAccounting: 'Accounting & P&L',
     navCommissions: 'Tech Productivity & Commissions',
     navLabBilling: 'Subscription & Payments',

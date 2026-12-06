@@ -27,6 +27,12 @@ public sealed class TenantSequenceGenerator(AppDbContext db) : ITenantSequenceGe
     private const string SqlNextPurchase =
         "UPDATE [Laboratories] SET [NextPurchaseNumber] = [NextPurchaseNumber] + 1 OUTPUT DELETED.[NextPurchaseNumber] WHERE [Id] = @tenantId;";
 
+    private const string SqlNextBlock =
+        "UPDATE [Laboratories] SET [NextBlockNumber] = [NextBlockNumber] + 1 OUTPUT DELETED.[NextBlockNumber] WHERE [Id] = @tenantId;";
+
+    public Task<int> NextBlockAsync(Guid tenantId, CancellationToken ct = default) =>
+        IncrementOnlyAsync(tenantId, SqlNextBlock, ct);
+
     public Task<(int Sequence, string Prefix)> NextCaseAsync(Guid tenantId, CancellationToken ct = default) =>
         IncrementWithPrefixAsync(tenantId, SqlNextCase, "CASE", ct);
 

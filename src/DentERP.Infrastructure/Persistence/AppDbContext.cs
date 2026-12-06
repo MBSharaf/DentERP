@@ -56,6 +56,8 @@ public sealed class AppDbContext(
     public DbSet<TechnicianPayrollSettlement> TechnicianPayrollSettlements => Set<TechnicianPayrollSettlement>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
     public DbSet<SystemErrorLog> SystemErrorLogs => Set<SystemErrorLog>();
+    public DbSet<MillingBlock> MillingBlocks => Set<MillingBlock>();
+    public DbSet<CaseBlockUsage> CaseBlockUsages => Set<CaseBlockUsage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

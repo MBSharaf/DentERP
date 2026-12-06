@@ -3192,6 +3192,329 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/milling/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Search?: string;
+                    Status?: components["schemas"]["MillingBlockStatus"];
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfMillingBlockDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateMillingBlockRequest"];
+                    "text/json": components["schemas"]["CreateMillingBlockRequest"];
+                    "application/*+json": components["schemas"]["CreateMillingBlockRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MillingBlockDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/milling/blocks/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MillingBlockDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/milling/blocks/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMillingBlockStatusRequest"];
+                    "text/json": components["schemas"]["UpdateMillingBlockStatusRequest"];
+                    "application/*+json": components["schemas"]["UpdateMillingBlockStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MillingBlockDto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/milling/blocks/{id}/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfCaseBlockUsageDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LinkCaseToBlockRequest"];
+                    "text/json": components["schemas"]["LinkCaseToBlockRequest"];
+                    "application/*+json": components["schemas"]["LinkCaseToBlockRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseBlockUsageDto"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/milling/usages/{usageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    usageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/milling/cases/{caseId}/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseBlockUsageDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/ceo-dashboard": {
         parameters: {
             query?: never;
@@ -5732,6 +6055,7 @@ export interface components {
             accessTokenExpiresAtUtc: string;
             user: components["schemas"]["CurrentUserDto"];
         };
+        BlockTranslucency: number;
         CaseAttachmentDto: {
             /** Format: uuid */
             id: string;
@@ -5749,6 +6073,30 @@ export interface components {
             uploadedByName: string;
             /** Format: date-time */
             uploadedAtUtc: string;
+        };
+        CaseBlockUsageDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            caseNumber: string;
+            patientName: string;
+            doctorName: string;
+            /** Format: uuid */
+            blockId: string;
+            blockCode: string;
+            blockName: string;
+            translucency: components["schemas"]["BlockTranslucency"];
+            vitaShade: string;
+            /** Format: double */
+            scaleFactor: number | string;
+            supplierName: string;
+            lotNumber: null | string;
+            teethFdi: null | string;
+            notes: null | string;
+            linkedByName: string;
+            /** Format: date-time */
+            linkedAtUtc: string;
         };
         CaseDetailDto: {
             /** Format: uuid */
@@ -6022,6 +6370,17 @@ export interface components {
             monthlyPriceEgp: number | string;
             /** @default true */
             acceptTerms: boolean;
+        };
+        CreateMillingBlockRequest: {
+            blockName: string;
+            translucency: components["schemas"]["BlockTranslucency"];
+            /** Format: double */
+            scaleFactor: number | string;
+            vitaShade: string;
+            /** Format: uuid */
+            supplierId?: null | string;
+            lotNumber?: null | string;
+            notes?: null | string;
         };
         CreatePlatformStaffRequest: {
             fullName: string;
@@ -6551,6 +6910,12 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        LinkCaseToBlockRequest: {
+            /** Format: uuid */
+            caseId: string;
+            teethFdi?: null | string;
+            notes?: null | string;
+        };
         LoginRequest: {
             email: string;
             password: string;
@@ -6609,6 +6974,28 @@ export interface components {
             /** Format: date-time */
             expiryDateUtc?: null | string;
         };
+        MillingBlockDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            blockName: string;
+            translucency: components["schemas"]["BlockTranslucency"];
+            /** Format: double */
+            scaleFactor: number | string;
+            vitaShade: string;
+            /** Format: uuid */
+            supplierId: null | string;
+            supplierName: string;
+            lotNumber: null | string;
+            notes: null | string;
+            status: components["schemas"]["MillingBlockStatus"];
+            createdByName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: int32 */
+            casesCount: number | string;
+        };
+        MillingBlockStatus: number;
         MoveCaseStageRequest: {
             /** Format: int32 */
             targetStage: number | string;
@@ -6621,6 +7008,19 @@ export interface components {
         };
         PagedResultOfAuditLogDto: {
             items: components["schemas"]["AuditLogDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfCaseBlockUsageDto: {
+            items: components["schemas"]["CaseBlockUsageDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -6712,6 +7112,19 @@ export interface components {
         };
         PagedResultOfMaterialPurchaseDto: {
             items: components["schemas"]["MaterialPurchaseDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfMillingBlockDto: {
+            items: components["schemas"]["MillingBlockDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -7810,6 +8223,9 @@ export interface components {
             paymentInstructions: components["schemas"]["PaymentInstructionItem"][];
             customInvoiceFields: components["schemas"]["CustomInvoiceField"][];
             displayOptions: components["schemas"]["InvoiceDisplayOptions"];
+        };
+        UpdateMillingBlockStatusRequest: {
+            status: components["schemas"]["MillingBlockStatus"];
         };
         UpdatePlatformPaymentConfigRequest: {
             companyNameAr: string;

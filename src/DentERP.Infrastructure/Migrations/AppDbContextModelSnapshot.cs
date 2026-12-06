@@ -220,6 +220,58 @@ namespace DentERP.Infrastructure.Migrations
                     b.ToTable("CaseAttachments");
                 });
 
+            modelBuilder.Entity("DentERP.Domain.Entities.CaseBlockUsage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BlockId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("LinkedByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid?>("LinkedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("TeethFdi")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseId");
+
+                    b.HasIndex("BlockId", "CaseId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CaseId");
+
+                    b.ToTable("CaseBlockUsages");
+                });
+
             modelBuilder.Entity("DentERP.Domain.Entities.CaseHistory", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1369,6 +1421,9 @@ namespace DentERP.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int>("NextBlockNumber")
+                        .HasColumnType("int");
+
                     b.Property<int>("NextCaseNumber")
                         .HasColumnType("int");
 
@@ -1647,6 +1702,88 @@ namespace DentERP.Infrastructure.Migrations
                     b.HasIndex("TenantId", "MaterialPurchaseId");
 
                     b.ToTable("MaterialPurchaseLines");
+                });
+
+            modelBuilder.Entity("DentERP.Domain.Entities.MillingBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("BlockName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LotNumber")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<decimal>("ScaleFactor")
+                        .HasPrecision(18, 5)
+                        .HasColumnType("decimal(18,5)");
+
+                    b.Property<int>("SequenceNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SupplierNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Translucency")
+                        .HasColumnType("int");
+
+                    b.Property<string>("VitaShade")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SupplierId");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "Status", "CreatedAtUtc");
+
+                    b.ToTable("MillingBlocks");
                 });
 
             modelBuilder.Entity("DentERP.Domain.Entities.PasswordResetRequest", b =>
@@ -3032,6 +3169,25 @@ namespace DentERP.Infrastructure.Migrations
                     b.Navigation("Case");
                 });
 
+            modelBuilder.Entity("DentERP.Domain.Entities.CaseBlockUsage", b =>
+                {
+                    b.HasOne("DentERP.Domain.Entities.MillingBlock", "Block")
+                        .WithMany("Usages")
+                        .HasForeignKey("BlockId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DentERP.Domain.Entities.DentalCase", "Case")
+                        .WithMany()
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Block");
+
+                    b.Navigation("Case");
+                });
+
             modelBuilder.Entity("DentERP.Domain.Entities.CaseHistory", b =>
                 {
                     b.HasOne("DentERP.Domain.Entities.DentalCase", null)
@@ -3216,6 +3372,16 @@ namespace DentERP.Infrastructure.Migrations
                     b.Navigation("MaterialPurchase");
                 });
 
+            modelBuilder.Entity("DentERP.Domain.Entities.MillingBlock", b =>
+                {
+                    b.HasOne("DentERP.Domain.Entities.Supplier", "Supplier")
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Supplier");
+                });
+
             modelBuilder.Entity("DentERP.Domain.Entities.Payment", b =>
                 {
                     b.HasOne("DentERP.Domain.Entities.Doctor", "Doctor")
@@ -3375,6 +3541,11 @@ namespace DentERP.Infrastructure.Migrations
             modelBuilder.Entity("DentERP.Domain.Entities.MaterialPurchase", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("DentERP.Domain.Entities.MillingBlock", b =>
+                {
+                    b.Navigation("Usages");
                 });
 
             modelBuilder.Entity("DentERP.Domain.Entities.Payment", b =>

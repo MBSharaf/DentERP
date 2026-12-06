@@ -6,6 +6,7 @@ import {
   ChartLineUp,
   Coins,
   Crown,
+  Cube,
   Eye,
   EyeSlash,
   FileText,
@@ -62,6 +63,7 @@ const CeoDashboardView = lazy(() => import('./views/CeoDashboardView').then((m) 
 const DashboardView = lazy(() => import('./views/DashboardView').then((m) => ({ default: m.DashboardView })))
 const DoctorsView = lazy(() => import('./views/DoctorsView').then((m) => ({ default: m.DoctorsView })))
 const InventoryView = lazy(() => import('./views/InventoryView').then((m) => ({ default: m.InventoryView })))
+const MillingView = lazy(() => import('./views/MillingView').then((m) => ({ default: m.MillingView })))
 const InvoicesView = lazy(() => import('./views/InvoicesView').then((m) => ({ default: m.InvoicesView })))
 const LabBillingView = lazy(() => import('./views/LabBillingView').then((m) => ({ default: m.LabBillingView })))
 const LabProfileView = lazy(() => import('./views/LabProfileView').then((m) => ({ default: m.LabProfileView })))
@@ -165,6 +167,8 @@ export function App() {
   const canSeeAccounting =
     !isPlatformTeam &&
     (isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canViewFinance))
+  const canManageBlocks = !isPlatformTeam && (user?.role === 'LabOwner' || Boolean(user?.permissions?.canManageBlocks))
+  const canSeeMilling = canManageBlocks || (!isPlatformTeam && Boolean(user?.permissions?.canLinkCaseBlocks))
   const canSeeLabSetup = !isPlatformTeam && (isOwnerOrManager || Boolean(user?.permissions?.canManageCatalog))
   const canSeeDashboard = !isPlatformTeam && !isScopedTech
   const canSeePrices =
@@ -323,6 +327,7 @@ export function App() {
     doctors: t.navDoctors,
     invoices: t.navInvoices,
     inventory: t.navInventory,
+    milling: t.navMilling,
     accounting: t.navAccounting,
     commissions: t.navCommissions,
     'lab-billing': t.navLabBilling,
@@ -425,6 +430,9 @@ export function App() {
             <SidebarButton active={activeNav === 'production'} collapsed={collapsed} icon={Kanban} label={t.navProduction} layoutGroup={idSuffix} onClick={() => navigateTo('production')} />
             {canAssignTech && (
               <SidebarButton active={activeNav === 'dispatch'} collapsed={collapsed} icon={UsersThree} label={t.navDispatch} layoutGroup={idSuffix} onClick={() => navigateTo('dispatch')} />
+            )}
+            {canSeeMilling && (
+              <SidebarButton active={activeNav === 'milling'} collapsed={collapsed} icon={Cube} label={t.navMilling} layoutGroup={idSuffix} onClick={() => navigateTo('milling')} />
             )}
             {canSeeDoctors && (
               <SidebarButton active={activeNav === 'doctors'} collapsed={collapsed} icon={Stethoscope} label={t.navDoctors} layoutGroup={idSuffix} onClick={() => navigateTo('doctors')} />
@@ -860,6 +868,7 @@ export function App() {
                 {activeNav === 'inventory' && canSeeInventory && (
                   <InventoryView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
+                {activeNav === 'milling' && canSeeMilling && <MillingView lang={lang} canManageBlocks={canManageBlocks} />}
                 {activeNav === 'accounting' && canSeeAccounting && (
                   <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
