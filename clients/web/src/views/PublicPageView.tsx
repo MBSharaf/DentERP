@@ -29,7 +29,7 @@ import {
   type LegalSlug,
 } from '../content/legalDocs'
 import type { Lang, Theme } from '../i18n/translations'
-import { legalPath, navigatePublic, type PublicRoute } from '../lib/publicRoutes'
+import { appHref, legalPath, navigatePublic, type PublicRoute } from '../lib/publicRoutes'
 
 interface PublicPageViewProps {
   route: PublicRoute
@@ -434,7 +434,7 @@ function ContactPage({ lang }: { lang: Lang }) {
 
               <p className="text-[11px] leading-5" style={{ color: 'var(--ink-muted)' }}>
                 {isAr ? 'بإرسالك الرسالة توافق على معالجة بياناتك للرد عليك وفق ' : 'By sending this you agree we process your details to reply, as described in our '}
-                <a href={legalPath('privacy')} target="_blank" rel="noopener" className="font-bold underline" style={{ color: 'var(--brand-teal-ink)' }}>
+                <a href={appHref(legalPath('privacy'))} target="_blank" rel="noopener" className="font-bold underline" style={{ color: 'var(--brand-teal-ink)' }}>
                   {isAr ? 'سياسة الخصوصية' : 'Privacy Policy'}
                 </a>
                 .
@@ -483,7 +483,7 @@ function LegalPage({ lang, slug }: { lang: Lang; slug: LegalSlug }) {
             return (
               <li key={d.slug}>
                 <a
-                  href={legalPath(d.slug)}
+                  href={appHref(legalPath(d.slug))}
                   onClick={(e) => {
                     e.preventDefault()
                     navigatePublic(legalPath(d.slug))

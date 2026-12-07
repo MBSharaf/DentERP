@@ -22,7 +22,7 @@ import { SiteFooter } from '../components/SiteFooter'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import type { Lang, Theme } from '../i18n/translations'
-import { legalPath } from '../lib/publicRoutes'
+import { appHref, legalPath } from '../lib/publicRoutes'
 
 const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
 
@@ -701,7 +701,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     <span>
                       {lang === 'ar' ? 'أوافق على ' : 'I accept the '}
                       <a
-                        href={legalPath('terms')}
+                        href={appHref(legalPath('terms'))}
                         target="_blank"
                         rel="noopener"
                         className="font-bold underline"
@@ -711,7 +711,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       </a>
                       {lang === 'ar' ? ' و' : ' & '}
                       <a
-                        href={legalPath('privacy')}
+                        href={appHref(legalPath('privacy'))}
                         target="_blank"
                         rel="noopener"
                         className="font-bold underline"

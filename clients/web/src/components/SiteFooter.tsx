@@ -2,7 +2,7 @@ import { EnvelopeSimple, Phone } from '@phosphor-icons/react'
 import type { MouseEvent, ReactNode } from 'react'
 import { LEGAL_DOCS, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
 import type { Lang } from '../i18n/translations'
-import { legalPath, navigatePublic } from '../lib/publicRoutes'
+import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
 import { BrandMark } from './BrandMark'
 
 const POWERED_BY_URL = 'https://pharosline.com'
@@ -22,7 +22,7 @@ function PageLink({ href, children }: { href: string; children: ReactNode }) {
     navigatePublic(href)
   }
   return (
-    <a href={href} onClick={onClick} className="hover:underline" style={{ color: 'inherit' }}>
+    <a href={appHref(href)} onClick={onClick} className="hover:underline" style={{ color: 'inherit' }}>
       {children}
     </a>
   )

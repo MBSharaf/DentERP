@@ -12,9 +12,19 @@ export type PublicRoute =
   | { kind: 'legal'; slug: LegalSlug }
 
 const LEGAL_PREFIX = '/legal/'
+/** Vite base path without its trailing slash: '' in production, '/DentERP' on the GitHub Pages preview. */
+// The regex drops one trailing slash: "/DentERP/" becomes "/DentERP", "/" becomes "".
+// Try it: https://regex101.com/?regex=%5C%2F%24&testString=%2FDentERP%2F&flavor=javascript
+const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
 const NAVIGATE_EVENT = 'denttag:navigate'
 
-export function parsePublicRoute(pathname: string): PublicRoute | null {
+/** Real URL for an in-app path, e.g. '/about' becomes '/DentERP/about' on the preview. */
+export function appHref(path: string): string {
+  return `${BASE}${path}`
+}
+
+export function parsePublicRoute(rawPathname: string): PublicRoute | null {
+  const pathname = BASE && rawPathname.startsWith(BASE) ? rawPathname.slice(BASE.length) : rawPathname
   // Trailing slashes, so "/about/" and "/about" are the same page.
   // Matches the "/" in "/about/"; nothing in "/about".
   // Try it: https://regex101.com/?regex=%5C%2F%2B%24&testString=%2Fabout%2F&flavor=javascript
@@ -34,8 +44,9 @@ export function legalPath(slug: LegalSlug): string {
 
 /** Client-side navigation; pass '/' to leave the public pages and go back to the app. */
 export function navigatePublic(path: string): void {
-  if (window.location.pathname === path) return
-  window.history.pushState(null, '', path)
+  const href = appHref(path)
+  if (window.location.pathname === href) return
+  window.history.pushState(null, '', href)
   window.dispatchEvent(new Event(NAVIGATE_EVENT))
   window.scrollTo({ top: 0 })
 }
