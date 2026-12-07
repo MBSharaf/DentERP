@@ -59,6 +59,7 @@ public sealed class AppDbContext(
     public DbSet<MillingBlock> MillingBlocks => Set<MillingBlock>();
     public DbSet<CaseBlockUsage> CaseBlockUsages => Set<CaseBlockUsage>();
     public DbSet<CaseDesign> CaseDesigns => Set<CaseDesign>();
+    public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -211,6 +212,19 @@ public sealed class AppDbContext(
             b.Property(x => x.AuthorName).HasMaxLength(160);
             b.Property(x => x.AuthorRole).HasMaxLength(40);
             b.Property(x => x.Message).HasMaxLength(2500).IsRequired();
+        });
+
+        // Public "Contact us" messages: platform-level, no tenant filter.
+        modelBuilder.Entity<ContactMessage>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.IsRead, x.CreatedAtUtc });
+            b.Property(x => x.FullName).HasMaxLength(ContactMessage.MaxNameLength).IsRequired();
+            b.Property(x => x.Email).HasMaxLength(ContactMessage.MaxEmailLength);
+            b.Property(x => x.Phone).HasMaxLength(ContactMessage.MaxPhoneLength);
+            b.Property(x => x.LabName).HasMaxLength(ContactMessage.MaxLabNameLength);
+            b.Property(x => x.Subject).HasMaxLength(ContactMessage.MaxSubjectLength);
+            b.Property(x => x.Message).HasMaxLength(ContactMessage.MaxMessageLength).IsRequired();
         });
 
         modelBuilder.Entity<AppNotification>(b =>

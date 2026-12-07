@@ -4,6 +4,7 @@ using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Application.Auth;
 using Denttag.Application.Cases;
+using Denttag.Application.Contact;
 using Denttag.Application.Dashboard;
 using Denttag.Application.Doctors;
 using Denttag.Application.Inventory;
@@ -133,6 +134,7 @@ public static class DependencyInjection
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IPlatformControlService, PlatformControlService>();
+        services.AddScoped<IContactMessageService, ContactMessageService>();
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ITenantSequenceGenerator, TenantSequenceGenerator>();
         services.AddScoped<ITechnicianCommissionService, TechnicianCommissionService>();

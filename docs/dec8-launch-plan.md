@@ -106,7 +106,7 @@
   - `deploy/backup-denttag.ps1` & `deploy/backup-denttag.sh` (daily compressed SQL Server `BACKUP DATABASE ... WITH CHECKSUM` + `storage/` archive + 14-day retention pruning + optional off-site copy + writes `last-backup.json` read by `/api/v1/platform/system-health`) + `deploy/restore-denttag.ps1` + updated `config.example.env` & `docs/deployment-and-backups.md`.
 
 ### 2.5 Terms of Service & Privacy Policy (`شروط الاستخدام وسياسة الخصوصية`)
-- Bilingual (`AR` / `EN`) Legal Document Modal (`clients/web/src/components/LegalDocsModal.tsx` — lazy-loaded) covering Egyptian dental lab SaaS terms: Lab data ownership, patient/clinic confidentiality, 30-day trial after platform approval + 4,700 / 9,000 / 18,750 EGP packages (25% off + free months) + 7-day grace rules, manual payment verification SLA, backups & liability, and Egyptian law.
+- Bilingual (`AR` / `EN`) public policy pages at `/legal/*` (content in `clients/web/src/content/legalDocs.ts`, rendered by the lazy `PublicPageView`; this replaced the old `LegalDocsModal`) covering Egyptian dental lab SaaS terms: Lab data ownership, patient/clinic confidentiality, 30-day trial after platform approval + 4,700 / 9,000 / 18,750 EGP packages (25% off + free months) + 7-day grace rules, manual payment verification SLA, backups & liability, and Egyptian law.
 - Mandatory checkbox on Lab Registration (`AuthView.tsx`) storing `TermsAcceptedAtUtc` & `TermsVersion = "2026-12-v1"` on `LabTenant`.
 - Footer links accessible from both Login screen and authenticated sidebar/settings.
 

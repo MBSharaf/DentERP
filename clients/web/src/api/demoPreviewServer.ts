@@ -2676,6 +2676,22 @@ function pushAudit(db: PreviewDb, user: PreviewUser | null, action: string, enti
   })
 }
 
+interface PreviewContactMessage {
+  id: string
+  fullName: string
+  email: string | null
+  phone: string | null
+  labName: string | null
+  subject: string | null
+  message: string
+  isRead: boolean
+  readAtUtc: string | null
+  createdAtUtc: string
+}
+
+/** Contact-form messages live only for the browser session in the preview. */
+const previewContactMessages: PreviewContactMessage[] = []
+
 export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit = {}): Promise<Response> {
   const method = (init.method || 'GET').toUpperCase()
   const urlObj = new URL(rawPath.startsWith('http') ? rawPath : `https://preview.local${rawPath.startsWith('/') ? '' : '/'}${rawPath}`)
@@ -4988,6 +5004,40 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       .filter((a) => !alertsOnly || a.isAlert)
       .filter((a) => !q || a.action.toLowerCase().includes(q) || a.actorName.toLowerCase().includes(q) || (a.labNameAr?.toLowerCase().includes(q) ?? false))
     return jsonRes({ items, totalCount: items.length })
+  }
+
+  // -------------------- PUBLIC CONTACT FORM --------------------
+  if (pathname === '/api/v1/public/contact' && method === 'POST') {
+    const body = getJsonBody<{ fullName?: string; email?: string; phone?: string; labName?: string; subject?: string; message?: string; website?: string }>(init)
+    if (body.website) return new Response(null, { status: 202 })
+    if (!body.fullName?.trim()) return errRes('Please enter your name.', 400)
+    previewContactMessages.unshift({
+      id: `contact-${Date.now()}`,
+      fullName: body.fullName.trim(),
+      email: body.email ?? null,
+      phone: body.phone ?? null,
+      labName: body.labName ?? null,
+      subject: body.subject ?? null,
+      message: (body.message ?? '').trim(),
+      isRead: false,
+      readAtUtc: null,
+      createdAtUtc: new Date().toISOString(),
+    })
+    return new Response(null, { status: 202 })
+  }
+
+  if (pathname === '/api/v1/platform/contact-messages' && method === 'GET') {
+    const items = previewContactMessages.filter((m) => qs.get('unreadOnly') !== 'true' || !m.isRead)
+    return jsonRes({ items, page: 1, pageSize: items.length, totalCount: items.length, totalPages: 1 })
+  }
+
+  if (pathname.startsWith('/api/v1/platform/contact-messages/') && pathname.endsWith('/read') && method === 'PATCH') {
+    const msg = previewContactMessages.find((m) => pathname.includes(m.id))
+    if (msg && !msg.isRead) {
+      msg.isRead = true
+      msg.readAtUtc = new Date().toISOString()
+    }
+    return new Response(null, { status: 204 })
   }
 
   if (pathname === '/api/v1/platform/system-health' && method === 'GET') {

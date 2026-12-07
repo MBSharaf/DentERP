@@ -7,6 +7,7 @@ import {
   Coins,
   Crown,
   Cube,
+  EnvelopeSimple,
   Eye,
   EyeSlash,
   FileText,
@@ -50,10 +51,12 @@ import {
 import { isPlatformRole, ROLE_LABELS, setGlobalFinanceMasked } from './api/enums'
 import { BrandMark, BrandWordmark } from './components/BrandMark'
 import { isValidNavKey, NotificationBell } from './components/NotificationBell'
+import { SiteFooter } from './components/SiteFooter'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
+import { usePublicRoute } from './lib/publicRoutes'
 
 // Lazy-loaded route views & heavy modals (Code Splitting for instant initial load!)
 const AccountingView = lazy(() => import('./views/AccountingView').then((m) => ({ default: m.AccountingView })))
@@ -74,11 +77,12 @@ const LabProfileView = lazy(() => import('./views/LabProfileView').then((m) => (
 const NewCaseView = lazy(() => import('./views/NewCaseView').then((m) => ({ default: m.NewCaseView })))
 const PlatformFinanceView = lazy(() => import('./views/PlatformFinanceView').then((m) => ({ default: m.PlatformFinanceView })))
 const ProductionBoardView = lazy(() => import('./views/ProductionBoardView').then((m) => ({ default: m.ProductionBoardView })))
+const ContactMessagesView = lazy(() => import('./views/ContactMessagesView').then((m) => ({ default: m.ContactMessagesView })))
 const SupportTicketsView = lazy(() => import('./views/SupportTicketsView').then((m) => ({ default: m.SupportTicketsView })))
 const TechniciansPayrollView = lazy(() => import('./views/TechniciansPayrollView').then((m) => ({ default: m.TechniciansPayrollView })))
 const SystemHealthView = lazy(() => import('./views/SystemHealthView').then((m) => ({ default: m.SystemHealthView })))
 const QuickScanModal = lazy(() => import('./components/QuickScanModal').then((m) => ({ default: m.QuickScanModal })))
-const LegalDocsModal = lazy(() => import('./components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
+const PublicPageView = lazy(() => import('./views/PublicPageView').then((m) => ({ default: m.PublicPageView })))
 // Matches Denttag.Domain.Enums.LabApprovalStatus
 const LAB_APPROVAL_STATES = ['Approved', 'PendingApproval', 'Rejected'] as const
 const LAB_APPROVED = LAB_APPROVAL_STATES.indexOf('Approved')
@@ -134,7 +138,7 @@ export function App() {
   const [prefillTicketCategory, setPrefillTicketCategory] = useState<string>('Technical')
   const [dismissedBroadcastIds, setDismissedBroadcastIds] = useState<string[]>([])
   const [quickScanOpen, setQuickScanOpen] = useState(false)
-  const [legalModalTab, setLegalModalTab] = useState<'terms' | 'privacy' | null>(null)
+  const publicRoute = usePublicRoute()
 
   const t = translations[lang]
 
@@ -279,6 +283,21 @@ export function App() {
 
   const visibleBroadcasts = (labBroadcastsQuery.data ?? []).filter((a) => !dismissedBroadcastIds.includes(a.id))
 
+  // Public pages (/about, /contact, /legal/*) render the same for visitors and signed-in users.
+  if (publicRoute) {
+    return (
+      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+        <PublicPageView
+          route={publicRoute}
+          lang={lang}
+          theme={theme}
+          onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
+          onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+        />
+      </Suspense>
+    )
+  }
+
   if (!isAuthenticated) {
     return (
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
@@ -365,6 +384,7 @@ export function App() {
     'platform-receipts': t.navPlatformReceipts,
     'admin-tenants': t.navAdminTenants,
     'platform-tickets': t.navPlatformTickets,
+    'platform-messages': t.navPlatformMessages,
     'platform-grace': t.navPlatformGrace,
     'lab-approvals': t.navLabApprovals,
     'platform-promos': t.navPlatformPromos,
@@ -409,6 +429,9 @@ export function App() {
             )}
             {canSeePlatformTickets && (
               <SidebarButton active={activeNav === 'platform-tickets'} collapsed={collapsed} icon={Ticket} label={t.navPlatformTickets} layoutGroup={idSuffix} onClick={() => navigateTo('platform-tickets')} />
+            )}
+            {canSeePlatformTickets && (
+              <SidebarButton active={activeNav === 'platform-messages'} collapsed={collapsed} icon={EnvelopeSimple} label={t.navPlatformMessages} layoutGroup={idSuffix} onClick={() => navigateTo('platform-messages')} />
             )}
             {canSeeGrace && (
               <SidebarButton active={activeNav === 'platform-grace'} collapsed={collapsed} icon={Headset} label={t.navPlatformGrace} layoutGroup={idSuffix} onClick={() => navigateTo('platform-grace')} />
@@ -947,6 +970,7 @@ export function App() {
                 {activeNav === 'platform-tickets' && canSeePlatformTickets && (
                   <SupportTicketsView lang={lang} mode="platform" />
                 )}
+                {activeNav === 'platform-messages' && canSeePlatformTickets && <ContactMessagesView lang={lang} />}
                 {activeNav === 'platform-grace' && canSeeGrace && (
                   <AdminTenantsView lang={lang} section="grace" />
                 )}
@@ -969,19 +993,7 @@ export function App() {
               </div>
             </Suspense>
 
-            {/* Compact Legal Footer */}
-            <footer className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
-              <span>Denttag © 2026</span>
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={() => setLegalModalTab('terms')} className="cursor-pointer font-semibold hover:underline">
-                  {lang === 'ar' ? 'شروط الاستخدام' : 'Terms of Service'}
-                </button>
-                <span>·</span>
-                <button type="button" onClick={() => setLegalModalTab('privacy')} className="cursor-pointer font-semibold hover:underline">
-                  {lang === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
-                </button>
-              </div>
-            </footer>
+            <SiteFooter lang={lang} variant="compact" />
           </main>
         </div>
       </div>
@@ -1386,12 +1398,6 @@ export function App() {
         </Suspense>
       )}
 
-      {/* Lazy Terms & Privacy Legal Modal */}
-      {legalModalTab && (
-        <Suspense fallback={null}>
-          <LegalDocsModal lang={lang} initialTab={legalModalTab} onClose={() => setLegalModalTab(null)} />
-        </Suspense>
-      )}
 
       {/* Backend-Verified Password Modal to Reveal Hidden Financial Numbers */}
       {financeUnlockOpen && user && (

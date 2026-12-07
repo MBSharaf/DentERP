@@ -20,6 +20,7 @@ export type NavKey =
   | 'platform-receipts'
   | 'admin-tenants'
   | 'platform-tickets'
+  | 'platform-messages'
   | 'platform-grace'
   | 'lab-approvals'
   | 'platform-promos'
@@ -58,6 +59,7 @@ export const translations = {
     navPlatformReceipts: 'إيصالات الدفع والتحصيل',
     navAdminTenants: 'المعامل وملف 360°',
     navPlatformTickets: 'تذاكر الدعم الفني',
+    navPlatformMessages: 'رسائل التواصل',
     navPlatformGrace: 'طلبات المهلة',
     navLabApprovals: 'طلبات المعامل الجديدة',
     navPlatformPromos: 'كوبونات الخصم',
@@ -171,6 +173,7 @@ export const translations = {
     navPlatformReceipts: 'Payment Receipt Approvals',
     navAdminTenants: 'Laboratories & 360°',
     navPlatformTickets: 'Support Tickets Desk',
+    navPlatformMessages: 'Contact Messages',
     navPlatformGrace: 'Grace Requests',
     navLabApprovals: 'New Lab Requests',
     navPlatformPromos: 'Promo Coupons',

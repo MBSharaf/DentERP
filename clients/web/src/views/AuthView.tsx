@@ -18,12 +18,13 @@ import { lazy, Suspense, useState, type FormEvent } from 'react'
 import { authedJson } from '../api/client'
 import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { PwaInstallBanner } from '../components/PwaInstallBanner'
+import { SiteFooter } from '../components/SiteFooter'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import type { Lang, Theme } from '../i18n/translations'
+import { legalPath } from '../lib/publicRoutes'
 
 const DentalCrown3D = lazy(() => import('../components/DentalCrown3D').then((m) => ({ default: m.DentalCrown3D })))
-const LegalDocsModal = lazy(() => import('../components/LegalDocsModal').then((m) => ({ default: m.LegalDocsModal })))
 
 const SHOW_DEV_DEMO = import.meta.env.DEV || import.meta.env.VITE_DEMO_PREVIEW === 'true'
 const IS_PREVIEW_MODE = import.meta.env.VITE_DEMO_PREVIEW === 'true'
@@ -44,7 +45,6 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [infoMsg, setInfoMsg] = useState<string | null>(null)
-  const [legalTab, setLegalTab] = useState<'terms' | 'privacy' | null>(null)
 
   const [labNameAr, setLabNameAr] = useState('')
   const [labNameEn, setLabNameEn] = useState('')
@@ -168,8 +168,9 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
     'w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20'
 
   return (
-    <div className="flex min-h-screen items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-[1160px]">
+    <div className="flex min-h-screen flex-col">
+      {/* m-auto centres the card in the space above the footer. */}
+      <div className="m-auto w-full max-w-[1160px] p-4 sm:p-6">
         <PwaInstallBanner lang={lang} />
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -699,23 +700,25 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     />
                     <span>
                       {lang === 'ar' ? 'أوافق على ' : 'I accept the '}
-                      <button
-                        type="button"
-                        onClick={() => setLegalTab('terms')}
-                        className="cursor-pointer font-bold underline"
+                      <a
+                        href={legalPath('terms')}
+                        target="_blank"
+                        rel="noopener"
+                        className="font-bold underline"
                         style={{ color: 'var(--brand-teal-ink)' }}
                       >
                         {lang === 'ar' ? 'شروط الاستخدام' : 'Terms of Service'}
-                      </button>
+                      </a>
                       {lang === 'ar' ? ' و' : ' & '}
-                      <button
-                        type="button"
-                        onClick={() => setLegalTab('privacy')}
-                        className="cursor-pointer font-bold underline"
+                      <a
+                        href={legalPath('privacy')}
+                        target="_blank"
+                        rel="noopener"
+                        className="font-bold underline"
                         style={{ color: 'var(--brand-teal-ink)' }}
                       >
                         {lang === 'ar' ? 'سياسة الخصوصية وحماية بيانات المعامل' : 'Privacy Policy'}
-                      </button>
+                      </a>
                     </span>
                   </label>
 
@@ -731,27 +734,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
               )}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => setLegalTab('terms')}
-                  className="cursor-pointer font-bold hover:underline"
-                  style={{ color: 'var(--brand-teal-ink)' }}
-                >
-                  {lang === 'ar' ? 'شروط الاستخدام' : 'Terms of Service'}
-                </button>
-                <span>·</span>
-                <button
-                  type="button"
-                  onClick={() => setLegalTab('privacy')}
-                  className="cursor-pointer font-bold hover:underline"
-                  style={{ color: 'var(--brand-teal-ink)' }}
-                >
-                  {lang === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
-                </button>
-              </div>
-              {SHOW_DEV_DEMO && (
+            {SHOW_DEV_DEMO && (
+              <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
                 <span>
                   {IS_PREVIEW_MODE
                     ? lang === 'ar'
@@ -761,17 +745,13 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       ? 'بيئة تطوير · كلمة مرور التجربة: Denttag@123'
                       : 'Dev Mode · Demo Password: Denttag@123'}
                 </span>
-              )}
-            </div>
+              </div>
+            )}
           </SpotlightCard>
         </div>
       </div>
 
-      {legalTab && (
-        <Suspense fallback={null}>
-          <LegalDocsModal lang={lang} initialTab={legalTab} onClose={() => setLegalTab(null)} />
-        </Suspense>
-      )}
+      <SiteFooter lang={lang} />
     </div>
   )
 }
