@@ -6,7 +6,7 @@ import {
   Database,
   FileXls,
   Headset,
-  Receipt,
+  HourglassHigh,
   ShieldWarning,
   TrendUp,
   WarningCircle,
@@ -104,18 +104,6 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {d.pendingReceiptsCount > 0 && (
-            <button
-              type="button"
-              onClick={() => onNavigate('platform-receipts')}
-              className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
-            >
-              <Receipt weight="bold" size={15} />
-              {lang === 'ar'
-                ? `${d.pendingReceiptsCount} إيصال بانتظار المراجعة`
-                : `${d.pendingReceiptsCount} Pending Receipt(s)`}
-            </button>
-          )}
           {d.pendingGraceRequestsCount > 0 && (
             <button
               type="button"
@@ -180,20 +168,20 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
           </p>
         </SpotlightCard>
 
-        {/* 3. Pending Payment Receipts Queue */}
+        {/* 3. Grace-period requests waiting for a decision (payments themselves are automatic through Paymob) */}
         <SpotlightCard
           className="cursor-pointer p-5"
-          onClick={() => onNavigate('platform-receipts')}
+          onClick={() => onNavigate('platform-grace')}
         >
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
-            <span>{lang === 'ar' ? 'تحويلات بانتظار المراجعة' : 'Pending Payment Approvals'}</span>
-            <Receipt weight="duotone" size={20} style={{ color: d.pendingReceiptsCount > 0 ? 'var(--accent-coral)' : 'var(--brand-teal-ink)' }} />
+            <span>{lang === 'ar' ? 'طلبات مهلة بانتظار القرار' : 'Grace Requests Awaiting Decision'}</span>
+            <HourglassHigh weight="duotone" size={20} style={{ color: d.pendingGraceRequestsCount > 0 ? 'var(--accent-coral)' : 'var(--brand-teal-ink)' }} />
           </div>
-          <p className="font-num mt-2 text-2xl sm:text-3xl font-bold" style={{ color: d.pendingReceiptsCount > 0 ? 'var(--accent-coral)' : 'var(--ink-primary)' }}>
-            {fmtMoney(d.pendingReceiptsAmountEgp, lang)}
+          <p className="font-num mt-2 text-2xl sm:text-3xl font-bold" style={{ color: d.pendingGraceRequestsCount > 0 ? 'var(--accent-coral)' : 'var(--ink-primary)' }}>
+            {d.pendingGraceRequestsCount}
           </p>
           <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-            {d.pendingReceiptsCount} {lang === 'ar' ? 'إيصال معلّق — اضغط للمراجعة' : 'pending receipts — Review'}
+            {lang === 'ar' ? 'الدفع أونلاين بيتفعّل تلقائياً — اضغط لمراجعة المهلات' : 'Online payments activate automatically — review grace requests'}
             <ArrowUpRight size={13} />
           </p>
         </SpotlightCard>

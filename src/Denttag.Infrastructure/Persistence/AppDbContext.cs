@@ -45,10 +45,9 @@ public sealed class AppDbContext(
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
     public DbSet<SubscriptionGraceRequest> SubscriptionGraceRequests => Set<SubscriptionGraceRequest>();
     public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
-    public DbSet<SubscriptionPaymentReceipt> SubscriptionPaymentReceipts => Set<SubscriptionPaymentReceipt>();
+    public DbSet<SubscriptionCheckout> SubscriptionCheckouts => Set<SubscriptionCheckout>();
     public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
     public DbSet<PlatformAnnouncement> PlatformAnnouncements => Set<PlatformAnnouncement>();
-    public DbSet<PlatformPaymentConfig> PlatformPaymentConfigs => Set<PlatformPaymentConfig>();
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportTicketReply> SupportTicketReplies => Set<SupportTicketReply>();
     public DbSet<AppNotification> AppNotifications => Set<AppNotification>();
@@ -126,27 +125,25 @@ public sealed class AppDbContext(
             b.Property(x => x.PaidByName).HasMaxLength(160);
         });
 
-        modelBuilder.Entity<SubscriptionPaymentReceipt>(b =>
+        modelBuilder.Entity<SubscriptionCheckout>(b =>
         {
             b.HasKey(x => x.Id);
-            b.HasIndex(x => new { x.Status, x.CreatedAtUtc });
-            b.HasIndex(x => x.TenantId);
-            b.Property(x => x.LabNameAr).HasMaxLength(200).IsRequired();
-            b.Property(x => x.SubmittedByName).HasMaxLength(160);
+            b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
+            b.HasIndex(x => x.PaymobOrderId);
             b.Property(x => x.PlanCode).HasMaxLength(32).IsRequired();
-            b.Property(x => x.PlanNameAr).HasMaxLength(120);
-            b.Property(x => x.OriginalPriceEgp).HasPrecision(18, 2);
+            b.Property(x => x.PlanNameAr).HasMaxLength(120).IsRequired();
+            b.Property(x => x.OriginalPriceEgp).HasPrecision(18, 5);
+            b.Property(x => x.DiscountEgp).HasPrecision(18, 5);
+            b.Property(x => x.AmountEgp).HasPrecision(18, 5);
             b.Property(x => x.PromoCode).HasMaxLength(40);
-            b.Property(x => x.DiscountAmountEgp).HasPrecision(18, 2);
-            b.Property(x => x.FinalAmountEgp).HasPrecision(18, 2);
-            b.Property(x => x.PaymentMethod).HasMaxLength(60);
-            b.Property(x => x.TransferReference).HasMaxLength(160);
-            b.Property(x => x.ReceiptStorageKey).HasMaxLength(320);
-            b.Property(x => x.ReceiptFileName).HasMaxLength(260);
-            b.Property(x => x.ReceiptContentType).HasMaxLength(120);
-            b.Property(x => x.Notes).HasMaxLength(500);
-            b.Property(x => x.ReviewNotes).HasMaxLength(500);
-            b.Property(x => x.ReviewedByName).HasMaxLength(160);
+            b.Property(x => x.PaymobIntentionId).HasMaxLength(120);
+            b.Property(x => x.PaymobOrderId).HasMaxLength(60);
+            b.Property(x => x.PaymobTransactionId).HasMaxLength(60);
+            b.Property(x => x.FailureReason).HasMaxLength(400);
+            b.Property(x => x.CreatedByName).HasMaxLength(160);
+            // Paymob retries callbacks; two arriving together must not both activate the plan.
+            b.Property(x => x.Status).IsConcurrencyToken();
+            b.Ignore(x => x.AmountCents);
         });
 
         modelBuilder.Entity<PromoCode>(b =>
@@ -169,20 +166,6 @@ public sealed class AppDbContext(
             b.Property(x => x.Severity).HasMaxLength(20);
             b.Property(x => x.TargetLabNameAr).HasMaxLength(200);
             b.Property(x => x.CreatedByName).HasMaxLength(160);
-        });
-
-        modelBuilder.Entity<PlatformPaymentConfig>(b =>
-        {
-            b.HasKey(x => x.Id);
-            b.Property(x => x.CompanyNameAr).HasMaxLength(200);
-            b.Property(x => x.InstaPayHandle).HasMaxLength(120);
-            b.Property(x => x.InstaPayAccountName).HasMaxLength(160);
-            b.Property(x => x.VodafoneCashNumber).HasMaxLength(40);
-            b.Property(x => x.BankName).HasMaxLength(160);
-            b.Property(x => x.BankAccountNumber).HasMaxLength(80);
-            b.Property(x => x.BankIban).HasMaxLength(80);
-            b.Property(x => x.ConfirmationSlaAr).HasMaxLength(400);
-            b.Property(x => x.SupportWhatsApp).HasMaxLength(40);
         });
 
         modelBuilder.Entity<SupportTicket>(b =>

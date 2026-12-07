@@ -37,26 +37,11 @@ export interface PlatformPermissions {
   canManageSupportTickets: boolean
 }
 
-export interface PlatformPaymentConfig {
-  companyNameAr: string
-  instaPayHandle: string
-  instaPayAccountName: string
-  vodafoneCashNumber: string
-  bankName: string
-  bankAccountNumber: string
-  bankIban: string
-  confirmationSlaAr: string
-  supportWhatsApp: string
-  updatedAtUtc: string
-}
-
 export interface PlatformFinanceSummary {
   mrrEgp: number
   cashCollectedThisMonthEgp: number
   cashCollectedQuarterEgp: number
   cashCollectedAllTimeEgp: number
-  pendingReceiptsAmountEgp: number
-  pendingReceiptsCount: number
   totalPromoDiscountsGivenEgp: number
   confirmedPaymentsCount: number
   methodBreakdown: { method: string; count: number; totalEgp: number }[]
@@ -140,7 +125,7 @@ export interface PlatformSearchHit {
 
 export interface PlatformGlobalSearchResult {
   labs: PlatformSearchHit[]
-  receipts: PlatformSearchHit[]
+  payments: PlatformSearchHit[]
   tickets: PlatformSearchHit[]
   staff: PlatformSearchHit[]
 }
@@ -156,28 +141,28 @@ export interface PlatformStaffItem {
   createdAtUtc: string
 }
 
-export interface PaymentReceiptItem {
-  id: string
-  tenantId: string
-  labNameAr: string
-  submittedByName: string
+export type CheckoutStatusName = 'Pending' | 'Paid' | 'Failed'
+
+/** A Paymob payment attempt for a subscription package. */
+export interface CheckoutStatus {
+  checkoutId: string
+  status: CheckoutStatusName
   planCode: string
   planNameAr: string
-  durationDays: number
-  originalPriceEgp: number
-  promoCode?: string | null
-  discountAmountEgp: number
-  finalAmountEgp: number
-  paymentMethod: string
-  transferReference: string
-  hasReceiptImage: boolean
-  receiptFileName?: string | null
-  notes?: string | null
-  status: string
-  reviewNotes?: string | null
-  reviewedByName?: string | null
-  reviewedAtUtc?: string | null
+  amountEgp: number
+  failureReason?: string | null
   createdAtUtc: string
+  paidAtUtc?: string | null
+  subscriptionEndsAtUtc?: string | null
+}
+
+/** Where to send the browser to pay on Paymob's hosted checkout. */
+export interface CheckoutSession {
+  checkoutId: string
+  checkoutUrl: string
+  planCode: string
+  planNameAr: string
+  amountEgp: number
 }
 
 export interface PromoCodeItem {
@@ -235,8 +220,6 @@ export interface CeoDashboardData {
   mrrEgp: number
   cashCollectedThisMonthEgp: number
   cashCollectedTotalEgp: number
-  pendingReceiptsAmountEgp: number
-  pendingReceiptsCount: number
   pendingGraceRequestsCount: number
   totalLabsCount: number
   activePaidLabsCount: number
@@ -321,7 +304,7 @@ export interface TenantProfile360 {
   storageBytesUsed: number
   lastActivityUtc?: string | null
   payments: SubscriptionPaymentRecord[]
-  receipts: PaymentReceiptItem[]
+  checkouts: CheckoutStatus[]
   graceRequests: GraceRequestSummary[]
   isPhoneVerified?: boolean
   isEmailVerified?: boolean

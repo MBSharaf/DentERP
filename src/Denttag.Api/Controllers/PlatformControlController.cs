@@ -40,18 +40,6 @@ public sealed class PlatformControlController(IPlatformControlService platform) 
         CancellationToken ct) =>
         Ok(await platform.GetPlatformFinanceAsync(fromUtc, toUtc, method, ct));
 
-    [HttpGet("payment-config")]
-    [ProducesResponseType(typeof(PlatformPaymentConfigDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PlatformPaymentConfigDto>> GetPaymentConfig(CancellationToken ct) =>
-        Ok(await platform.GetPaymentConfigAsync(ct));
-
-    [HttpPut("payment-config")]
-    [ProducesResponseType(typeof(PlatformPaymentConfigDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PlatformPaymentConfigDto>> UpdatePaymentConfig(
-        [FromBody] UpdatePlatformPaymentConfigRequest request,
-        CancellationToken ct) =>
-        Ok(await platform.UpdatePaymentConfigAsync(request, ct));
-
     [HttpGet("search")]
     [ProducesResponseType(typeof(PlatformGlobalSearchDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<PlatformGlobalSearchDto>> GlobalSearch([FromQuery] string q, CancellationToken ct) =>
@@ -97,29 +85,6 @@ public sealed class PlatformControlController(IPlatformControlService platform) 
     [ProducesResponseType(typeof(TenantProfile360Dto), StatusCodes.Status200OK)]
     public async Task<ActionResult<TenantProfile360Dto>> GetTenantProfile360(Guid tenantId, CancellationToken ct) =>
         Ok(await platform.GetTenantProfile360Async(tenantId, ct));
-
-    [HttpGet("payment-receipts")]
-    [ProducesResponseType(typeof(IReadOnlyList<PaymentReceiptDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<PaymentReceiptDto>>> ListPaymentReceipts(
-        [FromQuery] string? status,
-        CancellationToken ct) =>
-        Ok(await platform.ListPaymentReceiptsAsync(status, ct));
-
-    [HttpGet("payment-receipts/{receiptId:guid}/file")]
-    [Authorize]
-    public async Task<IActionResult> DownloadReceiptFile(Guid receiptId, CancellationToken ct)
-    {
-        var file = await platform.DownloadPaymentReceiptFileAsync(receiptId, ct);
-        return file is null ? NotFound() : File(file.Value.Content, file.Value.ContentType, file.Value.FileName);
-    }
-
-    [HttpPost("payment-receipts/{receiptId:guid}/review")]
-    [ProducesResponseType(typeof(PaymentReceiptDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PaymentReceiptDto>> ReviewPaymentReceipt(
-        Guid receiptId,
-        [FromBody] ReviewPaymentReceiptRequest request,
-        CancellationToken ct) =>
-        Ok(await platform.ReviewPaymentReceiptAsync(receiptId, request, ct));
 
     [HttpGet("promo-codes")]
     [ProducesResponseType(typeof(IReadOnlyList<PromoCodeDto>), StatusCodes.Status200OK)]

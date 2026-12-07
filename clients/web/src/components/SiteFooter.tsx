@@ -1,6 +1,6 @@
-import { EnvelopeSimple, Phone } from '@phosphor-icons/react'
+import { EnvelopeSimple, MapPin, Phone } from '@phosphor-icons/react'
 import type { MouseEvent, ReactNode } from 'react'
-import { LEGAL_DOCS, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
+import { LEGAL_DOCS, OFFICE_ADDRESS, OFFICE_MAP_URL, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
 import type { Lang } from '../i18n/translations'
 import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
 import { BrandMark } from './BrandMark'
@@ -131,6 +131,12 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
               <Phone size={14} weight="duotone" />
               <a href={`tel:${SUPPORT_PHONE_INTL}`} className="hover:underline" dir="ltr">
                 {SUPPORT_PHONE}
+              </a>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <MapPin size={14} weight="duotone" className="mt-0.5 shrink-0" />
+              <a href={OFFICE_MAP_URL} target="_blank" rel="noopener" className="hover:underline">
+                {OFFICE_ADDRESS[lang]}
               </a>
             </li>
           </ul>

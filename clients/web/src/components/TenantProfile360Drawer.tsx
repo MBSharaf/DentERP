@@ -21,6 +21,7 @@ import { useState } from 'react'
 import { authedJson, type TenantProfile360 } from '../api/client'
 import { fmtBytes, fmtDate, fmtMoney } from '../api/enums'
 import type { Lang } from '../i18n/translations'
+import { CHECKOUT_STATUS_LABEL, CHECKOUT_STATUS_STYLE } from '../lib/checkoutStatus'
 
 interface TenantProfile360DrawerProps {
   tenantId: string | null
@@ -357,33 +358,28 @@ export function TenantProfile360Drawer({
                     </div>
                   )}
 
-                  {/* Recent Receipts */}
+                  {/* Online payment attempts (Paymob) */}
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold">{lang === 'ar' ? `إيصالات التحويل المرفوعة (${p.receipts.length})` : `Transfer Receipts (${p.receipts.length})`}</h4>
-                    {p.receipts.length === 0 ? (
+                    <h4 className="text-xs font-bold">{lang === 'ar' ? `محاولات الدفع أونلاين (${p.checkouts.length})` : `Online Payment Attempts (${p.checkouts.length})`}</h4>
+                    {p.checkouts.length === 0 ? (
                       <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                        {lang === 'ar' ? 'لا توجد إيصالات تحويل مرفوعة لهذا المعمل.' : 'No manual transfer receipts submitted.'}
+                        {lang === 'ar' ? 'المعمل ده لسه ما بدأش أي عملية دفع أونلاين.' : 'No online payment attempts yet.'}
                       </p>
                     ) : (
                       <div className="space-y-1.5">
-                        {p.receipts.map((r) => (
-                          <div key={r.id} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                        {p.checkouts.map((c) => (
+                          <div key={c.checkoutId} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                             <div className="min-w-0">
-                              <p className="font-bold truncate">{r.planNameAr} · {r.paymentMethod}</p>
-                              <p className="font-mono-code text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                                {r.transferReference} {r.promoCode ? `· ${r.promoCode}` : ''} · {fmtDate(r.createdAtUtc)}
+                              <p className="font-bold truncate">{c.planNameAr} · Paymob</p>
+                              <p className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                                {fmtDate(c.createdAtUtc)}
+                                {c.failureReason ? ` · ${c.failureReason}` : ''}
                               </p>
                             </div>
                             <div className="text-end shrink-0">
-                              <p className="font-num font-bold">{fmtMoney(r.finalAmountEgp, lang)}</p>
-                              <span
-                                className="rounded-full px-2 py-0.5 text-[9px] font-bold"
-                                style={{
-                                  backgroundColor: r.status === 'Approved' ? 'var(--semantic-success-bg)' : r.status === 'Rejected' ? 'var(--bg-coral-tint)' : 'var(--semantic-warning-bg)',
-                                  color: r.status === 'Approved' ? 'var(--semantic-success)' : r.status === 'Rejected' ? 'var(--accent-coral-ink)' : 'var(--semantic-warning)',
-                                }}
-                              >
-                                {r.status}
+                              <p className="font-num font-bold">{fmtMoney(c.amountEgp, lang)}</p>
+                              <span className="rounded-full px-2 py-0.5 text-[9px] font-bold" style={CHECKOUT_STATUS_STYLE[c.status]}>
+                                {CHECKOUT_STATUS_LABEL[c.status][lang]}
                               </span>
                             </div>
                           </div>

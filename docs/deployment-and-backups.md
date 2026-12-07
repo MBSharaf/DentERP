@@ -11,6 +11,25 @@ Never commit secrets to Git. Configure production settings via environment varia
 | `Storage__RootPath` | Dedicated SSD/network volume for tenant STL/PDF/logo files |
 | `Cors__AllowedOrigins__0` | Production HTTPS origin of React web client |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
+| `Paymob__SecretKey` | Paymob dashboard → Settings → Account info → Secret key (server only) |
+| `Paymob__PublicKey` | Paymob dashboard → Settings → Account info → Public key |
+| `Paymob__HmacSecret` | Paymob dashboard → Settings → Account info → HMAC; verifies transaction callbacks |
+| `Paymob__IntegrationIds` | Comma-separated payment integration ids to offer (card, mobile wallet), e.g. `123456,234567` |
+| `Paymob__PublicAppUrl` | Public HTTPS address of the app, e.g. `https://erp.example.com` (callback and return URLs are built from it) |
+
+> **Paymob callback:** in the Paymob dashboard set the *Transaction processed callback* to
+> `{PublicAppUrl}/api/v1/payments/paymob/webhook`. The API rejects callbacks whose HMAC does not match
+> `Paymob__HmacSecret`, and it only activates a package when the paid amount matches the checkout.
+> Paymob cannot reach `localhost`, so test the full flow on a public URL (or a tunnel) with Paymob's test keys.
+>
+> Local development uses user-secrets (placeholders shown, never commit real values):
+> ```powershell
+> dotnet user-secrets set "Paymob:SecretKey" "<secret-key>" --project src/Denttag.Api
+> dotnet user-secrets set "Paymob:PublicKey" "<public-key>" --project src/Denttag.Api
+> dotnet user-secrets set "Paymob:HmacSecret" "<hmac-secret>" --project src/Denttag.Api
+> dotnet user-secrets set "Paymob:IntegrationIds" "<card-id>,<wallet-id>" --project src/Denttag.Api
+> dotnet user-secrets set "Paymob:PublicAppUrl" "https://<your-tunnel-or-domain>" --project src/Denttag.Api
+> ```
 
 > **Data Protection Key Ring:** Persist ASP.NET Core DataProtection keys to a durable encrypted volume or Azure Key Vault (`PersistKeysToFileSystem` / `ProtectKeysWithCertificate`) so encrypted data and sign-in tokens remain readable across container/server restarts.
 

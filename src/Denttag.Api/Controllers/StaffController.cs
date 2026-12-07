@@ -1,6 +1,7 @@
 using Denttag.Api.Authorization;
 using Denttag.Application.Auth;
 using Denttag.Application.Common;
+using Denttag.Application.Payments;
 using Denttag.Application.Platform;
 using Denttag.Application.Staff;
 using Denttag.Application.Tenants;
@@ -166,68 +167,27 @@ public sealed class AdminTenantsController(ITenantOnboardingService onboardingSe
 [Produces("application/json")]
 public sealed class LabSubscriptionController(
     ITenantOnboardingService onboardingService,
-    IPlatformControlService platformControl) : ControllerBase
+    IPlatformControlService platformControl,
+    ISubscriptionCheckoutService checkouts) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<TenantSubscriptionDto>> Get(CancellationToken ct) =>
         Ok(await onboardingService.GetMySubscriptionAsync(ct));
 
-    [HttpPost("pay")]
-    [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<TenantSubscriptionDto>> PayPackage(
-        [FromBody] PaySubscriptionPackageRequest request,
+    /// <summary>Starts an online payment; the browser is then sent to Paymob's hosted checkout.</summary>
+    [HttpPost("checkout")]
+    [ProducesResponseType(typeof(CheckoutSessionDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CheckoutSessionDto>> StartCheckout(
+        [FromBody] StartCheckoutRequest request,
         CancellationToken ct) =>
-        Ok(await onboardingService.PayAndActivatePackageAsync(request, ct));
+        Ok(await checkouts.StartAsync(request, ct));
 
-    [HttpPost("submit-receipt")]
-    [RequestSizeLimit(12_000_000)]
-    [ProducesResponseType(typeof(PaymentReceiptDto), StatusCodes.Status201Created)]
-    public async Task<ActionResult<PaymentReceiptDto>> SubmitReceipt(
-        [FromForm] string planCode,
-        [FromForm] string paymentMethod,
-        [FromForm] string transferReference,
-        [FromForm] string? promoCode,
-        [FromForm] string? notes,
-        IFormFile? receiptFile,
-        CancellationToken ct)
-    {
-        Stream? stream = null;
-        try
-        {
-            if (receiptFile is { Length: > 0 })
-                stream = receiptFile.OpenReadStream();
-
-            var created = await platformControl.SubmitPaymentReceiptAsync(
-                new SubmitPaymentReceiptInput(planCode, paymentMethod, transferReference, promoCode, notes),
-                stream,
-                receiptFile?.FileName,
-                receiptFile?.Length,
-                ct);
-            return Created($"/api/v1/platform/payment-receipts/{created.Id}", created);
-        }
-        finally
-        {
-            if (stream is not null) await stream.DisposeAsync();
-        }
-    }
-
-    [HttpGet("payment-channels")]
-    [ProducesResponseType(typeof(PlatformPaymentConfigDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PlatformPaymentConfigDto>> PaymentChannels(CancellationToken ct) =>
-        Ok(await platformControl.GetPaymentConfigAsync(ct));
-
-    [HttpGet("my-receipts")]
-    [ProducesResponseType(typeof(IReadOnlyList<PaymentReceiptDto>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<IReadOnlyList<PaymentReceiptDto>>> MyReceipts(CancellationToken ct) =>
-        Ok(await platformControl.ListMyPaymentReceiptsAsync(ct));
-
-    [HttpGet("my-receipts/{receiptId:guid}/file")]
-    public async Task<IActionResult> DownloadMyReceiptFile(Guid receiptId, CancellationToken ct)
-    {
-        var file = await platformControl.DownloadPaymentReceiptFileAsync(receiptId, ct);
-        return file is null ? NotFound() : File(file.Value.Content, file.Value.ContentType, file.Value.FileName);
-    }
+    /// <summary>Status of one of this lab's payments, polled by the page Paymob returns to.</summary>
+    [HttpGet("checkouts/{checkoutId:guid}")]
+    [ProducesResponseType(typeof(CheckoutStatusDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CheckoutStatusDto>> GetCheckout(Guid checkoutId, CancellationToken ct) =>
+        Ok(await checkouts.GetMyCheckoutAsync(checkoutId, ct));
 
     [HttpGet("validate-promo")]
     [ProducesResponseType(typeof(PromoValidationResultDto), StatusCodes.Status200OK)]
@@ -236,13 +196,6 @@ public sealed class LabSubscriptionController(
         [FromQuery] string planCode,
         CancellationToken ct) =>
         Ok(await platformControl.ValidatePromoForLabAsync(code, planCode, ct));
-
-    [HttpPost("renewal-request")]
-    [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<TenantSubscriptionDto>> RequestRenewal(
-        [FromBody] RenewSubscriptionRequest request,
-        CancellationToken ct) =>
-        Ok(await onboardingService.SubmitRenewalReferenceAsync(request, ct));
 
     [HttpPost("grace-request")]
     [ProducesResponseType(typeof(TenantSubscriptionDto), StatusCodes.Status200OK)]

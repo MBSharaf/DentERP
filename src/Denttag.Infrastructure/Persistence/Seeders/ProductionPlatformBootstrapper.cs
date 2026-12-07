@@ -12,7 +12,7 @@ namespace Denttag.Infrastructure.Persistence.Seeders;
 /// <summary>
 /// Safe production startup initializer. Never creates demo labs or weak passwords.
 /// Bootstraps the initial CEO (PlatformAdmin) from environment variables if none exists,
-/// ensures default PlatformPaymentConfig exists, and backfills NormalizedPhonePrimary.
+/// and backfills NormalizedPhonePrimary.
 /// </summary>
 public static class ProductionPlatformBootstrapper
 {
@@ -28,12 +28,6 @@ public static class ProductionPlatformBootstrapper
         {
             logger.LogInformation("Applying pending EF Core database migrations...");
             await db.Database.MigrateAsync();
-        }
-
-        if (!await db.PlatformPaymentConfigs.AnyAsync())
-        {
-            db.PlatformPaymentConfigs.Add(new PlatformPaymentConfig());
-            await db.SaveChangesAsync();
         }
 
         // Backfill NormalizedPhonePrimary on legacy rows cleanly

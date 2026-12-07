@@ -142,7 +142,7 @@ public sealed class SubscriptionPayment
     public string PlanNameAr { get; set; } = string.Empty;
     public int DurationDays { get; set; }
     public decimal AmountEgp { get; set; }
-    public string PaymentMethod { get; set; } = "InstaPay";
+    public string PaymentMethod { get; set; } = "Paymob";
     public string ReferenceNumber { get; set; } = string.Empty;
     public bool WasEarlyRenewal { get; set; }
     public DateTimeOffset PeriodStartsAtUtc { get; set; }

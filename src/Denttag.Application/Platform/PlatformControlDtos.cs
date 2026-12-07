@@ -80,8 +80,6 @@ public sealed record CeoDashboardDto(
     decimal MrrEgp,
     decimal CashCollectedThisMonthEgp,
     decimal CashCollectedTotalEgp,
-    decimal PendingReceiptsAmountEgp,
-    int PendingReceiptsCount,
     int PendingGraceRequestsCount,
     int TotalLabsCount,
     int ActivePaidLabsCount,
@@ -136,46 +134,12 @@ public sealed record TenantProfile360Dto(
     long StorageBytesUsed,
     DateTimeOffset? LastActivityUtc,
     IReadOnlyList<SubscriptionPaymentDto> Payments,
-    IReadOnlyList<PaymentReceiptDto> Receipts,
+    IReadOnlyList<Denttag.Application.Payments.CheckoutStatusDto> Checkouts,
     IReadOnlyList<GraceRequestSummaryDto> GraceRequests,
     bool IsPhoneVerified = false,
     bool IsEmailVerified = false,
     DateTimeOffset? TermsAcceptedAtUtc = null,
     string? TermsVersion = null);
-
-public sealed record PaymentReceiptDto(
-    Guid Id,
-    Guid TenantId,
-    string LabNameAr,
-    string SubmittedByName,
-    string PlanCode,
-    string PlanNameAr,
-    int DurationDays,
-    decimal OriginalPriceEgp,
-    string? PromoCode,
-    decimal DiscountAmountEgp,
-    decimal FinalAmountEgp,
-    string PaymentMethod,
-    string TransferReference,
-    bool HasReceiptImage,
-    string? ReceiptFileName,
-    string? Notes,
-    string Status,
-    string? ReviewNotes,
-    string? ReviewedByName,
-    DateTimeOffset? ReviewedAtUtc,
-    DateTimeOffset CreatedAtUtc);
-
-public sealed record SubmitPaymentReceiptInput(
-    string PlanCode,
-    string PaymentMethod,
-    string TransferReference,
-    string? PromoCode = null,
-    string? Notes = null);
-
-public sealed record ReviewPaymentReceiptRequest(
-    bool Approve,
-    string? ReviewNotes = null);
 
 public sealed record PromoCodeDto(
     Guid Id,
@@ -241,29 +205,6 @@ public sealed record PlatformAuditLogItemDto(
     bool IsAlert,
     DateTimeOffset CreatedAtUtc);
 
-public sealed record PlatformPaymentConfigDto(
-    string CompanyNameAr,
-    string InstaPayHandle,
-    string InstaPayAccountName,
-    string VodafoneCashNumber,
-    string BankName,
-    string BankAccountNumber,
-    string BankIban,
-    string ConfirmationSlaAr,
-    string SupportWhatsApp,
-    DateTimeOffset UpdatedAtUtc);
-
-public sealed record UpdatePlatformPaymentConfigRequest(
-    string CompanyNameAr,
-    string InstaPayHandle,
-    string InstaPayAccountName,
-    string VodafoneCashNumber,
-    string BankName,
-    string BankAccountNumber,
-    string BankIban,
-    string ConfirmationSlaAr,
-    string SupportWhatsApp);
-
 public sealed record PlatformPaymentLedgerItemDto(
     Guid Id,
     Guid TenantId,
@@ -289,8 +230,6 @@ public sealed record PlatformFinanceSummaryDto(
     decimal CashCollectedThisMonthEgp,
     decimal CashCollectedQuarterEgp,
     decimal CashCollectedAllTimeEgp,
-    decimal PendingReceiptsAmountEgp,
-    int PendingReceiptsCount,
     decimal TotalPromoDiscountsGivenEgp,
     int ConfirmedPaymentsCount,
     IReadOnlyList<PaymentMethodBreakdownDto> MethodBreakdown,
@@ -380,7 +319,7 @@ public sealed record PlatformSearchHitDto(
 
 public sealed record PlatformGlobalSearchDto(
     IReadOnlyList<PlatformSearchHitDto> Labs,
-    IReadOnlyList<PlatformSearchHitDto> Receipts,
+    IReadOnlyList<PlatformSearchHitDto> Payments,
     IReadOnlyList<PlatformSearchHitDto> Tickets,
     IReadOnlyList<PlatformSearchHitDto> Staff);
 
@@ -399,22 +338,6 @@ public interface IPlatformControlService
     Task<CeoDashboardDto> GetCeoDashboardAsync(CancellationToken ct = default);
     Task<PlatformFinanceSummaryDto> GetPlatformFinanceAsync(DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, string? method = null, CancellationToken ct = default);
     Task<TenantProfile360Dto> GetTenantProfile360Async(Guid tenantId, CancellationToken ct = default);
-
-    // Company Payment Destination Settings (InstaPay / Vodafone Cash / Bank)
-    Task<PlatformPaymentConfigDto> GetPaymentConfigAsync(CancellationToken ct = default);
-    Task<PlatformPaymentConfigDto> UpdatePaymentConfigAsync(UpdatePlatformPaymentConfigRequest request, CancellationToken ct = default);
-
-    // Payment Receipt Verification Queue
-    Task<PaymentReceiptDto> SubmitPaymentReceiptAsync(
-        SubmitPaymentReceiptInput input,
-        Stream? receiptStream,
-        string? fileName,
-        long? fileLength,
-        CancellationToken ct = default);
-    Task<IReadOnlyList<PaymentReceiptDto>> ListPaymentReceiptsAsync(string? status = null, CancellationToken ct = default);
-    Task<IReadOnlyList<PaymentReceiptDto>> ListMyPaymentReceiptsAsync(CancellationToken ct = default);
-    Task<(Stream Content, string ContentType, string FileName)?> DownloadPaymentReceiptFileAsync(Guid receiptId, CancellationToken ct = default);
-    Task<PaymentReceiptDto> ReviewPaymentReceiptAsync(Guid receiptId, ReviewPaymentReceiptRequest request, CancellationToken ct = default);
 
     // Support Tickets Desk (Platform + Lab)
     Task<SupportTicketDetailDto> CreateSupportTicketAsync(

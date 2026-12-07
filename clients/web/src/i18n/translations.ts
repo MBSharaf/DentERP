@@ -17,7 +17,6 @@ export type NavKey =
   | 'lab-profile'
   | 'ceo-dashboard'
   | 'platform-finance'
-  | 'platform-receipts'
   | 'admin-tenants'
   | 'platform-tickets'
   | 'platform-messages'
@@ -56,7 +55,6 @@ export const translations = {
     navLabProfile: 'ملف المعمل والتركيبات والصلاحيات',
     navCeoDashboard: 'لوحة الـ CEO والأرباح',
     navPlatformFinance: 'النظام المالي والتحصيلات',
-    navPlatformReceipts: 'إيصالات الدفع والتحصيل',
     navAdminTenants: 'المعامل وملف 360°',
     navPlatformTickets: 'تذاكر الدعم الفني',
     navPlatformMessages: 'رسائل التواصل',
@@ -170,7 +168,6 @@ export const translations = {
     navLabProfile: 'Lab Profile, Services & Staff',
     navCeoDashboard: 'CEO Dashboard & Revenue',
     navPlatformFinance: 'Platform Finance & Ledger',
-    navPlatformReceipts: 'Payment Receipt Approvals',
     navAdminTenants: 'Laboratories & 360°',
     navPlatformTickets: 'Support Tickets Desk',
     navPlatformMessages: 'Contact Messages',

@@ -52,6 +52,7 @@ import { isPlatformRole, ROLE_LABELS, setGlobalFinanceMasked } from './api/enums
 import { BrandMark, BrandWordmark } from './components/BrandMark'
 import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { SiteFooter } from './components/SiteFooter'
+import { PaymobReturnNotice } from './components/PaymobReturnNotice'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
@@ -148,7 +149,6 @@ export function App() {
   const pPerms = user?.platformPermissions
   const canSeeCeoDash = isCeo || Boolean(pPerms?.canViewCeoAnalytics)
   const canSeePlatformFinance = isCeo || Boolean(pPerms?.canViewFinance || pPerms?.canApprovePayments)
-  const canSeeReceipts = isCeo || Boolean(pPerms?.canApprovePayments)
   const canSeeTenants =
     isCeo ||
     Boolean(pPerms?.canManageTenants || pPerms?.canApproveGraceRequests || pPerms?.canViewCeoAnalytics || pPerms?.canApprovePayments)
@@ -188,7 +188,7 @@ export function App() {
   const canSeePrices =
     isPlatformTeam || isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
   const canToggleFinancePrivacy = isPlatformTeam
-    ? isCeo || canSeeCeoDash || canSeePlatformFinance || canSeeReceipts
+    ? isCeo || canSeeCeoDash || canSeePlatformFinance
     : canSeePrices
   const effectiveFinanceLocked = financeLocked || !canSeePrices
   // Mask every fmtMoney() figure synchronously across ALL Lab & Platform views whenever finance privacy lock is ON
@@ -236,7 +236,7 @@ export function App() {
     if (isPlatformTeam) {
       if (canSeeCeoDash) setActiveNav('ceo-dashboard')
       else if (canSeeTenants) setActiveNav('admin-tenants')
-      else if (canSeeReceipts) setActiveNav('platform-receipts')
+      else if (canSeePlatformFinance) setActiveNav('platform-finance')
       else if (canSeePlatformTickets) setActiveNav('platform-tickets')
       else setActiveNav('platform-grace')
     } else if (isScopedTech) {
@@ -245,7 +245,7 @@ export function App() {
       setActiveNav('dashboard')
     }
     setMobileDrawerOpen(false)
-  }, [user?.userId, isPlatformTeam, isScopedTech, canSeeCeoDash, canSeeTenants, canSeeReceipts, canSeePlatformTickets])
+  }, [user?.userId, isPlatformTeam, isScopedTech, canSeeCeoDash, canSeeTenants, canSeePlatformFinance, canSeePlatformTickets])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -381,7 +381,6 @@ export function App() {
     'lab-profile': t.navLabProfile,
     'ceo-dashboard': t.navCeoDashboard,
     'platform-finance': t.navPlatformFinance,
-    'platform-receipts': t.navPlatformReceipts,
     'admin-tenants': t.navAdminTenants,
     'platform-tickets': t.navPlatformTickets,
     'platform-messages': t.navPlatformMessages,
@@ -420,9 +419,6 @@ export function App() {
             )}
             {canSeePlatformFinance && (
               <SidebarButton active={activeNav === 'platform-finance'} collapsed={collapsed} icon={Coins} label={t.navPlatformFinance} layoutGroup={idSuffix} onClick={() => navigateTo('platform-finance')} />
-            )}
-            {canSeeReceipts && (
-              <SidebarButton active={activeNav === 'platform-receipts'} collapsed={collapsed} icon={Receipt} label={t.navPlatformReceipts} layoutGroup={idSuffix} onClick={() => navigateTo('platform-receipts')} />
             )}
             {canSeeTenants && (
               <SidebarButton active={activeNav === 'admin-tenants'} collapsed={collapsed} icon={ShieldCheck} label={t.navAdminTenants} layoutGroup={idSuffix} onClick={() => navigateTo('admin-tenants')} />
@@ -693,7 +689,7 @@ export function App() {
                 <MagnifyingGlass weight="duotone" size={17} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
                 <span className="truncate">
                   {isPlatformTeam
-                    ? lang === 'ar' ? 'ابحث باسم المعمل، صاحب المعمل، إيصال، أو تذكرة...' : 'Search labs, owners, receipts, tickets...'
+                    ? lang === 'ar' ? 'ابحث باسم المعمل، صاحب المعمل، رقم عملية دفع، أو تذكرة...' : 'Search labs, owners, payments, tickets...'
                     : t.searchPlaceholder}
                 </span>
               </span>
@@ -875,6 +871,9 @@ export function App() {
             <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
           )}
 
+          {/* Result of a Paymob checkout after the hosted payment page sends the browser back */}
+          {!isPlatformTeam && <PaymobReturnNotice lang={lang} />}
+
           {/* Fast Zero-Lag Page Container */}
           <main className="min-w-0">
             <Suspense fallback={<ViewLoadingFallback />}>
@@ -955,9 +954,6 @@ export function App() {
                 )}
                 {activeNav === 'platform-finance' && canSeePlatformFinance && (
                   <PlatformFinanceView lang={lang} financeLocked={effectiveFinanceLocked} />
-                )}
-                {activeNav === 'platform-receipts' && canSeeReceipts && (
-                  <AdminTenantsView lang={lang} section="receipts" />
                 )}
                 {activeNav === 'admin-tenants' && canSeeTenants && (
                   <AdminTenantsView
@@ -1173,8 +1169,8 @@ export function App() {
               {canSeeCeoDash && (
                 <BottomTab active={activeNav === 'ceo-dashboard'} icon={ChartLineUp} label="CEO" onClick={() => navigateTo('ceo-dashboard')} />
               )}
-              {canSeeReceipts && (
-                <BottomTab active={activeNav === 'platform-receipts'} icon={Receipt} label={lang === 'ar' ? 'الإيصالات' : 'Receipts'} onClick={() => navigateTo('platform-receipts')} />
+              {canSeePlatformFinance && (
+                <BottomTab active={activeNav === 'platform-finance'} icon={Coins} label={lang === 'ar' ? 'المالية' : 'Finance'} onClick={() => navigateTo('platform-finance')} />
               )}
               {canSeePlatformTickets && (
                 <BottomTab active={activeNav === 'platform-tickets'} icon={Ticket} label={lang === 'ar' ? 'الدعم' : 'Tickets'} onClick={() => navigateTo('platform-tickets')} />
@@ -1275,12 +1271,12 @@ export function App() {
                           onSelect={(hit) => openTenant360(hit.id)}
                         />
                       )}
-                      {(platformSearchQuery.data?.receipts ?? []).length > 0 && (
+                      {(platformSearchQuery.data?.payments ?? []).length > 0 && (
                         <SearchSection
-                          title={lang === 'ar' ? 'إيصالات التحويل' : 'Transfer Receipts'}
-                          hits={platformSearchQuery.data!.receipts}
+                          title={lang === 'ar' ? 'المدفوعات' : 'Payments'}
+                          hits={platformSearchQuery.data!.payments}
                           onSelect={() => {
-                            navigateTo('platform-receipts')
+                            navigateTo('platform-finance')
                             setSearchOpen(false)
                           }}
                         />
@@ -1306,7 +1302,7 @@ export function App() {
                         />
                       )}
                       {(platformSearchQuery.data?.labs.length ?? 0) === 0 &&
-                        (platformSearchQuery.data?.receipts.length ?? 0) === 0 &&
+                        (platformSearchQuery.data?.payments.length ?? 0) === 0 &&
                         (platformSearchQuery.data?.tickets.length ?? 0) === 0 &&
                         (platformSearchQuery.data?.staff.length ?? 0) === 0 && (
                           <p style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'لا توجد نتائج مطابقة.' : 'No matching results.'}</p>

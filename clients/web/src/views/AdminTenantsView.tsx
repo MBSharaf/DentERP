@@ -4,16 +4,13 @@ import {
   CheckCircle,
   ClockCountdown,
   Eye,
-  FileXls,
   Headset,
-  Image as ImageIcon,
   MagnifyingGlass,
   Megaphone,
   PauseCircle,
   PencilSimple,
   PlayCircle,
   Plus,
-  Receipt,
   ShieldCheck,
   ShieldWarning,
   SignOut,
@@ -28,10 +25,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import {
   authedJson,
-  downloadAuthedFile,
-  fetchAuthedBlobUrl,
   type GraceRequestSummary,
-  type PaymentReceiptItem,
   type PlatformAnnouncementItem,
   type PlatformAuditLogItem,
   type PlatformPermissions,
@@ -46,7 +40,6 @@ import type { Lang } from '../i18n/translations'
 
 export type PlatformControlSection =
   | 'tenants'
-  | 'receipts'
   | 'grace'
   | 'promos'
   | 'broadcasts'
@@ -106,74 +99,6 @@ const DEFAULT_ROLE_PERMS: Record<string, PlatformPermissions> = {
   },
 }
 
-function InlineReceiptThumbnail({
-  receiptId,
-  fileName,
-  lang,
-  onZoom,
-}: {
-  receiptId: string
-  fileName?: string | null
-  lang: Lang
-  onZoom: () => void
-}) {
-  const [thumbUrl, setThumbUrl] = useState<string | null>(null)
-  const [imgFailed, setImgFailed] = useState(false)
-  const isPdf = (fileName ?? '').toLowerCase().endsWith('.pdf')
-
-  useEffect(() => {
-    let active = true
-    let createdUrl: string | null = null
-    if (!isPdf) {
-      void fetchAuthedBlobUrl(`/api/v1/platform/payment-receipts/${receiptId}/file`).then((u) => {
-        if (active && u) {
-          createdUrl = u
-          setThumbUrl(u)
-        } else if (u) {
-          URL.revokeObjectURL(u)
-        }
-      })
-    }
-    return () => {
-      active = false
-      if (createdUrl) URL.revokeObjectURL(createdUrl)
-    }
-  }, [receiptId, isPdf])
-
-  return (
-    <button
-      type="button"
-      onClick={onZoom}
-      className="group relative flex h-24 w-28 shrink-0 cursor-pointer flex-col items-center justify-center overflow-hidden rounded-xl border transition hover:border-[var(--brand-teal)]"
-      style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-strong)' }}
-      title={lang === 'ar' ? 'اضغط لتكبير صورة إيصال التحويل' : 'Click to enlarge transfer receipt'}
-    >
-      {isPdf || imgFailed ? (
-        <div className="p-2 text-center">
-          <ImageIcon weight="duotone" size={24} className="mx-auto" style={{ color: 'var(--brand-teal-ink)' }} />
-          <span className="mt-1 block text-[9px] font-bold">
-            {isPdf ? 'PDF إيصال' : lang === 'ar' ? 'ملف إيصال' : 'Receipt File'}
-          </span>
-        </div>
-      ) : thumbUrl ? (
-        <>
-          <img
-            src={thumbUrl}
-            alt={fileName || 'Receipt'}
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover transition group-hover:scale-105"
-          />
-          <span className="absolute inset-x-0 bottom-0 bg-black/65 py-0.5 text-center text-[9px] font-bold text-white">
-            {lang === 'ar' ? 'تكبير الإيصال' : 'Zoom'}
-          </span>
-        </>
-      ) : (
-        <span className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>...</span>
-      )}
-    </button>
-  )
-}
-
 interface AdminTenantsViewProps {
   lang: Lang
   section?: PlatformControlSection
@@ -188,7 +113,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
   const isCeo = user?.role === 'PlatformAdmin'
   const perms: PlatformPermissions = user?.platformPermissions ?? DEFAULT_ROLE_PERMS[user?.role ?? 'PlatformOps'] ?? DEFAULT_ROLE_PERMS.PlatformOps
   const canManageTenants = isCeo || perms.canManageTenants
-  const canExport = isCeo || perms.canExportReports
   const maxGraceDays = isCeo ? 365 : Math.max(1, Math.min(7, perms.maxGraceApprovalDays || 7))
 
   const [toast, setToast] = useState<string | null>(null)
@@ -205,11 +129,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
 
   // Tenants filters
   const [search, setSearch] = useState('')
-
-  // Receipts state
-  const [receiptStatusFilter, setReceiptStatusFilter] = useState<string>('')
-  const [receiptNoteDraft, setReceiptNoteDraft] = useState<Record<string, string>>({})
-  const [previewReceipt, setPreviewReceipt] = useState<{ title: string; url: string; fileName: string } | null>(null)
 
   // Grace state
   const [approvedDaysDraft, setApprovedDaysDraft] = useState<Record<string, number>>({})
@@ -246,12 +165,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
   const [auditSearch, setAuditSearch] = useState('')
   const [auditAlertsOnly, setAuditAlertsOnly] = useState(false)
 
-  useEffect(() => {
-    return () => {
-      if (previewReceipt?.url) URL.revokeObjectURL(previewReceipt.url)
-    }
-  }, [previewReceipt])
-
   const showToast = (msg: string) => {
     setErrorBanner(null)
     setToast(msg)
@@ -271,15 +184,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
         `/api/v1/admin/tenants?pageSize=100${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`,
       ),
     enabled: section === 'tenants' || section === 'broadcasts',
-  })
-
-  const receiptsQuery = useQuery({
-    queryKey: ['platform-receipts', receiptStatusFilter],
-    queryFn: () =>
-      authedJson<PaymentReceiptItem[]>(
-        `/api/v1/platform/payment-receipts${receiptStatusFilter ? `?status=${receiptStatusFilter}` : ''}`,
-      ),
-    enabled: section === 'receipts',
   })
 
   const graceQuery = useQuery({
@@ -317,7 +221,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
 
   const invalidatePlatform = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin-tenants'] })
-    void queryClient.invalidateQueries({ queryKey: ['platform-receipts'] })
     void queryClient.invalidateQueries({ queryKey: ['admin-grace-requests'] })
     void queryClient.invalidateQueries({ queryKey: ['platform-promos'] })
     void queryClient.invalidateQueries({ queryKey: ['platform-announcements'] })
@@ -363,25 +266,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
         lang === 'ar'
           ? `تم تحديث حالة معمل "${updated.nameAr}" (${fmtDate(updated.subscriptionEndsAtUtc)}).`
           : `Updated "${updated.nameEn}".`,
-      )
-    },
-    onError: showError,
-  })
-
-  const reviewReceiptMutation = useMutation({
-    mutationFn: ({ id, approve, reviewNotes }: { id: string; approve: boolean; reviewNotes?: string }) =>
-      authedJson<PaymentReceiptItem>(`/api/v1/platform/payment-receipts/${id}/review`, {
-        method: 'POST',
-        body: JSON.stringify({ approve, reviewNotes }),
-      }),
-    onSuccess: (r) => {
-      invalidatePlatform()
-      showToast(
-        lang === 'ar'
-          ? r.status === 'Approved'
-            ? `تم اعتماد إيصال "${r.labNameAr}" وتفعيل ${r.planNameAr} فوراً!`
-            : `تم رفض إيصال "${r.labNameAr}".`
-          : `Receipt ${r.status} for "${r.labNameAr}".`,
       )
     },
     onError: showError,
@@ -537,19 +421,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
     onError: showError,
   })
 
-  const openReceiptPreview = async (r: PaymentReceiptItem) => {
-    const url = await fetchAuthedBlobUrl(`/api/v1/platform/payment-receipts/${r.id}/file`)
-    if (!url) {
-      showError(new Error(lang === 'ar' ? 'تعذّر تحميل ملف الإيصال.' : 'Could not load receipt file.'))
-      return
-    }
-    setPreviewReceipt({
-      title: `${r.labNameAr} — ${r.transferReference}`,
-      url,
-      fileName: r.receiptFileName || 'receipt.png',
-    })
-  }
-
   const openCreateStaffModal = () => {
     setEditingStaff(null)
     setSFullName('')
@@ -578,7 +449,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
     'w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:border-[var(--brand-teal)]'
 
   const labs = tenantsQuery.data?.items ?? []
-  const receipts = receiptsQuery.data ?? []
   const graceRequests = graceQuery.data ?? []
   const promos = promosQuery.data ?? []
   const broadcasts = broadcastsQuery.data ?? []
@@ -795,225 +665,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
               </SpotlightCard>
             ))}
           </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* SECTION 2: PAYMENT RECEIPTS APPROVAL QUEUE                            */}
-      {/* ===================================================================== */}
-      {section === 'receipts' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <Receipt weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
-              <div>
-                <h2 className="font-display text-base sm:text-lg font-bold">
-                  {lang === 'ar' ? 'مراجعة إيصالات تحويل الاشتراكات' : 'Payment Receipt Approvals Queue'}
-                </h2>
-                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {lang === 'ar'
-                    ? 'راجع صورة إيصال التحويل (InstaPay / فودافون كاش / بنك) واعتمد الباقة فوراً أو ارفض مع السبب'
-                    : 'Verify lab transfer receipts and approve to instantly activate or stack packages'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {(['', 'Pending', 'Approved', 'Rejected'] as const).map((st) => (
-                <button
-                  key={st || 'all'}
-                  type="button"
-                  onClick={() => setReceiptStatusFilter(st)}
-                  className="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-bold transition"
-                  style={{
-                    background: receiptStatusFilter === st ? 'var(--nav-active-bg)' : 'var(--bg-surface-1)',
-                    color: receiptStatusFilter === st ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
-                  }}
-                >
-                  {st === ''
-                    ? lang === 'ar' ? 'الكل' : 'All'
-                    : st === 'Pending'
-                      ? lang === 'ar' ? 'قيد المراجعة' : 'Pending'
-                      : st === 'Approved'
-                        ? lang === 'ar' ? 'مقبول' : 'Approved'
-                        : lang === 'ar' ? 'مرفوض' : 'Rejected'}
-                </button>
-              ))}
-              {canExport && (
-                <button
-                  type="button"
-                  onClick={() => void downloadAuthedFile('/api/v1/platform/reports/collections-excel', 'Denttag-Collections.xlsx')}
-                  className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
-                  style={{ color: 'var(--semantic-success)' }}
-                >
-                  <FileXls weight="duotone" size={15} />
-                  {lang === 'ar' ? 'تصدير Excel' : 'Excel'}
-                </button>
-              )}
-            </div>
-          </div>
-
-          {receipts.length === 0 ? (
-            <SpotlightCard interactive={false} className="p-8 text-center text-xs" >
-              <p style={{ color: 'var(--ink-muted)' }}>
-                {lang === 'ar' ? 'لا توجد إيصالات تحويل مطابقة للفلتر الحالي.' : 'No payment receipts found.'}
-              </p>
-            </SpotlightCard>
-          ) : (
-            <div className="space-y-3">
-              {receipts.map((r) => {
-                const isPending = r.status === 'Pending'
-                return (
-                  <SpotlightCard
-                    key={r.id}
-                    interactive={false}
-                    className="p-4 space-y-3 text-xs"
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
-                        {r.hasReceiptImage ? (
-                          <InlineReceiptThumbnail
-                            receiptId={r.id}
-                            fileName={r.receiptFileName}
-                            lang={lang}
-                            onZoom={() => void openReceiptPreview(r)}
-                          />
-                        ) : (
-                          <div
-                            className="flex h-24 w-28 shrink-0 flex-col items-center justify-center rounded-xl border border-dashed p-2 text-center"
-                            style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}
-                          >
-                            <WarningCircle weight="fill" size={20} />
-                            <span className="mt-1 text-[9px] font-bold leading-tight">
-                              {lang === 'ar' ? 'بدون صورة إيصال!' : 'No receipt image!'}
-                            </span>
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <p className="font-display text-sm font-bold">{r.labNameAr}</p>
-                          <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                            {r.planNameAr} ({r.durationDays} {lang === 'ar' ? 'يوم' : 'd'}) · {r.paymentMethod} ·{' '}
-                            <span dir="ltr" className="font-mono-code font-bold">{r.transferReference}</span>
-                          </p>
-                          <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                            {lang === 'ar' ? `بواسطة: ${r.submittedByName}` : `By: ${r.submittedByName}`} · {fmtDate(r.createdAtUtc)}
-                          </p>
-                          <span
-                            className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
-                            style={{
-                              backgroundColor: r.hasReceiptImage ? 'var(--semantic-success-bg)' : 'var(--bg-coral-tint)',
-                              color: r.hasReceiptImage ? 'var(--semantic-success)' : 'var(--accent-coral-ink)',
-                            }}
-                          >
-                            {r.hasReceiptImage
-                              ? lang === 'ar' ? '✓ تم إرفاق صورة إيصال التحويل — جاهز للمراجعة' : '✓ Transfer Receipt Attached'
-                              : lang === 'ar' ? '⚠ تحذير: لم يرفع العميل صورة إيصال — تحقق من التحويل قبل القبول!' : '⚠ Warning: No receipt uploaded!'}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="text-end">
-                        <p className="font-num text-base font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                          {fmtMoney(r.finalAmountEgp, lang)}
-                        </p>
-                        {r.discountAmountEgp > 0 && (
-                          <p className="font-num text-[10px]" style={{ color: 'var(--semantic-success)' }}>
-                            {lang === 'ar' ? `كود ${r.promoCode}: خصم ${fmtMoney(r.discountAmountEgp, lang)}` : `Promo ${r.promoCode}: -${fmtMoney(r.discountAmountEgp, lang)}`}
-                          </p>
-                        )}
-                        <span
-                          className="mt-1 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold"
-                          style={{
-                            backgroundColor: isPending ? 'var(--semantic-warning-bg)' : r.status === 'Approved' ? 'var(--semantic-success-bg)' : 'var(--bg-coral-tint)',
-                            color: isPending ? 'var(--semantic-warning)' : r.status === 'Approved' ? 'var(--semantic-success)' : 'var(--accent-coral-ink)',
-                          }}
-                        >
-                          {isPending ? (lang === 'ar' ? 'بانتظار التأكيد' : 'Pending') : r.status === 'Approved' ? (lang === 'ar' ? 'معتمد ومفعّل' : 'Approved') : lang === 'ar' ? 'مرفوض' : 'Rejected'}
-                        </span>
-                      </div>
-                    </div>
-
-                    {r.notes && (
-                      <p className="rounded-xl border px-3 py-2 text-[11px]" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                        {r.notes}
-                      </p>
-                    )}
-
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      {r.hasReceiptImage && (
-                        <button
-                          type="button"
-                          onClick={() => void openReceiptPreview(r)}
-                          className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
-                          style={{ color: 'var(--brand-teal-ink)' }}
-                        >
-                          <ImageIcon weight="duotone" size={15} />
-                          {lang === 'ar' ? 'عرض صورة الإيصال' : 'View Receipt File'}
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTenantId(r.tenantId)}
-                        className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold"
-                      >
-                        <Eye size={14} /> {lang === 'ar' ? 'ملف المعمل 360°' : 'Lab 360°'}
-                      </button>
-
-                      {isPending && (
-                        <>
-                          <input
-                            value={receiptNoteDraft[r.id] ?? ''}
-                            onChange={(e) => setReceiptNoteDraft((prev) => ({ ...prev, [r.id]: e.target.value }))}
-                            placeholder={lang === 'ar' ? 'ملاحظة المراجعة أو سبب الرفض...' : 'Review note or rejection reason...'}
-                            className="min-w-[180px] flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none"
-                            style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
-                          />
-                          <button
-                            type="button"
-                            disabled={reviewReceiptMutation.isPending}
-                            onClick={() =>
-                              reviewReceiptMutation.mutate({
-                                id: r.id,
-                                approve: true,
-                                reviewNotes: receiptNoteDraft[r.id],
-                              })
-                            }
-                            className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white"
-                            style={{ backgroundColor: 'var(--brand-teal-solid)' }}
-                          >
-                            <CheckCircle weight="fill" size={14} />
-                            {lang === 'ar' ? 'قبول وتفعيل الباقة' : 'Approve & Activate'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={reviewReceiptMutation.isPending}
-                            onClick={() =>
-                              reviewReceiptMutation.mutate({
-                                id: r.id,
-                                approve: false,
-                                reviewNotes: receiptNoteDraft[r.id] || (lang === 'ar' ? 'لم يتم العثور على التحويل' : 'Transfer not confirmed'),
-                              })
-                            }
-                            className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
-                            style={{ color: 'var(--accent-coral-ink)' }}
-                          >
-                            <XCircle weight="duotone" size={14} />
-                            {lang === 'ar' ? 'رفض' : 'Reject'}
-                          </button>
-                        </>
-                      )}
-                    </div>
-
-                    {!isPending && r.reviewedByName && (
-                      <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                        {lang === 'ar' ? `تمت المراجعة بواسطة: ${r.reviewedByName}` : `Reviewed by: ${r.reviewedByName}`} · {fmtDate(r.reviewedAtUtc)}
-                        {r.reviewNotes ? ` — ${r.reviewNotes}` : ''}
-                      </p>
-                    )}
-                  </SpotlightCard>
-                )
-              })}
-            </div>
-          )}
         </div>
       )}
 
@@ -1557,7 +1208,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                     {[
                       [m.permissions.canViewCeoAnalytics, lang === 'ar' ? 'لوحة الـ CEO' : 'CEO Analytics'],
                       [m.permissions.canViewFinance, lang === 'ar' ? 'النظام المالي' : 'Finance'],
-                      [m.permissions.canApprovePayments, lang === 'ar' ? 'اعتماد الإيصالات' : 'Approve Receipts'],
+                      [m.permissions.canApprovePayments, lang === 'ar' ? 'متابعة المدفوعات' : 'Payments'],
                       [m.permissions.canManageSupportTickets, lang === 'ar' ? 'تذاكر الدعم الفني' : 'Support Tickets'],
                       [m.permissions.canManageTenants, lang === 'ar' ? 'إدارة المعامل' : 'Manage Labs'],
                       [m.permissions.canApproveGraceRequests, m.role === 'PlatformAdmin' ? (lang === 'ar' ? 'مهل مفتوحة (+7 أيام)' : 'Unlimited Grace') : lang === 'ar' ? `مهل حتى ${m.permissions.maxGraceApprovalDays} أيام` : `Grace ≤${m.permissions.maxGraceApprovalDays}d`],
@@ -1807,7 +1458,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                   [
                     ['canViewCeoAnalytics', lang === 'ar' ? 'عرض لوحة الـ CEO والأرباح (MRR)' : 'View CEO Revenue & MRR'],
                     ['canViewFinance', lang === 'ar' ? 'النظام المالي وحسابات التحصيل' : 'Platform Finance & Ledger'],
-                    ['canApprovePayments', lang === 'ar' ? 'مراجعة وقبول إيصالات الدفع' : 'Approve Payment Receipts'],
+                    ['canApprovePayments', lang === 'ar' ? 'متابعة المدفوعات والتحصيل' : 'Payments & Collections'],
                     ['canManageSupportTickets', lang === 'ar' ? 'استقبال والرد على تذاكر الدعم الفني' : 'Manage Support Tickets'],
                     ['canManageTenants', lang === 'ar' ? 'إدارة المعامل (تفعيل / إيقاف)' : 'Manage Laboratories'],
                     ['canApproveGraceRequests', lang === 'ar' ? 'مراجعة طلبات المهلة (1–7 أيام)' : 'Approve Grace Requests'],
@@ -1845,40 +1496,6 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
             >
               {lang === 'ar' ? 'حفظ بيانات وصلاحيات الموظف' : 'Save Platform Staff'}
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* MODAL: RECEIPT IMAGE / PDF PREVIEW                                    */}
-      {/* ===================================================================== */}
-      {previewReceipt && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => {
-            URL.revokeObjectURL(previewReceipt.url)
-            setPreviewReceipt(null)
-          }}
-        >
-          <div className="bento-card w-full max-w-2xl p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between gap-2">
-              <p className="font-display text-sm font-bold truncate">{previewReceipt.title}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  URL.revokeObjectURL(previewReceipt.url)
-                  setPreviewReceipt(null)
-                }}
-                className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
-              >
-                <X size={15} />
-              </button>
-            </div>
-            {previewReceipt.fileName.toLowerCase().endsWith('.pdf') ? (
-              <iframe title={previewReceipt.title} src={previewReceipt.url} className="h-[65vh] w-full rounded-xl border" />
-            ) : (
-              <img src={previewReceipt.url} alt={previewReceipt.title} className="max-h-[70vh] w-full rounded-xl object-contain bg-black/5" />
-            )}
           </div>
         </div>
       )}

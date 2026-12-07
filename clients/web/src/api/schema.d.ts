@@ -3959,6 +3959,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/paymob/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    hmac?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/ceo-dashboard": {
         parameters: {
             query?: never;
@@ -4104,66 +4150,6 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/payment-config": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PlatformPaymentConfigDto"];
-                    };
-                };
-            };
-        };
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["UpdatePlatformPaymentConfigRequest"];
-                    "text/json": components["schemas"]["UpdatePlatformPaymentConfigRequest"];
-                    "application/*+json": components["schemas"]["UpdatePlatformPaymentConfigRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PlatformPaymentConfigDto"];
-                    };
-                };
-            };
-        };
         post?: never;
         delete?: never;
         options?: never;
@@ -4437,123 +4423,6 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/payment-receipts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: {
-                    status?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PaymentReceiptDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/payment-receipts/{receiptId}/file": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    receiptId: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": unknown;
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/platform/payment-receipts/{receiptId}/review": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    receiptId: string;
-                };
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["ReviewPaymentReceiptRequest"];
-                    "text/json": components["schemas"]["ReviewPaymentReceiptRequest"];
-                    "application/*+json": components["schemas"]["ReviewPaymentReceiptRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PaymentReceiptDto"];
-                    };
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -6125,7 +5994,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/lab/subscription/pay": {
+    "/api/v1/lab/subscription/checkout": {
         parameters: {
             query?: never;
             header?: never;
@@ -6143,9 +6012,9 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["PaySubscriptionPackageRequest"];
-                    "text/json": components["schemas"]["PaySubscriptionPackageRequest"];
-                    "application/*+json": components["schemas"]["PaySubscriptionPackageRequest"];
+                    "application/json": components["schemas"]["StartCheckoutRequest"];
+                    "text/json": components["schemas"]["StartCheckoutRequest"];
+                    "application/*+json": components["schemas"]["StartCheckoutRequest"];
                 };
             };
             responses: {
@@ -6155,7 +6024,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["TenantSubscriptionDto"];
+                        "application/json": components["schemas"]["CheckoutSessionDto"];
                     };
                 };
             };
@@ -6166,128 +6035,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/lab/subscription/submit-receipt": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "multipart/form-data": {
-                        planCode?: string;
-                    } & {
-                        paymentMethod?: string;
-                    } & {
-                        transferReference?: string;
-                    } & {
-                        promoCode?: string;
-                    } & {
-                        notes?: string;
-                    } & {
-                        receiptFile?: components["schemas"]["IFormFile"];
-                    };
-                };
-            };
-            responses: {
-                /** @description Created */
-                201: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PaymentReceiptDto"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lab/subscription/payment-channels": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PlatformPaymentConfigDto"];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lab/subscription/my-receipts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["PaymentReceiptDto"][];
-                    };
-                };
-            };
-        };
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lab/subscription/my-receipts/{receiptId}/file": {
+    "/api/v1/lab/subscription/checkouts/{checkoutId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -6299,7 +6047,7 @@ export interface paths {
                 query?: never;
                 header?: never;
                 path: {
-                    receiptId: string;
+                    checkoutId: string;
                 };
                 cookie?: never;
             };
@@ -6311,7 +6059,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": unknown;
+                        "application/json": components["schemas"]["CheckoutStatusDto"];
                     };
                 };
             };
@@ -6356,47 +6104,6 @@ export interface paths {
         };
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/lab/subscription/renewal-request": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["RenewSubscriptionRequest"];
-                    "text/json": components["schemas"]["RenewSubscriptionRequest"];
-                    "application/*+json": components["schemas"]["RenewSubscriptionRequest"];
-                };
-            };
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["TenantSubscriptionDto"];
-                    };
-                };
-            };
-        };
         delete?: never;
         options?: never;
         head?: never;
@@ -6988,10 +6695,6 @@ export interface components {
             cashCollectedThisMonthEgp: number | string;
             /** Format: double */
             cashCollectedTotalEgp: number | string;
-            /** Format: double */
-            pendingReceiptsAmountEgp: number | string;
-            /** Format: int32 */
-            pendingReceiptsCount: number | string;
             /** Format: int32 */
             pendingGraceRequestsCount: number | string;
             /** Format: int32 */
@@ -7039,6 +6742,31 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        CheckoutSessionDto: {
+            /** Format: uuid */
+            checkoutId: string;
+            checkoutUrl: string;
+            planCode: string;
+            planNameAr: string;
+            /** Format: double */
+            amountEgp: number | string;
+        };
+        CheckoutStatusDto: {
+            /** Format: uuid */
+            checkoutId: string;
+            status: string;
+            planCode: string;
+            planNameAr: string;
+            /** Format: double */
+            amountEgp: number | string;
+            failureReason: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            paidAtUtc: null | string;
+            /** Format: date-time */
+            subscriptionEndsAtUtc: null | string;
         };
         ContactMessageDto: {
             /** Format: uuid */
@@ -8076,43 +7804,6 @@ export interface components {
             /** Format: double */
             totalEgp: number | string;
         };
-        PaymentReceiptDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            labNameAr: string;
-            submittedByName: string;
-            planCode: string;
-            planNameAr: string;
-            /** Format: int32 */
-            durationDays: number | string;
-            /** Format: double */
-            originalPriceEgp: number | string;
-            promoCode: null | string;
-            /** Format: double */
-            discountAmountEgp: number | string;
-            /** Format: double */
-            finalAmountEgp: number | string;
-            paymentMethod: string;
-            transferReference: string;
-            hasReceiptImage: boolean;
-            receiptFileName: null | string;
-            notes: null | string;
-            status: string;
-            reviewNotes: null | string;
-            reviewedByName: null | string;
-            /** Format: date-time */
-            reviewedAtUtc: null | string;
-            /** Format: date-time */
-            createdAtUtc: string;
-        };
-        PaySubscriptionPackageRequest: {
-            planCode: string;
-            /** @default InstaPay */
-            paymentMethod: string;
-            transferReference?: null | string;
-        };
         PipelineStageCountDto: {
             stage: string;
             /** Format: int32 */
@@ -8168,10 +7859,6 @@ export interface components {
             /** Format: double */
             cashCollectedAllTimeEgp: number | string;
             /** Format: double */
-            pendingReceiptsAmountEgp: number | string;
-            /** Format: int32 */
-            pendingReceiptsCount: number | string;
-            /** Format: double */
             totalPromoDiscountsGivenEgp: number | string;
             /** Format: int32 */
             confirmedPaymentsCount: number | string;
@@ -8182,22 +7869,9 @@ export interface components {
         };
         PlatformGlobalSearchDto: {
             labs: components["schemas"]["PlatformSearchHitDto"][];
-            receipts: components["schemas"]["PlatformSearchHitDto"][];
+            payments: components["schemas"]["PlatformSearchHitDto"][];
             tickets: components["schemas"]["PlatformSearchHitDto"][];
             staff: components["schemas"]["PlatformSearchHitDto"][];
-        };
-        PlatformPaymentConfigDto: {
-            companyNameAr: string;
-            instaPayHandle: string;
-            instaPayAccountName: string;
-            vodafoneCashNumber: string;
-            bankName: string;
-            bankAccountNumber: string;
-            bankIban: string;
-            confirmationSlaAr: string;
-            supportWhatsApp: string;
-            /** Format: date-time */
-            updatedAtUtc: string;
         };
         PlatformPaymentLedgerItemDto: {
             /** Format: uuid */
@@ -8433,17 +8107,6 @@ export interface components {
         };
         RemakeFaultParty: number;
         RemakePenaltyModel: number;
-        RenewSubscriptionRequest: {
-            /**
-             * Format: int32
-             * @default 1
-             */
-            months: number | string;
-            /** @default InstaPay */
-            paymentMethod: string;
-            transferReference?: null | string;
-            planCode?: null | string;
-        };
         ReplySupportTicketRequest: {
             message: string;
             newStatus?: null | components["schemas"]["SupportTicketStatus"];
@@ -8487,10 +8150,6 @@ export interface components {
             approvedDays?: null | number | string;
             adminNotes?: null | string;
         };
-        ReviewPaymentReceiptRequest: {
-            approve: boolean;
-            reviewNotes?: null | string;
-        };
         RevokeStaffPayload: {
             /** @default false */
             deactivateAccount: boolean;
@@ -8526,6 +8185,10 @@ export interface components {
             createdAtUtc: string;
         };
         StageStatus: number;
+        StartCheckoutRequest: {
+            planCode: string;
+            promoCode: null | string;
+        };
         StockAdjustmentRequest: {
             /** Format: uuid */
             inventoryItemId: string;
@@ -8952,7 +8615,7 @@ export interface components {
             /** Format: date-time */
             lastActivityUtc: null | string;
             payments: components["schemas"]["SubscriptionPaymentDto"][];
-            receipts: components["schemas"]["PaymentReceiptDto"][];
+            checkouts: components["schemas"]["CheckoutStatusDto"][];
             graceRequests: components["schemas"]["GraceRequestSummaryDto"][];
             /** @default false */
             isPhoneVerified: boolean;
@@ -9080,17 +8743,6 @@ export interface components {
         };
         UpdateMillingBlockStatusRequest: {
             status: components["schemas"]["MillingBlockStatus"];
-        };
-        UpdatePlatformPaymentConfigRequest: {
-            companyNameAr: string;
-            instaPayHandle: string;
-            instaPayAccountName: string;
-            vodafoneCashNumber: string;
-            bankName: string;
-            bankAccountNumber: string;
-            bankIban: string;
-            confirmationSlaAr: string;
-            supportWhatsApp: string;
         };
         UpdatePlatformStaffRequest: {
             fullName: string;

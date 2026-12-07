@@ -1,45 +1,29 @@
 import {
   Bank,
   ChartLineUp,
-  CheckCircle,
   Coins,
   CreditCard,
   FileXls,
-  FloppyDisk,
-  Receipt,
   Tag,
-  Wallet,
 } from '@phosphor-icons/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import {
   authedJson,
   downloadAuthedFile,
   type PlatformFinanceSummary,
-  type PlatformPaymentConfig,
 } from '../api/client'
 import { fmtDate, fmtMoney } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
 
+const PAYMOB_METHOD = 'Paymob'
+
 export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lang; financeLocked?: boolean }) {
-  const queryClient = useQueryClient()
   const [methodFilter, setMethodFilter] = useState('')
   const [searchTerm, setSearchTerm] = useState('')
-  const [toast, setToast] = useState<string | null>(null)
   const [exporting, setExporting] = useState(false)
-
-  // Editable Company Payment Channels state
-  const [companyNameAr, setCompanyNameAr] = useState('')
-  const [instaPayHandle, setInstaPayHandle] = useState('')
-  const [instaPayAccountName, setInstaPayAccountName] = useState('')
-  const [vodafoneCashNumber, setVodafoneCashNumber] = useState('')
-  const [bankName, setBankName] = useState('')
-  const [bankAccountNumber, setBankAccountNumber] = useState('')
-  const [bankIban, setBankIban] = useState('')
-  const [confirmationSlaAr, setConfirmationSlaAr] = useState('')
-  const [supportWhatsApp, setSupportWhatsApp] = useState('')
 
   const financeQuery = useQuery({
     queryKey: ['platform-finance', methodFilter],
@@ -47,52 +31,6 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
       authedJson<PlatformFinanceSummary>(
         `/api/v1/platform/finance${methodFilter ? `?method=${encodeURIComponent(methodFilter)}` : ''}`,
       ),
-  })
-
-  const configQuery = useQuery({
-    queryKey: ['platform-payment-config'],
-    queryFn: () => authedJson<PlatformPaymentConfig>('/api/v1/platform/payment-config'),
-  })
-
-  useEffect(() => {
-    const c = configQuery.data
-    if (!c) return
-    setCompanyNameAr(c.companyNameAr)
-    setInstaPayHandle(c.instaPayHandle)
-    setInstaPayAccountName(c.instaPayAccountName)
-    setVodafoneCashNumber(c.vodafoneCashNumber)
-    setBankName(c.bankName)
-    setBankAccountNumber(c.bankAccountNumber)
-    setBankIban(c.bankIban)
-    setConfirmationSlaAr(c.confirmationSlaAr)
-    setSupportWhatsApp(c.supportWhatsApp)
-  }, [configQuery.data])
-
-  const saveConfigMutation = useMutation({
-    mutationFn: () =>
-      authedJson<PlatformPaymentConfig>('/api/v1/platform/payment-config', {
-        method: 'PUT',
-        body: JSON.stringify({
-          companyNameAr,
-          instaPayHandle,
-          instaPayAccountName,
-          vodafoneCashNumber,
-          bankName,
-          bankAccountNumber,
-          bankIban,
-          confirmationSlaAr,
-          supportWhatsApp,
-        }),
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['platform-payment-config'] })
-      setToast(
-        lang === 'ar'
-          ? 'تم حفظ بيانات التحويل للشركة (إنستاباي والمحفظة والبنك) وظهرت فوراً لجميع المعامل!'
-          : 'Company payment channels updated and live for all labs!',
-      )
-      setTimeout(() => setToast(null), 4500)
-    },
   })
 
   const handleExport = async () => {
@@ -105,6 +43,7 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
   }
 
   const f = financeQuery.data
+  const paymobBreakdown = f?.methodBreakdown.find((m) => m.method === PAYMOB_METHOD)
   const chartData = (f?.monthlySeries ?? []).map((m) => ({
     name: lang === 'ar' ? m.labelAr : m.labelEn,
     cash: m.cashCollectedEgp,
@@ -122,21 +61,8 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
     )
   })
 
-  const inputCls =
-    'w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:border-[var(--brand-teal)]'
-
   return (
     <div className="space-y-4">
-      {toast && (
-        <div
-          className="rounded-2xl border px-4 py-2.5 text-xs font-semibold"
-          style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
-        >
-          <CheckCircle weight="fill" size={15} className="inline me-1.5" />
-          {toast}
-        </div>
-      )}
-
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -145,8 +71,8 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
           </h2>
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
             {lang === 'ar'
-              ? 'متابعة كل الأموال الداخلة للمنصة، التحصيلات حسب وسيلة الدفع والباقة، وتعديل أرقام إنستاباي والمحفظة للشركة'
-              : 'Full incoming revenue ledger, payment method breakdown, promo discounts, and company payment accounts'}
+              ? 'متابعة كل الأموال الداخلة للمنصة، التحصيلات أونلاين عبر Paymob حسب الباقة، وخصومات الأكواد'
+              : 'Full incoming revenue ledger, online Paymob collections by plan, and promo discounts'}
           </p>
         </div>
         <button
@@ -191,14 +117,16 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
 
         <SpotlightCard className="p-4">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
-            <span>{lang === 'ar' ? 'تحويلات بانتظار الاعتماد' : 'Pending Receipts'}</span>
-            <Receipt weight="duotone" size={19} style={{ color: 'var(--accent-coral)' }} />
+            <span>{lang === 'ar' ? 'المحصّل أونلاين عن طريق Paymob' : 'Collected online via Paymob'}</span>
+            <CreditCard weight="duotone" size={19} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
-          <p className="font-num mt-2 text-2xl font-bold" style={{ color: 'var(--accent-coral)' }}>
-            {fmtMoney(f?.pendingReceiptsAmountEgp ?? 0, lang)}
+          <p className="font-num mt-2 text-2xl font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+            {fmtMoney(paymobBreakdown?.totalEgp ?? 0, lang)}
           </p>
           <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            {f?.pendingReceiptsCount ?? 0} {lang === 'ar' ? 'إيصال معلّق' : 'pending receipts'}
+            {lang === 'ar'
+              ? `${paymobBreakdown?.count ?? 0} عملية · التفعيل تلقائي بدون مراجعة يدوية`
+              : `${paymobBreakdown?.count ?? 0} payments · activated automatically`}
           </p>
         </SpotlightCard>
 
@@ -285,74 +213,6 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
         </SpotlightCard>
       </div>
 
-      {/* Company Payment Accounts Settings (Shown to all Labs on Renew!) */}
-      <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Wallet weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
-            <div>
-              <h3 className="font-display text-sm font-bold">
-                {lang === 'ar' ? 'حسابات استلام الاشتراكات للشركة (تظهر لجميع المعامل عند التجديد)' : 'Company Payment Channels (Shown to Labs)'}
-              </h3>
-              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                {lang === 'ar'
-                  ? 'ضع رقم إنستاباي وفودافون كاش والحساب البنكي الخاص بشركتك ليقوم العملاء بالتحويل عليها ورفع الإيصال'
-                  : 'Configure official InstaPay, Vodafone Cash, and Bank transfer accounts displayed to labs'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 text-xs">
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'اسم الشركة المستلمة' : 'Company Name'}</label>
-            <input value={companyNameAr} onChange={(e) => setCompanyNameAr(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'حساب إنستاباي (InstaPay Handle)' : 'InstaPay Handle'}</label>
-            <input dir="ltr" value={instaPayHandle} onChange={(e) => setInstaPayHandle(e.target.value)} placeholder="denttag@instapay" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الاسم الظاهر في إنستاباي' : 'InstaPay Account Name'}</label>
-            <input value={instaPayAccountName} onChange={(e) => setInstaPayAccountName(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'رقم فودافون كاش / المحفظة' : 'Vodafone Cash Number'}</label>
-            <input dir="ltr" value={vodafoneCashNumber} onChange={(e) => setVodafoneCashNumber(e.target.value)} placeholder="010..." className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'اسم البنك ورقم الحساب' : 'Bank Name & Account'}</label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <input value={bankName} onChange={(e) => setBankName(e.target.value)} placeholder="CIB" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input dir="ltr" value={bankAccountNumber} onChange={(e) => setBankAccountNumber(e.target.value)} placeholder="Account #" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            </div>
-          </div>
-          <div>
-            <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'رقم الـ IBAN وواتساب الدعم' : 'Bank IBAN & WhatsApp'}</label>
-            <div className="grid grid-cols-2 gap-1.5">
-              <input dir="ltr" value={bankIban} onChange={(e) => setBankIban(e.target.value)} placeholder="EG..." className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input dir="ltr" value={supportWhatsApp} onChange={(e) => setSupportWhatsApp(e.target.value)} placeholder="WhatsApp" className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            </div>
-          </div>
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'رسالة مدة تأكيد الدفع للعملاء' : 'Payment Confirmation SLA Notice'}</label>
-            <input value={confirmationSlaAr} onChange={(e) => setConfirmationSlaAr(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-          </div>
-        </div>
-
-        <div className="flex justify-end">
-          <button
-            type="button"
-            disabled={saveConfigMutation.isPending}
-            onClick={() => saveConfigMutation.mutate()}
-            className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
-          >
-            <FloppyDisk weight="bold" size={15} />
-            {lang === 'ar' ? 'حفظ بيانات التحويل للشركة' : 'Save Company Payment Channels'}
-          </button>
-        </div>
-      </SpotlightCard>
-
       {/* Full Payments Ledger Table */}
       <SpotlightCard interactive={false} className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4" style={{ borderColor: 'var(--border-hairline)' }}>
@@ -368,10 +228,7 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             >
               <option value="">{lang === 'ar' ? 'كل وسائل الدفع' : 'All Methods'}</option>
-              <option value="InstaPay">InstaPay</option>
-              <option value="Vodafone">Vodafone Cash</option>
-              <option value="Bank">Bank Transfer</option>
-              <option value="Card">Card</option>
+              <option value="Paymob">{lang === 'ar' ? 'أونلاين (Paymob)' : 'Online (Paymob)'}</option>
               <option value="Admin">Admin Activation</option>
             </select>
             <input

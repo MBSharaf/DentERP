@@ -20,13 +20,19 @@ export interface LegalDoc {
   sections: Record<Lang, LegalSection[]>
 }
 
-export const LEGAL_VERSION = '2026-12-v2'
+export const LEGAL_VERSION = '2026-12-v3'
 export const LEGAL_UPDATED_AT = '2026-12-07'
 
 export const SUPPORT_EMAIL = 'support@denttag.com'
 export const SUPPORT_PHONE = '01024549574'
 /** International form of SUPPORT_PHONE for tel: and WhatsApp links. */
 export const SUPPORT_PHONE_INTL = '+201024549574'
+export const OFFICE_ADDRESS: Record<Lang, string> = {
+  ar: '3 محمد عثمان - إبراهيم عواد - حدائق المعادي',
+  en: '3 Mohamed Othman St., Ibrahim Awad, Hadayek El Maadi, Cairo',
+}
+/** Google Maps search for the office address. */
+export const OFFICE_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${OFFICE_ADDRESS.ar}، القاهرة`)}`
 
 const contactLineAr = `للتواصل: ${SUPPORT_EMAIL} أو ${SUPPORT_PHONE}، أو من صفحة "تواصل معنا".`
 const contactLineEn = `Contact: ${SUPPORT_EMAIL} or ${SUPPORT_PHONE}, or the "Contact us" page.`
@@ -61,7 +67,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           bullets: [
             'فترة تجريبية مجانية واحدة لكل معمل مدتها 30 يوماً تبدأ من تاريخ الموافقة، ويُحظر فتح حسابات متكررة للاستفادة منها.',
             'الباقات المتاحة: 4,700 ج.م لـ 3 شهور + شهر مجاناً، 9,000 ج.م لـ 6 شهور + شهرين مجاناً، 18,750 ج.م لسنة + 3 شهور مجاناً. الأسعار المعروضة داخل النظام وقت الدفع هي المعتمدة.',
-            'الدفع بالتحويل (InstaPay أو فودافون كاش أو تحويل بنكي) مع رفع الإيصال، ويُفعَّل الاشتراك بعد مراجعته.',
+            'الدفع أونلاين فقط عبر بوابة Paymob المرخّصة (كروت بنكية ومحافظ إلكترونية)، ويُفعَّل الاشتراك تلقائياً فور تأكيد Paymob للدفع. بيانات الكارت تُدخَل على صفحة Paymob الآمنة ولا تمر على خوادمنا ولا نحتفظ بها.',
             'لا يوجد تجديد تلقائي. عند انتهاء الاشتراك يُقفل النظام حتى التجديد، ويمكن طلب مهلة واحدة حتى 7 أيام تخضع لموافقة الإدارة.',
             'الاسترداد والإلغاء تحكمهما "سياسة الاسترداد والإلغاء".',
           ],
@@ -122,7 +128,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           bullets: [
             'One 30-day free trial per lab, starting on approval. Opening repeat accounts to reuse the trial is prohibited.',
             'Plans: 4,700 EGP for 3 months + 1 free, 9,000 EGP for 6 months + 2 free, 18,750 EGP for 12 months + 3 free. The price shown in the app at payment time applies.',
-            'Payment is by transfer (InstaPay, Vodafone Cash or bank transfer) with an uploaded receipt; the subscription is activated after review.',
+            'Payment is online only, through the licensed Paymob gateway (bank cards and mobile wallets). The subscription activates automatically as soon as Paymob confirms the payment. Card details are entered on the secure Paymob page; they never reach our servers and we never store them.',
             'There is no auto-renewal. An expired workspace locks until renewed; one grace period of up to 7 days may be requested, subject to approval.',
             'Refunds and cancellation follow the Refund & Cancellation Policy.',
           ],
@@ -184,7 +190,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             'بيانات المعمل وصاحبه: الاسم، رقم الموبايل، البريد الإلكتروني، المحافظة والمدينة.',
             'بيانات المستخدمين: الاسم، البريد، الدور والصلاحيات، وسجل الدخول والعمليات (Audit Log).',
             'بيانات الأطباء والعيادات وأسماء المرضى وتفاصيل الحالات وملفات المسح الرقمي (STL/OBJ/PLY/صور/PDF). بيانات المرضى بيانات صحية "حساسة" ونعاملها بأعلى درجات الحماية.',
-            'البيانات المالية: الفواتير، المدفوعات، المصروفات، وإيصالات الاشتراك.',
+            'البيانات المالية: الفواتير، المدفوعات، المصروفات، وسجل دفعات الاشتراك (المبلغ والباقة ورقم العملية لدى Paymob، بدون أي بيانات كروت).',
             'بيانات تقنية: عنوان IP ونوع المتصفح لأغراض الأمان والحد من الهجمات.',
             'رسائل نموذج "تواصل معنا": الاسم ووسيلة التواصل ونص الرسالة.',
           ],
@@ -204,7 +210,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           bullets: [
             'مستخدمو معملك فقط، كلٌّ حسب صلاحياته، والطبيب يرى حالاته فقط عبر بوابة الأطباء.',
             'فريق المنصة عند الضرورة للدعم الفني أو الأمان، وكل وصول مُسجَّل.',
-            'مقدمو خدمات نعتمد عليهم كمعالجين فرعيين: مزود الاستضافة السحابية وقاعدة البيانات، وخدمة Sentry لتتبع الأعطال (تستقبل معرّفات تقنية فقط دون أسماء أو أرقام أو بيانات مرضى، وخوادمها في ألمانيا داخل الاتحاد الأوروبي).',
+            'مقدمو خدمات نعتمد عليهم كمعالجين فرعيين: مزود الاستضافة السحابية وقاعدة البيانات، وخدمة Sentry لتتبع الأعطال (تستقبل معرّفات تقنية فقط دون أسماء أو أرقام أو بيانات مرضى، وخوادمها في ألمانيا داخل الاتحاد الأوروبي)، وبوابة الدفع Paymob لمعالجة دفع الاشتراكات (تستقبل اسم صاحب الحساب وبريده وموبايله وقيمة الباقة فقط).',
             'الجهات الرسمية إذا ألزمنا القانون بذلك.',
           ],
         },
@@ -254,7 +260,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
             'Lab and owner details: name, mobile number, email, governorate and city.',
             'User data: name, email, role and permissions, and sign-in and activity history (audit log).',
             'Doctors, clinics, patient names, case details and digital scan files (STL/OBJ/PLY/images/PDF). Patient data is sensitive health data and gets the strongest protection.',
-            'Financial data: invoices, payments, expenses and subscription receipts.',
+            'Financial data: invoices, payments, expenses and subscription payment records (amount, plan and Paymob transaction number, never card details).',
             'Technical data: IP address and browser type, for security and abuse prevention.',
             'Contact-form messages: name, contact details and message text.',
           ],
@@ -274,7 +280,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
           bullets: [
             "Your lab's users only, each within their permissions; a doctor sees only their own cases through the doctor portal.",
             'The platform team when needed for support or security; every access is logged.',
-            'Sub-processors we rely on: our cloud hosting and database provider, and Sentry for error tracking (it receives technical ids only, never names, phone numbers or patient data; its servers are in Germany, in the EU).',
+            'Sub-processors we rely on: our cloud hosting and database provider, Sentry for error tracking (it receives technical ids only, never names, phone numbers or patient data; its servers are in Germany, in the EU), and the Paymob payment gateway to process subscription payments (it receives only the name, email and mobile of the account holder, and the plan amount).',
             'Authorities, where the law requires it.',
           ],
         },
@@ -336,9 +342,9 @@ export const LEGAL_DOCS: LegalDoc[] = [
         {
           heading: '3. كيفية طلب الاسترداد',
           bullets: [
-            `أرسل الطلب من صفحة "تواصل معنا" أو إلى ${SUPPORT_EMAIL} مع اسم المعمل ورقم إيصال التحويل.`,
-            'نراجع الطلب ونرد خلال 3 أيام عمل، ونرد المبلغ بنفس وسيلة الدفع الأصلية خلال 14 يوماً من الموافقة.',
-            'لا نخصم أي رسوم من جانبنا؛ رسوم التحويل التي يفرضها البنك أو المحفظة خارجة عن إرادتنا.',
+            `أرسل الطلب من صفحة "تواصل معنا" أو إلى ${SUPPORT_EMAIL} مع اسم المعمل ورقم عملية الدفع (يظهر في صفحة «الاشتراك والمدفوعات»).`,
+            'نراجع الطلب ونرد خلال 3 أيام عمل، ونرد المبلغ عبر Paymob لنفس الكارت أو المحفظة اللي اتدفع منها خلال 14 يوماً من الموافقة.',
+            'لا نخصم أي رسوم من جانبنا؛ مدة ظهور المبلغ في حسابك تعتمد على البنك أو المحفظة.',
           ],
         },
         {
@@ -370,9 +376,9 @@ export const LEGAL_DOCS: LegalDoc[] = [
         {
           heading: '3. How to request a refund',
           bullets: [
-            `Send the request from the "Contact us" page or to ${SUPPORT_EMAIL} with your lab name and the transfer receipt number.`,
-            'We review it and reply within 3 working days, and return the money by the original payment method within 14 days of approval.',
-            'We deduct no fees of our own; fees charged by your bank or wallet are outside our control.',
+            `Send the request from the "Contact us" page or to ${SUPPORT_EMAIL} with your lab name and the payment number (shown on the Subscription & payments page).`,
+            'We review it and reply within 3 working days, and refund through Paymob to the same card or wallet within 14 days of approval.',
+            'We deduct no fees of our own; how long the money takes to show depends on your bank or wallet.',
           ],
         },
         {

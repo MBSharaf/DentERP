@@ -1,44 +1,9 @@
 namespace Denttag.Domain.Entities;
 
-public enum PaymentReceiptStatus
-{
-    Pending = 0,
-    Approved = 1,
-    Rejected = 2,
-}
-
 public enum PromoDiscountType
 {
     FixedEgp = 0,
     Percentage = 1,
-}
-
-/// <summary>Manual bank/InstaPay/Vodafone Cash transfer receipt submitted by a lab awaiting Billing/CEO verification.</summary>
-public sealed class SubscriptionPaymentReceipt
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public Guid TenantId { get; set; }
-    public string LabNameAr { get; set; } = string.Empty;
-    public Guid SubmittedByUserId { get; set; }
-    public string SubmittedByName { get; set; } = string.Empty;
-    public string PlanCode { get; set; } = SubscriptionPlanCatalog.MonthlyCode;
-    public string PlanNameAr { get; set; } = string.Empty;
-    public int DurationDays { get; set; }
-    public decimal OriginalPriceEgp { get; set; }
-    public string? PromoCode { get; set; }
-    public decimal DiscountAmountEgp { get; set; }
-    public decimal FinalAmountEgp { get; set; }
-    public string PaymentMethod { get; set; } = "InstaPay";
-    public string TransferReference { get; set; } = string.Empty;
-    public string? ReceiptStorageKey { get; set; }
-    public string? ReceiptFileName { get; set; }
-    public string? ReceiptContentType { get; set; }
-    public string? Notes { get; set; }
-    public PaymentReceiptStatus Status { get; set; } = PaymentReceiptStatus.Pending;
-    public string? ReviewNotes { get; set; }
-    public string? ReviewedByName { get; set; }
-    public DateTimeOffset? ReviewedAtUtc { get; set; }
-    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
 
 /// <summary>Platform discount coupon managed by the CEO or authorized Admin (no sales commissions).</summary>
@@ -71,22 +36,6 @@ public sealed class PlatformAnnouncement
     public DateTimeOffset? ExpiresAtUtc { get; set; }
     public string CreatedByName { get; set; } = "CEO";
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
-}
-
-/// <summary>Company payment destination numbers (InstaPay, Vodafone Cash, Bank) shown to labs when renewing.</summary>
-public sealed class PlatformPaymentConfig
-{
-    public Guid Id { get; set; } = Guid.NewGuid();
-    public string CompanyNameAr { get; set; } = "شركة تاج للحلول الطبية";
-    public string InstaPayHandle { get; set; } = "denttag@instapay";
-    public string InstaPayAccountName { get; set; } = "Denttag Egypt";
-    public string VodafoneCashNumber { get; set; } = "01099002000";
-    public string BankName { get; set; } = "CIB — البنك التجاري الدولي";
-    public string BankAccountNumber { get; set; } = "1000-5588-2211";
-    public string BankIban { get; set; } = "EG380010000010005588221100001";
-    public string ConfirmationSlaAr { get; set; } = "يتم مراجعة إيصال التحويل وتأكيد عملية الدفع وتفعيل الباقة خلال 5 إلى 10 دقائق بحد أقصى.";
-    public string SupportWhatsApp { get; set; } = "01099002000";
-    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
 
 public enum SupportTicketStatus

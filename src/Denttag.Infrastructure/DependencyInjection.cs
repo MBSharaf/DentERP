@@ -11,6 +11,7 @@ using Denttag.Application.Inventory;
 using Denttag.Application.Invoices;
 using Denttag.Application.LabProfile;
 using Denttag.Application.Milling;
+using Denttag.Application.Payments;
 using Denttag.Application.Portal;
 using Denttag.Application.Platform;
 using Denttag.Application.Services;
@@ -19,6 +20,7 @@ using Denttag.Application.Tenants;
 using Denttag.Infrastructure.Accounting;
 using Denttag.Infrastructure.Documents;
 using Denttag.Infrastructure.Identity;
+using Denttag.Infrastructure.Payments;
 using Denttag.Infrastructure.Persistence;
 using Denttag.Infrastructure.Persistence.Interceptors;
 using Denttag.Infrastructure.Persistence.Seeders;
@@ -138,6 +140,10 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ITenantSequenceGenerator, TenantSequenceGenerator>();
         services.AddScoped<ITechnicianCommissionService, TechnicianCommissionService>();
+
+        services.Configure<PaymobOptions>(configuration.GetSection(PaymobOptions.SectionName));
+        services.AddHttpClient<IPaymobGateway, PaymobGateway>(client => client.Timeout = TimeSpan.FromSeconds(30));
+        services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
 
         return services;
     }

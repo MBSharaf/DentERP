@@ -1,30 +1,26 @@
 import {
-  Bank,
   BellRinging,
   CalendarCheck,
   CheckCircle,
   ClockCountdown,
-  Copy,
   CreditCard,
   Crown,
   Headset,
   HourglassHigh,
   LockSimple,
   PaperPlaneTilt,
+  ShieldCheck,
   SignOut,
   Sparkle,
   Tag,
-  UploadSimple,
-  Wallet,
   WarningCircle,
   X,
 } from '@phosphor-icons/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import {
   authedJson,
-  type PaymentReceiptItem,
-  type PlatformPaymentConfig,
+  type CheckoutSession,
   type PromoValidationResult,
   type SubscriptionPlan,
   type TenantSubscription,
@@ -84,23 +80,17 @@ interface SubscriptionCountdownBannerProps {
 
 export function SubscriptionCountdownBanner({ lang, subscription }: SubscriptionCountdownBannerProps) {
   const { user, refreshMe, logout, forceAutoExpireLogout } = useAuth()
-  const queryClient = useQueryClient()
   const [countdown, setCountdown] = useState<CountdownParts>(() => computeCountdown(subscription.endsAtUtc))
   const [modalOpen, setModalOpen] = useState(false)
   const [modalTab, setModalTab] = useState<'packages' | 'grace'>('packages')
   const [dailyPopupOpen, setDailyPopupOpen] = useState(false)
-  const [copiedChannel, setCopiedChannel] = useState<string | null>(null)
 
-  // Package checkout & transfer receipt state
+  // Package checkout state (payment itself happens on Paymob's hosted page)
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>(
     subscription.planCode && subscription.planCode !== 'TRIAL' && subscription.planCode !== 'MONTHLY' ? subscription.planCode : 'SEMIANNUAL',
   )
-  const [paymentMethod, setPaymentMethod] = useState('InstaPay')
-  const [transferRef, setTransferRef] = useState('')
   const [promoInput, setPromoInput] = useState('')
   const [appliedPromo, setAppliedPromo] = useState<PromoValidationResult | null>(null)
-  const [receiptFile, setReceiptFile] = useState<File | null>(null)
-  const [receiptNotes, setReceiptNotes] = useState('')
 
   // Support grace period request state (1..7 days max, once per cycle)
   const [graceDays, setGraceDays] = useState(3)
@@ -108,18 +98,6 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
 
   const [toast, setToast] = useState<string | null>(null)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-
-  const channelsQuery = useQuery({
-    queryKey: ['lab-payment-channels'],
-    queryFn: () => authedJson<PlatformPaymentConfig>('/api/v1/lab/subscription/payment-channels'),
-    enabled: modalOpen || subscription.isExpired,
-  })
-
-  const copyChannel = (key: string, value: string) => {
-    void navigator.clipboard?.writeText(value)
-    setCopiedChannel(key)
-    setTimeout(() => setCopiedChannel(null), 1800)
-  }
 
   // Remember whether subscription was active when mounted so hitting 00:00:00 triggers instant auto-logout!
   const wasActiveOnMountRef = useRef(!subscription.isExpired && computeCountdown(subscription.endsAtUtc).totalMs > 0)
@@ -207,41 +185,18 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Promo check failed'),
   })
 
-  const submitReceiptMutation = useMutation({
-    mutationFn: () => {
-      if (!receiptFile) {
-        throw new Error(
-          lang === 'ar'
-            ? 'يرجى إرفاق صورة إيصال التحويل (PNG / JPG / PDF) قبل الإرسال.'
-            : 'Please attach the transfer receipt image/PDF before submitting.',
-        )
-      }
-      const fd = new FormData()
-      fd.append('planCode', selectedPlan.code)
-      fd.append('paymentMethod', paymentMethod)
-      fd.append('transferReference', transferRef.trim())
-      if (appliedPromo?.isValid && appliedPromo.code) fd.append('promoCode', appliedPromo.code)
-      if (receiptNotes.trim()) fd.append('notes', receiptNotes.trim())
-      fd.append('receiptFile', receiptFile)
-      return authedJson<PaymentReceiptItem>('/api/v1/lab/subscription/submit-receipt', {
+  const checkoutMutation = useMutation({
+    mutationFn: () =>
+      authedJson<CheckoutSession>('/api/v1/lab/subscription/checkout', {
         method: 'POST',
-        body: fd,
-      })
-    },
-    onSuccess: async () => {
-      setTransferRef('')
-      setReceiptFile(null)
-      setReceiptNotes('')
-      setAppliedPromo(null)
-      setPromoInput('')
-      await queryClient.invalidateQueries({ queryKey: ['lab-my-receipts'] })
-      showToast(
-        lang === 'ar'
-          ? 'تم رفع إيصال التحويل بنجاح! يتم مراجعة وتأكيد الدفع وتفعيل الباقة خلال 5 إلى 10 دقائق بحد أقصى (يمكنك المتابعة من تبويب الاشتراكات وسجل المدفوعات).'
-          : 'Transfer receipt submitted! Payment verification & activation takes 5 to 10 minutes max.',
-      )
-    },
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Receipt submission failed'),
+        body: JSON.stringify({
+          planCode: selectedPlan.code,
+          promoCode: appliedPromo?.isValid && appliedPromo.code ? appliedPromo.code : null,
+        }),
+      }),
+    // Leave the app for Paymob's hosted checkout; Paymob sends the browser back to /?checkout=<id>.
+    onSuccess: (session) => window.location.assign(session.checkoutUrl),
+    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Could not start the payment'),
   })
 
   const effectiveFinalPrice =
@@ -312,11 +267,11 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
         </div>
       )}
 
-      {/* Sub Tabs (Receipts & Payment History moved to LabOwner-only Sidebar Tab!) */}
+      {/* Sub Tabs (payment history lives in the LabOwner-only Billing tab) */}
       <div className="flex flex-wrap gap-2">
         {(
           [
-            ['packages', CreditCard, lang === 'ar' ? 'الباقات والدفع ورفع الإيصال' : 'Packages & Transfer'],
+            ['packages', CreditCard, lang === 'ar' ? 'الباقات والدفع أونلاين' : 'Packages & Online Payment'],
             ['grace', Headset, lang === 'ar' ? 'طلب مهلة من الدعم (1–7 أيام)' : 'Support Grace (1–7d)'],
           ] as const
         ).map(([k, Icon, lbl]) => (
@@ -445,119 +400,34 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             )}
           </div>
 
-          {/* Official Company Payment Channels (InstaPay / Vodafone Cash / Bank) */}
-          {channelsQuery.data && (
-            <div className="rounded-2xl border p-3.5 space-y-2.5" style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}>
-              <p className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--brand-teal-ink)' }}>
-                <Wallet weight="duotone" size={16} />
-                {lang === 'ar'
-                  ? `حوّل قيمة الباقة إلى حسابات ${channelsQuery.data.companyNameAr} ثم ارفع صورة الإيصال:`
-                  : `Transfer to ${channelsQuery.data.companyNameAr} then upload your receipt:`}
-              </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px]">
-                {[
-                  { key: 'ip', icon: Wallet, title: 'InstaPay (إنستاباي)', value: channelsQuery.data.instaPayHandle, sub: channelsQuery.data.instaPayAccountName },
-                  { key: 'vf', icon: CreditCard, title: 'فودافون كاش / محفظة', value: channelsQuery.data.vodafoneCashNumber, sub: `واتساب: ${channelsQuery.data.supportWhatsApp}` },
-                  { key: 'bk', icon: Bank, title: channelsQuery.data.bankName, value: channelsQuery.data.bankAccountNumber, sub: channelsQuery.data.bankIban },
-                ].map((c) => (
-                  <div key={c.key} className="rounded-xl border p-2.5 space-y-1" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
-                    <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-[10px]" style={{ color: 'var(--ink-muted)' }}>{c.title}</span>
-                      <button
-                        type="button"
-                        onClick={() => copyChannel(c.key, c.value)}
-                        className="btn-surface inline-flex cursor-pointer items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[9px] font-bold"
-                      >
-                        <Copy size={11} />
-                        {copiedChannel === c.key ? (lang === 'ar' ? 'نُسخ' : 'Copied') : lang === 'ar' ? 'نسخ' : 'Copy'}
-                      </button>
-                    </div>
-                    <p dir="ltr" className="font-mono-code text-xs font-bold select-all" style={{ color: 'var(--brand-teal-ink)' }}>{c.value}</p>
-                    <p className="truncate text-[9px]" style={{ color: 'var(--ink-muted)' }}>{c.sub}</p>
-                  </div>
-                ))}
-              </div>
-              <p className="text-[11px] font-bold" style={{ color: 'var(--semantic-success)' }}>
-                ⏱ {channelsQuery.data.confirmationSlaAr}
-              </p>
-            </div>
-          )}
-
-          {/* Authentic Transfer Receipt Upload Controls (NO Fake Instant Pay!) */}
-          <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'وسيلة التحويل التي استخدمتها' : 'Transfer Method Used'}</label>
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-xs font-semibold outline-none"
-                  style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
-                >
-                  <option value="InstaPay">InstaPay (إنستاباي)</option>
-                  <option value="Vodafone Cash">Vodafone Cash (فودافون كاش / محفظة)</option>
-                  <option value="Bank Transfer">تحويل بنكي (Bank Transfer)</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">
-                  {lang === 'ar' ? 'رقم التحويل / المرجع *' : 'Transfer Reference # *'}
-                </label>
-                <input
-                  value={transferRef}
-                  onChange={(e) => setTransferRef(e.target.value)}
-                  placeholder={lang === 'ar' ? 'مثال: IPN-884210 أو آخر 6 أرقام' : 'e.g. IPN-884210'}
-                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]"
-                  style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <label
-                className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2.5 text-xs font-bold transition hover:border-[var(--brand-teal)]"
-                style={{
-                  backgroundColor: receiptFile ? 'var(--semantic-success-bg)' : 'var(--bg-surface-solid)',
-                  borderColor: receiptFile ? 'var(--semantic-success)' : 'var(--accent-coral)',
-                  color: receiptFile ? 'var(--semantic-success)' : 'var(--ink-primary)',
-                }}
-              >
-                <UploadSimple weight="duotone" size={16} />
-                <span className="truncate">
-                  {receiptFile
-                    ? `✓ ${receiptFile.name}`
-                    : lang === 'ar'
-                      ? 'إرفاق صورة إيصال التحويل * (PNG / JPG / PDF)'
-                      : 'Attach Transfer Receipt * (PNG/JPG/PDF)'}
-                </span>
-                <input
-                  type="file"
-                  accept=".png,.jpg,.jpeg,.webp,.pdf"
-                  className="hidden"
-                  onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              <input
-                value={receiptNotes}
-                onChange={(e) => setReceiptNotes(e.target.value)}
-                placeholder={lang === 'ar' ? 'ملاحظة لقسم التحصيل (اختياري)...' : 'Note for billing (optional)...'}
-                className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]"
-                style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
-              />
-            </div>
-
+          {/* Online payment through Paymob: cards and mobile wallets, activated automatically */}
+          <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}>
+            <p className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+              <ShieldCheck weight="duotone" size={16} />
+              {lang === 'ar'
+                ? 'ادفع أونلاين بأمان عن طريق Paymob: كارت (فيزا / ماستركارد / ميزة) أو محفظة موبايل.'
+                : 'Pay securely online through Paymob: card (Visa / Mastercard / Meeza) or mobile wallet.'}
+            </p>
+            <p className="text-[11px] leading-5" style={{ color: 'var(--ink-secondary)' }}>
+              {lang === 'ar'
+                ? 'هتتحول لصفحة الدفع الخاصة بـ Paymob، وبعد نجاح الدفع الباقة بتتفعل تلقائياً في ثواني. بيانات الكارت مبتعديش على سيرفرات تاج خالص.'
+                : "You'll be taken to Paymob's payment page; once it succeeds your package activates automatically within seconds. Card details never touch Denttag's servers."}
+            </p>
             <button
               type="button"
-              disabled={!transferRef.trim() || !receiptFile || submitReceiptMutation.isPending}
-              onClick={() => submitReceiptMutation.mutate()}
+              disabled={checkoutMutation.isPending || checkoutMutation.isSuccess}
+              onClick={() => {
+                setErrorMsg(null)
+                checkoutMutation.mutate()
+              }}
               className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold disabled:opacity-50"
             >
-              <UploadSimple weight="bold" size={16} />
-              {submitReceiptMutation.isPending
-                ? lang === 'ar' ? 'جاري رفع الإيصال للمراجعة...' : 'Uploading receipt...'
+              <CreditCard weight="bold" size={16} />
+              {checkoutMutation.isPending || checkoutMutation.isSuccess
+                ? lang === 'ar' ? 'جاري التحويل لصفحة الدفع...' : 'Opening the payment page...'
                 : lang === 'ar'
-                  ? `رفع الإيصال للمراجعة وتأكيد الدفع (${fmtPrice(effectiveFinalPrice, lang)}) — التفعيل خلال 5 إلى 10 دقائق`
-                  : `Upload Receipt & Confirm Payment (${fmtPrice(effectiveFinalPrice, lang)}) — 5–10 min SLA`}
+                  ? `ادفع ${fmtPrice(effectiveFinalPrice, lang)} أونلاين الآن`
+                  : `Pay ${fmtPrice(effectiveFinalPrice, lang)} online now`}
             </button>
           </div>
         </div>

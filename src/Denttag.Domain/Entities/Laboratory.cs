@@ -110,6 +110,35 @@ public sealed class Laboratory : BaseEntity
         IsActive = true;
     }
 
+    /// <summary>
+    /// Activates a paid package. Paying before the current period ends stacks the new period after it
+    /// (nothing already paid for is lost); otherwise the new period starts now.
+    /// </summary>
+    public (bool WasEarly, DateTimeOffset PeriodStarts, DateTimeOffset PeriodEnds) ActivatePaidPlan(
+        SubscriptionPlanDefinition plan, string renewalReference, DateTimeOffset nowUtc)
+    {
+        var wasEarly = !IsInGracePeriod
+                       && SubscriptionEndsAtUtc > nowUtc
+                       && IsActive
+                       && SubscriptionStatus != SubscriptionStatus.Suspended;
+        var periodStarts = wasEarly ? SubscriptionEndsAtUtc : nowUtc;
+        var periodEnds = periodStarts.AddDays(plan.DurationDays);
+
+        SubscriptionPlanCode = plan.Code;
+        SubscriptionPlan = plan.NameAr;
+        SubscriptionStatus = SubscriptionStatus.Active;
+        IsActive = true;
+        SubscriptionEndsAtUtc = periodEnds;
+        QueuedPlanStartsAtUtc = wasEarly ? periodStarts : null;
+        BillingCycleNumber += 1;
+        IsInGracePeriod = false;
+        GraceDaysGranted = 0;
+        GraceUsedInCurrentCycle = false;
+        LastRenewalReference = renewalReference;
+
+        return (wasEarly, periodStarts, periodEnds);
+    }
+
     public void Reject(string? reason, string reviewerName, DateTimeOffset nowUtc)
     {
         var trimmed = reason?.Trim() ?? string.Empty;

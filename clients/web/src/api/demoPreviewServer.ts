@@ -3,12 +3,11 @@ import {
   type CeoDashboardData,
   type GraceRequestSummary,
   type NotificationsFeed,
-  type PaymentReceiptItem,
+  type CheckoutStatus,
   type PlatformAnnouncementItem,
   type PlatformAuditLogItem,
   type PlatformFinanceSummary,
   type PlatformGlobalSearchResult,
-  type PlatformPaymentConfig,
   type PlatformPermissions,
   type PlatformStaffItem,
   type PromoCodeItem,
@@ -444,7 +443,6 @@ interface PreviewResetRequest {
 
 interface PreviewDb {
   version: number
-  paymentConfig: PlatformPaymentConfig
   tenants: PreviewTenant[]
   users: PreviewUser[]
   services: PreviewService[]
@@ -460,7 +458,7 @@ interface PreviewDb {
   techConfigs: PreviewTechConfig[]
   techSettlements: PreviewTechSettlement[]
   subscriptionPayments: (SubscriptionPaymentRecord & { tenantId: string })[]
-  receipts: PaymentReceiptItem[]
+  checkouts: (CheckoutStatus & { tenantId: string })[]
   graceRequests: GraceRequestSummary[]
   promoCodes: PromoCodeItem[]
   announcements: PlatformAnnouncementItem[]
@@ -482,7 +480,6 @@ function uid(prefix: string): string {
 }
 
 function buildInitialDb(): PreviewDb {
-  const now = new Date().toISOString()
 
   const tenants: PreviewTenant[] = [
     {
@@ -1854,8 +1851,8 @@ function buildInitialDb(): PreviewDb {
       planNameAr: 'الباقة الشهرية',
       durationDays: 30,
       amountEgp: 2000,
-      paymentMethod: 'InstaPay',
-      referenceNumber: 'IPN-9948217',
+      paymentMethod: 'Paymob',
+      referenceNumber: 'PMB-9948217',
       wasEarlyRenewal: false,
       periodStartsAtUtc: isoOffsetDays(-7),
       periodEndsAtUtc: isoOffsetDays(23),
@@ -1869,8 +1866,8 @@ function buildInitialDb(): PreviewDb {
       planNameAr: 'باقة 6 شهور',
       durationDays: 180,
       amountEgp: 9500,
-      paymentMethod: 'BankTransfer',
-      referenceNumber: 'BNK-2026-4410',
+      paymentMethod: 'Paymob',
+      referenceNumber: 'PMB-2026-4410',
       wasEarlyRenewal: false,
       periodStartsAtUtc: isoOffsetDays(-55),
       periodEndsAtUtc: isoOffsetDays(125),
@@ -1879,52 +1876,17 @@ function buildInitialDb(): PreviewDb {
     },
   ]
 
-  const receipts: PaymentReceiptItem[] = [
+  const checkouts: (CheckoutStatus & { tenantId: string })[] = [
     {
-      id: 'rcp-pending-1',
-      tenantId: 'tenant-cairo',
-      labNameAr: 'معمل القاهرة الدقيق',
-      submittedByName: 'د. عمر عبد العزيز',
-      planCode: 'SEMIANNUAL',
-      planNameAr: 'باقة 6 شهور',
-      durationDays: 180,
-      originalPriceEgp: 10000,
-      promoCode: 'LAUNCH500',
-      discountAmountEgp: 500,
-      finalAmountEgp: 9500,
-      paymentMethod: 'InstaPay',
-      transferReference: 'IPN-2026-883419',
-      hasReceiptImage: true,
-      receiptFileName: 'instapay-cairo-lab-9500egp.svg',
-      notes: 'تحويل إنستاباي من حساب د. عمر عبد العزيز — برجاء التفعيل وتطبيق كود LAUNCH500',
-      status: 'Pending',
-      reviewNotes: null,
-      reviewedByName: null,
-      reviewedAtUtc: null,
-      createdAtUtc: isoOffsetDays(0, 8),
-    },
-    {
-      id: 'rcp-approved-1',
+      checkoutId: 'chk-paid-1',
       tenantId: 'tenant-nile',
-      labNameAr: 'معمل النيل الرقمي للأسنان',
-      submittedByName: 'م. طارق الشناوي',
+      status: 'Paid',
       planCode: 'MONTHLY',
       planNameAr: 'الباقة الشهرية',
-      durationDays: 30,
-      originalPriceEgp: 2000,
-      promoCode: null,
-      discountAmountEgp: 0,
-      finalAmountEgp: 2000,
-      paymentMethod: 'InstaPay',
-      transferReference: 'IPN-9948217',
-      hasReceiptImage: true,
-      receiptFileName: 'instapay-nile-lab-2000egp.svg',
-      notes: 'تجديد اشتراك شهر ديسمبر',
-      status: 'Approved',
-      reviewNotes: 'تم مطابقة التحويل وتفعيل الباقة لمدة 30 يوم ✓',
-      reviewedByName: 'أ. سلمى حسام (أدمن المنصة)',
-      reviewedAtUtc: isoOffsetDays(-7, 11),
+      amountEgp: 2000,
       createdAtUtc: isoOffsetDays(-7, 10),
+      paidAtUtc: isoOffsetDays(-7, 10),
+      subscriptionEndsAtUtc: isoOffsetDays(23),
     },
   ]
 
@@ -2046,10 +2008,10 @@ function buildInitialDb(): PreviewDb {
       targetScope: 'platform',
       category: 'Payment',
       severity: 'Warning',
-      titleAr: 'إيصال تحويل جديد بانتظار المراجعة',
-      bodyAr: 'رفع «معمل القاهرة الدقيق» إيصال إنستاباي بقيمة 9,500 ج.م لباقة 6 شهور.',
-      actionRoute: 'admin-receipts',
-      entityId: 'rcp-pending-1',
+      titleAr: 'دفعة أونلاين جديدة عبر Paymob',
+      bodyAr: 'دفع «معمل النيل الرقمي للأسنان» 2,000 ج.م أونلاين واتفعّلت الباقة تلقائياً.',
+      actionRoute: 'platform-finance',
+      entityId: 'chk-paid-1',
       isRead: false,
       createdAtUtc: isoOffsetDays(0, 8),
     },
@@ -2135,25 +2097,12 @@ function buildInitialDb(): PreviewDb {
       labNameAr: 'معمل النيل الرقمي للأسنان',
       actorName: 'أ. سلمى حسام (أدمن المنصة)',
       actorRole: 'PlatformOps',
-      action: 'APPROVE_PAYMENT_RECEIPT',
-      entityType: 'PaymentReceipt',
-      entityId: 'rcp-approved-1',
+      action: 'SubscriptionPaid',
+      entityType: 'SubscriptionCheckout',
+      entityId: 'chk-paid-1',
       detailsJson: '{"amountEgp":2000,"plan":"MONTHLY"}',
       isAlert: false,
       createdAtUtc: isoOffsetDays(-7, 11),
-    },
-    {
-      id: 'aud-3',
-      tenantId: 'tenant-cairo',
-      labNameAr: 'معمل القاهرة الدقيق',
-      actorName: 'د. عمر عبد العزيز',
-      actorRole: 'LabOwner',
-      action: 'SUBMIT_PAYMENT_RECEIPT',
-      entityType: 'PaymentReceipt',
-      entityId: 'rcp-pending-1',
-      detailsJson: '{"amountEgp":9500,"promo":"LAUNCH500"}',
-      isAlert: true,
-      createdAtUtc: isoOffsetDays(0, 8),
     },
   ]
 
@@ -2176,19 +2125,7 @@ function buildInitialDb(): PreviewDb {
   ]
 
   return {
-    version: 1,
-    paymentConfig: {
-      companyNameAr: 'تاج للحلول الطبية الرقمية',
-      instaPayHandle: 'denttag.egypt@instapay',
-      instaPayAccountName: 'Denttag Egypt',
-      vodafoneCashNumber: '01009988776',
-      bankName: 'البنك التجاري الدولي CIB',
-      bankAccountNumber: '100048921045',
-      bankIban: 'EG380010004500000100048921045',
-      confirmationSlaAr: 'تأكيد وتفعيل الاشتراك تلقائياً خلال 5 إلى 10 دقائق بحد أقصى بعد رفع إيصال التحويل.',
-      supportWhatsApp: '01009988776',
-      updatedAtUtc: now,
-    },
+    version: 2,
     tenants,
     users,
     services,
@@ -2204,7 +2141,7 @@ function buildInitialDb(): PreviewDb {
     techConfigs,
     techSettlements: [],
     subscriptionPayments,
-    receipts,
+    checkouts,
     graceRequests,
     promoCodes,
     announcements,
@@ -2220,7 +2157,7 @@ function loadDb(): PreviewDb {
     const raw = localStorage.getItem(PREVIEW_DB_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as PreviewDb
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.tenants) && Array.isArray(parsed.users)) {
+      if (parsed && parsed.version === 2 && Array.isArray(parsed.tenants) && Array.isArray(parsed.users)) {
         return parsed
       }
     }
@@ -2405,27 +2342,6 @@ function buildCsvExcelResponse(fileName: string, headers: string[], rows: (strin
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="${safeName}"`,
     },
-  })
-}
-
-function buildReceiptSvgBlob(receipt: PaymentReceiptItem): Response {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="520" height="340" viewBox="0 0 520 340">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#303841"/><stop offset="100%" stop-color="#3A4750"/></linearGradient></defs>
-    <rect width="520" height="340" rx="20" fill="url(#g)"/>
-    <rect x="20" y="20" width="480" height="300" rx="14" fill="#FFFFFF"/>
-    <rect x="20" y="20" width="480" height="64" rx="14" fill="#76ABAE"/>
-    <text x="260" y="58" text-anchor="middle" font-family="system-ui,sans-serif" font-size="20" font-weight="800" fill="#FFFFFF">InstaPay / Transfer Receipt</text>
-    <text x="475" y="120" text-anchor="end" font-family="system-ui,sans-serif" font-size="15" font-weight="700" fill="#303841">${receipt.labNameAr}</text>
-    <text x="475" y="152" text-anchor="end" font-family="system-ui,sans-serif" font-size="13" fill="#4B5563">Plan: ${receipt.planNameAr} (${receipt.paymentMethod})</text>
-    <text x="475" y="186" text-anchor="end" font-family="system-ui,sans-serif" font-size="22" font-weight="900" fill="#FF5722">${receipt.finalAmountEgp.toLocaleString('en-US')} EGP</text>
-    <text x="475" y="220" text-anchor="end" font-family="monospace" font-size="13" fill="#303841">Ref: ${receipt.transferReference}</text>
-    <text x="475" y="248" text-anchor="end" font-family="system-ui,sans-serif" font-size="12" fill="#6B7280">Submitted by: ${receipt.submittedByName}</text>
-    <rect x="44" y="268" width="432" height="34" rx="8" fill="#ECFDF5"/>
-    <text x="260" y="290" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#047857">Denttag Verified Preview Receipt · Status: ${receipt.status}</text>
-  </svg>`
-  return new Response(new Blob([svg], { type: 'image/svg+xml' }), {
-    status: 200,
-    headers: { 'Content-Type': 'image/svg+xml' },
   })
 }
 
@@ -4382,10 +4298,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     return buildCsvExcelResponse('Denttag-Technician-Commissions.csv', ['Technician', 'Specialty', 'Cases', 'Units', 'Remakes', 'Quality %', 'Gross EGP', 'Remake Deduction', 'Net Payout EGP'], rows)
   }
 
-  // -------------------- LAB SUBSCRIPTION & RECEIPTS --------------------
-  if (pathname === '/api/v1/lab/subscription/payment-channels' && method === 'GET') {
-    return jsonRes(db.paymentConfig)
-  }
+  // -------------------- LAB SUBSCRIPTION & PAYMOB CHECKOUT --------------------
 
   if (pathname === '/api/v1/lab/subscription/validate-promo' && method === 'GET') {
     const code = (qs.get('code') ?? '').trim().toUpperCase()
@@ -4408,49 +4321,56 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     } satisfies PromoValidationResult)
   }
 
-  if (pathname === '/api/v1/lab/subscription/my-receipts' && method === 'GET') {
-    return jsonRes(db.receipts.filter((r) => r.tenantId === tenantId))
-  }
-
-  const myRecFileMatch = /^\/api\/v1\/lab\/subscription\/my-receipts\/([^/]+)\/file$/.exec(pathname)
-  if (myRecFileMatch && method === 'GET') {
-    const r = db.receipts.find((x) => x.id === myRecFileMatch[1])
-    if (!r) return errRes('الإيصال غير موجود', 404)
-    return buildReceiptSvgBlob(r)
-  }
-
-  if (pathname === '/api/v1/lab/subscription/submit-receipt' && method === 'POST') {
-    const fd = init.body instanceof FormData ? init.body : null
-    const planCode = String(fd?.get('planCode') || 'QUARTERLY')
-    const plan = AVAILABLE_PLANS.find((p) => p.code === planCode) ?? AVAILABLE_PLANS[0]
-    const promoCode = fd?.get('promoCode') ? String(fd.get('promoCode')).toUpperCase() : null
+  // The preview has no Paymob: a checkout is paid at once and the browser returns to the app's status page.
+  if (pathname === '/api/v1/lab/subscription/checkout' && method === 'POST') {
+    const body = getJsonBody<{ planCode?: string; promoCode?: string | null }>(init)
+    const plan = AVAILABLE_PLANS.find((p) => p.code === body.planCode)
+    if (!plan) return errRes('الباقة غير متاحة', 400)
+    const promoCode = body.promoCode ? body.promoCode.trim().toUpperCase() : null
     const promo = promoCode ? db.promoCodes.find((p) => p.code.toUpperCase() === promoCode && p.isActive) : null
     const discount = promo ? (promo.discountType === 1 ? Math.round((plan.priceEgp * promo.discountValue) / 100) : promo.discountValue) : 0
+    const amountEgp = Math.max(0, plan.priceEgp - discount)
     const tenant = db.tenants.find((t) => t.id === tenantId) ?? db.tenants[0]
-    const file = fd?.get('receiptFile') as File | null
-    const rec: PaymentReceiptItem = {
-      id: uid('rcp'),
+    const nowIso = new Date().toISOString()
+    const baseMs = Math.max(Date.now(), new Date(tenant.subscriptionEndsAtUtc).getTime())
+    const endsAt = new Date(baseMs + plan.durationDays * 86_400_000).toISOString()
+    Object.assign(tenant, {
+      subscriptionEndsAtUtc: endsAt,
+      subscriptionPlanCode: plan.code,
+      subscriptionPlan: plan.nameAr,
+      isTrial: false,
+      isExpired: false,
+      isInGracePeriod: false,
+      subscriptionStatus: 1,
+    })
+    const checkoutId = uid('chk')
+    db.checkouts.unshift({ checkoutId, tenantId, status: 'Paid', planCode: plan.code, planNameAr: plan.nameAr, amountEgp, createdAtUtc: nowIso, paidAtUtc: nowIso, subscriptionEndsAtUtc: endsAt })
+    db.subscriptionPayments.unshift({
+      id: uid('sp'),
       tenantId,
-      labNameAr: tenant.nameAr,
-      submittedByName: me?.fullName ?? tenant.ownerFullName,
       planCode: plan.code,
       planNameAr: plan.nameAr,
       durationDays: plan.durationDays,
-      originalPriceEgp: plan.priceEgp,
-      promoCode: promo?.code ?? null,
-      discountAmountEgp: discount,
-      finalAmountEgp: Math.max(0, plan.priceEgp - discount),
-      paymentMethod: String(fd?.get('paymentMethod') || 'InstaPay'),
-      transferReference: String(fd?.get('transferReference') || `IPN-${Date.now().toString().slice(-6)}`),
-      hasReceiptImage: true,
-      receiptFileName: file?.name || 'transfer-receipt.svg',
-      notes: fd?.get('notes') ? String(fd.get('notes')) : null,
-      status: 'Pending',
-      createdAtUtc: new Date().toISOString(),
-    }
-    db.receipts.unshift(rec)
+      amountEgp,
+      paymentMethod: 'Paymob',
+      referenceNumber: `PMB-${Date.now().toString().slice(-6)}`,
+      wasEarlyRenewal: baseMs > Date.now(),
+      periodStartsAtUtc: new Date(baseMs).toISOString(),
+      periodEndsAtUtc: endsAt,
+      paidByName: me?.fullName ?? tenant.ownerFullName,
+      paidAtUtc: nowIso,
+    })
+    if (promo) promo.usedCount += 1
     saveDb(db)
-    return jsonRes(rec, 201)
+    return jsonRes({ checkoutId, checkoutUrl: `${window.location.origin}${window.location.pathname}?checkout=${checkoutId}`, planCode: plan.code, planNameAr: plan.nameAr, amountEgp })
+  }
+
+  const checkoutMatch = /^\/api\/v1\/lab\/subscription\/checkouts\/([^/]+)$/.exec(pathname)
+  if (checkoutMatch && method === 'GET') {
+    const c = db.checkouts.find((x) => x.checkoutId === checkoutMatch[1] && x.tenantId === tenantId)
+    if (!c) return errRes('عملية الدفع غير موجودة', 404)
+    const { tenantId: _owner, ...dto } = c
+    return jsonRes(dto)
   }
 
   if (pathname === '/api/v1/lab/subscription/grace-request' && method === 'POST') {
@@ -4553,14 +4473,11 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   if (pathname === '/api/v1/platform/ceo-dashboard' && method === 'GET') {
     const paidLabs = db.tenants.filter((t) => !t.isTrial && !t.isExpired)
     const trialLabs = db.tenants.filter((t) => t.isTrial && !t.isExpired)
-    const pendingRecs = db.receipts.filter((r) => r.status === 'Pending')
     const cashAll = db.subscriptionPayments.reduce((s, p) => s + p.amountEgp, 0)
     const ceo: CeoDashboardData = {
       mrrEgp: paidLabs.reduce((s, t) => s + t.monthlyPriceEgp, 0) + 6000,
       cashCollectedThisMonthEgp: cashAll,
       cashCollectedTotalEgp: cashAll + 28000,
-      pendingReceiptsAmountEgp: pendingRecs.reduce((s, r) => s + r.finalAmountEgp, 0),
-      pendingReceiptsCount: pendingRecs.length,
       pendingGraceRequestsCount: db.graceRequests.filter((g) => g.status === 'Pending').length,
       totalLabsCount: db.tenants.length,
       activePaidLabsCount: paidLabs.length,
@@ -4617,20 +4534,17 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   }
 
   if (pathname === '/api/v1/platform/finance' && method === 'GET') {
-    const pendingRecs = db.receipts.filter((r) => r.status === 'Pending')
     const cashAll = db.subscriptionPayments.reduce((s, p) => s + p.amountEgp, 0)
+    const paymob = db.subscriptionPayments.filter((p) => p.paymentMethod === 'Paymob')
     const fin: PlatformFinanceSummary = {
       mrrEgp: db.tenants.filter((t) => !t.isTrial).reduce((s, t) => s + t.monthlyPriceEgp, 0) + 6000,
       cashCollectedThisMonthEgp: cashAll,
       cashCollectedQuarterEgp: cashAll + 18000,
       cashCollectedAllTimeEgp: cashAll + 28000,
-      pendingReceiptsAmountEgp: pendingRecs.reduce((s, r) => s + r.finalAmountEgp, 0),
-      pendingReceiptsCount: pendingRecs.length,
-      totalPromoDiscountsGivenEgp: db.receipts.reduce((s, r) => s + r.discountAmountEgp, 0),
+      totalPromoDiscountsGivenEgp: 500,
       confirmedPaymentsCount: db.subscriptionPayments.length,
       methodBreakdown: [
-        { method: 'InstaPay', count: db.subscriptionPayments.filter((p) => p.paymentMethod === 'InstaPay').length, totalEgp: db.subscriptionPayments.filter((p) => p.paymentMethod === 'InstaPay').reduce((s, p) => s + p.amountEgp, 0) },
-        { method: 'BankTransfer', count: db.subscriptionPayments.filter((p) => p.paymentMethod === 'BankTransfer').length, totalEgp: db.subscriptionPayments.filter((p) => p.paymentMethod === 'BankTransfer').reduce((s, p) => s + p.amountEgp, 0) },
+        { method: 'Paymob', count: paymob.length, totalEgp: paymob.reduce((s, p) => s + p.amountEgp, 0) },
       ],
       planBreakdown: [
         { planCode: 'MONTHLY', planNameAr: 'الباقة الشهرية', labsCount: 1, revenueEgp: 2000 },
@@ -4649,15 +4563,6 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     return jsonRes(fin)
   }
 
-  if (pathname === '/api/v1/platform/payment-config') {
-    if (method === 'GET') return jsonRes(db.paymentConfig)
-    if (method === 'PUT') {
-      Object.assign(db.paymentConfig, getJsonBody(init), { updatedAtUtc: new Date().toISOString() })
-      saveDb(db)
-      return jsonRes(db.paymentConfig)
-    }
-  }
-
   if (pathname === '/api/v1/platform/reports/collections-excel' && method === 'GET') {
     const rows = db.subscriptionPayments.map((p) => [p.paidAtUtc.slice(0, 10), db.tenants.find((t) => t.id === p.tenantId)?.nameAr ?? '', p.planNameAr, p.paymentMethod, p.referenceNumber, p.amountEgp])
     return buildCsvExcelResponse('Denttag-Platform-Collections.csv', ['Date', 'Lab', 'Plan', 'Method', 'Reference', 'Amount EGP'], rows)
@@ -4667,7 +4572,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const q = (qs.get('q') ?? '').trim().toLowerCase()
     const res: PlatformGlobalSearchResult = {
       labs: db.tenants.filter((t) => t.nameAr.toLowerCase().includes(q) || t.phonePrimary.includes(q)).map((t) => ({ id: t.id, title: t.nameAr, subtitle: `${t.governorate} · ${t.ownerFullName}`, kind: 'lab', badge: t.subscriptionPlanCode })),
-      receipts: db.receipts.filter((r) => r.labNameAr.toLowerCase().includes(q) || r.transferReference.toLowerCase().includes(q)).map((r) => ({ id: r.id, title: `${r.labNameAr} — ${r.finalAmountEgp} ج.م`, subtitle: r.transferReference, kind: 'receipt', badge: r.status })),
+      payments: db.subscriptionPayments.filter((p) => (db.tenants.find((t) => t.id === p.tenantId)?.nameAr ?? '').toLowerCase().includes(q) || p.referenceNumber.toLowerCase().includes(q)).map((p) => ({ id: p.id, title: `${db.tenants.find((t) => t.id === p.tenantId)?.nameAr ?? ''} — ${p.amountEgp} ج.م`, subtitle: p.referenceNumber, kind: 'payment', badge: p.paymentMethod })),
       tickets: db.tickets.filter((t) => t.subject.toLowerCase().includes(q) || t.ticketNumber.toLowerCase().includes(q)).map((t) => ({ id: t.id, title: `${t.ticketNumber}: ${t.subject}`, subtitle: t.labNameAr, kind: 'ticket' })),
       staff: db.users.filter((u) => !u.tenantId && u.fullName.toLowerCase().includes(q)).map((u) => ({ id: u.id, title: u.fullName, subtitle: u.email, kind: 'staff', badge: u.role })),
     }
@@ -4741,7 +4646,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       storageBytesUsed: 42_600_000,
       lastActivityUtc: new Date().toISOString(),
       payments: db.subscriptionPayments.filter((p) => p.tenantId === t.id),
-      receipts: db.receipts.filter((r) => r.tenantId === t.id),
+      checkouts: db.checkouts.filter((c) => c.tenantId === t.id).map(({ tenantId: _owner, ...c }) => c),
       graceRequests: db.graceRequests.filter((g) => g.tenantId === t.id),
       isPhoneVerified: t.isPhoneVerified,
       isEmailVerified: t.isEmailVerified,
@@ -4780,61 +4685,6 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     }
     saveDb(db)
     return jsonRes(t)
-  }
-
-  if (pathname === '/api/v1/platform/payment-receipts' && method === 'GET') {
-    const st = qs.get('status')
-    return jsonRes(db.receipts.filter((r) => !st || r.status === st))
-  }
-
-  const recFileMatch = /^\/api\/v1\/platform\/payment-receipts\/([^/]+)\/file$/.exec(pathname)
-  if (recFileMatch && method === 'GET') {
-    const r = db.receipts.find((x) => x.id === recFileMatch[1])
-    if (!r) return errRes('الإيصال غير موجود', 404)
-    return buildReceiptSvgBlob(r)
-  }
-
-  const recReviewMatch = /^\/api\/v1\/platform\/payment-receipts\/([^/]+)\/review$/.exec(pathname)
-  if (recReviewMatch && method === 'POST') {
-    const r = db.receipts.find((x) => x.id === recReviewMatch[1])
-    if (!r) return errRes('الإيصال غير موجود', 404)
-    const body = getJsonBody<{ approve: boolean; reviewNotes?: string }>(init)
-    r.status = body.approve ? 'Approved' : 'Rejected'
-    r.reviewNotes = body.reviewNotes || (body.approve ? 'تم اعتماد التحويل وتفعيل الباقة ✓' : 'يرجى إعادة رفع صورة أوضح للإيصال')
-    r.reviewedByName = me?.fullName ?? 'إدارة المنصة'
-    r.reviewedAtUtc = new Date().toISOString()
-    if (body.approve) {
-      const t = db.tenants.find((x) => x.id === r.tenantId)
-      if (t) {
-        const baseMs = Math.max(Date.now(), new Date(t.subscriptionEndsAtUtc).getTime())
-        t.subscriptionEndsAtUtc = new Date(baseMs + r.durationDays * 86_400_000).toISOString()
-        t.subscriptionPlanCode = r.planCode
-        t.subscriptionPlan = r.planNameAr
-        t.isTrial = false
-        t.isExpired = false
-        t.isInGracePeriod = false
-        t.subscriptionStatus = 1
-        t.lastRenewalReference = r.transferReference
-      }
-      db.subscriptionPayments.unshift({
-        id: uid('sp'),
-        tenantId: r.tenantId,
-        planCode: r.planCode,
-        planNameAr: r.planNameAr,
-        durationDays: r.durationDays,
-        amountEgp: r.finalAmountEgp,
-        paymentMethod: r.paymentMethod,
-        referenceNumber: r.transferReference,
-        wasEarlyRenewal: false,
-        periodStartsAtUtc: new Date().toISOString(),
-        periodEndsAtUtc: isoOffsetDays(r.durationDays),
-        paidByName: r.submittedByName,
-        paidAtUtc: new Date().toISOString(),
-      })
-    }
-    pushAudit(db, me, body.approve ? 'APPROVE_PAYMENT_RECEIPT' : 'REJECT_PAYMENT_RECEIPT', 'PaymentReceipt', r.id, { amountEgp: r.finalAmountEgp })
-    saveDb(db)
-    return jsonRes(r)
   }
 
   if (pathname === '/api/v1/admin/grace-requests' && method === 'GET') {

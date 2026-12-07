@@ -21,8 +21,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Denttag.Integration.Tests;
 
-public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public sealed class InventoryAndWorkflowTests(PaymobTestFactory factory)
+    : IClassFixture<PaymobTestFactory>
 {
     [Fact]
     public void FileSignatureValidator_EnforcesStrict50MbMaxCap()
@@ -221,13 +221,6 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         techClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", techLogin.AccessToken);
         Assert.Equal(HttpStatusCode.Forbidden, (await techClient.GetAsync("/api/v1/lab/subscription")).StatusCode);
 
-        // 3. Submit renewal reference as owner
-        var renewReq = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/renewal-request",
-            new RenewSubscriptionRequest(1, "InstaPay", "IPN-2000-TEST"));
-        Assert.Equal(HttpStatusCode.OK, renewReq.StatusCode);
-        var updatedSub = await renewReq.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
-        Assert.Contains("IPN-2000-TEST", updatedSub!.LastRenewalReference);
-
         // 4. Expire lab's trial in DB -> operational API returns 402 Payment Required while subscription route still works!
         var tenantId = ownerAuth.User.TenantId!.Value;
         using (var scope = factory.Services.CreateScope())
@@ -288,19 +281,18 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         var expiredTechLogin = await techClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(techEmail, "Staff@123"));
         Assert.Equal(HttpStatusCode.Unauthorized, expiredTechLogin.StatusCode);
 
-        // 6. Owner pays for 6-Month Package (9,000 EGP = 6 paid + 2 free months) -> unlocks immediately (240 days)
-        var pay6Res = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/pay", new PaySubscriptionPackageRequest("SEMIANNUAL", "InstaPay", "IPN-10000"));
-        Assert.Equal(HttpStatusCode.OK, pay6Res.StatusCode);
-        var paid6Sub = await pay6Res.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        // 6. Owner pays the 6-Month Package online (9,000 EGP = 6 paid + 2 free months) -> unlocks immediately (240 days)
+        var pay6 = await factory.PayAsync(ownerClient, "SEMIANNUAL");
+        Assert.Equal(9_000m, pay6.AmountEgp);
+        var paid6Sub = await ownerClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
         Assert.Equal("SEMIANNUAL", paid6Sub!.PlanCode);
         Assert.Equal(9_000m, paid6Sub.CurrentPlanPriceEgp);
         Assert.InRange(paid6Sub.DaysRemaining, 239, 241);
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync("/api/v1/cases")).StatusCode);
 
         // 7. Early payment stacking: paying Annual (18,750 EGP, 15 months) BEFORE expiry stacks +455 days AFTER the existing 240 (~695 days)
-        var payAnnualEarly = await ownerClient.PostAsJsonAsync("/api/v1/lab/subscription/pay", new PaySubscriptionPackageRequest("ANNUAL", "Card", "VISA-20000"));
-        Assert.Equal(HttpStatusCode.OK, payAnnualEarly.StatusCode);
-        var stackedSub = await payAnnualEarly.Content.ReadFromJsonAsync<TenantSubscriptionDto>();
+        await factory.PayAsync(ownerClient, "ANNUAL");
+        var stackedSub = await ownerClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
         Assert.Equal("ANNUAL", stackedSub!.PlanCode);
         Assert.Equal(18_750m, stackedSub.CurrentPlanPriceEgp);
         Assert.NotNull(stackedSub.QueuedPlanStartsAtUtc);
@@ -308,7 +300,7 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
     }
 
     [Fact]
-    public async Task PlatformControlCenter_CeoDashboard_Rbac_ReceiptApproval_Promo_And_Broadcast_WorkEndToEnd()
+    public async Task PlatformControlCenter_CeoDashboard_Rbac_OnlinePayment_Promo_And_Broadcast_WorkEndToEnd()
     {
         // 1. Login as CEO (PlatformAdmin)
         using var ceoClient = factory.CreateClient();
@@ -379,33 +371,9 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         Assert.Equal(1000m, promoCheck.DiscountAmountEgp);
         Assert.Equal(8000m, promoCheck.FinalPriceEgp); // 9,000 package - 1,000 promo
 
-        // Lab submits a transfer receipt image (valid PNG header) with promo code
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent("SEMIANNUAL"), "planCode");
-        form.Add(new StringContent("InstaPay"), "paymentMethod");
-        form.Add(new StringContent("IPN-9000-VERIFY"), "transferReference");
-        form.Add(new StringContent(promoCode), "promoCode");
-        form.Add(new StringContent("تحويل باقة 6 شهور مع كود الخصم"), "notes");
-        var fakePng = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D };
-        var fileContent = new ByteArrayContent(fakePng);
-        fileContent.Headers.ContentType = new MediaTypeHeaderValue("image/png");
-        form.Add(fileContent, "receiptFile", "instapay-receipt.png");
-
-        var submitRes = await labClient.PostAsync("/api/v1/lab/subscription/submit-receipt", form);
-        Assert.Equal(HttpStatusCode.Created, submitRes.StatusCode);
-        var submittedReceipt = await submitRes.Content.ReadFromJsonAsync<PaymentReceiptDto>();
-        Assert.Equal(8000m, submittedReceipt!.FinalAmountEgp);
-        Assert.Equal("Pending", submittedReceipt.Status);
-        Assert.True(submittedReceipt.HasReceiptImage);
-
-        // Billing Admin downloads receipt image and APPROVES it -> lab immediately activates 6-Month plan!
-        var dlRes = await billingClient.GetAsync($"/api/v1/platform/payment-receipts/{submittedReceipt.Id}/file");
-        Assert.Equal(HttpStatusCode.OK, dlRes.StatusCode);
-
-        var approveReceiptRes = await billingClient.PostAsJsonAsync(
-            $"/api/v1/platform/payment-receipts/{submittedReceipt.Id}/review",
-            new ReviewPaymentReceiptRequest(Approve: true, ReviewNotes: "تم تأكيد التحويل في البنك"));
-        Assert.Equal(HttpStatusCode.OK, approveReceiptRes.StatusCode);
+        // Lab pays online with the promo code; Paymob's signed callback activates the 6-Month plan
+        var promoPayment = await factory.PayAsync(labClient, "SEMIANNUAL", promoCode);
+        Assert.Equal(8000m, promoPayment.AmountEgp);
 
         var labSubAfter = await labClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
         Assert.Equal("SEMIANNUAL", labSubAfter!.PlanCode);
@@ -452,7 +420,7 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         // 6. CEO opens Tenant 360° profile + revokes Support staff sessions + sees High-Severity Alert in Immutable Audit Log!
         var profile360 = await ceoClient.GetFromJsonAsync<TenantProfile360Dto>($"/api/v1/platform/tenants/{labId}/profile-360");
         Assert.NotNull(profile360);
-        Assert.True(profile360!.Payments.Sum(p => p.AmountEgp) >= 8000m); // the promo-discounted 6-month receipt
+        Assert.True(profile360!.Payments.Sum(p => p.AmountEgp) >= 8000m); // the promo-discounted 6-month payment
 
         var revokeRes = await ceoClient.PostAsJsonAsync(
             $"/api/v1/platform/staff/{supportDto!.Id}/revoke-sessions",

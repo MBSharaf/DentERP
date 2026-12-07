@@ -5,6 +5,7 @@ import {
   CheckCircle,
   EnvelopeSimple,
   Factory,
+  MapPin,
   Moon,
   PaperPlaneTilt,
   Phone,
@@ -23,6 +24,8 @@ import {
   LEGAL_DOCS,
   LEGAL_UPDATED_AT,
   LEGAL_VERSION,
+  OFFICE_ADDRESS,
+  OFFICE_MAP_URL,
   SUPPORT_EMAIL,
   SUPPORT_PHONE,
   SUPPORT_PHONE_INTL,
@@ -332,6 +335,13 @@ function ContactPage({ lang }: { lang: Lang }) {
       value: SUPPORT_PHONE,
       href: `https://wa.me/${SUPPORT_PHONE_INTL.replace('+', '')}`,
     },
+    {
+      icon: <MapPin size={22} weight="duotone" />,
+      label: isAr ? 'العنوان' : 'Address',
+      value: OFFICE_ADDRESS[lang],
+      href: OFFICE_MAP_URL,
+      isText: true,
+    },
   ]
 
   const inputClass = 'w-full rounded-xl border px-3 py-2 text-sm outline-none focus:ring-2'
@@ -363,7 +373,7 @@ function ContactPage({ lang }: { lang: Lang }) {
                 <span className="block text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {c.label}
                 </span>
-                <span className="block text-sm font-bold" dir="ltr">
+                <span className="block text-sm font-bold" dir={'isText' in c ? undefined : 'ltr'}>
                   {c.value}
                 </span>
               </span>

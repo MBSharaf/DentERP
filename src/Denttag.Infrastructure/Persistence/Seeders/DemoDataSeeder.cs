@@ -392,7 +392,7 @@ public static class DemoDataSeeder
             await db.SaveChangesAsync();
         }
 
-        // 5. Seed Platform Control Center defaults (Promo Code, Sample Pending Payment Receipt & Active Announcement)
+        // 5. Seed Platform Control Center defaults (Promo Codes & Active Announcement)
         using (tenantContext.BeginScope(null, isPlatformAdmin: true))
         {
             if (!await db.PromoCodes.AnyAsync())
@@ -427,79 +427,18 @@ public static class DemoDataSeeder
                 await db.SaveChangesAsync();
             }
 
-            if (!await db.SubscriptionPaymentReceipts.AnyAsync())
-            {
-                var lab2Entity = await db.Laboratories.AsNoTracking()
-                    .FirstOrDefaultAsync(l => l.Email == "owner@cairolab.eg")
-                    ?? await db.Laboratories.AsNoTracking().OrderByDescending(l => l.CreatedAtUtc).FirstOrDefaultAsync();
-                if (lab2Entity is not null)
-                {
-                    var owner2 = !string.IsNullOrWhiteSpace(lab2Entity.Email)
-                        ? await userManager.FindByEmailAsync(lab2Entity.Email)
-                        : null;
-                    db.SubscriptionPaymentReceipts.Add(new SubscriptionPaymentReceipt
-                    {
-                        TenantId = lab2Entity.Id,
-                        LabNameAr = lab2Entity.NameAr,
-                        SubmittedByUserId = owner2?.Id ?? Guid.Empty,
-                        SubmittedByName = owner2?.FullName ?? "مدير المعمل",
-                        PlanCode = SubscriptionPlanCatalog.SemiAnnualCode,
-                        PlanNameAr = "باقة 6 شهور",
-                        DurationDays = 180,
-                        OriginalPriceEgp = 10000m,
-                        PromoCode = "WELCOME500",
-                        DiscountAmountEgp = 500m,
-                        FinalAmountEgp = 9500m,
-                        PaymentMethod = "InstaPay",
-                        TransferReference = "IPN-9942018",
-                        Notes = "تحويل إنستاباي للاشتراك في باقة الـ 6 شهور بكود الخصم الترحيبي",
-                        Status = PaymentReceiptStatus.Pending,
-                        CreatedAtUtc = DateTimeOffset.UtcNow.AddHours(-3),
-                    });
-                    await db.SaveChangesAsync();
-                }
-            }
-
             if (!await db.PlatformAnnouncements.AnyAsync())
             {
                 db.PlatformAnnouncements.Add(new PlatformAnnouncement
                 {
-                    Title = "تحديث تاج — كوبونات الخصم وإيصالات التحويل",
-                    Message = "يمكنك الآن رفع صورة إيصال التحويل (InstaPay / فودافون كاش / بنك) مباشرة من نافذة الاشتراك، واستخدام كود WELCOME500 لخصم 500 ج.م.",
+                    Title = "تحديث تاج — الدفع أونلاين وكوبونات الخصم",
+                    Message = "تقدر دلوقتي تدفع اشتراكك أونلاين (كارت أو محفظة) من نافذة الاشتراك والباقة بتتفعل فوراً، واستخدم كود WELCOME500 لخصم 500 ج.م.",
                     Severity = "Info",
                     TargetTenantId = null,
                     IsActive = true,
                     ExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(30),
                     CreatedByName = "صاحب المشروع (CEO)",
                 });
-                await db.SaveChangesAsync();
-            }
-
-            // 5b. Seed Company Payment Channels (InstaPay / Vodafone Cash / Bank)
-            if (!await db.PlatformPaymentConfigs.AnyAsync())
-            {
-                db.PlatformPaymentConfigs.Add(new PlatformPaymentConfig());
-                await db.SaveChangesAsync();
-            }
-
-            // 5c. Ensure any seeded Pending receipt has a REAL previewable PNG image file attached!
-            var fileStorage = scope.ServiceProvider.GetRequiredService<IFileStorageService>();
-            var receiptsMissingFile = await db.SubscriptionPaymentReceipts
-                .Where(r => r.Status == PaymentReceiptStatus.Pending && (r.ReceiptStorageKey == null || r.ReceiptStorageKey == ""))
-                .ToListAsync();
-            if (receiptsMissingFile.Count > 0)
-            {
-                using var qrGen = new QRCoder.QRCodeGenerator();
-                using var qrData = qrGen.CreateQrCode("DENTTAG-INSTAPAY-RECEIPT:IPN-9942018:9500EGP", QRCoder.QRCodeGenerator.ECCLevel.M);
-                var pngBytes = new QRCoder.PngByteQRCode(qrData).GetGraphic(8);
-                foreach (var r in receiptsMissingFile)
-                {
-                    using var ms = new MemoryStream(pngBytes);
-                    var stored = await fileStorage.SaveAsync(r.TenantId, ".png", ms);
-                    r.ReceiptStorageKey = stored.StorageKey;
-                    r.ReceiptFileName = $"instapay-{r.TransferReference}.png";
-                    r.ReceiptContentType = "image/png";
-                }
                 await db.SaveChangesAsync();
             }
 
@@ -560,10 +499,10 @@ public static class DemoDataSeeder
                         TenantId = null,
                         TargetRole = "PlatformTeam",
                         Category = "Billing",
-                        Severity = "Urgent",
-                        TitleAr = "إيصال تحويل بانتظار المراجعة — معمل القاهرة الدقيق",
-                        BodyAr = "تم رفع إيصال InstaPay رقم IPN-9942018 بمبلغ 9,500 ج.م (باقة 6 شهور).",
-                        ActionRoute = "platform-receipts",
+                        Severity = "Info",
+                        TitleAr = "دفعة أونلاين جديدة عبر Paymob — معمل القاهرة الدقيق",
+                        BodyAr = "تم دفع 9,500 ج.م أونلاين (باقة 6 شهور) واتفعّلت الباقة تلقائياً.",
+                        ActionRoute = "platform-finance",
                     },
                     new AppNotification
                     {

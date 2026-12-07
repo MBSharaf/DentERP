@@ -33,7 +33,7 @@ public sealed class PlatformControlService(
     {
         "SubscriptionUpdated",
         "SubscriptionExtended",
-        "PaymentReceiptRejected",
+        "PaymobPaymentFailed",
         "GracePeriodApproved",
         "PlatformStaffCreated",
         "PlatformStaffUpdated",
@@ -96,7 +96,7 @@ public sealed class PlatformControlService(
             })
             .ToListAsync(ct);
 
-        // Pure SQL aggregations for SubscriptionPayments & PendingReceipts (zero multi-year table scans into RAM!)
+        // Pure SQL aggregations for SubscriptionPayments (zero multi-year table scans into RAM!)
         var cashTotal = await db.SubscriptionPayments.AsNoTracking()
             .Select(p => (decimal?)p.AmountEgp).SumAsync(ct) ?? 0m;
         var cashThisMonth = await db.SubscriptionPayments.AsNoTracking()
@@ -107,14 +107,6 @@ public sealed class PlatformControlService(
             .GroupBy(p => new { p.PaidAtUtc.Year, p.PaidAtUtc.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.AmountEgp), Count = g.Count() })
             .ToListAsync(ct);
-
-        var pendingReceiptStats = await db.SubscriptionPaymentReceipts.AsNoTracking()
-            .Where(r => r.Status == PaymentReceiptStatus.Pending)
-            .GroupBy(_ => 1)
-            .Select(g => new { Count = g.Count(), Amount = g.Sum(r => r.FinalAmountEgp) })
-            .FirstOrDefaultAsync(ct);
-        var pendingReceiptsCount = pendingReceiptStats?.Count ?? 0;
-        var pendingReceiptsAmount = pendingReceiptStats?.Amount ?? 0m;
 
         var pendingGraceCount = await db.SubscriptionGraceRequests.AsNoTracking()
             .CountAsync(g => g.Status == GraceRequestStatus.Pending, ct);
@@ -262,13 +254,13 @@ public sealed class PlatformControlService(
 
         var alerts = recentSensitiveLogs.Select(a => new CeoSecurityAlertDto(
             a.Id,
-            a.Action is "SubscriptionUpdated" or "PlatformStaffRevoked" or "PaymentReceiptRejected" ? "High" : "Medium",
+            a.Action is "SubscriptionUpdated" or "PlatformStaffRevoked" or "PaymobPaymentFailed" ? "High" : "Medium",
             a.Action switch
             {
                 "SubscriptionUpdated" => "تعديل يدوي على اشتراك / تاريخ معمل",
                 "SubscriptionExtended" => "تمديد اشتراك يدوي من الإدارة",
                 "GracePeriodApproved" => "موافقة على مهلة دفع استثنائية",
-                "PaymentReceiptRejected" => "رفض إيصال تحويل بنكي / إنستاباي",
+                "PaymobPaymentFailed" => "عملية دفع أونلاين مرفوضة من Paymob",
                 "PlatformStaffCreated" => "إضافة موظف جديد لإدارة المنصة",
                 "PlatformStaffUpdated" => "تعديل صلاحيات موظف منصة",
                 "PlatformStaffRevoked" => "طرد جلسات / إيقاف موظف منصة",
@@ -285,8 +277,6 @@ public sealed class PlatformControlService(
             MrrEgp: Math.Round(mrr, 2),
             CashCollectedThisMonthEgp: cashThisMonth,
             CashCollectedTotalEgp: cashTotal,
-            PendingReceiptsAmountEgp: pendingReceiptsAmount,
-            PendingReceiptsCount: pendingReceiptsCount,
             PendingGraceRequestsCount: pendingGraceCount,
             TotalLabsCount: labs.Count,
             ActivePaidLabsCount: activePaid,
@@ -358,9 +348,9 @@ public sealed class PlatformControlService(
                 p.PeriodStartsAtUtc, p.PeriodEndsAtUtc, p.PaidByName, p.PaidAtUtc))
             .ToListAsync(ct);
 
-        var receipts = await db.SubscriptionPaymentReceipts.AsNoTracking()
-            .Where(r => r.TenantId == tenantId)
-            .OrderByDescending(r => r.CreatedAtUtc)
+        var checkouts = await db.SubscriptionCheckouts.AsNoTracking()
+            .Where(c => c.TenantId == tenantId)
+            .OrderByDescending(c => c.CreatedAtUtc)
             .Take(20)
             .ToListAsync(ct);
 
@@ -391,7 +381,7 @@ public sealed class PlatformControlService(
             doctorsCount, staffCount, totalCases, activeCases, totalInvoices,
             storageBytes, lastCaseDate,
             payments,
-            receipts.Select(MapReceipt).ToList(),
+            checkouts.Select(c => Payments.SubscriptionCheckoutService.MapStatus(c, null)).ToList(),
             graceReqs.Select(AuthService.MapGraceRequest).ToList(),
             lab.IsPhoneVerified,
             lab.IsEmailVerified,
@@ -528,259 +518,6 @@ public sealed class PlatformControlService(
             lastBackupSize,
             secSummary,
             recentErrors);
-    }
-
-    public async Task<PaymentReceiptDto> SubmitPaymentReceiptAsync(
-        SubmitPaymentReceiptInput input,
-        Stream? receiptStream,
-        string? fileName,
-        long? fileLength,
-        CancellationToken ct = default)
-    {
-        if (!AppRoles.CanViewSubscription(currentUser.Role))
-            throw new TenantViolationException("فقط صاحب المعمل أو المسئول يمكنه رفع إيصال دفع الاشتراك.");
-
-        var plan = SubscriptionPlanCatalog.FindPaidPlan(input.PlanCode)
-                   ?? throw new DomainRuleException("كود الباقة غير صحيح. اختر QUARTERLY أو SEMIANNUAL أو ANNUAL.", "invalid_plan");
-
-        if (string.IsNullOrWhiteSpace(input.TransferReference))
-            throw new DomainRuleException("يرجى كتابة رقم مرجع التحويل أو اسم المحوّل.", "transfer_reference_required");
-
-        var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
-        decimal discountEgp = 0m;
-        string? appliedPromo = null;
-        if (!string.IsNullOrWhiteSpace(input.PromoCode))
-        {
-            var promoRes = await ValidatePromoForLabAsync(input.PromoCode, plan.Code, ct);
-            if (!promoRes.IsValid)
-                throw new DomainRuleException(promoRes.ErrorAr ?? "كود الخصم غير صالح.", "invalid_promo");
-            discountEgp = promoRes.DiscountAmountEgp;
-            appliedPromo = promoRes.Code;
-        }
-
-        if (receiptStream is null || string.IsNullOrWhiteSpace(fileName) || (fileLength ?? 0) <= 0)
-            throw new DomainRuleException("يرجى إرفاق صورة إيصال التحويل (PNG / JPG / WEBP / PDF) لتأكيد عملية الدفع ومراجعتها خلال 5–10 دقائق.", "receipt_file_required");
-
-        var header = new byte[Math.Min(512, (int)(fileLength ?? 512))];
-        var read = await receiptStream.ReadAsync(header, ct);
-        if (receiptStream.CanSeek) receiptStream.Position = 0;
-
-        var (ext, mime) = FileSignatureValidator.Validate(fileName, header.AsSpan(0, read), fileLength ?? 0);
-        if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".pdf"))
-            throw new DomainRuleException("صيغة الإيصال المسموحة: PNG / JPG / WEBP / PDF فقط.", "invalid_receipt_file");
-
-        var saved = await fileStorage.SaveAsync(tenantId, ext, receiptStream, ct);
-        var storageKey = saved.StorageKey;
-        var savedFileName = fileName;
-        var contentType = mime;
-
-        var finalAmount = Math.Max(0m, plan.PriceEgp - discountEgp);
-        var receipt = new SubscriptionPaymentReceipt
-        {
-            TenantId = lab.Id,
-            LabNameAr = lab.NameAr,
-            SubmittedByUserId = currentUser.UserId ?? Guid.Empty,
-            SubmittedByName = currentUser.FullName,
-            PlanCode = plan.Code,
-            PlanNameAr = plan.NameAr,
-            DurationDays = plan.DurationDays,
-            OriginalPriceEgp = plan.PriceEgp,
-            PromoCode = appliedPromo,
-            DiscountAmountEgp = discountEgp,
-            FinalAmountEgp = finalAmount,
-            PaymentMethod = string.IsNullOrWhiteSpace(input.PaymentMethod) ? "InstaPay" : input.PaymentMethod.Trim(),
-            TransferReference = input.TransferReference.Trim(),
-            ReceiptStorageKey = storageKey,
-            ReceiptFileName = savedFileName,
-            ReceiptContentType = contentType,
-            Notes = input.Notes?.Trim(),
-            Status = PaymentReceiptStatus.Pending,
-        };
-
-        lab.LastRenewalReference = $"قيد المراجعة: {plan.NameAr} ({receipt.PaymentMethod} · {receipt.TransferReference})";
-        db.SubscriptionPaymentReceipts.Add(receipt);
-        db.AuditLogs.Add(new AuditLog
-        {
-            TenantId = lab.Id,
-            ActorUserId = currentUser.UserId,
-            ActorName = currentUser.FullName,
-            ActorRole = currentUser.Role ?? AppRoles.LabOwner,
-            Action = "PaymentReceiptSubmitted",
-            EntityType = nameof(SubscriptionPaymentReceipt),
-            EntityId = receipt.Id.ToString(),
-            DetailsJson = $"{{\"plan\":\"{plan.Code}\",\"finalEgp\":{finalAmount:0},\"ref\":\"{receipt.TransferReference}\"}}",
-        });
-
-        await db.SaveChangesAsync(ct);
-
-        await notifications.NotifyPlatformTeamAsync(
-            "Billing",
-            "Urgent",
-            $"إيصال تحويل جديد للمراجعة — {lab.NameAr}",
-            $"رفع معمل «{lab.NameAr}» إيصال تحويل {receipt.PaymentMethod} بمبلغ {finalAmount:0} ج.م لباقة «{plan.NameAr}» (مرجع: {receipt.TransferReference}).",
-            "platform-receipts",
-            receipt.Id.ToString(),
-            ct);
-
-        return MapReceipt(receipt);
-    }
-
-    public async Task<IReadOnlyList<PaymentReceiptDto>> ListPaymentReceiptsAsync(string? status = null, CancellationToken ct = default)
-    {
-        await EnsurePlatformPermissionAsync(
-            p => p.CanApprovePayments || p.CanViewCeoAnalytics,
-            "ليس لديك صلاحية استعراض طابور إيصالات الدفع.",
-            ct);
-
-        var q = db.SubscriptionPaymentReceipts.AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(status) && Enum.TryParse<PaymentReceiptStatus>(status, true, out var parsed))
-            q = q.Where(r => r.Status == parsed);
-
-        var rows = await q.OrderByDescending(r => r.CreatedAtUtc).Take(150).ToListAsync(ct);
-        return rows.Select(MapReceipt).ToList();
-    }
-
-    public async Task<IReadOnlyList<PaymentReceiptDto>> ListMyPaymentReceiptsAsync(CancellationToken ct = default)
-    {
-        if (!AppRoles.CanViewSubscription(currentUser.Role))
-            throw new TenantViolationException("Access restricted to Lab Owner or Supervisor.");
-
-        var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
-        var rows = await db.SubscriptionPaymentReceipts.AsNoTracking()
-            .Where(r => r.TenantId == tenantId)
-            .OrderByDescending(r => r.CreatedAtUtc)
-            .Take(20)
-            .ToListAsync(ct);
-
-        return rows.Select(MapReceipt).ToList();
-    }
-
-    public async Task<(Stream Content, string ContentType, string FileName)?> DownloadPaymentReceiptFileAsync(Guid receiptId, CancellationToken ct = default)
-    {
-        var receipt = await db.SubscriptionPaymentReceipts.AsNoTracking().FirstOrDefaultAsync(r => r.Id == receiptId, ct);
-        if (receipt is null || string.IsNullOrWhiteSpace(receipt.ReceiptStorageKey))
-            return null;
-
-        if (AppRoles.IsPlatformRole(currentUser.Role))
-        {
-            await EnsurePlatformPermissionAsync(p => p.CanApprovePayments || p.CanViewCeoAnalytics, "غير مصرح بتحميل الإيصال.", ct);
-        }
-        else if (currentUser.TenantId != receipt.TenantId || !AppRoles.CanViewSubscription(currentUser.Role))
-        {
-            throw new TenantViolationException("غير مصرح بتحميل إيصال معمل آخر.");
-        }
-
-        var stream = await fileStorage.OpenReadAsync(receipt.ReceiptStorageKey, ct);
-        if (stream is null) return null;
-
-        return (stream, receipt.ReceiptContentType ?? "application/octet-stream", receipt.ReceiptFileName ?? "receipt.png");
-    }
-
-    public async Task<PaymentReceiptDto> ReviewPaymentReceiptAsync(Guid receiptId, ReviewPaymentReceiptRequest request, CancellationToken ct = default)
-    {
-        await EnsurePlatformPermissionAsync(
-            p => p.CanApprovePayments,
-            "ليس لديك صلاحية قبول أو رفض إيصالات الدفع.",
-            ct);
-
-        var receipt = await db.SubscriptionPaymentReceipts.FirstOrDefaultAsync(r => r.Id == receiptId, ct)
-                      ?? throw new NotFoundException(nameof(SubscriptionPaymentReceipt), receiptId);
-
-        if (receipt.Status != PaymentReceiptStatus.Pending)
-            throw new DomainRuleException("تمت مراجعة هذا الإيصال مسبقاً.", "receipt_already_reviewed");
-
-        var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == receipt.TenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), receipt.TenantId);
-
-        var now = DateTimeOffset.UtcNow;
-        receipt.ReviewedAtUtc = now;
-        receipt.ReviewedByName = currentUser.FullName;
-        receipt.ReviewNotes = request.ReviewNotes?.Trim();
-
-        if (request.Approve)
-        {
-            receipt.Status = PaymentReceiptStatus.Approved;
-
-            var wasEarly = !lab.IsInGracePeriod && lab.SubscriptionEndsAtUtc > now && lab.IsActive && lab.SubscriptionStatus != SubscriptionStatus.Suspended;
-            var periodStarts = wasEarly ? lab.SubscriptionEndsAtUtc : now;
-            var periodEnds = periodStarts.AddDays(receipt.DurationDays);
-
-            lab.SubscriptionPlanCode = receipt.PlanCode;
-            lab.SubscriptionPlan = receipt.PlanNameAr;
-            lab.SubscriptionStatus = SubscriptionStatus.Active;
-            lab.IsActive = true;
-            lab.SubscriptionEndsAtUtc = periodEnds;
-            lab.QueuedPlanStartsAtUtc = wasEarly ? periodStarts : null;
-            lab.BillingCycleNumber += 1;
-            lab.IsInGracePeriod = false;
-            lab.GraceDaysGranted = 0;
-            lab.GraceUsedInCurrentCycle = false;
-            lab.LastRenewalReference = $"{receipt.PlanNameAr} · {receipt.PaymentMethod} ({receipt.TransferReference}) — معتمد";
-
-            if (!string.IsNullOrWhiteSpace(receipt.PromoCode))
-            {
-                var promo = await db.PromoCodes.FirstOrDefaultAsync(p => p.Code == receipt.PromoCode, ct);
-                if (promo is not null) promo.UsedCount += 1;
-            }
-
-            db.SubscriptionPayments.Add(new SubscriptionPayment
-            {
-                TenantId = lab.Id,
-                PlanCode = receipt.PlanCode,
-                PlanNameAr = receipt.PlanNameAr,
-                DurationDays = receipt.DurationDays,
-                AmountEgp = receipt.FinalAmountEgp,
-                PaymentMethod = receipt.PaymentMethod,
-                ReferenceNumber = receipt.TransferReference,
-                WasEarlyRenewal = wasEarly,
-                PeriodStartsAtUtc = periodStarts,
-                PeriodEndsAtUtc = periodEnds,
-                PaidByName = $"{receipt.SubmittedByName} (مراجعة: {currentUser.FullName})",
-                PaidAtUtc = now,
-            });
-        }
-        else
-        {
-            if (string.IsNullOrWhiteSpace(request.ReviewNotes))
-                throw new DomainRuleException("يرجى كتابة سبب رفض الإيصال ليظهر للمعمل.", "reject_reason_required");
-
-            receipt.Status = PaymentReceiptStatus.Rejected;
-            lab.LastRenewalReference = $"مرفوض ({receipt.TransferReference}): {receipt.ReviewNotes}";
-        }
-
-        db.AuditLogs.Add(new AuditLog
-        {
-            TenantId = lab.Id,
-            ActorUserId = currentUser.UserId,
-            ActorName = currentUser.FullName,
-            ActorRole = currentUser.Role ?? AppRoles.PlatformAdmin,
-            Action = request.Approve ? "PaymentReceiptApproved" : "PaymentReceiptRejected",
-            EntityType = nameof(SubscriptionPaymentReceipt),
-            EntityId = receipt.Id.ToString(),
-            DetailsJson = $"{{\"lab\":\"{lab.NameAr}\",\"plan\":\"{receipt.PlanCode}\",\"amountEgp\":{receipt.FinalAmountEgp:0},\"ref\":\"{receipt.TransferReference}\"}}",
-        });
-
-        await db.SaveChangesAsync(ct);
-
-        await notifications.NotifyRoleAsync(
-            lab.Id,
-            AppRoles.LabOwner,
-            "Billing",
-            request.Approve ? "Success" : "Warning",
-            request.Approve
-                ? $"تم تأكيد الدفع وتفعيل {receipt.PlanNameAr}"
-                : $"تم رفض إيصال التحويل ({receipt.TransferReference})",
-            request.Approve
-                ? $"تمت مراجعة إيصالك بنجاح وتفعيل «{receipt.PlanNameAr}» حتى {lab.SubscriptionEndsAtUtc:yyyy-MM-dd}."
-                : $"تم رفض الإيصال رقم {receipt.TransferReference}. السبب: {receipt.ReviewNotes ?? "يرجى مراجعة التحويل أو التواصل مع الدعم الفني."}",
-            "lab-billing",
-            receipt.Id.ToString(),
-            ct);
-
-        return MapReceipt(receipt);
     }
 
     public async Task<IReadOnlyList<PromoCodeDto>> ListPromoCodesAsync(CancellationToken ct = default)
@@ -1258,12 +995,9 @@ public sealed class PlatformControlService(
         var labs = await db.Laboratories.AsNoTracking().ToListAsync(ct);
         var labMap = labs.ToDictionary(l => l.Id, l => l.NameAr);
 
-        var pendingReceipts = await db.SubscriptionPaymentReceipts.AsNoTracking()
-            .Where(r => r.Status == PaymentReceiptStatus.Pending)
-            .ToListAsync(ct);
-        var totalDiscounts = await db.SubscriptionPaymentReceipts.AsNoTracking()
-            .Where(r => r.Status == PaymentReceiptStatus.Approved)
-            .Select(r => (decimal?)r.DiscountAmountEgp)
+        var totalDiscounts = await db.SubscriptionCheckouts.AsNoTracking()
+            .Where(c => c.Status == CheckoutStatus.Paid)
+            .Select(c => (decimal?)c.DiscountEgp)
             .SumAsync(ct) ?? 0m;
 
         var filtered = allPayments.AsEnumerable();
@@ -1347,74 +1081,12 @@ public sealed class PlatformControlService(
             CashCollectedThisMonthEgp: allPayments.Where(p => p.PaidAtUtc >= monthStart).Sum(p => p.AmountEgp),
             CashCollectedQuarterEgp: allPayments.Where(p => p.PaidAtUtc >= quarterStart).Sum(p => p.AmountEgp),
             CashCollectedAllTimeEgp: allPayments.Sum(p => p.AmountEgp),
-            PendingReceiptsAmountEgp: pendingReceipts.Sum(r => r.FinalAmountEgp),
-            PendingReceiptsCount: pendingReceipts.Count,
             TotalPromoDiscountsGivenEgp: totalDiscounts,
             ConfirmedPaymentsCount: ledgerSource.Count,
             MethodBreakdown: methodBreakdown,
             PlanBreakdown: planBreakdown,
             MonthlySeries: series,
             Ledger: ledger);
-    }
-
-    public async Task<PlatformPaymentConfigDto> GetPaymentConfigAsync(CancellationToken ct = default)
-    {
-        var cfg = await db.PlatformPaymentConfigs.AsNoTracking().FirstOrDefaultAsync(ct)
-                  ?? new PlatformPaymentConfig();
-
-        return new PlatformPaymentConfigDto(
-            cfg.CompanyNameAr,
-            cfg.InstaPayHandle,
-            cfg.InstaPayAccountName,
-            cfg.VodafoneCashNumber,
-            cfg.BankName,
-            cfg.BankAccountNumber,
-            cfg.BankIban,
-            cfg.ConfirmationSlaAr,
-            cfg.SupportWhatsApp,
-            cfg.UpdatedAtUtc);
-    }
-
-    public async Task<PlatformPaymentConfigDto> UpdatePaymentConfigAsync(UpdatePlatformPaymentConfigRequest request, CancellationToken ct = default)
-    {
-        await EnsurePlatformPermissionAsync(
-            p => p.CanViewCeoAnalytics || p.CanViewFinance,
-            "تعديل حسابات التحصيل (إنستاباي / المحفظة / البنك) مقصور على الـ CEO أو مسئول المالية.",
-            ct);
-
-        var cfg = await db.PlatformPaymentConfigs.FirstOrDefaultAsync(ct);
-        if (cfg is null)
-        {
-            cfg = new PlatformPaymentConfig();
-            db.PlatformPaymentConfigs.Add(cfg);
-        }
-
-        cfg.CompanyNameAr = string.IsNullOrWhiteSpace(request.CompanyNameAr) ? cfg.CompanyNameAr : request.CompanyNameAr.Trim();
-        cfg.InstaPayHandle = request.InstaPayHandle.Trim();
-        cfg.InstaPayAccountName = request.InstaPayAccountName.Trim();
-        cfg.VodafoneCashNumber = request.VodafoneCashNumber.Trim();
-        cfg.BankName = request.BankName.Trim();
-        cfg.BankAccountNumber = request.BankAccountNumber.Trim();
-        cfg.BankIban = request.BankIban.Trim();
-        cfg.ConfirmationSlaAr = string.IsNullOrWhiteSpace(request.ConfirmationSlaAr)
-            ? "يتم مراجعة إيصال التحويل وتأكيد عملية الدفع وتفعيل الباقة خلال 5 إلى 10 دقائق بحد أقصى."
-            : request.ConfirmationSlaAr.Trim();
-        cfg.SupportWhatsApp = request.SupportWhatsApp.Trim();
-        cfg.UpdatedAtUtc = DateTimeOffset.UtcNow;
-
-        db.AuditLogs.Add(new AuditLog
-        {
-            ActorUserId = currentUser.UserId,
-            ActorName = currentUser.FullName,
-            ActorRole = currentUser.Role ?? AppRoles.PlatformAdmin,
-            Action = "PlatformPaymentConfigUpdated",
-            EntityType = nameof(PlatformPaymentConfig),
-            EntityId = cfg.Id.ToString(),
-            DetailsJson = $"{{\"instapay\":\"{cfg.InstaPayHandle}\",\"wallet\":\"{cfg.VodafoneCashNumber}\"}}",
-        });
-
-        await db.SaveChangesAsync(ct);
-        return await GetPaymentConfigAsync(ct);
     }
 
     // =========================================================================
@@ -1706,22 +1378,19 @@ public sealed class PlatformControlService(
                 .ToListAsync(ct);
         }
 
-        var receipts = new List<PlatformSearchHitDto>();
+        var payments = new List<PlatformSearchHitDto>();
         if (perms.CanApprovePayments || perms.CanViewFinance || perms.CanViewCeoAnalytics)
         {
-            receipts = await db.SubscriptionPaymentReceipts.AsNoTracking()
-                .Where(r =>
-                    r.LabNameAr.Contains(term) ||
-                    r.TransferReference.Contains(term) ||
-                    (r.PromoCode != null && r.PromoCode.Contains(term)))
-                .OrderByDescending(r => r.CreatedAtUtc)
+            payments = await db.SubscriptionPayments.AsNoTracking()
+                .Where(p => p.ReferenceNumber.Contains(term) || p.PaidByName.Contains(term))
+                .OrderByDescending(p => p.PaidAtUtc)
                 .Take(6)
-                .Select(r => new PlatformSearchHitDto(
-                    r.Id,
-                    $"{r.LabNameAr} — {r.TransferReference}",
-                    $"{r.PlanNameAr} · {r.FinalAmountEgp:0} ج.م · {r.PaymentMethod}",
-                    "receipt",
-                    r.Status.ToString()))
+                .Join(db.Laboratories.AsNoTracking(), p => p.TenantId, l => l.Id, (p, l) => new PlatformSearchHitDto(
+                    p.Id,
+                    l.NameAr + " — " + p.ReferenceNumber,
+                    p.PlanNameAr + " · " + p.PaymentMethod,
+                    "payment",
+                    null))
                 .ToListAsync(ct);
         }
 
@@ -1756,7 +1425,7 @@ public sealed class PlatformControlService(
                 .ToListAsync(ct);
         }
 
-        return new PlatformGlobalSearchDto(labs, receipts, tickets, staff);
+        return new PlatformGlobalSearchDto(labs, payments, tickets, staff);
     }
 
     private static SupportTicketSummaryDto MapTicketSummary(SupportTicket t) => new(
@@ -1774,13 +1443,6 @@ public sealed class PlatformControlService(
         (t.Replies ?? []).OrderBy(r => r.CreatedAtUtc)
             .Select(r => new SupportTicketReplyDto(r.Id, r.AuthorName, r.AuthorRole, r.IsFromPlatform, r.Message, r.CreatedAtUtc))
             .ToList());
-
-    private static PaymentReceiptDto MapReceipt(SubscriptionPaymentReceipt r) => new(
-        r.Id, r.TenantId, r.LabNameAr, r.SubmittedByName, r.PlanCode, r.PlanNameAr,
-        r.DurationDays, r.OriginalPriceEgp, r.PromoCode, r.DiscountAmountEgp, r.FinalAmountEgp,
-        r.PaymentMethod, r.TransferReference,
-        !string.IsNullOrWhiteSpace(r.ReceiptStorageKey), r.ReceiptFileName, r.Notes,
-        r.Status.ToString(), r.ReviewNotes, r.ReviewedByName, r.ReviewedAtUtc, r.CreatedAtUtc);
 
     private static PromoCodeDto MapPromo(PromoCode p) => new(
         p.Id, p.Code, p.Description, p.DiscountType, p.DiscountValue,
