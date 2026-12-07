@@ -196,7 +196,6 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
       }),
     // Leave the app for Paymob's hosted checkout; Paymob sends the browser back to /?checkout=<id>.
     onSuccess: (session) => window.location.assign(session.checkoutUrl),
-    onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Could not start the payment'),
   })
 
   const effectiveFinalPrice =
@@ -429,6 +428,19 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                   ? `ادفع ${fmtPrice(effectiveFinalPrice, lang)} أونلاين الآن`
                   : `Pay ${fmtPrice(effectiveFinalPrice, lang)} online now`}
             </button>
+            {/* Shown next to the button so it is visible on small screens without scrolling up */}
+            {checkoutMutation.isError && (
+              <div
+                role="alert"
+                className="rounded-xl border px-3.5 py-2.5 text-xs font-semibold leading-6"
+                style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}
+              >
+                <WarningCircle weight="fill" size={15} className="inline me-1.5" />
+                {checkoutMutation.error instanceof Error
+                  ? checkoutMutation.error.message
+                  : lang === 'ar' ? 'تعذّر فتح صفحة الدفع' : 'Could not open the payment page'}
+              </div>
+            )}
           </div>
         </div>
       )}

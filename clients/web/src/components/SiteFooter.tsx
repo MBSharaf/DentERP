@@ -57,26 +57,36 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
   if (variant === 'compact') {
     return (
       <footer
-        className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t pt-3 text-[11px]"
+        className="mt-6 space-y-3 border-t pt-4 text-[11px]"
         style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}
       >
-        <span>{copyright}</span>
-        <nav aria-label={isAr ? 'روابط الموقع' : 'Site links'} className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+        {/* Mobile: two even columns; wider screens: one centered wrapping row */}
+        <nav
+          aria-label={isAr ? 'روابط الموقع' : 'Site links'}
+          className="grid grid-cols-2 gap-x-4 gap-y-2 font-semibold sm:flex sm:flex-wrap sm:justify-center sm:gap-x-5"
+          style={{ color: 'var(--ink-secondary)' }}
+        >
           {[...companyLinks, ...legalLinks].map((l) => (
             <PageLink key={l.href} href={l.href}>
               {l.label}
             </PageLink>
           ))}
         </nav>
-        <PoweredBy />
+        <div
+          className="flex flex-col items-center gap-1 border-t pt-3 text-center sm:flex-row sm:justify-between"
+          style={{ borderColor: 'var(--border-hairline)' }}
+        >
+          <span>{copyright}</span>
+          <PoweredBy />
+        </div>
       </footer>
     )
   }
 
   return (
     <footer className="border-t text-xs" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-secondary)' }}>
-      <div className="mx-auto grid max-w-6xl gap-8 px-5 py-8 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-2">
+      <div className="mx-auto grid max-w-6xl grid-cols-2 gap-x-6 gap-y-8 px-5 py-8 lg:grid-cols-4">
+        <div className="col-span-2 space-y-2 lg:col-span-1">
           <div className="flex items-center gap-2">
             <BrandMark size={28} />
             <span className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
@@ -116,7 +126,7 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
           </ul>
         </nav>
 
-        <div className="space-y-2">
+        <div className="col-span-2 space-y-2 lg:col-span-1">
           <h2 className="text-xs font-extrabold" style={{ color: 'var(--ink-primary)' }}>
             {isAr ? 'تواصل معنا' : 'Get in touch'}
           </h2>
@@ -144,7 +154,7 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
       </div>
 
       <div
-        className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 border-t px-5 py-4 text-[11px]"
+        className="mx-auto flex max-w-6xl flex-col items-center gap-1 border-t px-5 py-4 text-center text-[11px] sm:flex-row sm:justify-between"
         style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}
       >
         <span>{copyright}</span>

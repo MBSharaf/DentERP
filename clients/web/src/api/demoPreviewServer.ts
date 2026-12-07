@@ -2125,7 +2125,7 @@ function buildInitialDb(): PreviewDb {
   ]
 
   return {
-    version: 2,
+    version: 3,
     tenants,
     users,
     services,
@@ -2157,7 +2157,7 @@ function loadDb(): PreviewDb {
     const raw = localStorage.getItem(PREVIEW_DB_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as PreviewDb
-      if (parsed && parsed.version === 2 && Array.isArray(parsed.tenants) && Array.isArray(parsed.users)) {
+      if (parsed && parsed.version === 3 && Array.isArray(parsed.tenants) && Array.isArray(parsed.users)) {
         return parsed
       }
     }
@@ -4321,48 +4321,9 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     } satisfies PromoValidationResult)
   }
 
-  // The preview has no Paymob: a checkout is paid at once and the browser returns to the app's status page.
+  // The preview has no payment gateway, so it never activates a plan: real payment only happens on Paymob's page.
   if (pathname === '/api/v1/lab/subscription/checkout' && method === 'POST') {
-    const body = getJsonBody<{ planCode?: string; promoCode?: string | null }>(init)
-    const plan = AVAILABLE_PLANS.find((p) => p.code === body.planCode)
-    if (!plan) return errRes('الباقة غير متاحة', 400)
-    const promoCode = body.promoCode ? body.promoCode.trim().toUpperCase() : null
-    const promo = promoCode ? db.promoCodes.find((p) => p.code.toUpperCase() === promoCode && p.isActive) : null
-    const discount = promo ? (promo.discountType === 1 ? Math.round((plan.priceEgp * promo.discountValue) / 100) : promo.discountValue) : 0
-    const amountEgp = Math.max(0, plan.priceEgp - discount)
-    const tenant = db.tenants.find((t) => t.id === tenantId) ?? db.tenants[0]
-    const nowIso = new Date().toISOString()
-    const baseMs = Math.max(Date.now(), new Date(tenant.subscriptionEndsAtUtc).getTime())
-    const endsAt = new Date(baseMs + plan.durationDays * 86_400_000).toISOString()
-    Object.assign(tenant, {
-      subscriptionEndsAtUtc: endsAt,
-      subscriptionPlanCode: plan.code,
-      subscriptionPlan: plan.nameAr,
-      isTrial: false,
-      isExpired: false,
-      isInGracePeriod: false,
-      subscriptionStatus: 1,
-    })
-    const checkoutId = uid('chk')
-    db.checkouts.unshift({ checkoutId, tenantId, status: 'Paid', planCode: plan.code, planNameAr: plan.nameAr, amountEgp, createdAtUtc: nowIso, paidAtUtc: nowIso, subscriptionEndsAtUtc: endsAt })
-    db.subscriptionPayments.unshift({
-      id: uid('sp'),
-      tenantId,
-      planCode: plan.code,
-      planNameAr: plan.nameAr,
-      durationDays: plan.durationDays,
-      amountEgp,
-      paymentMethod: 'Paymob',
-      referenceNumber: `PMB-${Date.now().toString().slice(-6)}`,
-      wasEarlyRenewal: baseMs > Date.now(),
-      periodStartsAtUtc: new Date(baseMs).toISOString(),
-      periodEndsAtUtc: endsAt,
-      paidByName: me?.fullName ?? tenant.ownerFullName,
-      paidAtUtc: nowIso,
-    })
-    if (promo) promo.usedCount += 1
-    saveDb(db)
-    return jsonRes({ checkoutId, checkoutUrl: `${window.location.origin}${window.location.pathname}?checkout=${checkoutId}`, planCode: plan.code, planNameAr: plan.nameAr, amountEgp })
+    return errRes('دي نسخة عرض تجريبية ومفيهاش دفع حقيقي. في النسخة الرسمية بيتم تحويلك لصفحة Paymob الآمنة تدخل بيانات الكارت أو المحفظة، والباقة مش بتتفعل غير بعد ما Paymob يأكد إن الفلوس اتدفعت فعلاً.', 503)
   }
 
   const checkoutMatch = /^\/api\/v1\/lab\/subscription\/checkouts\/([^/]+)$/.exec(pathname)
