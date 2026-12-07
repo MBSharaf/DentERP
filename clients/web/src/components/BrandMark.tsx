@@ -1,34 +1,88 @@
+import { useId } from 'react'
+
+/*
+ * Denttag logo: a molar wearing a crown (Arabic "تاج" = crown), separated from the tooth by a gum line.
+ * In the wordmark the molar replaces the double "t" of "denttag": its two cusps are the tops of the t's
+ * and its two roots are their stems. Geometry is drawn on an 84 x 100 box whose bottom edge is the baseline.
+ * Keep public/icon.svg and scripts/brand-icons.py in step with these paths.
+ */
+const TOOTH_PATH =
+  'M18.5 29 C25 29 30 33.5 30 40 L30 42 C38 44.5 46 44.5 54 42 L54 40 C54 33.5 59 29 65.5 29 C72 29 77 33.5 77 40 L77 43 C81.5 43.5 84 46 84 50 C84 55 80 58 77 62 C76 72 75.5 84 74 92 C73 97 70 100 65.5 100 C61 100 58 97 57.5 92 C57 84 56.5 74 52 68 C49 64.5 45 63 42 63 C39 63 35 64.5 32 68 C27.5 74 27 84 26.5 92 C26 97 23 100 18.5 100 C14 100 11 97 10 92 C8.5 84 8 72 7 62 C4 58 0 55 0 50 C0 46 2.5 43.5 7 43 L7 40 C7 33.5 12 29 18.5 29 Z'
+/** Area above the gum line: everything inside it is the crown. */
+const CROWN_CLIP_PATH = 'M-5 0 H90 V53 Q42 63 -5 53 Z'
+/** The gum line itself, cut out of the tooth as a thin gap. */
+const GUM_LINE_PATH = 'M-5 54.5 Q42 64.5 90 54.5'
+const GUM_LINE_WIDTH = 3.2
+
+const BRAND_INK = '#303841'
+const BRAND_CORAL = '#FF5722'
+const TOOTH_LIGHT = '#F6F5F2'
+const DEFAULT_MARK_SIZE = 38
+
+/** The crowned molar on its own, in 84 x 100 units. */
+function CrownedMolar({ toothFill, crownFill }: { toothFill: string; crownFill: string }) {
+  // useId returns ids like ":r1:"; strip the colons so they are valid in url(#...): ":r1:" -> "r1", "r1" stays "r1"
+  const id = useId().replace(/:/g, '')
+  const clipId = `crown-${id}`
+  const maskId = `gum-${id}`
+  return (
+    <>
+      <defs>
+        <clipPath id={clipId} clipPathUnits="userSpaceOnUse">
+          <path d={CROWN_CLIP_PATH} />
+        </clipPath>
+        <mask id={maskId} maskUnits="userSpaceOnUse" x="-10" y="0" width="110" height="110">
+          <rect x="-10" width="110" height="110" fill="#fff" />
+          <path d={GUM_LINE_PATH} fill="none" stroke="#000" strokeWidth={GUM_LINE_WIDTH} />
+        </mask>
+      </defs>
+      <g mask={`url(#${maskId})`}>
+        <path d={TOOTH_PATH} fill={toothFill} />
+        <path d={TOOTH_PATH} fill={crownFill} clipPath={`url(#${clipId})`} />
+      </g>
+    </>
+  )
+}
+
 interface BrandMarkProps {
   size?: number
 }
 
-export function BrandMark({ size = 38 }: BrandMarkProps) {
+/** App icon: the crowned molar on a rounded ink tile. */
+export function BrandMark({ size = DEFAULT_MARK_SIZE }: BrandMarkProps) {
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
-      fill="none"
-      role="img"
-      aria-label="Denttag"
-      className="shrink-0"
-    >
-      <rect width="40" height="40" rx="11" fill="#303841" />
-      <path
-        d="M12.5 12.2C14.6 10.4 17 11.1 20 12.2C23 11.1 25.4 10.4 27.5 12.2C29.8 14.2 29.2 18.2 28 21.4C27.1 23.8 26.6 26.8 25.4 28.6C24.6 29.8 23.2 29.7 22.7 28.2L21.5 24C21.1 22.8 18.9 22.8 18.5 24L17.3 28.2C16.8 29.7 15.4 29.8 14.6 28.6C13.4 26.8 12.9 23.8 12 21.4C10.8 18.2 10.2 14.2 12.5 12.2Z"
-        fill="#76ABAE"
-      />
-      <circle cx="29.5" cy="10.5" r="3.2" fill="#FF5722" />
+    <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label="Denttag" className="shrink-0">
+      <rect width="120" height="120" rx="28" fill={BRAND_INK} />
+      <g transform="translate(18 3)">
+        <CrownedMolar toothFill={TOOTH_LIGHT} crownFill={BRAND_CORAL} />
+      </g>
     </svg>
   )
 }
 
-/** Product name lockup: "تاج" in Arabic UI, "Dent" + teal "tag" in English. */
+/**
+ * Product name lockup. Arabic: "دنت" + coral "تاج". English: "den" + crowned molar (the "tt") + "ag",
+ * sized in em so it follows the surrounding text.
+ */
 export function BrandWordmark({ lang }: { lang: 'ar' | 'en' }) {
-  if (lang === 'ar') return <span style={{ color: 'var(--brand-teal)' }}>تاج</span>
+  if (lang === 'ar') {
+    return (
+      <span>
+        دنت <span style={{ color: BRAND_CORAL }}>تاج</span>
+      </span>
+    )
+  }
   return (
-    <>
-      Dent<span style={{ color: 'var(--brand-teal)' }}>tag</span>
-    </>
+    <span aria-label="Denttag" style={{ whiteSpace: 'nowrap' }}>
+      <span aria-hidden="true">den</span>
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 84 100"
+        style={{ display: 'inline-block', height: '1em', width: '0.84em', verticalAlign: 'baseline', margin: '0 0.02em' }}
+      >
+        <CrownedMolar toothFill="currentColor" crownFill={BRAND_CORAL} />
+      </svg>
+      <span aria-hidden="true">ag</span>
+    </span>
   )
 }

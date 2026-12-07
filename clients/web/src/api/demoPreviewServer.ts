@@ -1941,7 +1941,7 @@ function buildInitialDb(): PreviewDb {
   const announcements: PlatformAnnouncementItem[] = [
     {
       id: 'ann-1',
-      title: 'تحديث تاج الجديد: عارض 3D STL + ستيكر الباركود + عمولات الفنيين',
+      title: 'تحديث دنت تاج الجديد: عارض 3D STL + ستيكر الباركود + عمولات الفنيين',
       message: 'تم تفعيل معاينة ملفات 3D (STL/OBJ/PLY) مباشرة داخل كل حالة، وطباعة ستيكر الباركود للعلب مع المسح السريع بالكاميرا وحساب إنتاجية وعمولات الفنيين تلقائياً!',
       severity: 'Success',
       targetTenantId: null,
@@ -2069,7 +2069,7 @@ function buildInitialDb(): PreviewDb {
       category: 'Support',
       severity: 'Success',
       titleAr: 'رد جديد من الدعم الفني على SUP-2026-0014',
-      bodyAr: 'رد فريق دعم تاج بخصوص إعداد طابعة الباركود الحرارية.',
+      bodyAr: 'رد فريق دعم دنت تاج بخصوص إعداد طابعة الباركود الحرارية.',
       actionRoute: 'lab-support',
       entityId: 'tkt-1',
       isRead: false,

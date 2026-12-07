@@ -60,8 +60,8 @@ public sealed class LabApprovalGuardMiddleware(RequestDelegate next)
             Type = rejected ? "lab_rejected" : "lab_pending_approval",
             Title = rejected ? "Lab Rejected" : "Lab Pending Approval",
             Detail = rejected
-                ? "طلب تسجيل المعمل اترفض. تواصل مع فريق تاج."
-                : "طلب تسجيل المعمل وصلنا وفريق تاج هيتواصل معاك قريب للموافقة عليه.",
+                ? "طلب تسجيل المعمل اترفض. تواصل مع فريق دنت تاج."
+                : "طلب تسجيل المعمل وصلنا وفريق دنت تاج هيتواصل معاك قريب للموافقة عليه.",
         }, context.RequestAborted);
     }
 }

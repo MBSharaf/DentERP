@@ -17,7 +17,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { authedFetch } from '../api/client'
 import type { components } from '../api/schema'
-import { BrandMark } from '../components/BrandMark'
+import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { SiteFooter } from '../components/SiteFooter'
 import {
   findLegalDoc,
@@ -52,7 +52,7 @@ export function PublicPageView({ route, lang, theme, onToggleLang, onToggleTheme
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3">
           <button type="button" onClick={() => navigatePublic('/')} className="flex cursor-pointer items-center gap-2">
             <BrandMark size={32} />
-            <span className="text-base font-extrabold">{isAr ? 'تاج' : 'Denttag'}</span>
+            <span className="text-base font-extrabold"><BrandWordmark lang={lang} /></span>
           </button>
           <div className="flex items-center gap-2">
             <button
@@ -151,7 +151,7 @@ function AboutPage({ lang }: { lang: Lang }) {
         title={isAr ? 'من نحن' : 'About us'}
         subtitle={
           isAr
-            ? 'تاج نظام سحابي مصري لإدارة معامل الأسنان، اتعمل علشان يريّح صاحب المعمل من الورق والإكسيل ويخليه يعرف كل حالة فين وكل جنيه راح فين.'
+            ? 'دنت تاج نظام سحابي مصري لإدارة معامل الأسنان، اتعمل علشان يريّح صاحب المعمل من الورق والإكسيل ويخليه يعرف كل حالة فين وكل جنيه راح فين.'
             : 'Denttag is an Egyptian cloud system for running dental labs, built to free lab owners from paper and spreadsheets so they always know where every case is and where every pound went.'
         }
       />

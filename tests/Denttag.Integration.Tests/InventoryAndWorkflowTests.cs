@@ -411,7 +411,7 @@ public sealed class InventoryAndWorkflowTests(PaymobTestFactory factory)
 
         // 5. CEO broadcasts an announcement to this lab -> lab receives it!
         var bcastRes = await ceoClient.PostAsJsonAsync("/api/v1/platform/announcements", new CreateAnnouncementRequest(
-            "تنبيه مهم لمعملك", "تم تفعيل اشتراكك بنجاح — شكراً لاختيارك تاج", "Success", labId, DateTimeOffset.UtcNow.AddDays(5)));
+            "تنبيه مهم لمعملك", "تم تفعيل اشتراكك بنجاح — شكراً لاختيارك دنت تاج", "Success", labId, DateTimeOffset.UtcNow.AddDays(5)));
         Assert.Equal(HttpStatusCode.Created, bcastRes.StatusCode);
 
         var labAnnouncements = await labClient.GetFromJsonAsync<List<PlatformAnnouncementDto>>("/api/v1/lab/announcements/active");

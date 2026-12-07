@@ -431,7 +431,7 @@ public static class DemoDataSeeder
             {
                 db.PlatformAnnouncements.Add(new PlatformAnnouncement
                 {
-                    Title = "تحديث تاج — الدفع أونلاين وكوبونات الخصم",
+                    Title = "تحديث دنت تاج — الدفع أونلاين وكوبونات الخصم",
                     Message = "تقدر دلوقتي تدفع اشتراكك أونلاين (كارت أو محفظة) من نافذة الاشتراك والباقة بتتفعل فوراً، واستخدم كود WELCOME500 لخصم 500 ج.م.",
                     Severity = "Info",
                     TargetTenantId = null,

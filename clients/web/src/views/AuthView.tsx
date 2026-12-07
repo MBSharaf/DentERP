@@ -240,7 +240,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                 </div>
               </div>
               <p className="text-[11px] font-bold text-[#9FD0D3]">
-                {lang === 'ar' ? '🎁 خصم 25% على كل الباقات + شهر تجريبي مجاني (30 يوم) بعد موافقة فريق تاج' : '🎁 25% off every package + a 30-day free trial once the Denttag team approves your lab'}
+                {lang === 'ar' ? '🎁 خصم 25% على كل الباقات + شهر تجريبي مجاني (30 يوم) بعد موافقة فريق دنت تاج' : '🎁 25% off every package + a 30-day free trial once the Denttag team approves your lab'}
               </p>
             </div>
 
@@ -651,7 +651,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
                     >
                       {lang === 'ar'
-                        ? 'بعد التسجيل فريق تاج هيتواصل معاك للموافقة، والفترة التجريبية المجانية (30 يوم) بتبدأ من وقت الموافقة (مرة واحدة لكل رقم موبايل). بعدها الباقات من 4,700 ج.م لـ 4 شهور.'
+                        ? 'بعد التسجيل فريق دنت تاج هيتواصل معاك للموافقة، والفترة التجريبية المجانية (30 يوم) بتبدأ من وقت الموافقة (مرة واحدة لكل رقم موبايل). بعدها الباقات من 4,700 ج.م لـ 4 شهور.'
                         : 'After sign-up the Denttag team contacts you for approval; the 30-day free trial starts on approval (once per mobile). Packages then start at 4,700 EGP for 4 months.'}
                     </div>
                   </div>

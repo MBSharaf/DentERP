@@ -1,4 +1,4 @@
-# تاج (`Denttag`)
+# دنت تاج (`Denttag`)
 
 Production-ready multi-tenant SaaS ERP for dental laboratories in Egypt, built with Clean Architecture on **`.NET 10`**, **SQL Server + EF Core 10**, **React 19 + TypeScript + Tailwind v4 + Three.js WebGL (PWA)**, **WPF Fluent Desktop**, and **`.NET MAUI` Mobile**.
 

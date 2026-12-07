@@ -409,7 +409,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             </p>
             <p className="text-[11px] leading-5" style={{ color: 'var(--ink-secondary)' }}>
               {lang === 'ar'
-                ? 'هتتحول لصفحة الدفع الخاصة بـ Paymob، وبعد نجاح الدفع الباقة بتتفعل تلقائياً في ثواني. بيانات الكارت مبتعديش على سيرفرات تاج خالص.'
+                ? 'هتتحول لصفحة الدفع الخاصة بـ Paymob، وبعد نجاح الدفع الباقة بتتفعل تلقائياً في ثواني. بيانات الكارت مبتعديش على سيرفرات دنت تاج خالص.'
                 : "You'll be taken to Paymob's payment page; once it succeeds your package activates automatically within seconds. Card details never touch Denttag's servers."}
             </p>
             <button
@@ -771,7 +771,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               <div>
                 <h3 className="font-display flex items-center gap-2 text-lg font-bold">
                   <Crown weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
-                  {lang === 'ar' ? 'باقات تاج والعد التنازلي' : 'Denttag Packages & Countdown'}
+                  {lang === 'ar' ? 'باقات دنت تاج والعد التنازلي' : 'Denttag Packages & Countdown'}
                 </h3>
                 <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {lang === 'ar'

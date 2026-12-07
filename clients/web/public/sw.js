@@ -1,4 +1,4 @@
-const CACHE_NAME = 'denttag-pwa-shell-v3'
+const CACHE_NAME = 'denttag-pwa-shell-v4'
 const SCOPE_PATH = new URL(self.registration.scope).pathname.replace(/\/?$/, '/')
 const INDEX_URL = `${SCOPE_PATH}index.html`
 const APP_SHELL = [

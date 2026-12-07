@@ -101,7 +101,7 @@ export function PwaInstallBanner({ lang, compact = false }: { lang: Lang; compac
           </div>
           <div className="min-w-0">
             <p className="font-extrabold" style={{ color: 'var(--brand-teal-ink)' }}>
-              {isAr ? 'ثبّت تطبيق تاج على موبايلك (PWA)' : 'Install Denttag Mobile App (PWA)'}
+              {isAr ? 'ثبّت تطبيق دنت تاج على موبايلك (PWA)' : 'Install Denttag Mobile App (PWA)'}
             </p>
             <p className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
               {isAr
@@ -146,7 +146,7 @@ function IosInstallModal({ isAr, onClose }: { isAr: boolean; onClose: () => void
       <div className="bento-card w-full max-w-sm space-y-3 p-5 text-xs" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-extrabold">
-            {isAr ? 'تثبيت تاج على الآيفون (iOS)' : 'Install Denttag on iPhone (iOS)'}
+            {isAr ? 'تثبيت دنت تاج على الآيفون (iOS)' : 'Install Denttag on iPhone (iOS)'}
           </h3>
           <button type="button" onClick={onClose} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">
             <X weight="bold" size={13} />
@@ -169,7 +169,7 @@ function IosInstallModal({ isAr, onClose }: { isAr: boolean; onClose: () => void
           <li className="flex items-center gap-2">
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#76ABAE] font-bold text-white">3</span>
             <span>
-              {isAr ? 'اضغط "إضافة" — هتلاقي أيقونة تاج على موبايلك فوراً!' : 'Tap "Add" — Denttag opens full-screen like a native app!'}
+              {isAr ? 'اضغط "إضافة" — هتلاقي أيقونة دنت تاج على موبايلك فوراً!' : 'Tap "Add" — Denttag opens full-screen like a native app!'}
             </span>
           </li>
         </ol>

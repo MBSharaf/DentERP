@@ -1,6 +1,6 @@
 # Denttag — Product Requirements Document (PRD) & Technical Architecture
 
-- **Product:** تاج (`Denttag`)
+- **Product:** دنت تاج (`Denttag`)
 - **Version:** 1.0 — Master Specification
 - **Target Market:** Dental Laboratories in Egypt (Multi-Tenant B2B SaaS)
 - **Design System Reference:** [`DESIGN.md`](../DESIGN.md)

@@ -24,7 +24,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
         <div className="card-surface max-w-md space-y-3 rounded-3xl p-8">
           <h1 className="font-display text-xl font-bold">حصلت مشكلة غير متوقعة</h1>
           <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            فريق تاج اتبلّغ بالمشكلة. اعمل تحديث للصفحة وكمّل شغلك.
+            فريق دنت تاج اتبلّغ بالمشكلة. اعمل تحديث للصفحة وكمّل شغلك.
           </p>
           <p dir="ltr" className="text-xs" style={{ color: 'var(--ink-muted)' }}>
             Something went wrong. The Denttag team has been notified.

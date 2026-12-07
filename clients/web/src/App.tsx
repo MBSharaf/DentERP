@@ -224,7 +224,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-    document.title = lang === 'ar' ? 'تاج — إدارة معامل الأسنان' : 'Denttag — Dental Lab Operations'
+    document.title = lang === 'ar' ? 'دنت تاج — إدارة معامل الأسنان' : 'Denttag — Dental Lab Operations'
   }, [lang])
 
   useEffect(() => {
@@ -395,7 +395,7 @@ export function App() {
 
   const labDisplayName = isPlatformTeam
     ? lang === 'ar'
-      ? 'مركز إدارة منصة تاج'
+      ? 'مركز إدارة منصة دنت تاج'
       : 'Denttag Platform Control Center'
     : lang === 'ar'
       ? user?.labNameAr || t.labWorkspace

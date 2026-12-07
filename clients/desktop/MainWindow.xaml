@@ -54,7 +54,7 @@
                     </Style>
                 </Border.Style>
                 <StackPanel>
-                    <TextBlock Text="تاج — تسجيل دخول المعمل" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimaryBrush}" Margin="0,0,0,14" />
+                    <TextBlock Text="دنت تاج — تسجيل دخول المعمل" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource InkPrimaryBrush}" Margin="0,0,0,14" />
                     <TextBlock Text="Email" FontSize="12" Foreground="{DynamicResource InkMutedBrush}" Margin="0,0,0,4" />
                     <ui:TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10" />
                     <TextBlock Text="Password" FontSize="12" Foreground="{DynamicResource InkMutedBrush}" Margin="0,0,0,4" />

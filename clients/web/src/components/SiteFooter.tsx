@@ -3,7 +3,7 @@ import type { MouseEvent, ReactNode } from 'react'
 import { LEGAL_DOCS, OFFICE_ADDRESS, OFFICE_MAP_URL, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
 import type { Lang } from '../i18n/translations'
 import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
-import { BrandMark } from './BrandMark'
+import { BrandMark, BrandWordmark } from './BrandMark'
 
 const POWERED_BY_URL = 'https://pharosline.com'
 const COPYRIGHT_YEAR = 2026
@@ -52,7 +52,7 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
     { href: '/contact', label: isAr ? 'تواصل معنا' : 'Contact us' },
   ]
   const legalLinks = LEGAL_DOCS.map((d) => ({ href: legalPath(d.slug), label: d.title[lang] }))
-  const copyright = isAr ? `© ${COPYRIGHT_YEAR} تاج. جميع الحقوق محفوظة.` : `© ${COPYRIGHT_YEAR} Denttag. All rights reserved.`
+  const copyright = isAr ? `© ${COPYRIGHT_YEAR} دنت تاج. جميع الحقوق محفوظة.` : `© ${COPYRIGHT_YEAR} Denttag. All rights reserved.`
 
   if (variant === 'compact') {
     return (
@@ -90,7 +90,7 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
           <div className="flex items-center gap-2">
             <BrandMark size={28} />
             <span className="text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
-              {isAr ? 'تاج' : 'Denttag'}
+              <BrandWordmark lang={lang} />
             </span>
           </div>
           <p className="leading-6">

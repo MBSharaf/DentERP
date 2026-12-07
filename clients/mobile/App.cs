@@ -31,7 +31,7 @@ public sealed class OwnerDashboardPage : ContentPage
 {
     public OwnerDashboardPage(Denttag.Client.DenttagApiClient api)
     {
-        Title = "تاج — متابعة المعمل";
+        Title = "دنت تاج — متابعة المعمل";
         var summary = new Label { Text = "سجّل الدخول لعرض إيرادات المعمل والحالات النشطة.", FontSize = 15 };
         var loginBtn = new Button { Text = "دخول تجريبي (معمل النيل)", BackgroundColor = Color.FromArgb("#FF5722"), TextColor = Colors.White };
         loginBtn.Clicked += async (_, _) =>
