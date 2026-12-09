@@ -127,6 +127,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailRequest"];
+                    "text/json": components["schemas"]["VerifyEmailRequest"];
+                    "application/*+json": components["schemas"]["VerifyEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/reset-password": {
         parameters: {
             query?: never;
@@ -6913,6 +6989,8 @@ export interface components {
             doctorId?: null | string;
             labApprovalStatus?: null | components["schemas"]["LabApprovalStatus"];
             labRejectionReason?: null | string;
+            /** @default true */
+            emailConfirmed: boolean;
         };
         CustomInvoiceField: {
             key: string;
@@ -7100,10 +7178,11 @@ export interface components {
         };
         ForgotPasswordRequest: {
             email: string;
-            phone: string;
+            phone?: null | string;
         };
         ForgotPasswordResponse: {
             message: string;
+            mode: string;
         };
         GlobalSearchHit: {
             /** Format: uuid */
@@ -8957,6 +9036,11 @@ export interface components {
             canManageBlocks: boolean;
             /** @default false */
             canLinkCaseBlocks: boolean;
+        };
+        VerifyEmailRequest: {
+            /** Format: uuid */
+            userId: string;
+            token: string;
         };
         VerifyFinancePinRequest: {
             pin: string;

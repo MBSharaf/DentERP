@@ -17,6 +17,7 @@ using Denttag.Application.Platform;
 using Denttag.Application.Services;
 using Denttag.Application.Staff;
 using Denttag.Application.Tenants;
+using Denttag.Infrastructure.Email;
 using Denttag.Infrastructure.Accounting;
 using Denttag.Infrastructure.Documents;
 using Denttag.Infrastructure.Identity;
@@ -142,6 +143,8 @@ public static class DependencyInjection
         services.AddScoped<ITechnicianCommissionService, TechnicianCommissionService>();
 
         services.Configure<PaymobOptions>(configuration.GetSection(PaymobOptions.SectionName));
+        services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
         services.AddHttpClient<IPaymobGateway, PaymobGateway>(client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
 

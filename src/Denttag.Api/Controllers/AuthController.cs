@@ -1,4 +1,5 @@
 using Denttag.Api.Authorization;
+using Denttag.Application.Abstractions;
 using Denttag.Application.Auth;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +10,7 @@ namespace Denttag.Api.Controllers;
 [ApiController]
 [Route("api/v1/auth")]
 [Produces("application/json")]
-public sealed class AuthController(IAuthService authService) : ControllerBase
+public sealed class AuthController(IAuthService authService, IEmailSender emailSender) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -36,8 +37,34 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
     {
         var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
         await authService.RequestPasswordResetAsync(request, ip, ct);
-        return Ok(new ForgotPasswordResponse(
-            "إذا كان البريد الإلكتروني مسجلاً لدينا فقد تم إرسال طلب استعادة كلمة المرور فوراً للإدارة/صاحب المعمل لإصدار كود الاستعادة المؤقت (6 أرقام)."));
+        // The reply depends only on the server setup, never on whether the email exists (no account enumeration).
+        return Ok(emailSender.IsConfigured
+            ? new ForgotPasswordResponse(
+                "لو البريد ده مسجل عندنا، بعتنالك عليه كود من 6 أرقام صالح 30 دقيقة. افتح بريدك (وراجع الـ Spam).",
+                "Email")
+            : new ForgotPasswordResponse(
+                "إذا كان البريد الإلكتروني مسجلاً لدينا فقد تم إرسال طلب استعادة كلمة المرور فوراً للإدارة/صاحب المعمل لإصدار كود الاستعادة المؤقت (6 أرقام).",
+                "Supervised"));
+    }
+
+    [HttpPost("verify-email")]
+    [AllowAnonymous]
+    [EnableRateLimiting("auth-strict")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> VerifyEmail([FromBody] VerifyEmailRequest request, CancellationToken ct)
+    {
+        await authService.VerifyEmailAsync(request, ct);
+        return NoContent();
+    }
+
+    [HttpPost("resend-verification")]
+    [Authorize]
+    [EnableRateLimiting("auth-strict")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> ResendVerification(CancellationToken ct)
+    {
+        await authService.ResendEmailVerificationAsync(ct);
+        return NoContent();
     }
 
     [HttpPost("reset-password")]
@@ -132,5 +159,5 @@ public sealed class AuthController(IAuthService authService) : ControllerBase
     }
 
     public sealed record FinancePinVerifyResult(bool Valid);
-    public sealed record ForgotPasswordResponse(string Message);
+    public sealed record ForgotPasswordResponse(string Message, string Mode);
 }

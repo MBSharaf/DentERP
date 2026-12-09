@@ -139,7 +139,8 @@ public sealed partial class TenantOnboardingService(
                 FullName = request.OwnerFullName.Trim(),
                 Role = AppRoles.LabOwner,
                 CanViewPrices = true,
-                EmailConfirmed = true,
+                // Self sign-ups confirm their address through the emailed link; admin-created labs are trusted.
+                EmailConfirmed = !isSelfRegistration,
                 IsActive = true,
             };
 

@@ -7,10 +7,13 @@ using Denttag.Application.Tenants;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
 using Denttag.Domain.Exceptions;
+using Denttag.Infrastructure.Email;
 using Denttag.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Denttag.Infrastructure.Identity;
 
@@ -21,9 +24,15 @@ public sealed class AuthService(
     ICurrentUser currentUser,
     ITenantOnboardingService onboardingService,
     INotificationService notifications,
-    IMemoryCache cache) : IAuthService
+    IMemoryCache cache,
+    IEmailSender emailSender,
+    IOptions<EmailOptions> emailOptions,
+    ILogger<AuthService> logger) : IAuthService
 {
     private const int MaxFinancePinFailures = 5;
+    private const int ResetCodeValidMinutes = 30;
+    private const int ResetCodeMin = 100000;
+    private const int ResetCodeMaxExclusive = 1000000;
     private static readonly TimeSpan FinancePinLockout = TimeSpan.FromMinutes(15);
 
     private readonly PasswordHasher<Laboratory> _pinHasher = new();
@@ -121,6 +130,10 @@ public sealed class AuthService(
             "طلب معمل جديد",
             $"{lab.NameAr} ({lab.Governorate}) سجّل ومستني الموافقة. تليفون: {lab.PhonePrimary}",
             "lab-approvals", lab.Id.ToString(), ct);
+
+        var owner = await userManager.FindByEmailAsync(request.OwnerEmail.Trim());
+        if (owner is not null)
+            await TrySendVerificationEmailAsync(owner, ct);
 
         return await LoginAsync(new LoginRequest(request.OwnerEmail, request.Password, "WebOnboarding"), ct);
     }
@@ -347,8 +360,8 @@ public sealed class AuthService(
     {
         var email = (request.Email ?? string.Empty).Trim();
         var phone = (request.Phone ?? string.Empty).Trim();
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(phone))
-            throw new DomainRuleException("يرجى إدخال البريد الإلكتروني ورقم الموبايل المسجل.", "reset_fields_required");
+        if (string.IsNullOrWhiteSpace(email))
+            throw new DomainRuleException("يرجى إدخال البريد الإلكتروني المسجل.", "reset_fields_required");
 
         var normalizedEmail = email.ToUpperInvariant();
         var user = await userManager.Users.FirstOrDefaultAsync(u => u.NormalizedEmail == normalizedEmail && u.IsActive, ct);
@@ -377,6 +390,19 @@ public sealed class AuthService(
             CreatedAtUtc = DateTimeOffset.UtcNow,
         };
 
+        // With working email the code goes straight to the account's own mailbox; otherwise a manager issues it.
+        string? emailedCode = null;
+        if (emailSender.IsConfigured)
+        {
+            emailedCode = RandomNumberGenerator.GetInt32(ResetCodeMin, ResetCodeMaxExclusive).ToString();
+            var issuedAt = DateTimeOffset.UtcNow;
+            resetReq.CodeHash = JwtTokenService.HashToken($"{resetReq.Id}:{emailedCode}");
+            resetReq.Status = PasswordResetRequestStatus.CodeIssued;
+            resetReq.IssuedByName = "Email";
+            resetReq.IssuedAtUtc = issuedAt;
+            resetReq.ExpiresAtUtc = issuedAt.AddMinutes(ResetCodeValidMinutes);
+        }
+
         db.PasswordResetRequests.Add(resetReq);
         db.AuditLogs.Add(new AuditLog
         {
@@ -391,6 +417,12 @@ public sealed class AuthService(
             IpAddress = ipAddress,
         });
         await db.SaveChangesAsync(ct);
+
+        if (emailedCode is not null)
+        {
+            await emailSender.SendAsync(AuthEmails.PasswordResetCode(resetReq.Email, user.FullName, emailedCode, ResetCodeValidMinutes), ct);
+            return;
+        }
 
         if (user.TenantId.HasValue && user.Role != AppRoles.LabOwner)
         {
@@ -470,7 +502,7 @@ public sealed class AuthService(
         if (req.Status is PasswordResetRequestStatus.Completed or PasswordResetRequestStatus.Cancelled)
             throw new DomainRuleException("هذا الطلب مغلق أو تم استخدامه بالفعل.", "reset_request_closed");
 
-        var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        var code = RandomNumberGenerator.GetInt32(ResetCodeMin, ResetCodeMaxExclusive).ToString();
         var now = DateTimeOffset.UtcNow;
         req.CodeHash = JwtTokenService.HashToken($"{req.Id}:{code}");
         req.Status = PasswordResetRequestStatus.CodeIssued;
@@ -478,7 +510,7 @@ public sealed class AuthService(
         req.IssuedByUserId = currentUser.UserId;
         req.IssuedByName = currentUser.FullName;
         req.IssuedAtUtc = now;
-        req.ExpiresAtUtc = now.AddMinutes(30);
+        req.ExpiresAtUtc = now.AddMinutes(ResetCodeValidMinutes);
 
         db.AuditLogs.Add(new AuditLog
         {
@@ -647,7 +679,77 @@ public sealed class AuthService(
             MustChangePassword: user.MustChangePassword,
             DoctorId: user.DoctorId,
             LabApprovalStatus: lab?.ApprovalStatus,
-            LabRejectionReason: lab?.ApprovalRejectionReason);
+            LabRejectionReason: lab?.ApprovalRejectionReason,
+            // Verification is only asked for when email can actually be delivered.
+            EmailConfirmed: user.EmailConfirmed || !emailSender.IsConfigured);
+    }
+
+    public async Task VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct = default)
+    {
+        var user = await userManager.FindByIdAsync(request.UserId.ToString());
+        if (user is null || string.IsNullOrWhiteSpace(request.Token))
+            throw new DomainRuleException("رابط تأكيد البريد غير صحيح.", "invalid_verification_link");
+        if (user.EmailConfirmed)
+            return;
+
+        var result = await userManager.ConfirmEmailAsync(user, request.Token);
+        if (!result.Succeeded)
+            throw new DomainRuleException("رابط تأكيد البريد غير صحيح أو انتهت صلاحيته. اطلب رابط جديد من داخل حسابك.", "invalid_verification_link");
+
+        if (user.TenantId.HasValue && user.Role == AppRoles.LabOwner)
+        {
+            var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == user.TenantId.Value, ct);
+            if (lab is not null)
+                lab.IsEmailVerified = true;
+        }
+
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = user.TenantId,
+            ActorUserId = user.Id,
+            ActorName = user.FullName,
+            ActorRole = user.Role,
+            Action = "EmailVerified",
+            EntityType = nameof(AppUser),
+            EntityId = user.Id.ToString(),
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    public async Task ResendEmailVerificationAsync(CancellationToken ct = default)
+    {
+        var userId = currentUser.UserId ?? throw new UnauthorizedAccessException("Not authenticated.");
+        var user = await userManager.FindByIdAsync(userId.ToString())
+                   ?? throw new UnauthorizedAccessException("User not found.");
+        if (user.EmailConfirmed)
+            return;
+        if (!emailSender.IsConfigured)
+            throw new DomainRuleException("إرسال البريد غير مفعّل حالياً. تواصل مع فريق دنت تاج.", "email_not_configured");
+
+        await SendVerificationEmailAsync(user, ct);
+    }
+
+    private async Task SendVerificationEmailAsync(AppUser user, CancellationToken ct)
+    {
+        var token = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        var baseUrl = emailOptions.Value.PublicAppUrl.TrimEnd('/');
+        var link = $"{baseUrl}/?verifyEmail=1&uid={user.Id}&token={Uri.EscapeDataString(token)}";
+        await emailSender.SendAsync(AuthEmails.Verification(user.Email ?? string.Empty, user.FullName, link), ct);
+    }
+
+    /// <summary>Sign-up must not fail because the mail server hiccuped; the owner can resend from inside the app.</summary>
+    private async Task TrySendVerificationEmailAsync(AppUser user, CancellationToken ct)
+    {
+        if (user.EmailConfirmed || !emailSender.IsConfigured)
+            return;
+        try
+        {
+            await SendVerificationEmailAsync(user, ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Could not send the verification email to user {UserId}.", user.Id);
+        }
     }
 
     internal static TenantSubscriptionDto MapSubscription(

@@ -16,6 +16,15 @@ Never commit secrets to Git. Configure production settings via environment varia
 | `Paymob__HmacSecret` | Paymob dashboard → Settings → Account info → HMAC; verifies transaction callbacks |
 | `Paymob__IntegrationIds` | Comma-separated payment integration ids to offer (card, mobile wallet), e.g. `123456,234567` |
 | `Paymob__PublicAppUrl` | Public HTTPS address of the app, e.g. `https://erp.example.com` (callback and return URLs are built from it) |
+| `Email__SmtpHost` / `Email__SmtpPort` | SMTP server of your mail provider (port 587 with STARTTLS). Empty host turns email off |
+| `Email__SmtpUsername` / `Email__SmtpPassword` | SMTP login (secret) |
+| `Email__FromAddress` | Sender, e.g. `no-reply@example.com` (the domain needs SPF/DKIM records at the provider) |
+| `Email__PublicAppUrl` | Public HTTPS address of the app; verification links point here |
+
+> **Email:** with SMTP set, new labs get a "confirm your email" link and *Forgot password* emails a
+> 6-digit code (30 minutes, single use) straight to the account. Without SMTP, nothing is emailed:
+> new accounts are not asked to verify, and reset requests go to the lab owner (staff) or the platform
+> team (lab owners), who issue the code by hand.
 
 > **Paymob callback:** in the Paymob dashboard set the *Transaction processed callback* to
 > `{PublicAppUrl}/api/v1/payments/paymob/webhook`. The API rejects callbacks whose HMAC does not match

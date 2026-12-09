@@ -21,7 +21,9 @@ public sealed record RegisterLabRequest(
     string Password,
     bool AcceptTerms = true);
 
-public sealed record ForgotPasswordRequest(string Email, string Phone);
+public sealed record ForgotPasswordRequest(string Email, string? Phone = null);
+
+public sealed record VerifyEmailRequest(Guid UserId, string Token);
 
 public sealed record ResetPasswordWithCodeRequest(string Email, string Code, string NewPassword);
 
@@ -148,7 +150,8 @@ public sealed record CurrentUserDto(
     bool MustChangePassword = false,
     Guid? DoctorId = null,
     LabApprovalStatus? LabApprovalStatus = null,
-    string? LabRejectionReason = null);
+    string? LabRejectionReason = null,
+    bool EmailConfirmed = true);
 
 public sealed record AuthResponse(
     string AccessToken,
@@ -171,4 +174,6 @@ public interface IAuthService
     Task ResetPasswordWithCodeAsync(ResetPasswordWithCodeRequest request, CancellationToken ct = default);
     Task<IReadOnlyList<PasswordResetRequestDto>> ListPasswordResetRequestsAsync(CancellationToken ct = default);
     Task<IssueResetCodeResponse> IssuePasswordResetCodeAsync(Guid requestId, CancellationToken ct = default);
+    Task VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct = default);
+    Task ResendEmailVerificationAsync(CancellationToken ct = default);
 }

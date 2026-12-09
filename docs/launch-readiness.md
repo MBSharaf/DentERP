@@ -46,6 +46,10 @@ doctor-portal allow-list.
 10. **Paymob must be configured before labs can pay.** Payment is online only (no manual receipts).
     Until the five `Paymob__*` settings are set, checkout returns `payments_not_configured`, and
     the transaction callback URL must be set in the Paymob dashboard (see the deployment runbook).
+11. **Set up SMTP for email verification and self-service password resets.** With the `Email__*`
+    settings filled in, new labs must confirm their email from an emailed link and *Forgot password*
+    emails a 6-digit code. Without them nothing is emailed and resets fall back to the lab owner /
+    platform team issuing the code by hand.
 
 ## Not built yet (roadmap gaps)
 
