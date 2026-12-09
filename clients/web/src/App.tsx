@@ -50,11 +50,13 @@ import {
 } from './api/client'
 import { isPlatformRole, ROLE_LABELS, setGlobalFinanceMasked } from './api/enums'
 import { BrandMark, BrandWordmark } from './components/BrandMark'
+import { LabLogo } from './components/LabLogo'
+import { EmailUnverifiedBanner, EmailVerifyLinkNotice } from './components/EmailVerification'
 import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { SiteFooter } from './components/SiteFooter'
 import { PaymobReturnNotice } from './components/PaymobReturnNotice'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
-import { canRoleViewSubscription, SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
+import { canRoleViewSubscription, SubscriptionCountdownBanner, subscriptionNeedsAttention } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
 import { usePublicRoute } from './lib/publicRoutes'
@@ -193,7 +195,8 @@ export function App() {
   const effectiveFinanceLocked = financeLocked || !canSeePrices
   // Mask every fmtMoney() figure synchronously across ALL Lab & Platform views whenever finance privacy lock is ON
   setGlobalFinanceMasked(isAuthenticated && effectiveFinanceLocked)
-  const showSubscriptionCountdown = canRoleViewSubscription(user?.role) && Boolean(user?.subscription)
+  const showSubscriptionCountdown =
+    canRoleViewSubscription(user?.role) && Boolean(user?.subscription && subscriptionNeedsAttention(user.subscription))
 
   // Persist finance lock per-user in localStorage so page refresh cannot bypass privacy lock
   useEffect(() => {
@@ -623,7 +626,9 @@ export function App() {
               className="mt-4 w-full rounded-2xl border p-3 transition-all duration-200 hover:border-[var(--border-hover)]"
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             >
-              <div className="mb-2">
+              <div className="mb-2 flex items-center gap-2.5">
+                <LabLogo size={36} />
+                <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-bold">{labDisplayName}</p>
                 <p className="mt-0.5 truncate text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
                   {user?.fullName} · {roleLabel}
@@ -633,6 +638,7 @@ export function App() {
                     {user.specialtyLabel}
                   </p>
                 )}
+                </div>
               </div>
               <button
                 type="button"
@@ -660,17 +666,24 @@ export function App() {
               >
                 <List weight="bold" size={20} />
               </button>
-              <div className="hidden sm:block lg:hidden shrink-0">
-                <BrandMark size={34} />
-              </div>
+              <LabLogo
+                size={40}
+                fallback={
+                  <div className="hidden sm:block lg:hidden shrink-0">
+                    <BrandMark size={34} />
+                  </div>
+                }
+              />
               <div className="min-w-0">
                 <h1 className="font-display truncate text-base font-bold sm:text-xl">{pageTitleMap[activeNav]}</h1>
                 <p className="hidden truncate text-xs md:block" style={{ color: 'var(--ink-muted)' }}>
                   {isPlatformTeam
                     ? lang === 'ar'
-                      ? `${labDisplayName} — إدارة المعامل والمالية والإيصالات وتذاكر الدعم`
-                      : `${labDisplayName} — SaaS Control, Finance, Receipts & Support Desk`
-                    : `${labDisplayName} — ${isScopedTech && user?.specialtyLabel ? user.specialtyLabel : t.phaseBanner}`}
+                      ? `${labDisplayName} — إدارة المعامل والمالية والمدفوعات وتذاكر الدعم`
+                      : `${labDisplayName} — SaaS Control, Finance, Payments & Support Desk`
+                    : isScopedTech && user?.specialtyLabel
+                      ? `${labDisplayName} — ${user.specialtyLabel}`
+                      : labDisplayName}
                 </p>
                 <p className="truncate text-[10px] md:hidden" style={{ color: 'var(--ink-muted)' }}>
                   {labDisplayName}
@@ -873,6 +886,10 @@ export function App() {
 
           {/* Result of a Paymob checkout after the hosted payment page sends the browser back */}
           {!isPlatformTeam && <PaymobReturnNotice lang={lang} />}
+
+          {/* Email confirmation: the result of an emailed link, or a reminder with a resend button */}
+          <EmailVerifyLinkNotice lang={lang} />
+          {!isPlatformTeam && <EmailUnverifiedBanner lang={lang} />}
 
           {/* Fast Zero-Lag Page Container */}
           <main className="min-w-0">

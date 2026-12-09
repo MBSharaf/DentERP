@@ -413,6 +413,8 @@ export interface StoredAuth {
     /** 0 Approved, 1 PendingApproval, 2 Rejected (platform review of self-registered labs) */
     labApprovalStatus?: number | null
     labRejectionReason?: string | null
+    /** False only while the lab owner still has to open the link emailed at sign-up. */
+    emailConfirmed?: boolean
   }
 }
 

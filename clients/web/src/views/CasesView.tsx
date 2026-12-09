@@ -1411,7 +1411,6 @@ export function CasesView({
               doctorNameAr: detail.doctorNameAr,
               doctorPhone: detail.doctorPhone,
               clinicName: detail.clinicName,
-              pickupAddress: detail.pickupAddress,
               serviceSummary: detail.items.map((i) => i.serviceNameAr).join(' + '),
               toothNumbersSummary: detail.items.map((i) => i.toothNumbersCsv).join(' · '),
               totalUnits: detail.items.reduce((acc, i) => acc + i.unitCount, 0),

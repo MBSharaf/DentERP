@@ -17,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedFetch, authedJson, fetchAuthedBlobUrl, type UserPermissions } from '../api/client'
 import { ROLE_LABELS, fmtDate, fmtMoney } from '../api/enums'
+import { LAB_LOGO_QUERY_KEY } from '../components/LabLogo'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
@@ -356,12 +357,14 @@ export function LabProfileView({ lang }: { lang: Lang }) {
       return
     }
     void queryClient.invalidateQueries({ queryKey: ['lab-profile'] })
+    void queryClient.invalidateQueries({ queryKey: LAB_LOGO_QUERY_KEY })
     showToast(lang === 'ar' ? 'تم رفع الصورة بنجاح' : 'Brand image uploaded')
   }
 
   const deleteBrandAsset = async (kind: 'logo' | 'stamp') => {
     await authedJson(`/api/v1/lab/profile/${kind}`, { method: 'DELETE' })
     void queryClient.invalidateQueries({ queryKey: ['lab-profile'] })
+    void queryClient.invalidateQueries({ queryKey: LAB_LOGO_QUERY_KEY })
     showToast(lang === 'ar' ? 'تم حذف الصورة' : 'Brand image removed')
   }
 

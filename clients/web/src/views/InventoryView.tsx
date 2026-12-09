@@ -3,6 +3,7 @@ import {
   Buildings,
   CurrencyDollar,
   FileXls,
+  Minus,
   Package,
   Plus,
   ShoppingCart,
@@ -11,7 +12,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import {
   PAYMENT_METHOD_LABELS,
@@ -23,6 +24,35 @@ import {
 } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
+
+type PayMode = 'full' | 'partial' | 'credit'
+
+const PAY_MODES: { key: PayMode; ar: string; en: string }[] = [
+  { key: 'full', ar: 'كامل', en: 'In full' },
+  { key: 'partial', ar: 'جزء منه', en: 'Part' },
+  { key: 'credit', ar: 'آجل', en: 'On credit' },
+]
+
+const CATEGORY_PRESETS = ['خامات زيركون', 'إيماكس', 'بورسلين', 'معادن', 'أكريل وريزن', 'جبس ومواد طبع', 'أدوات ومستهلكات']
+const UNIT_PRESETS = ['قرص', 'بلوك', 'علبة', 'عبوة', 'قطعة', 'جرام', 'كيلو']
+
+function ChipButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
+      className="cursor-pointer rounded-full border px-3 py-1.5 text-[11px] font-bold transition"
+      style={{
+        backgroundColor: active ? 'var(--bg-teal-tint)' : 'var(--bg-surface-solid)',
+        borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+        color: active ? 'var(--brand-teal-ink)' : 'var(--ink-secondary)',
+      }}
+    >
+      {children}
+    </button>
+  )
+}
 
 interface InventoryOverviewDto {
   totalProducts: number
@@ -107,6 +137,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
   const [paidNow, setPaidNow] = useState('')
   const [payMethod, setPayMethod] = useState<number>(PaymentMethod.Cash)
   const [purNotes, setPurNotes] = useState('')
+  const [payMode, setPayMode] = useState<PayMode>('full')
 
   // Supplier Pay Debt Modal
   const [paySupplierTarget, setPaySupplierTarget] = useState<SupplierDto | null>(null)
@@ -198,6 +229,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
       setProdSpec('')
       setProdBatch('')
       setPaidNow('')
+      setPayMode('full')
       setInvoiceRef('')
       setPurNotes('')
       invalidateAll()
@@ -267,6 +299,21 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
 
   const fieldCls =
     'w-full rounded-xl border px-3 py-2 text-xs outline-none transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
+  const fieldStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
+  const labelCls = 'mb-1.5 block text-[11px] font-semibold'
+  const canSavePurchase = Boolean(prodName.trim() && supplierName.trim() && Number(prodPrice) > 0) && !recordPurchaseMutation.isPending
+
+  const savingLabel = lang === 'ar' ? 'جاري الحفظ...' : 'Saving...'
+  const idleSaveLabel = lang === 'ar' ? 'حفظ في المخزن' : 'Save purchase'
+  const saveLabel = recordPurchaseMutation.isPending ? savingLabel : idleSaveLabel
+
+  const choosePayMode = (mode: PayMode) => {
+    setPayMode(mode)
+    // Empty means "paid in full" (see paidNum); "0" records the whole amount as supplier debt.
+    if (mode === 'full') setPaidNow('')
+    if (mode === 'credit') setPaidNow('0')
+    if (mode === 'partial') setPaidNow('')
+  }
 
   return (
     <div className="space-y-4">
@@ -359,100 +406,214 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
       {/* Tab 1: Record New Material Purchase + Purchase History */}
       {tab === 'purchases' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-5 space-y-4">
-            <div>
-              <h3 className="font-display text-base font-bold">
-                {lang === 'ar' ? 'تسجيل شراء خامة / منتج جديد للمخزن' : 'Record New Material Purchase'}
-              </h3>
-              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {lang === 'ar'
-                  ? 'يضيف المنتج للمخزن ويضبط تلقائياً المصروفات (5100) والدائن والمدين والديون اللي علينا للشركة (2300).'
-                  : 'Adds stock immediately and automatically posts Materials Expense (5100), Cash/Bank, and Supplier Payables (2300).'}
-              </p>
+          <SpotlightCard interactive={false} className="p-4 sm:p-5">
+            <div className="mb-4 flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                <ShoppingCart weight="duotone" size={22} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="font-display text-base font-bold">
+                  {lang === 'ar' ? 'تسجيل شراء خامة / منتج جديد للمخزن' : 'Record New Material Purchase'}
+                </h3>
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                  {lang === 'ar'
+                    ? 'الكمية بتتضاف للمخزن فوراً، والمصروفات وديون الشركة بتتسجل في الحسابات لوحدها.'
+                    : 'Stock is added at once; the expense and any supplier debt post to the ledger automatically.'}
+                </p>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'اسم المنتج / الخامة *' : 'Product / Material Name *'}</label>
-                <input value={prodName} onChange={(e) => setProdName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: قرص زيركون 98mm A2' : 'e.g. Zirconia Disc 98mm A2'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'اسم الشركة المورّدة *' : 'Supplier Company *'}</label>
-                <input
-                  list="dent-suppliers-list"
-                  value={supplierName}
-                  onChange={(e) => setSupplierName(e.target.value)}
-                  placeholder={lang === 'ar' ? 'اختر أو اكتب اسم الشركة...' : 'Select or type company...'}
-                  className={fieldCls}
-                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-                />
-                <datalist id="dent-suppliers-list">
-                  {suppliers.map((s) => (
-                    <option key={s.id} value={s.name} />
-                  ))}
-                </datalist>
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'التصنيف' : 'Category'}</label>
-                <input value={prodCat} onChange={(e) => setProdCat(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الوحدة (قرص / علبة / عبوة)' : 'Unit'}</label>
-                <input value={prodUnit} onChange={(e) => setProdUnit(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'الكمية المشتراة *' : 'Quantity *'}</label>
-                <input type="number" min={0.1} step="any" value={prodQty} onChange={(e) => setProdQty(e.target.value)} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'سعر الوحدة (ج.م) *' : 'Unit Price (EGP) *'}</label>
-                <input type="number" min={0} step="any" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="1450" className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'المدفوع الآن (اتركه فارغاً للسداد الكامل، أو 0 للآجل)' : 'Paid Now (0 for full credit)'}</label>
-                <input type="number" min={0} max={lineTotal} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder={String(lineTotal || 0)} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              </div>
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">{lang === 'ar' ? 'طريقة الدفع' : 'Payment Method'}</label>
-                <select value={payMethod} onChange={(e) => setPayMethod(Number(e.target.value))} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                  {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>{lang === 'ar' ? v.ar : v.en}</option>
-                  ))}
-                </select>
-              </div>
-              <input value={prodSpec} onChange={(e) => setProdSpec(e.target.value)} placeholder={lang === 'ar' ? 'المواصفات / اللون (مثال: A2 · 16mm)' : 'Shade / Spec'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input value={prodBatch} onChange={(e) => setProdBatch(e.target.value)} placeholder={lang === 'ar' ? 'رقم التشغيلة Batch (اختياري)' : 'Batch #'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} placeholder={lang === 'ar' ? 'رقم فاتورة الشركة (اختياري)' : 'Supplier Invoice #'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} placeholder={lang === 'ar' ? 'هاتف الشركة (إن كانت جديدة)' : 'Supplier Phone'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            </div>
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div className="space-y-4 lg:col-span-2">
+                {/* 1. Product */}
+                <fieldset className="space-y-3 rounded-2xl border p-3.5 sm:p-4" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <legend className="flex items-center gap-1.5 px-1 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                    <Package weight="duotone" size={15} />
+                    {lang === 'ar' ? 'المنتج' : 'Product'}
+                  </legend>
+                  <div>
+                    <label className={labelCls}>{lang === 'ar' ? 'اسم المنتج / الخامة *' : 'Product / material name *'}</label>
+                    <input value={prodName} onChange={(e) => setProdName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: قرص زيركون 98mm A2' : 'e.g. Zirconia disc 98mm A2'} className={fieldCls} style={fieldStyle} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>{lang === 'ar' ? 'التصنيف' : 'Category'}</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {CATEGORY_PRESETS.map((c) => (
+                        <ChipButton key={c} active={prodCat === c} onClick={() => setProdCat(c)}>{c}</ChipButton>
+                      ))}
+                    </div>
+                    <input value={prodCat} onChange={(e) => setProdCat(e.target.value)} placeholder={lang === 'ar' ? 'أو اكتب تصنيف تاني' : 'Or type another category'} className={`mt-2 ${fieldCls}`} style={fieldStyle} />
+                  </div>
+                  <div>
+                    <label className={labelCls}>{lang === 'ar' ? 'الوحدة' : 'Unit'}</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {UNIT_PRESETS.map((u) => (
+                        <ChipButton key={u} active={prodUnit === u} onClick={() => setProdUnit(u)}>{u}</ChipButton>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={labelCls}>{lang === 'ar' ? 'المواصفات / اللون' : 'Shade / spec'}</label>
+                      <input value={prodSpec} onChange={(e) => setProdSpec(e.target.value)} placeholder="A2 · 16mm" className={fieldCls} style={fieldStyle} />
+                    </div>
+                    <div>
+                      <label className={labelCls}>{lang === 'ar' ? 'رقم التشغيلة (اختياري)' : 'Batch # (optional)'}</label>
+                      <input value={prodBatch} onChange={(e) => setProdBatch(e.target.value)} dir="ltr" className={fieldCls} style={fieldStyle} />
+                    </div>
+                  </div>
+                </fieldset>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-              <div className="flex flex-wrap gap-5">
-                <span>
-                  {lang === 'ar' ? 'إجمالي الفاتورة: ' : 'Total: '}
-                  <strong className="font-num">{fmtMoney(lineTotal, lang)}</strong>
-                </span>
-                <span>
-                  {lang === 'ar' ? 'مدفوع الآن: ' : 'Paid Now: '}
-                  <strong className="font-num" style={{ color: 'var(--semantic-success)' }}>{fmtMoney(paidNum, lang)}</strong>
-                </span>
-                <span>
-                  {lang === 'ar' ? 'دين متبقي علينا للشركة: ' : 'Remaining Debt Owed: '}
-                  <strong className="font-num" style={{ color: remainingDebt > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
-                    {fmtMoney(remainingDebt, lang)}
-                  </strong>
-                </span>
+                {/* 2. Supplier */}
+                <fieldset className="space-y-3 rounded-2xl border p-3.5 sm:p-4" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <legend className="flex items-center gap-1.5 px-1 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                    <Buildings weight="duotone" size={15} />
+                    {lang === 'ar' ? 'الشركة المورّدة' : 'Supplier'}
+                  </legend>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="sm:col-span-3">
+                      <label className={labelCls}>{lang === 'ar' ? 'اسم الشركة *' : 'Company name *'}</label>
+                      <input
+                        list="dent-suppliers-list"
+                        value={supplierName}
+                        onChange={(e) => setSupplierName(e.target.value)}
+                        placeholder={lang === 'ar' ? 'اختر شركة مسجلة أو اكتب اسم جديد' : 'Pick a saved supplier or type a new one'}
+                        className={fieldCls}
+                        style={fieldStyle}
+                      />
+                      <datalist id="dent-suppliers-list">
+                        {suppliers.map((s) => (
+                          <option key={s.id} value={s.name} />
+                        ))}
+                      </datalist>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className={labelCls}>{lang === 'ar' ? 'رقم فاتورة الشركة (اختياري)' : 'Supplier invoice # (optional)'}</label>
+                      <input value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} dir="ltr" className={fieldCls} style={fieldStyle} />
+                    </div>
+                    <div>
+                      <label className={labelCls}>{lang === 'ar' ? 'تليفون الشركة (لو جديدة)' : 'Phone (new supplier)'}</label>
+                      <input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} dir="ltr" placeholder="01xxxxxxxxx" className={fieldCls} style={fieldStyle} />
+                    </div>
+                  </div>
+                </fieldset>
+
+                {/* 3. Quantity, price and payment */}
+                <fieldset className="space-y-3 rounded-2xl border p-3.5 sm:p-4" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <legend className="flex items-center gap-1.5 px-1 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                    <CurrencyDollar weight="duotone" size={15} />
+                    {lang === 'ar' ? 'الكمية والسعر والدفع' : 'Quantity, price & payment'}
+                  </legend>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className={labelCls}>{lang === 'ar' ? 'الكمية *' : 'Quantity *'}</label>
+                      <div className="flex items-stretch overflow-hidden rounded-xl border" style={fieldStyle}>
+                        <button type="button" aria-label="-" onClick={() => setProdQty(String(Math.max(1, (Number(prodQty) || 1) - 1)))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
+                          <Minus weight="bold" size={14} />
+                        </button>
+                        <input type="number" min={0.1} step="any" value={prodQty} onChange={(e) => setProdQty(e.target.value)} className="font-num w-full min-w-0 bg-transparent px-2 py-2 text-center text-sm font-bold outline-none" />
+                        <button type="button" aria-label="+" onClick={() => setProdQty(String((Number(prodQty) || 0) + 1))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
+                          <Plus weight="bold" size={14} />
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className={labelCls}>{lang === 'ar' ? `سعر ال${prodUnit || 'وحدة'} *` : 'Unit price *'}</label>
+                      <div className="flex items-center rounded-xl border pe-3" style={fieldStyle}>
+                        <input type="number" min={0} step="any" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="1450" className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold outline-none" />
+                        <span className="shrink-0 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'ج.م' : 'EGP'}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelCls}>{lang === 'ar' ? 'دفعت كام؟' : 'How much was paid?'}</label>
+                    <div className="grid grid-cols-3 gap-1.5 rounded-xl p-1" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
+                      {PAY_MODES.map((m) => (
+                        <button
+                          key={m.key}
+                          type="button"
+                          onClick={() => choosePayMode(m.key)}
+                          className="cursor-pointer rounded-lg px-2 py-2 text-[11px] font-bold transition"
+                          style={{
+                            background: payMode === m.key ? 'var(--nav-active-bg)' : 'transparent',
+                            color: payMode === m.key ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
+                          }}
+                        >
+                          {lang === 'ar' ? m.ar : m.en}
+                        </button>
+                      ))}
+                    </div>
+                    {payMode === 'partial' && (
+                      <div className="mt-2 flex items-center rounded-xl border pe-3" style={fieldStyle}>
+                        <input type="number" min={0} max={lineTotal} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المدفوع' : 'Amount paid'} className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold outline-none" />
+                        <span className="shrink-0 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'ج.م' : 'EGP'}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {payMode !== 'credit' && (
+                    <div>
+                      <label className={labelCls}>{lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}</label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                          <ChipButton key={k} active={payMethod === Number(k)} onClick={() => setPayMethod(Number(k))}>
+                            {lang === 'ar' ? v.ar : v.en}
+                          </ChipButton>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className={labelCls}>{lang === 'ar' ? 'ملاحظات (اختياري)' : 'Notes (optional)'}</label>
+                    <textarea value={purNotes} onChange={(e) => setPurNotes(e.target.value)} rows={2} className={`${fieldCls} resize-none`} style={fieldStyle} />
+                  </div>
+                </fieldset>
               </div>
 
-              <button
-                type="button"
-                disabled={!prodName.trim() || !supplierName.trim() || !Number(prodPrice) || recordPurchaseMutation.isPending}
-                onClick={() => recordPurchaseMutation.mutate()}
-                className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold disabled:opacity-50"
-              >
-                <Plus weight="bold" size={14} />
-                {lang === 'ar' ? 'حفظ في المخزن وترحيل الحسابات' : 'Save Purchase & Post Ledger'}
-              </button>
+              {/* Summary */}
+              <aside className="lg:sticky lg:top-24 lg:self-start">
+                <div className="space-y-3 rounded-2xl border p-4" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>{lang === 'ar' ? 'ملخص الفاتورة' : 'Summary'}</p>
+                  <div className="rounded-xl p-3" style={{ backgroundColor: 'var(--bg-surface-solid)' }}>
+                    <p className="truncate text-sm font-bold">{prodName.trim() || (lang === 'ar' ? 'منتج جديد' : 'New product')}</p>
+                    <p className="font-num text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      {Number(prodQty) || 0} {prodUnit} × {fmtMoney(Number(prodPrice) || 0, lang)}
+                    </p>
+                  </div>
+                  <dl className="space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <dt style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'الإجمالي' : 'Total'}</dt>
+                      <dd className="font-num text-base font-bold">{fmtMoney(lineTotal, lang)}</dd>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <dt style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'مدفوع الآن' : 'Paid now'}</dt>
+                      <dd className="font-num font-bold" style={{ color: 'var(--semantic-success)' }}>{fmtMoney(paidNum, lang)}</dd>
+                    </div>
+                    <div className="flex items-center justify-between border-t pt-2" style={{ borderColor: 'var(--border-hairline)' }}>
+                      <dt style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'دين علينا للشركة' : 'Owed to supplier'}</dt>
+                      <dd className="font-num font-bold" style={{ color: remainingDebt > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
+                        {fmtMoney(remainingDebt, lang)}
+                      </dd>
+                    </div>
+                  </dl>
+                  <button
+                    type="button"
+                    disabled={!canSavePurchase}
+                    onClick={() => recordPurchaseMutation.mutate()}
+                    className="btn-coral flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50"
+                  >
+                    <Plus weight="bold" size={15} />
+                    {saveLabel}
+                  </button>
+                  {!canSavePurchase && !recordPurchaseMutation.isPending && (
+                    <p className="text-center text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                      {lang === 'ar' ? 'اكتب اسم المنتج والشركة والسعر عشان تحفظ.' : 'Enter the product, supplier and price to save.'}
+                    </p>
+                  )}
+                </div>
+              </aside>
             </div>
           </SpotlightCard>
 

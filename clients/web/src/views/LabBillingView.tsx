@@ -1,6 +1,7 @@
 import { CreditCard, Crown, Headset, ShieldCheck } from '@phosphor-icons/react'
 import { fmtDate, fmtMoney } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
+import { SubscriptionCountdownBanner, subscriptionNeedsAttention } from '../components/SubscriptionCountdownBanner'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
@@ -15,6 +16,11 @@ export function LabBillingView({ lang, onContactBillingSupport }: LabBillingView
 
   return (
     <div className="space-y-4">
+      {/* Plan, countdown and renewal. On other screens this strip only appears when renewal is close (see App). */}
+      {user?.subscription && !subscriptionNeedsAttention(user.subscription) && (
+        <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
+      )}
+
       {/* Header + Contact Billing Support CTA */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">

@@ -1,6 +1,7 @@
 import { ArrowClockwise, HourglassMedium, SignOut, XCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { EmailUnverifiedBanner, EmailVerifyLinkNotice } from '../components/EmailVerification'
 import type { Lang } from '../i18n/translations'
 
 /** Shown to a self-registered lab until the platform approves it (or after a rejection). */
@@ -37,6 +38,8 @@ export default function LabPendingApprovalView({ lang, rejected }: { lang: Lang;
   return (
     <div dir={ar ? 'rtl' : 'ltr'} className="flex min-h-screen items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-primary)' }}>
       <div className="card-surface w-full max-w-lg space-y-4 rounded-3xl p-8 text-center">
+        <EmailVerifyLinkNotice lang={lang} />
+        <EmailUnverifiedBanner lang={lang} />
         <Icon weight="duotone" size={56} className="mx-auto" style={{ color: rejected ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }} />
         <h1 className="font-display text-2xl font-bold">{copy.title[lang]}</h1>
         <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>

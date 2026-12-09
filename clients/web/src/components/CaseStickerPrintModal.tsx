@@ -25,7 +25,6 @@ export interface StickerCaseInfo {
   doctorNameAr: string
   doctorPhone?: string | null
   clinicName?: string | null
-  pickupAddress?: string | null
   serviceSummary: string
   toothNumbersSummary?: string | null
   totalUnits: number
@@ -267,7 +266,6 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
           <div class="info-cell"><span>تاريخ الاستلام:</span> <strong dir="ltr">${createdStr}</strong></div>
           <div class="info-cell"><span>موعد التسليم:</span> <strong dir="ltr" style="color:#c2410c;">${dueStr}</strong></div>
           ${info.doctorPhone ? `<div class="info-cell"><span>هاتف العيادة:</span> <strong dir="ltr">${escapeHtml(info.doctorPhone)}</strong></div>` : ''}
-          ${info.pickupAddress ? `<div class="info-cell"><span>العنوان:</span> <strong>${escapeHtml(info.pickupAddress)}</strong></div>` : ''}
         </div>
 
         ${info.remakeReason ? `<div class="remake-box"><strong>سبب الإعادة (Remake):</strong> ${escapeHtml(info.remakeReason)}</div>` : ''}

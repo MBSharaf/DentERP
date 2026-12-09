@@ -1938,20 +1938,7 @@ function buildInitialDb(): PreviewDb {
     },
   ]
 
-  const announcements: PlatformAnnouncementItem[] = [
-    {
-      id: 'ann-1',
-      title: 'تحديث دنت تاج الجديد: عارض 3D STL + ستيكر الباركود + عمولات الفنيين',
-      message: 'تم تفعيل معاينة ملفات 3D (STL/OBJ/PLY) مباشرة داخل كل حالة، وطباعة ستيكر الباركود للعلب مع المسح السريع بالكاميرا وحساب إنتاجية وعمولات الفنيين تلقائياً!',
-      severity: 'Success',
-      targetTenantId: null,
-      targetLabNameAr: null,
-      isActive: true,
-      expiresAtUtc: isoOffsetDays(30),
-      createdByName: 'م. محمد شرف (صاحب المشروع)',
-      createdAtUtc: isoOffsetDays(-1),
-    },
-  ]
+  const announcements: PlatformAnnouncementItem[] = []
 
   const tickets: SupportTicketDetail[] = [
     {
@@ -2125,7 +2112,7 @@ function buildInitialDb(): PreviewDb {
   ]
 
   return {
-    version: 3,
+    version: 4,
     tenants,
     users,
     services,
@@ -2157,7 +2144,7 @@ function loadDb(): PreviewDb {
     const raw = localStorage.getItem(PREVIEW_DB_KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as PreviewDb
-      if (parsed && parsed.version === 3 && Array.isArray(parsed.tenants) && Array.isArray(parsed.users)) {
+      if (parsed && parsed.version === 4 && Array.isArray(parsed.tenants) && Array.isArray(parsed.users)) {
         return parsed
       }
     }

@@ -337,7 +337,6 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         doctorNameAr: selectedDoc?.fullNameAr ?? '',
         doctorPhone: selectedDoc?.phone ?? null,
         clinicName: selectedClinic?.name ?? selectedDoc?.defaultClinicName ?? null,
-        pickupAddress: pickupAddress.trim() || null,
         serviceSummary: activeService.nameAr,
         toothNumbersSummary: selectedTeeth.join(', '),
         totalUnits: selectedTeeth.length,

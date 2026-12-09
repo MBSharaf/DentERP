@@ -20,6 +20,7 @@ import { fmtMoney } from '../api/enums'
 import { KpiSparkline } from '../components/KpiSparkline'
 import { RestorationMixChart, type RestorationMixInput } from '../components/RestorationMixChart'
 import { RevenueAnalyticsChart, type PeriodKey, type RevenuePoint } from '../components/RevenueAnalyticsChart'
+import { LabLogo } from '../components/LabLogo'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
@@ -192,7 +193,9 @@ export function DashboardView({
                 </span>
               </div>
 
-              <div>
+              <div className="flex items-center gap-3 sm:gap-4">
+                <LabLogo size={64} className="rounded-2xl p-1.5" />
+                <div className="min-w-0">
                 <h2 className="font-display text-xl font-bold tracking-tight text-white sm:text-[26px]">
                   {labName}
                 </h2>
@@ -201,6 +204,7 @@ export function DashboardView({
                     ? `صافي ربح الشهر: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · الدكاترة النشطين: ${d?.totalDoctorsCount ?? 0} · الحالات الجارية: ${d?.activeCasesCount ?? 0}`
                     : `Monthly net profit: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Active doctors: ${d?.totalDoctorsCount ?? 0} · Active cases: ${d?.activeCasesCount ?? 0}`}
                 </p>
+              </div>
               </div>
             </div>
 
