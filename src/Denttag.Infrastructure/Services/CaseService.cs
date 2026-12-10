@@ -180,12 +180,14 @@ public sealed class CaseService(
 
         var builtItems = new List<CaseItem>();
         var priceOverridden = false;
+        LabService? primaryService = null;
 
         foreach (var input in request.Items)
         {
             var serviceId = request.IsMockup && mockupService is not null ? mockupService.Id : input.LabServiceId;
             var service = await db.LabServices.AsNoTracking().FirstOrDefaultAsync(s => s.Id == serviceId, ct)
                           ?? throw new NotFoundException(nameof(LabService), serviceId);
+            primaryService ??= service;
 
             var validTeeth = FdiToothValidator.ParseAndValidate(input.ToothNumbersCsv, service.UnitType);
             var units = CasePricingCalculator.ComputeUnitCount(service.UnitType, validTeeth, input.ExplicitUnits);
@@ -217,6 +219,7 @@ public sealed class CaseService(
                 TenantId = tenantId,
                 LabServiceId = service.Id,
                 CategorySnapshot = service.Category,
+                MaterialSnapshot = service.Material ?? service.Category,
                 ServiceNameSnapshotAr = service.NameAr,
                 ServiceNameSnapshotEn = service.NameEn,
                 ToothNumbersCsv = FdiToothValidator.FormatCsv(validTeeth),
@@ -233,18 +236,120 @@ public sealed class CaseService(
             builtItems.Select(i => i.LineTotal),
             request.DiscountAmount);
 
-        var selectedStages = request.IsMockup
-            ? [ProductionStage.Design]
-            : (request.Stages is { Count: > 0 }
-                ? request.Stages.Distinct().OrderBy(s => (int)s).ToList()
-                : [ProductionStage.Design, ProductionStage.Milling, ProductionStage.Layering, ProductionStage.Glazing, ProductionStage.QC]);
-
         AppUser? initialTech = null;
         if (request.InitialTechnicianId.HasValue && request.InitialTechnicianId.Value != Guid.Empty)
         {
             initialTech = await db.Users.AsNoTracking()
                 .FirstOrDefaultAsync(u => u.Id == request.InitialTechnicianId.Value && u.TenantId == tenantId && u.IsActive, ct);
         }
+
+        // Resolve Dynamic Workflow Template (explicitly requested OR linked to primary service when no legacy stage override)
+        WorkflowTemplate? resolvedWorkflow = null;
+        if (!request.IsMockup)
+        {
+            var wfId = request.WorkflowTemplateId
+                       ?? (request.Stages is null or { Count: 0 } ? primaryService?.WorkflowTemplateId : null);
+            if (wfId.HasValue)
+            {
+                resolvedWorkflow = await db.WorkflowTemplates.AsNoTracking()
+                    .Include(w => w.Stages)
+                    .FirstOrDefaultAsync(w => w.Id == wfId.Value && w.IsActive, ct);
+            }
+        }
+
+        List<CaseStage> builtStages;
+        string? workflowSnapshotJson = null;
+
+        if (resolvedWorkflow is not null && resolvedWorkflow.Stages.Count > 0)
+        {
+            var orderedTplStages = resolvedWorkflow.Stages.OrderBy(s => s.SortOrder).ToList();
+            workflowSnapshotJson = JsonSerializer.Serialize(new
+            {
+                resolvedWorkflow.Id,
+                resolvedWorkflow.Code,
+                resolvedWorkflow.NameAr,
+                resolvedWorkflow.NameEn,
+                resolvedWorkflow.Version,
+                CapturedAtUtc = DateTimeOffset.UtcNow,
+                Stages = orderedTplStages.Select(s => new
+                {
+                    s.Code,
+                    s.NameAr,
+                    s.NameEn,
+                    s.NameFr,
+                    s.SortOrder,
+                    s.DepartmentId,
+                    s.DepartmentNameSnapshot,
+                    s.MappedLegacyStage,
+                    s.EstimatedHours,
+                    s.IsMandatory,
+                    s.RequiresManagerApproval,
+                    s.RequiresDoctorApproval,
+                    s.AllowReturnToPrevious,
+                    s.AllowedNextStageCodesJson,
+                }),
+            }, JsonOpts);
+
+            builtStages = orderedTplStages.Select((s, idx) =>
+            {
+                var assigneeId = idx == 0 && initialTech is not null ? initialTech.Id : s.DefaultAssigneeUserId;
+                var assigneeName = idx == 0 && initialTech is not null ? initialTech.FullName : s.DefaultAssigneeName;
+                var started = idx == 0 && initialTech is not null;
+                return new CaseStage
+                {
+                    TenantId = tenantId,
+                    Stage = s.MappedLegacyStage,
+                    StageCode = s.Code,
+                    StageNameAr = s.NameAr,
+                    StageNameEn = s.NameEn,
+                    StageNameFr = s.NameFr,
+                    DepartmentId = s.DepartmentId,
+                    DepartmentName = s.DepartmentNameSnapshot,
+                    SortOrder = idx + 1,
+                    EstimatedHours = s.EstimatedHours,
+                    IsMandatory = s.IsMandatory,
+                    RequiresManagerApproval = s.RequiresManagerApproval,
+                    RequiresDoctorApproval = s.RequiresDoctorApproval,
+                    AllowReturnToPrevious = s.AllowReturnToPrevious,
+                    AllowedNextStageCodesJson = s.AllowedNextStageCodesJson,
+                    Status = started ? StageStatus.InProgress : StageStatus.NotStarted,
+                    AssignedTechnicianId = assigneeId,
+                    AssignedTechnicianName = assigneeName,
+                    StartedAtUtc = started ? DateTimeOffset.UtcNow : null,
+                };
+            }).ToList();
+        }
+        else
+        {
+            var selectedStages = request.IsMockup
+                ? [ProductionStage.Design]
+                : (request.Stages is { Count: > 0 }
+                    ? request.Stages.Distinct().OrderBy(s => (int)s).ToList()
+                    : [ProductionStage.Design, ProductionStage.Milling, ProductionStage.Layering, ProductionStage.Glazing, ProductionStage.QC]);
+
+            builtStages = selectedStages.Select((s, idx) =>
+            {
+                var (arName, enName, frName) = LegacyStageLabel(s);
+                return new CaseStage
+                {
+                    TenantId = tenantId,
+                    Stage = s,
+                    StageCode = s.ToString().ToLowerInvariant(),
+                    StageNameAr = arName,
+                    StageNameEn = enName,
+                    StageNameFr = frName,
+                    SortOrder = idx + 1,
+                    IsMandatory = true,
+                    AllowReturnToPrevious = true,
+                    Status = idx == 0 && initialTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
+                    AssignedTechnicianId = idx == 0 ? initialTech?.Id : null,
+                    AssignedTechnicianName = idx == 0 ? initialTech?.FullName : null,
+                    StartedAtUtc = idx == 0 && initialTech is not null ? DateTimeOffset.UtcNow : null,
+                };
+            }).ToList();
+        }
+
+        var firstStage = builtStages.FirstOrDefault();
 
         var entity = new DentalCase
         {
@@ -256,7 +361,7 @@ public sealed class CaseService(
             ImpressionMode = request.ImpressionMode,
             DeliveryMethod = DeliveryMethod.LabCourier,
             PickupAddress = string.IsNullOrWhiteSpace(request.PickupAddress) ? clinic?.Address ?? string.Empty : request.PickupAddress.Trim(),
-            DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(3) : request.DueDateUtc,
+            DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(primaryService?.EstimatedDays ?? 3) : request.DueDateUtc,
             IsUrgent = request.IsUrgent,
             IsMockup = request.IsMockup,
             Notes = request.Notes?.Trim() ?? string.Empty,
@@ -268,18 +373,17 @@ public sealed class CaseService(
             TotalAmount = total,
             AdvanceDepositAmount = Math.Clamp(decimal.Round(request.AdvanceDepositAmount, 5, MidpointRounding.AwayFromZero), 0m, total),
             PriceOverriddenByUserId = priceOverridden ? currentUser.UserId : null,
+            WorkflowTemplateId = resolvedWorkflow?.Id,
+            WorkflowTemplateNameSnapshot = resolvedWorkflow?.NameAr,
+            WorkflowSnapshotJson = workflowSnapshotJson,
+            CurrentDepartmentId = firstStage?.DepartmentId,
+            CurrentDepartmentName = firstStage?.DepartmentName,
+            CurrentStageCode = firstStage?.StageCode,
+            CurrentStageNameAr = firstStage?.StageNameAr,
+            CurrentStageNameEn = firstStage?.StageNameEn,
             CreatedByUserId = currentUser.UserId ?? Guid.Empty,
             Items = builtItems,
-            Stages = selectedStages.Select((s, idx) => new CaseStage
-            {
-                TenantId = tenantId,
-                Stage = s,
-                SortOrder = idx + 1,
-                Status = idx == 0 && initialTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
-                AssignedTechnicianId = idx == 0 ? initialTech?.Id : null,
-                AssignedTechnicianName = idx == 0 ? initialTech?.FullName : null,
-                StartedAtUtc = idx == 0 && initialTech is not null ? DateTimeOffset.UtcNow : null,
-            }).ToList(),
+            Stages = builtStages,
             History =
             [
                 new CaseHistory
@@ -437,6 +541,7 @@ public sealed class CaseService(
         }
 
         RollUpCaseStatus(entity);
+        WorkflowExecutionService.SyncCurrentCasePosition(entity);
 
         db.CaseHistories.Add(new CaseHistory
         {
@@ -505,6 +610,7 @@ public sealed class CaseService(
             stage.Notes = request.Notes.Trim();
 
         RollUpCaseStatus(entity);
+        WorkflowExecutionService.SyncCurrentCasePosition(entity);
 
         var detailText = string.IsNullOrWhiteSpace(previousName)
             ? $"Assigned {stage.Stage} to {stage.AssignedTechnicianName ?? "Unassigned"}"
@@ -616,6 +722,8 @@ public sealed class CaseService(
                 ? CaseStatus.Remake
                 : CaseStatus.InProduction;
         }
+
+        WorkflowExecutionService.SyncCurrentCasePosition(entity);
 
         var targetName = request.TargetStage == 99 ? "ReadyForDelivery" : ((ProductionStage)request.TargetStage).ToString();
         db.CaseHistories.Add(new CaseHistory
@@ -916,6 +1024,16 @@ public sealed class CaseService(
         return new GlobalSearchResultDto(cases, doctors, invoices, materials, suppliers, tickets);
     }
 
+    private static (string Ar, string En, string Fr) LegacyStageLabel(ProductionStage s) => s switch
+    {
+        ProductionStage.Design => ("التصميم CAD", "CAD Design", "Conception CAO"),
+        ProductionStage.Milling => ("التفريز CAM", "CAM Milling", "Usinage FAO"),
+        ProductionStage.Layering => ("الطبقات / البورسلين", "Layering / Porcelain", "Stratification / Céramique"),
+        ProductionStage.Glazing => ("الجليز", "Glazing", "Glaçage"),
+        ProductionStage.QC => ("الجودة QC", "Quality QC", "Contrôle Qualité"),
+        _ => (s.ToString(), s.ToString(), s.ToString()),
+    };
+
     private static void RollUpCaseStatus(DentalCase entity)
     {
         var allDone = entity.Stages.All(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
@@ -995,7 +1113,12 @@ public sealed class CaseService(
             ShowMoney ? c.TotalAmount : null,
             c.InvoiceId,
             c.Invoice?.InvoiceNumber,
-            c.Attachments.Count);
+            c.Attachments.Count,
+            c.CurrentDepartmentId ?? activeStage?.DepartmentId,
+            c.CurrentDepartmentName ?? activeStage?.DepartmentName,
+            c.CurrentStageNameAr ?? (string.IsNullOrWhiteSpace(activeStage?.StageNameAr) ? null : activeStage.StageNameAr),
+            c.CurrentStageNameEn ?? (string.IsNullOrWhiteSpace(activeStage?.StageNameEn) ? null : activeStage.StageNameEn),
+            c.IsOnHold);
     }
 
     private CaseDetailDto MapDetail(DentalCase c) => new(
@@ -1039,12 +1162,24 @@ public sealed class CaseService(
             ShowMoney ? i.UnitPrice : null, i.PriceSource, ShowMoney ? i.LineTotal : null)).ToList(),
         c.Stages.OrderBy(s => s.SortOrder).Select(s => new CaseStageDto(
             s.Id, s.Stage, s.SortOrder, s.Status, s.AssignedTechnicianId, s.AssignedTechnicianName,
-            s.CompletedByUserName, s.Notes, s.StartedAtUtc, s.CompletedAtUtc)).ToList(),
+            s.CompletedByUserName, s.Notes, s.StartedAtUtc, s.CompletedAtUtc,
+            s.StageCode, s.StageNameAr, s.StageNameEn, s.StageNameFr,
+            s.DepartmentId, s.DepartmentName, s.EstimatedHours, s.IsMandatory,
+            s.RequiresManagerApproval, s.RequiresDoctorApproval, s.AllowReturnToPrevious,
+            WorkflowTransitionGuard.ParseAllowedNextCodes(s.AllowedNextStageCodesJson),
+            s.IsPaused, s.IsOnHold, s.HoldReason, s.ApprovedByManagerName, s.ApprovedAtUtc,
+            s.ProblemReported, s.ProblemDescription)).ToList(),
         c.Attachments.OrderByDescending(a => a.CreatedAtUtc).Select(a => new CaseAttachmentDto(
             a.Id, a.CaseId, a.Stage, a.Category, a.OriginalFileName, a.ContentType,
             a.Extension, a.SizeBytes, a.Sha256Hex, a.Caption, a.UploadedByName, a.CreatedAtUtc)).ToList(),
         c.History.OrderByDescending(h => h.CreatedAtUtc).Select(h => new CaseHistoryDto(
-            h.Id, h.ActorName, h.Action, h.Details, h.CreatedAtUtc)).ToList());
+            h.Id, h.ActorName, h.Action, h.Details, h.CreatedAtUtc)).ToList(),
+        c.WorkflowTemplateId,
+        c.WorkflowTemplateNameSnapshot,
+        c.CurrentDepartmentId,
+        c.CurrentDepartmentName,
+        c.IsOnHold,
+        c.HoldReason);
 }
 
 public sealed class CaseAttachmentService(

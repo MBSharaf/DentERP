@@ -2,6 +2,7 @@ using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Application.Common;
 using Denttag.Application.Inventory;
+using Denttag.Application.Platform;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Exceptions;
 using Denttag.Infrastructure.Persistence;
@@ -14,7 +15,8 @@ public sealed class InventoryService(
     ITenantContext tenantContext,
     ICurrentUser currentUser,
     IAccountingEngine accounting,
-    ITenantSequenceGenerator sequences) : IInventoryService
+    ITenantSequenceGenerator sequences,
+    INotificationService notifications) : IInventoryService
 {
     public async Task<InventoryOverviewDto> GetOverviewAsync(CancellationToken ct = default)
     {
@@ -387,6 +389,20 @@ public sealed class InventoryService(
         }
 
         await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyEventAsync(
+            tenantId, null, "LabInventory", "Inventory", "Success", "PurchaseReceived",
+            titleAr: $"تم استلام فاتورة مشتريات خامات: {purchaseNumber}",
+            bodyAr: $"المورد: {supplier.Name} - الإجمالي: {totalAmount:N2} ({purchase.Lines.Count} صنف).",
+            titleEn: $"Material purchase received: {purchaseNumber}",
+            bodyEn: $"Supplier: {supplier.Name} - Total: {totalAmount:N2} ({purchase.Lines.Count} items).",
+            titleFr: $"Achat matériel reçu : {purchaseNumber}",
+            bodyFr: $"Fournisseur : {supplier.Name} - Total : {totalAmount:N2}.",
+            actionRoute: "inventory",
+            entityId: purchase.Id.ToString(),
+            requiresPermission: "CanManageInventory",
+            ct: ct);
+
         return MapPurchase(purchase);
     }
 
@@ -504,6 +520,19 @@ public sealed class InventoryService(
 
         await db.SaveChangesAsync(ct);
 
+        await notifications.NotifyEventAsync(
+            tenantId, null, "LabFinance", "Financial", "Info", "SupplierPaymentRecorded",
+            titleAr: $"تم تسجيل دفعة للمورد {supplier.Name}",
+            bodyAr: $"إيصال {payment.ReceiptNumber} بقيمة {amount:N2}.",
+            titleEn: $"Supplier payment recorded: {supplier.Name}",
+            bodyEn: $"Receipt {payment.ReceiptNumber} for {amount:N2}.",
+            titleFr: $"Paiement fournisseur enregistré : {supplier.Name}",
+            bodyFr: $"Reçu {payment.ReceiptNumber} de {amount:N2}.",
+            actionRoute: "inventory",
+            entityId: payment.Id.ToString(),
+            requiresPermission: "CanViewFinance",
+            ct: ct);
+
         return new SupplierPaymentDto(
             payment.Id,
             payment.ReceiptNumber,
@@ -549,6 +578,24 @@ public sealed class InventoryService(
 
         db.StockMovements.Add(mv);
         await db.SaveChangesAsync(ct);
+
+        if (item.QuantityOnHand <= item.ReorderLevel)
+        {
+            var isOut = item.QuantityOnHand <= 0m;
+            await notifications.NotifyEventAsync(
+                tenantId, null, "LabInventory", "Inventory", isOut ? "Urgent" : "Warning",
+                isOut ? "MaterialOutOfStock" : "LowStockAlert",
+                titleAr: isOut ? $"نفاد خامة من المخزن: {item.Name}" : $"انخفاض المخزون عن الحد الأدنى: {item.Name}",
+                bodyAr: $"الكمية المتاحة الآن {item.QuantityOnHand:0.##} {item.Unit} (حد إعادة الطلب: {item.ReorderLevel:0.##}).",
+                titleEn: isOut ? $"Material out of stock: {item.Name}" : $"Low stock alert: {item.Name}",
+                bodyEn: $"Remaining {item.QuantityOnHand:0.##} {item.Unit} (reorder level: {item.ReorderLevel:0.##}).",
+                titleFr: isOut ? $"Rupture de stock : {item.Name}" : $"Stock faible : {item.Name}",
+                bodyFr: $"Quantité restante : {item.QuantityOnHand:0.##} {item.Unit} (seuil : {item.ReorderLevel:0.##}).",
+                actionRoute: "inventory",
+                entityId: item.Id.ToString(),
+                requiresPermission: "CanManageInventory",
+                ct: ct);
+        }
 
         return new StockMovementDto(
             mv.Id, item.Id, item.Name, mv.MovementType, mv.QuantityDelta, mv.UnitCost,

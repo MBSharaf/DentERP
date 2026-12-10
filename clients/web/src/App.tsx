@@ -1,5 +1,8 @@
 import {
+  Archive,
+  ArrowCounterClockwise,
   Barcode,
+  BellRinging,
   Buildings,
   CaretLeft,
   ChartBar,
@@ -10,7 +13,9 @@ import {
   EnvelopeSimple,
   Eye,
   EyeSlash,
+  Factory,
   FileText,
+  FlowArrow,
   Headset,
   UserPlus,
   Heartbeat,
@@ -48,7 +53,7 @@ import {
   type PlatformAnnouncementItem,
   type PlatformGlobalSearchResult,
 } from './api/client'
-import { isPlatformRole, ROLE_LABELS, setGlobalFinanceMasked } from './api/enums'
+import { isPlatformRole, pickLang, ROLE_LABELS, setGlobalFinanceMasked } from './api/enums'
 import { BrandMark, BrandWordmark } from './components/BrandMark'
 import { LabLogo } from './components/LabLogo'
 import { EmailUnverifiedBanner, EmailVerifyLinkNotice } from './components/EmailVerification'
@@ -86,6 +91,17 @@ const TechniciansPayrollView = lazy(() => import('./views/TechniciansPayrollView
 const SystemHealthView = lazy(() => import('./views/SystemHealthView').then((m) => ({ default: m.SystemHealthView })))
 const QuickScanModal = lazy(() => import('./components/QuickScanModal').then((m) => ({ default: m.QuickScanModal })))
 const PublicPageView = lazy(() => import('./views/PublicPageView').then((m) => ({ default: m.PublicPageView })))
+const DepartmentsAndWorkflowsView = lazy(() =>
+  import('./views/DepartmentsAndWorkflowsView').then((m) => ({ default: m.DepartmentsAndWorkflowsView })),
+)
+const DepartmentDashboardView = lazy(() =>
+  import('./views/DepartmentDashboardView').then((m) => ({ default: m.DepartmentDashboardView })),
+)
+const OutsourcingView = lazy(() => import('./views/OutsourcingView').then((m) => ({ default: m.OutsourcingView })))
+const SupplierShareView = lazy(() => import('./views/SupplierShareView'))
+const RemakesView = lazy(() => import('./views/RemakesView').then((m) => ({ default: m.RemakesView })))
+const NotificationsView = lazy(() => import('./views/NotificationsView').then((m) => ({ default: m.NotificationsView })))
+const DataTransferView = lazy(() => import('./views/DataTransferView').then((m) => ({ default: m.DataTransferView })))
 // Matches Denttag.Domain.Enums.LabApprovalStatus
 const LAB_APPROVAL_STATES = ['Approved', 'PendingApproval', 'Rejected'] as const
 const LAB_APPROVED = LAB_APPROVAL_STATES.indexOf('Approved')
@@ -224,10 +240,17 @@ export function App() {
     }
   }
 
+  const cycleLang = () => setLang((p) => (p === 'ar' ? 'en' : p === 'en' ? 'fr' : 'ar'))
+
   useEffect(() => {
     document.documentElement.lang = lang
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
-    document.title = lang === 'ar' ? 'دنت تاج — إدارة معامل الأسنان' : 'Denttag — Dental Lab Operations'
+    document.title = pickLang(
+      lang,
+      'دنت تاج — إدارة معامل الأسنان',
+      'Denttag — Dental Lab Operations',
+      'Denttag — Gestion de Laboratoire Dentaire',
+    )
   }, [lang])
 
   useEffect(() => {
@@ -286,15 +309,29 @@ export function App() {
 
   const visibleBroadcasts = (labBroadcastsQuery.data ?? []).filter((a) => !dismissedBroadcastIds.includes(a.id))
 
-  // Public pages (/about, /contact, /legal/*) render the same for visitors and signed-in users.
+  // Public & token-scoped portals (/doctor-portal/:token, /supplier-order/:token, /about, /contact, /legal/*)
   if (publicRoute) {
+    if (publicRoute.kind === 'doctor-portal') {
+      return (
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+          <DoctorPortalView linkToken={publicRoute.token} lang={lang} onToggleLang={cycleLang} onSelectLang={setLang} />
+        </Suspense>
+      )
+    }
+    if (publicRoute.kind === 'supplier-order') {
+      return (
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+          <SupplierShareView token={publicRoute.token} lang={lang} onSelectLang={setLang} />
+        </Suspense>
+      )
+    }
     return (
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
         <PublicPageView
           route={publicRoute}
           lang={lang}
           theme={theme}
-          onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
+          onToggleLang={cycleLang}
           onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
         />
       </Suspense>
@@ -307,7 +344,7 @@ export function App() {
         <AuthView
           lang={lang}
           theme={theme}
-          onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))}
+          onToggleLang={cycleLang}
           onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
         />
       </Suspense>
@@ -326,7 +363,7 @@ export function App() {
   if (user?.role === 'Doctor') {
     return (
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
-        <DoctorPortalView lang={lang} onToggleLang={() => setLang((p) => (p === 'ar' ? 'en' : 'ar'))} />
+        <DoctorPortalView lang={lang} onToggleLang={cycleLang} onSelectLang={setLang} />
       </Suspense>
     )
   }
@@ -372,6 +409,12 @@ export function App() {
     'new-case': t.navNewCase,
     cases: isScopedTech ? t.navMyTasks : t.navCases,
     production: t.navProduction,
+    departments: t.navDepartments,
+    'dept-dashboard': t.navDeptDashboard,
+    outsourcing: t.navOutsourcing,
+    remakes: t.navRemakes,
+    notifications: t.navNotifications,
+    'data-transfer': t.navDataTransfer,
     dispatch: t.navDispatch,
     doctors: t.navDoctors,
     invoices: t.navInvoices,
@@ -405,7 +448,7 @@ export function App() {
       : user?.labNameEn || t.labWorkspace
 
   const roleMeta = user?.role ? ROLE_LABELS[user.role] : null
-  const roleLabel = roleMeta ? (lang === 'ar' ? roleMeta.ar : roleMeta.en) : user?.role
+  const roleLabel = roleMeta ? pickLang(lang, roleMeta.ar, roleMeta.en, roleMeta.fr) : user?.role
 
   const renderNavGroups = (collapsed: boolean, idSuffix: string) => (
     <>
@@ -480,10 +523,13 @@ export function App() {
               <SidebarButton active={activeNav === 'new-case'} collapsed={collapsed} icon={Sparkle} label={t.navNewCase} layoutGroup={idSuffix} onClick={() => navigateTo('new-case')} />
             )}
             <SidebarButton active={activeNav === 'cases'} collapsed={collapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} layoutGroup={idSuffix} onClick={() => navigateTo('cases')} />
+            <SidebarButton active={activeNav === 'dept-dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDeptDashboard} layoutGroup={idSuffix} onClick={() => navigateTo('dept-dashboard')} />
             <SidebarButton active={activeNav === 'production'} collapsed={collapsed} icon={Kanban} label={t.navProduction} layoutGroup={idSuffix} onClick={() => navigateTo('production')} />
             {canAssignTech && (
               <SidebarButton active={activeNav === 'dispatch'} collapsed={collapsed} icon={UsersThree} label={t.navDispatch} layoutGroup={idSuffix} onClick={() => navigateTo('dispatch')} />
             )}
+            <SidebarButton active={activeNav === 'outsourcing'} collapsed={collapsed} icon={Factory} label={t.navOutsourcing} layoutGroup={idSuffix} onClick={() => navigateTo('outsourcing')} />
+            <SidebarButton active={activeNav === 'remakes'} collapsed={collapsed} icon={ArrowCounterClockwise} label={t.navRemakes} layoutGroup={idSuffix} onClick={() => navigateTo('remakes')} />
             {canSeeMilling && (
               <SidebarButton active={activeNav === 'milling'} collapsed={collapsed} icon={Cube} label={t.navMilling} layoutGroup={idSuffix} onClick={() => navigateTo('milling')} />
             )}
@@ -520,6 +566,11 @@ export function App() {
                 {t.navSetup}
               </p>
             )}
+            {canSeeLabSetup && (
+              <SidebarButton active={activeNav === 'departments'} collapsed={collapsed} icon={FlowArrow} label={t.navDepartments} layoutGroup={idSuffix} onClick={() => navigateTo('departments')} />
+            )}
+            <SidebarButton active={activeNav === 'notifications'} collapsed={collapsed} icon={BellRinging} label={t.navNotifications} layoutGroup={idSuffix} onClick={() => navigateTo('notifications')} />
+            <SidebarButton active={activeNav === 'data-transfer'} collapsed={collapsed} icon={Archive} label={t.navDataTransfer} layoutGroup={idSuffix} onClick={() => navigateTo('data-transfer')} />
             {isLabOwnerOnly && (
               <SidebarButton active={activeNav === 'lab-billing'} collapsed={collapsed} icon={Crown} label={t.navLabBilling} layoutGroup={idSuffix} onClick={() => navigateTo('lab-billing')} />
             )}
@@ -721,16 +772,20 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setQuickScanOpen(true)}
-                  title={lang === 'ar' ? 'مسح باركود / QR علبة الحالة' : 'Quick Barcode / QR Scan'}
+                  title={pickLang(lang, 'مسح باركود / QR علبة الحالة', 'Quick Barcode / QR Scan', 'Scanner code-barres / QR')}
                   className="btn-surface hidden lg:inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold"
                 >
                   <Barcode weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
-                  <span className="hidden xl:inline">{lang === 'ar' ? 'مسح باركود' : 'Quick Scan'}</span>
+                  <span className="hidden xl:inline">{pickLang(lang, 'مسح باركود', 'Quick Scan', 'Scanner QR')}</span>
                 </button>
               )}
 
               {/* Universal Live Notifications Center */}
-              <NotificationBell lang={lang} onSelectNotification={handleNotificationClick} />
+              <NotificationBell
+                lang={lang}
+                onSelectNotification={handleNotificationClick}
+                onViewAll={!isPlatformTeam ? () => navigateTo('notifications') : undefined}
+              />
 
               {canToggleFinancePrivacy && (
                 <button
@@ -755,14 +810,23 @@ export function App() {
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
-                className="btn-surface hidden lg:inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-2xl px-3.5 text-xs font-bold"
-              >
-                <Translate weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
-                <span>{t.langSwitch}</span>
-              </button>
+              <div className="hidden lg:inline-flex h-9 items-center overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                <span className="px-2" style={{ color: 'var(--brand-teal-ink)' }}><Translate weight="duotone" size={15} /></span>
+                {(['ar', 'en', 'fr'] as Lang[]).map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => setLang(code)}
+                    className="h-full cursor-pointer px-2 text-[11px] font-bold uppercase transition"
+                    style={{
+                      backgroundColor: lang === code ? 'var(--brand-teal-solid)' : 'transparent',
+                      color: lang === code ? '#FFFFFF' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    {code === 'ar' ? 'ع' : code.toUpperCase()}
+                  </button>
+                ))}
+              </div>
 
               <button
                 type="button"
@@ -921,6 +985,24 @@ export function App() {
                 {activeNav === 'production' && !isPlatformTeam && (
                   <ProductionBoardView lang={lang} initialMode="stages" onOpenCase={openCaseById} />
                 )}
+                {activeNav === 'departments' && canSeeLabSetup && (
+                  <DepartmentsAndWorkflowsView lang={lang} />
+                )}
+                {activeNav === 'dept-dashboard' && !isPlatformTeam && (
+                  <DepartmentDashboardView lang={lang} onOpenCase={openCaseById} />
+                )}
+                {activeNav === 'outsourcing' && !isPlatformTeam && (
+                  <OutsourcingView lang={lang} canPay={canSeeAccounting} />
+                )}
+                {activeNav === 'remakes' && !isPlatformTeam && (
+                  <RemakesView lang={lang} canManageSettings={isOwnerOrManager} onOpenCase={openCaseById} />
+                )}
+                {activeNav === 'notifications' && !isPlatformTeam && (
+                  <NotificationsView lang={lang} canManageReminders={isOwnerOrManager} onSelectNotification={handleNotificationClick} />
+                )}
+                {activeNav === 'data-transfer' && !isPlatformTeam && (
+                  <DataTransferView lang={lang} canImport={isOwnerOrManager} isLabOwner={isLabOwnerOnly} />
+                )}
                 {activeNav === 'dispatch' && canAssignTech && (
                   <ProductionBoardView lang={lang} initialMode="dispatch" onOpenCase={openCaseById} />
                 )}
@@ -1065,7 +1147,7 @@ export function App() {
                 {/* Quick Tools & App Settings inside Mobile Sidebar Drawer */}
                 <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--border-hairline)' }}>
                   <p className="px-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
-                    {lang === 'ar' ? 'الأدوات السريعة والإعدادات' : 'Quick Tools & Preferences'}
+                    {pickLang(lang, 'الأدوات السريعة والإعدادات', 'Quick Tools & Preferences', 'Outils rapides et préférences')}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -1077,7 +1159,7 @@ export function App() {
                       className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                     >
                       <MagnifyingGlass weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
-                      <span>{lang === 'ar' ? 'بحث شامل' : 'Search'}</span>
+                      <span>{pickLang(lang, 'بحث شامل', 'Search', 'Rechercher')}</span>
                     </button>
 
                     {!isPlatformTeam && (
@@ -1090,17 +1172,17 @@ export function App() {
                         className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                       >
                         <Barcode weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
-                        <span>{lang === 'ar' ? 'مسح باركود' : 'Scan QR'}</span>
+                        <span>{pickLang(lang, 'مسح باركود', 'Scan QR', 'Scanner QR')}</span>
                       </button>
                     )}
 
                     <button
                       type="button"
-                      onClick={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
+                      onClick={cycleLang}
                       className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                     >
                       <Translate weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
-                      <span>{lang === 'ar' ? 'English (EN)' : 'العربية'}</span>
+                      <span>{lang === 'ar' ? 'EN / FR' : lang === 'en' ? 'Français (FR)' : 'العربية'}</span>
                     </button>
 
                     <button
@@ -1200,9 +1282,9 @@ export function App() {
           ) : (
             <>
               {canSeeDashboard && (
-                <BottomTab active={activeNav === 'dashboard'} icon={SquaresFour} label={lang === 'ar' ? 'الرئيسية' : 'Home'} onClick={() => navigateTo('dashboard')} />
+                <BottomTab active={activeNav === 'dashboard'} icon={SquaresFour} label={pickLang(lang, 'الرئيسية', 'Home', 'Accueil')} onClick={() => navigateTo('dashboard')} />
               )}
-              <BottomTab active={activeNav === 'cases'} icon={FileText} label={isScopedTech ? (lang === 'ar' ? 'مهامي' : 'Tasks') : lang === 'ar' ? 'الحالات' : 'Cases'} onClick={() => navigateTo('cases')} />
+              <BottomTab active={activeNav === 'cases'} icon={FileText} label={isScopedTech ? pickLang(lang, 'مهامي', 'Tasks', 'Tâches') : pickLang(lang, 'الحالات', 'Cases', 'Cas')} onClick={() => navigateTo('cases')} />
               {canCreateCase && (
                 <button
                   type="button"
@@ -1216,10 +1298,10 @@ export function App() {
               <BottomTab
                 active={activeNav === 'dispatch' || activeNav === 'production'}
                 icon={canAssignTech ? UsersThree : Kanban}
-                label={canAssignTech ? (lang === 'ar' ? 'التوزيع' : 'Dispatch') : lang === 'ar' ? 'الإنتاج' : 'Board'}
+                label={canAssignTech ? pickLang(lang, 'التوزيع', 'Dispatch', 'Répartition') : pickLang(lang, 'الإنتاج', 'Board', 'Production')}
                 onClick={() => navigateTo(canAssignTech ? 'dispatch' : 'production')}
               />
-              <BottomTab active={mobileDrawerOpen} icon={List} label={lang === 'ar' ? 'المزيد' : 'More'} onClick={() => setMobileDrawerOpen(true)} />
+              <BottomTab active={mobileDrawerOpen} icon={List} label={pickLang(lang, 'المزيد', 'More', 'Plus')} onClick={() => setMobileDrawerOpen(true)} />
             </>
           )}
         </div>

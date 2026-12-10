@@ -16,7 +16,7 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { API_BASE_URL, authedJson, downloadAuthedFile } from '../api/client'
-import { fmtMoney } from '../api/enums'
+import { fmtMoney, pickLang } from '../api/enums'
 import { KpiSparkline } from '../components/KpiSparkline'
 import { RestorationMixChart, type RestorationMixInput } from '../components/RestorationMixChart'
 import { RevenueAnalyticsChart, type PeriodKey, type RevenuePoint } from '../components/RevenueAnalyticsChart'
@@ -200,9 +200,12 @@ export function DashboardView({
                   {labName}
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-white/75 sm:text-sm">
-                  {lang === 'ar'
-                    ? `صافي ربح الشهر: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · الدكاترة النشطين: ${d?.totalDoctorsCount ?? 0} · الحالات الجارية: ${d?.activeCasesCount ?? 0}`
-                    : `Monthly net profit: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Active doctors: ${d?.totalDoctorsCount ?? 0} · Active cases: ${d?.activeCasesCount ?? 0}`}
+                  {pickLang(
+                    lang,
+                    `صافي ربح الشهر: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · الدكاترة النشطين: ${d?.totalDoctorsCount ?? 0} · الحالات الجارية: ${d?.activeCasesCount ?? 0}`,
+                    `Monthly net profit: ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Active doctors: ${d?.totalDoctorsCount ?? 0} · Active cases: ${d?.activeCasesCount ?? 0}`,
+                    `Bénéfice net mensuel : ${financeLocked ? '••••••' : fmtMoney(d?.netProfitThisMonth ?? 0, lang)} · Dentistes actifs : ${d?.totalDoctorsCount ?? 0} · Cas actifs : ${d?.activeCasesCount ?? 0}`,
+                  )}
                 </p>
               </div>
               </div>
@@ -261,7 +264,12 @@ export function DashboardView({
                   {fmtMoney(d?.monthlyRevenue ?? 0, lang)}
                 </p>
                 <p className="mt-1.5 truncate text-[10px] sm:text-[11px] text-white/55">
-                  {lang === 'ar' ? `تحصيل: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}` : `Paid: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`}
+                  {pickLang(
+                    lang,
+                    `تحصيل: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`,
+                    `Paid: ${financeLocked ? '••••••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`,
+                    `Encaissé : ${financeLocked ? '••••••' : fmtMoney(d?.monthlyCollected ?? 0, lang)}`,
+                  )}
                 </p>
               </div>
               <div className="hidden sm:block shrink-0">

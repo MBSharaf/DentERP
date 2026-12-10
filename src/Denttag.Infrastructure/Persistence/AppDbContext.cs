@@ -59,6 +59,25 @@ public sealed class AppDbContext(
     public DbSet<CaseBlockUsage> CaseBlockUsages => Set<CaseBlockUsage>();
     public DbSet<CaseDesign> CaseDesigns => Set<CaseDesign>();
     public DbSet<ContactMessage> ContactMessages => Set<ContactMessage>();
+    public DbSet<LabDepartment> LabDepartments => Set<LabDepartment>();
+    public DbSet<DepartmentMember> DepartmentMembers => Set<DepartmentMember>();
+    public DbSet<WorkflowTemplate> WorkflowTemplates => Set<WorkflowTemplate>();
+    public DbSet<WorkflowTemplateStage> WorkflowTemplateStages => Set<WorkflowTemplateStage>();
+    public DbSet<CaseStageActionLog> CaseStageActionLogs => Set<CaseStageActionLog>();
+    public DbSet<DoctorPortalLink> DoctorPortalLinks => Set<DoctorPortalLink>();
+    public DbSet<DoctorPortalSettings> DoctorPortalSettings => Set<DoctorPortalSettings>();
+    public DbSet<CaseMessage> CaseMessages => Set<CaseMessage>();
+    public DbSet<DesignComment> DesignComments => Set<DesignComment>();
+    public DbSet<OutsourcingRequest> OutsourcingRequests => Set<OutsourcingRequest>();
+    public DbSet<OutsourcingItem> OutsourcingItems => Set<OutsourcingItem>();
+    public DbSet<OutsourcingFile> OutsourcingFiles => Set<OutsourcingFile>();
+    public DbSet<OutsourcingReceipt> OutsourcingReceipts => Set<OutsourcingReceipt>();
+    public DbSet<OutsourcingQualityInspection> OutsourcingQualityInspections => Set<OutsourcingQualityInspection>();
+    public DbSet<OutsourcingStatusHistory> OutsourcingStatusHistories => Set<OutsourcingStatusHistory>();
+    public DbSet<OutsourcingPayment> OutsourcingPayments => Set<OutsourcingPayment>();
+    public DbSet<RemakeReasonOption> RemakeReasonOptions => Set<RemakeReasonOption>();
+    public DbSet<UserNotificationPreference> UserNotificationPreferences => Set<UserNotificationPreference>();
+    public DbSet<SmartReminderRule> SmartReminderRules => Set<SmartReminderRule>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -220,6 +239,14 @@ public sealed class AppDbContext(
             b.Property(x => x.Severity).HasMaxLength(20);
             b.Property(x => x.TitleAr).HasMaxLength(200).IsRequired();
             b.Property(x => x.BodyAr).HasMaxLength(600);
+            b.Property(x => x.TitleEn).HasMaxLength(200);
+            b.Property(x => x.BodyEn).HasMaxLength(600);
+            b.Property(x => x.TitleFr).HasMaxLength(200);
+            b.Property(x => x.BodyFr).HasMaxLength(600);
+            b.Property(x => x.EventType).HasMaxLength(64);
+            b.Property(x => x.DedupeKey).HasMaxLength(160);
+            b.Property(x => x.RequiresPermission).HasMaxLength(64);
+            b.HasIndex(x => new { x.TenantId, x.DedupeKey });
             b.Property(x => x.ActionRoute).HasMaxLength(80);
             b.Property(x => x.EntityId).HasMaxLength(80);
         });

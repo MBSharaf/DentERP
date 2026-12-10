@@ -15,14 +15,15 @@ public sealed class LabServiceCatalog(
 {
     public async Task<IReadOnlyList<LabServiceDto>> ListAsync(bool includeInactive = false, CancellationToken ct = default)
     {
-        var q = db.LabServices.AsNoTracking();
+        var q = db.LabServices.AsNoTracking().Include(s => s.WorkflowTemplate).AsQueryable();
         if (!includeInactive) q = q.Where(s => s.IsActive);
 
-        return await q
+        var items = await q
             .OrderBy(s => s.SortOrder)
             .ThenBy(s => s.NameAr)
-            .Select(s => Map(s))
             .ToListAsync(ct);
+
+        return items.Select(Map).ToList();
     }
 
     public async Task<LabServiceDto> CreateAsync(UpsertLabServiceRequest request, CancellationToken ct = default)
@@ -36,16 +37,30 @@ public sealed class LabServiceCatalog(
         var nameAr = request.NameAr.Trim();
         var nameEn = string.IsNullOrWhiteSpace(request.NameEn) ? nameAr : request.NameEn.Trim();
 
+        WorkflowTemplate? wf = null;
+        if (request.WorkflowTemplateId.HasValue)
+        {
+            wf = await db.WorkflowTemplates.AsNoTracking().FirstOrDefaultAsync(w => w.Id == request.WorkflowTemplateId.Value, ct)
+                 ?? throw new NotFoundException(nameof(WorkflowTemplate), request.WorkflowTemplateId.Value);
+        }
+
         var entity = new LabService
         {
             TenantId = tenantId,
+            Code = string.IsNullOrWhiteSpace(request.Code) ? null : request.Code.Trim().ToUpperInvariant(),
             Category = string.IsNullOrWhiteSpace(request.Category) ? "تركيبات ثابتة" : request.Category.Trim(),
             NameAr = nameAr,
             NameEn = nameEn,
+            NameFr = string.IsNullOrWhiteSpace(request.NameFr) ? null : request.NameFr.Trim(),
+            Description = request.Description?.Trim(),
+            Material = request.Material?.Trim(),
             UnitType = request.UnitType,
             DefaultPrice = decimal.Round(request.DefaultPrice, 5, MidpointRounding.AwayFromZero),
             EstimatedDays = Math.Max(1, request.EstimatedDays),
             DefaultStagesCsv = string.IsNullOrWhiteSpace(request.DefaultStagesCsv) ? "Design,Milling,Layering,Glazing,QC" : request.DefaultStagesCsv.Trim(),
+            WorkflowTemplateId = wf?.Id,
+            RequiredDepartmentsCsv = request.RequiredDepartmentsCsv?.Trim(),
+            RequiresDoctorApproval = request.RequiresDoctorApproval,
             IsMockupService = request.IsMockupService,
             IsActive = request.IsActive,
             SortOrder = request.SortOrder,
@@ -53,6 +68,7 @@ public sealed class LabServiceCatalog(
 
         db.LabServices.Add(entity);
         await db.SaveChangesAsync(ct);
+        entity.WorkflowTemplate = wf;
         return Map(entity);
     }
 
@@ -64,19 +80,34 @@ public sealed class LabServiceCatalog(
         var entity = await db.LabServices.FirstOrDefaultAsync(s => s.Id == id, ct)
                      ?? throw new NotFoundException(nameof(LabService), id);
 
+        WorkflowTemplate? wf = null;
+        if (request.WorkflowTemplateId.HasValue)
+        {
+            wf = await db.WorkflowTemplates.AsNoTracking().FirstOrDefaultAsync(w => w.Id == request.WorkflowTemplateId.Value, ct)
+                 ?? throw new NotFoundException(nameof(WorkflowTemplate), request.WorkflowTemplateId.Value);
+        }
+
         var nameAr = request.NameAr.Trim();
+        entity.Code = string.IsNullOrWhiteSpace(request.Code) ? entity.Code : request.Code.Trim().ToUpperInvariant();
         entity.Category = string.IsNullOrWhiteSpace(request.Category) ? entity.Category : request.Category.Trim();
         entity.NameAr = nameAr;
         entity.NameEn = string.IsNullOrWhiteSpace(request.NameEn) ? nameAr : request.NameEn.Trim();
+        entity.NameFr = string.IsNullOrWhiteSpace(request.NameFr) ? entity.NameFr : request.NameFr.Trim();
+        entity.Description = request.Description?.Trim();
+        entity.Material = request.Material?.Trim();
         entity.UnitType = request.UnitType;
         entity.DefaultPrice = decimal.Round(request.DefaultPrice, 5, MidpointRounding.AwayFromZero);
         entity.EstimatedDays = Math.Max(1, request.EstimatedDays);
         entity.DefaultStagesCsv = string.IsNullOrWhiteSpace(request.DefaultStagesCsv) ? "Design,Milling,Layering,Glazing,QC" : request.DefaultStagesCsv.Trim();
+        entity.WorkflowTemplateId = request.WorkflowTemplateId;
+        entity.RequiredDepartmentsCsv = request.RequiredDepartmentsCsv?.Trim();
+        entity.RequiresDoctorApproval = request.RequiresDoctorApproval;
         entity.IsMockupService = request.IsMockupService;
         entity.IsActive = request.IsActive;
         entity.SortOrder = request.SortOrder;
 
         await db.SaveChangesAsync(ct);
+        entity.WorkflowTemplate = wf;
         return Map(entity);
     }
 
@@ -109,7 +140,16 @@ public sealed class LabServiceCatalog(
         s.DefaultStagesCsv,
         s.IsMockupService,
         s.IsActive,
-        s.SortOrder);
+        s.SortOrder,
+        s.Code,
+        s.NameFr,
+        s.Description,
+        s.Material,
+        s.WorkflowTemplateId,
+        s.WorkflowTemplate?.NameAr,
+        s.WorkflowTemplate?.NameEn,
+        s.RequiredDepartmentsCsv,
+        s.RequiresDoctorApproval);
 }
 
 public sealed class PriceResolver(AppDbContext db) : IPriceResolver

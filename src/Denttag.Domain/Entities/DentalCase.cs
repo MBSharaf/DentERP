@@ -30,6 +30,9 @@ public enum StageStatus
     Completed = 2,
     RevisionRequired = 3,
     Skipped = 4,
+    Paused = 5,
+    OnHold = 6,
+    WaitingApproval = 7,
 }
 
 public enum ImpressionMode
@@ -51,6 +54,10 @@ public enum RemakeFaultParty
     None = 0,
     LabFault = 1,
     ClinicFault = 2,
+    SupplierFault = 3,
+    PatientRelated = 4,
+    CommercialDecision = 5,
+    Other = 6,
 }
 
 public enum PriceSource
@@ -104,11 +111,32 @@ public sealed class DentalCase : BaseEntity, ITenantEntity, ISoftDeletable
 
     public Guid? ParentCaseId { get; set; }
     public string? RemakeReason { get; set; }
+    public Guid? RemakeReasonId { get; set; }
     public RemakeFaultParty RemakeFaultParty { get; set; } = RemakeFaultParty.None;
+    public RemakeScope RemakeScope { get; set; } = RemakeScope.FullCase;
+    public RemakePaymentType RemakePaymentType { get; set; } = RemakePaymentType.Free;
+    public decimal RemakeCost { get; set; }
+    public Guid? RemakeDepartmentId { get; set; }
+    public string? RemakeDepartmentName { get; set; }
+    public Guid? RemakeSupplierId { get; set; }
+    public string? RemakeSupplierName { get; set; }
+    public string? RemakeParentItemsJson { get; set; }
     /// <summary>Tracks exact technician(s) who produced the original case so lab managers can audit Remake fault attribution.</summary>
     public Guid? OriginalResponsibleTechnicianId { get; set; }
     public string? OriginalResponsibleTechnicianName { get; set; }
     public string? OriginalStageAttributionJson { get; set; }
+
+    // Dynamic Workflow snapshot & current department/stage state (immutable workflow snapshot per case)
+    public Guid? WorkflowTemplateId { get; set; }
+    public string? WorkflowTemplateNameSnapshot { get; set; }
+    public string? WorkflowSnapshotJson { get; set; }
+    public Guid? CurrentDepartmentId { get; set; }
+    public string? CurrentDepartmentName { get; set; }
+    public string? CurrentStageCode { get; set; }
+    public string? CurrentStageNameAr { get; set; }
+    public string? CurrentStageNameEn { get; set; }
+    public bool IsOnHold { get; set; }
+    public string? HoldReason { get; set; }
 
     public Guid CreatedByUserId { get; set; }
     public DateTimeOffset? CompletedAtUtc { get; set; }
@@ -121,6 +149,7 @@ public sealed class DentalCase : BaseEntity, ITenantEntity, ISoftDeletable
     public List<CaseStage> Stages { get; set; } = [];
     public List<CaseAttachment> Attachments { get; set; } = [];
     public List<CaseHistory> History { get; set; } = [];
+    public List<CaseStageActionLog> StageActionLogs { get; set; } = [];
 }
 
 public sealed class CaseItem : BaseEntity, ITenantEntity
@@ -140,6 +169,8 @@ public sealed class CaseItem : BaseEntity, ITenantEntity
     public PriceSource PriceSource { get; set; } = PriceSource.LabDefault;
     public decimal LineTotal { get; set; }
     public string CategorySnapshot { get; set; } = string.Empty;
+    public string? MaterialSnapshot { get; set; }
+    public Guid? OriginalCaseItemId { get; set; }
 }
 
 public sealed class CaseStage : BaseEntity, ITenantEntity
@@ -148,8 +179,29 @@ public sealed class CaseStage : BaseEntity, ITenantEntity
     public Guid CaseId { get; set; }
     public DentalCase? Case { get; set; }
     public ProductionStage Stage { get; set; }
+    public string StageCode { get; set; } = string.Empty;
+    public string StageNameAr { get; set; } = string.Empty;
+    public string StageNameEn { get; set; } = string.Empty;
+    public string? StageNameFr { get; set; }
+    public Guid? DepartmentId { get; set; }
+    public string? DepartmentName { get; set; }
     public int SortOrder { get; set; }
     public StageStatus Status { get; set; } = StageStatus.NotStarted;
+    public decimal EstimatedHours { get; set; } = 4m;
+    public bool IsMandatory { get; set; } = true;
+    public bool RequiresManagerApproval { get; set; }
+    public bool RequiresDoctorApproval { get; set; }
+    public bool AllowReturnToPrevious { get; set; } = true;
+    public string AllowedNextStageCodesJson { get; set; } = "[]";
+    public bool IsPaused { get; set; }
+    public DateTimeOffset? PausedAtUtc { get; set; }
+    public bool IsOnHold { get; set; }
+    public string? HoldReason { get; set; }
+    public Guid? ApprovedByManagerId { get; set; }
+    public string? ApprovedByManagerName { get; set; }
+    public DateTimeOffset? ApprovedAtUtc { get; set; }
+    public bool ProblemReported { get; set; }
+    public string? ProblemDescription { get; set; }
     public Guid? AssignedTechnicianId { get; set; }
     public string? AssignedTechnicianName { get; set; }
     public Guid? CompletedByUserId { get; set; }
@@ -157,6 +209,7 @@ public sealed class CaseStage : BaseEntity, ITenantEntity
     public string Notes { get; set; } = string.Empty;
     public DateTimeOffset? StartedAtUtc { get; set; }
     public DateTimeOffset? CompletedAtUtc { get; set; }
+    public List<CaseStageActionLog> ActionLogs { get; set; } = [];
 }
 
 public sealed class CaseHistory

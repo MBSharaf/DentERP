@@ -95,12 +95,15 @@ public sealed class DoctorPortalTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
-    public async Task OnlyHtmlDesigns_AreAccepted_AndDownloadsCannotRunScriptsInTheApp()
+    public async Task SupportedDesignFormats_AreAccepted_MaliciousBlocked_AndHtmlDownloadsSandboxed()
     {
         var (owner, dentalCase, doctor, _) = await SetUpPortalAsync("portalhtml");
 
-        using var stl = Multipart("scan.stl", "solid x");
-        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsync($"/api/v1/cases/{dentalCase.Id}/designs", stl)).StatusCode);
+        using var bad = Multipart("malware.exe", "MZ\x90\x00");
+        Assert.Equal(HttpStatusCode.BadRequest, (await owner.PostAsync($"/api/v1/cases/{dentalCase.Id}/designs", bad)).StatusCode);
+
+        using var stl = Multipart("scan.stl", "solid dental\nendsolid dental");
+        Assert.Equal(HttpStatusCode.Created, (await owner.PostAsync($"/api/v1/cases/{dentalCase.Id}/designs", stl)).StatusCode);
 
         var design = await UploadLabDesignAsync(owner, dentalCase.Id);
         var download = await doctor.GetAsync($"/api/v1/portal/designs/{design.Id}/download");

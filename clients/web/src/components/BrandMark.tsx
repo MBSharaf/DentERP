@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import type { Lang } from '../i18n/translations'
 
 /*
  * Denttag logo: a molar wearing a crown (Arabic "تاج" = crown), separated from the tooth by a gum line.
@@ -64,7 +65,7 @@ export function BrandMark({ size = DEFAULT_MARK_SIZE }: BrandMarkProps) {
  * Product name lockup. Arabic: "دنت" + coral "تاج". English: "den" + crowned molar (the "tt") + "ag",
  * sized in em so it follows the surrounding text.
  */
-export function BrandWordmark({ lang }: { lang: 'ar' | 'en' }) {
+export function BrandWordmark({ lang }: { lang: Lang }) {
   if (lang === 'ar') {
     return (
       <span>

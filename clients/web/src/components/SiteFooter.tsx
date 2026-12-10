@@ -1,6 +1,7 @@
 import { EnvelopeSimple, MapPin, Phone } from '@phosphor-icons/react'
 import type { MouseEvent, ReactNode } from 'react'
-import { LEGAL_DOCS, OFFICE_ADDRESS, OFFICE_MAP_URL, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
+import { LEGAL_DOCS, OFFICE_ADDRESS, OFFICE_MAP_URL, pickLegal, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
+import { pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
 import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
 import { BrandMark, BrandWordmark } from './BrandMark'
@@ -48,11 +49,16 @@ function PoweredBy() {
 export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
   const isAr = lang === 'ar'
   const companyLinks = [
-    { href: '/about', label: isAr ? 'من نحن' : 'About us' },
-    { href: '/contact', label: isAr ? 'تواصل معنا' : 'Contact us' },
+    { href: '/about', label: pickLang(lang, 'من نحن', 'About us', 'À propos') },
+    { href: '/contact', label: pickLang(lang, 'تواصل معنا', 'Contact us', 'Nous contacter') },
   ]
-  const legalLinks = LEGAL_DOCS.map((d) => ({ href: legalPath(d.slug), label: d.title[lang] }))
-  const copyright = isAr ? `© ${COPYRIGHT_YEAR} دنت تاج. جميع الحقوق محفوظة.` : `© ${COPYRIGHT_YEAR} Denttag. All rights reserved.`
+  const legalLinks = LEGAL_DOCS.map((d) => ({ href: legalPath(d.slug), label: pickLegal(d.title, lang) }))
+  const copyright = pickLang(
+    lang,
+    `© ${COPYRIGHT_YEAR} دنت تاج. جميع الحقوق محفوظة.`,
+    `© ${COPYRIGHT_YEAR} Denttag. All rights reserved.`,
+    `© ${COPYRIGHT_YEAR} Denttag. Tous droits réservés.`,
+  )
 
   if (variant === 'compact') {
     return (

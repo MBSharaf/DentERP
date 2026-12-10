@@ -2,6 +2,7 @@ using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Application.Common;
 using Denttag.Application.Dashboard;
+using Denttag.Application.Platform;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Exceptions;
 using Denttag.Infrastructure.Persistence;
@@ -14,7 +15,8 @@ public sealed class PaymentService(
     ITenantContext tenantContext,
     ICurrentUser currentUser,
     IAccountingEngine accounting,
-    ITenantSequenceGenerator sequences) : IPaymentService
+    ITenantSequenceGenerator sequences,
+    INotificationService notifications) : IPaymentService
 {
     public async Task<PagedResult<PaymentDto>> ListAsync(PagedQuery query, Guid? doctorId, CancellationToken ct = default)
     {
@@ -127,6 +129,19 @@ public sealed class PaymentService(
             ]), ct);
 
         await db.SaveChangesAsync(ct);
+
+        await notifications.NotifyEventAsync(
+            tenantId, null, "LabFinance", "Financial", "Success", "PaymentRecorded",
+            titleAr: $"تم تسجيل دفعة مالية من د. {doctor.FullNameAr}",
+            bodyAr: $"إيصال {payment.ReceiptNumber} بمبلغ {amount:N2} ({request.Method}).",
+            titleEn: $"Payment recorded from Dr. {doctor.FullNameEn}",
+            bodyEn: $"Receipt {payment.ReceiptNumber} for {amount:N2} ({request.Method}).",
+            titleFr: $"Paiement enregistré de Dr. {doctor.FullNameEn}",
+            bodyFr: $"Reçu {payment.ReceiptNumber} de {amount:N2} ({request.Method}).",
+            actionRoute: "accounting",
+            entityId: payment.Id.ToString(),
+            requiresPermission: "CanViewFinance",
+            ct: ct);
 
         var loaded = await db.Payments.AsNoTracking()
             .Include(p => p.Doctor)

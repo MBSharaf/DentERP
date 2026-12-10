@@ -44,6 +44,7 @@ public sealed class Laboratory : BaseEntity
     public int NextJournalNumber { get; set; } = 1;
     public int NextPurchaseNumber { get; set; } = 1;
     public int NextBlockNumber { get; set; } = 1;
+    public int NextOutsourcingNumber { get; set; } = 1;
 
     // Customizable Lab Invoice Branding (serialized JSON arrays/objects — freely editable/deletable by lab owner)
     public string? InvoiceFooterAr { get; set; }

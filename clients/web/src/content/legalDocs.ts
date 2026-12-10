@@ -13,11 +13,19 @@ export interface LegalSection {
   bullets?: string[]
 }
 
+export type LegalLocalized<T> = { ar: T; en: T; fr?: T }
+
+export function pickLegal<T>(map: LegalLocalized<T>, lang: Lang): T {
+  if (lang === 'ar') return map.ar
+  if (lang === 'fr') return map.fr ?? map.en
+  return map.en
+}
+
 export interface LegalDoc {
   slug: LegalSlug
-  title: Record<Lang, string>
-  summary: Record<Lang, string>
-  sections: Record<Lang, LegalSection[]>
+  title: LegalLocalized<string>
+  summary: LegalLocalized<string>
+  sections: LegalLocalized<LegalSection[]>
 }
 
 export const LEGAL_VERSION = '2026-12-v3'
@@ -30,6 +38,7 @@ export const SUPPORT_PHONE_INTL = '+201024549574'
 export const OFFICE_ADDRESS: Record<Lang, string> = {
   ar: '3 محمد عثمان - إبراهيم عواد - حدائق المعادي',
   en: '3 Mohamed Othman St., Ibrahim Awad, Hadayek El Maadi, Cairo',
+  fr: '3 rue Mohamed Othman, Hadayek El Maadi, Le Caire',
 }
 /** Google Maps search for the office address. */
 export const OFFICE_MAP_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${OFFICE_ADDRESS.ar}، القاهرة`)}`
@@ -40,7 +49,7 @@ const contactLineEn = `Contact: ${SUPPORT_EMAIL} or ${SUPPORT_PHONE}, or the "Co
 export const LEGAL_DOCS: LegalDoc[] = [
   {
     slug: 'terms',
-    title: { ar: 'الشروط والأحكام', en: 'Terms of Service' },
+    title: { ar: 'الشروط والأحكام', en: 'Terms of Service', fr: 'Conditions d’utilisation' },
     summary: {
       ar: 'القواعد التي تحكم استخدام معملك لمنصة دنت تاج: الاشتراك، الفترة التجريبية، الملكية، والمسؤولية.',
       en: 'The rules for using Denttag: subscription, free trial, ownership and liability.',
@@ -170,7 +179,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     slug: 'privacy',
-    title: { ar: 'سياسة الخصوصية', en: 'Privacy Policy' },
+    title: { ar: 'سياسة الخصوصية', en: 'Privacy Policy', fr: 'Politique de confidentialité' },
     summary: {
       ar: 'ما البيانات التي نعالجها ولماذا، ومن يصل إليها، وحقوقك وفق قانون حماية البيانات الشخصية رقم 151 لسنة 2020.',
       en: 'What data we process and why, who can access it, and your rights under Egypt\'s Personal Data Protection Law No. 151 of 2020.',
@@ -320,7 +329,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     slug: 'refund',
-    title: { ar: 'سياسة الاسترداد والإلغاء', en: 'Refund & Cancellation Policy' },
+    title: { ar: 'سياسة الاسترداد والإلغاء', en: 'Refund & Cancellation Policy', fr: 'Politique de remboursement' },
     summary: {
       ar: 'متى يحق لك استرداد قيمة الاشتراك، وكيف تلغيه.',
       en: 'When you can get your subscription fee back, and how to cancel.',
@@ -398,7 +407,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     slug: 'acceptable-use',
-    title: { ar: 'سياسة الاستخدام المقبول', en: 'Acceptable Use Policy' },
+    title: { ar: 'سياسة الاستخدام المقبول', en: 'Acceptable Use Policy', fr: 'Politique d’utilisation acceptable' },
     summary: {
       ar: 'ما هو مسموح وممنوع عند استخدام المنصة، حمايةً لك ولباقي المعامل.',
       en: 'What is and is not allowed on the platform, to protect you and other labs.',
@@ -460,7 +469,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     slug: 'cookies',
-    title: { ar: 'سياسة ملفات الارتباط والتخزين المحلي', en: 'Cookies & Local Storage Policy' },
+    title: { ar: 'سياسة ملفات الارتباط والتخزين المحلي', en: 'Cookies & Local Storage Policy', fr: 'Politique des cookies' },
     summary: {
       ar: 'نستخدم التخزين المحلي في متصفحك لتشغيل النظام فقط، بلا أي تتبع إعلاني.',
       en: 'We use your browser\'s local storage only to run the system, with no ad tracking.',
@@ -514,7 +523,7 @@ export const LEGAL_DOCS: LegalDoc[] = [
   },
   {
     slug: 'data-security',
-    title: { ar: 'سياسة أمن البيانات', en: 'Data Security Policy' },
+    title: { ar: 'سياسة أمن البيانات', en: 'Data Security Policy', fr: 'Sécurité des données' },
     summary: {
       ar: 'كيف نحمي بيانات معملك ومرضاك تقنياً وإدارياً.',
       en: "How we protect your lab's and patients' data, technically and organisationally.",

@@ -14,12 +14,13 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authedJson, type AppNotificationItem, type NotificationsFeed } from '../api/client'
-import { fmtDate } from '../api/enums'
+import { fmtDate, pickLang } from '../api/enums'
 import type { Lang, NavKey } from '../i18n/translations'
 
 interface NotificationBellProps {
   lang: Lang
   onSelectNotification: (item: AppNotificationItem) => void
+  onViewAll?: () => void
 }
 
 function getCategoryIcon(cat: string) {
@@ -39,7 +40,7 @@ function getCategoryIcon(cat: string) {
   }
 }
 
-export function NotificationBell({ lang, onSelectNotification }: NotificationBellProps) {
+export function NotificationBell({ lang, onSelectNotification, onViewAll }: NotificationBellProps) {
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -162,7 +163,7 @@ export function NotificationBell({ lang, onSelectNotification }: NotificationBel
                   <div className="flex items-center gap-2">
                     <BellRinging weight="duotone" size={17} style={{ color: 'var(--brand-teal-ink)' }} />
                     <span className="font-display text-xs font-bold">
-                      {lang === 'ar' ? `الإشعارات (${unread} غير مقروء)` : `Notifications (${unread} unread)`}
+                      {pickLang(lang, `الإشعارات (${unread} غير مقروء)`, `Notifications (${unread} unread)`, `Notifications (${unread} non lues)`)}
                     </span>
                   </div>
                   {unread > 0 && (
@@ -173,7 +174,7 @@ export function NotificationBell({ lang, onSelectNotification }: NotificationBel
                       style={{ color: 'var(--brand-teal-ink)' }}
                     >
                       <Checks size={13} />
-                      {lang === 'ar' ? 'تحديد الكل كمقروء' : 'Mark all read'}
+                      {pickLang(lang, 'تحديد الكل كمقروء', 'Mark all read', 'Tout marquer lu')}
                     </button>
                   )}
                 </div>
@@ -182,7 +183,7 @@ export function NotificationBell({ lang, onSelectNotification }: NotificationBel
                   {items.length === 0 ? (
                     <div className="py-10 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
                       <CheckCircle weight="duotone" size={28} className="mx-auto mb-1.5 opacity-50" />
-                      {lang === 'ar' ? 'لا توجد إشعارات جديدة — كل شيء محدّث!' : 'You are all caught up!'}
+                      {pickLang(lang, 'لا توجد إشعارات جديدة — كل شيء محدّث!', 'You are all caught up!', 'Tout est à jour !')}
                     </div>
                   ) : (
                     items.map((n) => {
@@ -222,7 +223,7 @@ export function NotificationBell({ lang, onSelectNotification }: NotificationBel
                           <div className="min-w-0 flex-1 space-y-0.5">
                             <div className="flex items-start justify-between gap-1.5">
                               <p className={`text-[11px] leading-snug ${!n.isRead ? 'font-bold' : 'font-semibold'}`}>
-                                {n.titleAr}
+                                {pickLang(lang, n.titleAr, n.titleEn ?? n.titleAr, n.titleFr ?? n.titleEn ?? n.titleAr)}
                               </p>
                               {!n.isRead && (
                                 <span
@@ -232,10 +233,10 @@ export function NotificationBell({ lang, onSelectNotification }: NotificationBel
                               )}
                             </div>
                             <p className="line-clamp-2 text-[10px] leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                              {n.bodyAr}
+                              {pickLang(lang, n.bodyAr, n.bodyEn ?? n.bodyAr, n.bodyFr ?? n.bodyEn ?? n.bodyAr)}
                             </p>
                             <p className="font-num text-[9px]" style={{ color: 'var(--ink-muted)' }}>
-                              {fmtDate(n.createdAtUtc)}
+                              {fmtDate(n.createdAtUtc, lang)}
                             </p>
                           </div>
                         </button>
@@ -243,6 +244,21 @@ export function NotificationBell({ lang, onSelectNotification }: NotificationBel
                     })
                   )}
                 </div>
+                {onViewAll && (
+                  <div className="border-t p-2 text-center" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false)
+                        onViewAll()
+                      }}
+                      className="w-full cursor-pointer rounded-xl py-1.5 text-xs font-bold hover:underline"
+                      style={{ color: 'var(--brand-teal-ink)' }}
+                    >
+                      {pickLang(lang, 'عرض مركز الإشعارات بالكامل ←', 'View All in Notification Center →', 'Voir tout dans le centre →')}
+                    </button>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>,
@@ -258,6 +274,12 @@ export function isValidNavKey(route: string): route is NavKey {
     'new-case',
     'cases',
     'production',
+    'departments',
+    'dept-dashboard',
+    'outsourcing',
+    'remakes',
+    'notifications',
+    'data-transfer',
     'dispatch',
     'doctors',
     'invoices',

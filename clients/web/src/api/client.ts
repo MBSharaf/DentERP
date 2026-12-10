@@ -104,6 +104,11 @@ export interface AppNotificationItem {
   severity: string
   titleAr: string
   bodyAr: string
+  titleEn?: string | null
+  bodyEn?: string | null
+  titleFr?: string | null
+  bodyFr?: string | null
+  eventType?: string | null
   actionRoute: string
   entityId?: string | null
   isRead: boolean
@@ -113,6 +118,7 @@ export interface AppNotificationItem {
 export interface NotificationsFeed {
   unreadCount: number
   items: AppNotificationItem[]
+  categoryUnreadCounts?: Record<string, number> | null
 }
 
 export interface PlatformSearchHit {
@@ -529,14 +535,22 @@ export async function resetDemoPreview(): Promise<void> {
   }
 }
 
+let activePortalLinkToken: string | null = null
+
+/** Scoped in-memory bearer token for a doctor opening a unique /doctor-portal/:token link without overwriting lab localStorage auth. */
+export function setPortalLinkAccessToken(token: string | null): void {
+  activePortalLinkToken = token
+}
+
 /** Authenticated fetch wrapper supporting automatic token refresh for JSON, FormData, and Blob streams. */
 export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
   if (import.meta.env.VITE_DEMO_PREVIEW === 'true') {
     const { handleDemoPreviewFetch } = await import('./demoPreviewServer')
     const auth = loadStoredAuth()
     const headers = new Headers(init.headers)
-    if (auth?.accessToken && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${auth.accessToken}`)
+    const tok = activePortalLinkToken ?? auth?.accessToken
+    if (tok && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${tok}`)
     }
     return handleDemoPreviewFetch(path, { ...init, headers })
   }
@@ -544,12 +558,13 @@ export async function authedFetch(path: string, init: RequestInit = {}): Promise
   const url = path.startsWith('http') ? path : `${API_BASE_URL}${path}`
   const auth = loadStoredAuth()
   const headers = new Headers(init.headers)
-  if (auth?.accessToken) {
-    headers.set('Authorization', `Bearer ${auth.accessToken}`)
+  const token = activePortalLinkToken ?? auth?.accessToken
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`)
   }
 
   let res = await fetch(url, { ...init, headers })
-  if (res.status === 401 && !url.includes('/api/v1/auth/')) {
+  if (res.status === 401 && !activePortalLinkToken && !url.includes('/api/v1/auth/')) {
     const newToken = await refreshAccessToken()
     if (newToken) {
       headers.set('Authorization', `Bearer ${newToken}`)

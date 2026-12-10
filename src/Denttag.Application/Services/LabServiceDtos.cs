@@ -13,7 +13,16 @@ public sealed record LabServiceDto(
     string DefaultStagesCsv,
     bool IsMockupService,
     bool IsActive,
-    int SortOrder);
+    int SortOrder,
+    string? Code = null,
+    string? NameFr = null,
+    string? Description = null,
+    string? Material = null,
+    Guid? WorkflowTemplateId = null,
+    string? WorkflowTemplateNameAr = null,
+    string? WorkflowTemplateNameEn = null,
+    string? RequiredDepartmentsCsv = null,
+    bool RequiresDoctorApproval = false);
 
 public sealed record UpsertLabServiceRequest(
     string Category,
@@ -25,7 +34,14 @@ public sealed record UpsertLabServiceRequest(
     string DefaultStagesCsv,
     bool IsMockupService,
     bool IsActive = true,
-    int SortOrder = 0);
+    int SortOrder = 0,
+    string? Code = null,
+    string? NameFr = null,
+    string? Description = null,
+    string? Material = null,
+    Guid? WorkflowTemplateId = null,
+    string? RequiredDepartmentsCsv = null,
+    bool RequiresDoctorApproval = false);
 
 public interface ILabServiceCatalog
 {

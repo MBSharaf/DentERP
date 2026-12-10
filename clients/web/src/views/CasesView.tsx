@@ -1,7 +1,6 @@
 import {
   ArrowCounterClockwise,
   Barcode,
-  CheckCircle,
   CloudArrowUp,
   CubeTransparent,
   DownloadSimple,
@@ -13,7 +12,6 @@ import {
   MapPin,
   Paperclip,
   PencilSimple,
-  Play,
   Plus,
   Printer,
   Receipt,
@@ -31,15 +29,16 @@ import {
   CASE_STATUS_META,
   CaseStatus,
   MAX_UPLOAD_BYTES,
-  RemakeFaultParty,
-  STAGE_META,
-  STAGE_STATUS_META,
-  StageStatus,
   fmtBytes,
   fmtDate,
   fmtMoney,
+  pickLang,
 } from '../api/enums'
+import { AdvancedRemakeModal } from '../components/AdvancedRemakeModal'
 import { CaseDesignsPanel } from '../components/CaseDesignsPanel'
+import { CaseMessagesPanel } from '../components/CaseMessagesPanel'
+import { CaseOutsourcingPanel } from '../components/CaseOutsourcingPanel'
+import { DynamicCaseStagesPanel, type DynamicCaseStage } from '../components/DynamicCaseStagesPanel'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
@@ -122,17 +121,13 @@ interface CaseDetailDto {
     unitPrice?: number | null
     lineTotal?: number | null
   }[]
-  stages: {
-    id: string
-    stage: number
-    sortOrder: number
-    status: number
-    assignedTechnicianId?: string | null
-    assignedTechnicianName?: string | null
-    completedByUserName?: string | null
-    notes: string
-    completedAtUtc?: string | null
-  }[]
+  stages: DynamicCaseStage[]
+  workflowTemplateId?: string | null
+  workflowTemplateName?: string | null
+  currentDepartmentId?: string | null
+  currentDepartmentName?: string | null
+  isOnHold?: boolean
+  holdReason?: string | null
   attachments: {
     id: string
     originalFileName: string
@@ -212,9 +207,6 @@ export function CasesView({
   const [draftDiagramImg, setDraftDiagramImg] = useState<string | null>(null)
   const [draftDiagramJson, setDraftDiagramJson] = useState<string>('')
   const [remakeOpen, setRemakeOpen] = useState(false)
-  const [remakeReason, setRemakeReason] = useState('')
-  const [remakeFault, setRemakeFault] = useState<number>(RemakeFaultParty.LabFault)
-  const [remakeReassignTechId, setRemakeReassignTechId] = useState<string>('')
   const [toast, setToast] = useState<string | null>(null)
 
   const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
@@ -275,19 +267,6 @@ export function CasesView({
     void queryClient.invalidateQueries({ queryKey: ['doctors'] })
   }
 
-  const stageMutation = useMutation({
-    mutationFn: ({ caseId, stageId, status }: { caseId: string; stageId: string; status: number }) =>
-      authedJson<CaseDetailDto>(`/api/v1/cases/${caseId}/stages/${stageId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status }),
-      }),
-    onSuccess: () => {
-      invalidateAll()
-      showToast(lang === 'ar' ? 'تم تحديث مرحلة التصنيع بنجاح.' : 'Production stage updated.')
-    },
-    onError: (err) => showToast(err instanceof Error ? err.message : 'Error'),
-  })
-
   const assignStageMutation = useMutation({
     mutationFn: ({ caseId, stageId, technicianId }: { caseId: string; stageId: string; technicianId: string | null }) =>
       authedJson<CaseDetailDto>(`/api/v1/cases/${caseId}/stages/${stageId}/assign`, {
@@ -329,32 +308,6 @@ export function CasesView({
       await downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}.pdf`)
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'Error'),
-  })
-
-  const remakeMutation = useMutation({
-    mutationFn: (caseId: string) =>
-      authedJson<CaseDetailDto>(`/api/v1/cases/${caseId}/remake`, {
-        method: 'POST',
-        body: JSON.stringify({
-          reason: remakeReason.trim(),
-          faultParty: remakeFault,
-          dueDateUtc: new Date(Date.now() + 3 * 86_400_000).toISOString(),
-          reassignToTechnicianId: remakeReassignTechId || null,
-        }),
-      }),
-    onSuccess: (created) => {
-      invalidateAll()
-      setRemakeOpen(false)
-      setRemakeReason('')
-      setRemakeReassignTechId('')
-      setSelectedCaseId(created.id)
-      showToast(
-        lang === 'ar'
-          ? `تم إنشاء حالة إعادة التصنيع ${created.caseNumber} مع توثيق الفني الأصلي.`
-          : `Remake case ${created.caseNumber} created with technician attribution.`,
-      )
-    },
-    onError: (err) => showToast(err instanceof Error ? err.message : 'Remake error'),
   })
 
   const uploadAttachment = async (caseId: string, file: File) => {
@@ -494,10 +447,10 @@ export function CasesView({
               className={inputCls}
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
             >
-              <option value="">{lang === 'ar' ? 'كل الحالات' : 'All Statuses'}</option>
+              <option value="">{pickLang(lang, 'كل الحالات', 'All Statuses', 'Tous les statuts')}</option>
               {Object.entries(CASE_STATUS_META).map(([k, v]) => (
                 <option key={k} value={k}>
-                  {lang === 'ar' ? v.ar : v.en}
+                  {pickLang(lang, v.ar, v.en, v.fr)}
                 </option>
               ))}
             </select>
@@ -509,9 +462,9 @@ export function CasesView({
                 className={inputCls}
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
               >
-                <option value="all">{lang === 'ar' ? 'الفوترة: الكل' : 'Billing: All'}</option>
-                <option value="uninvoiced">{lang === 'ar' ? 'غير مفوترة فقط' : 'Uninvoiced Only'}</option>
-                <option value="invoiced">{lang === 'ar' ? 'مفوترة فقط' : 'Invoiced Only'}</option>
+                <option value="all">{pickLang(lang, 'الفوترة: الكل', 'Billing: All', 'Facturation : Tout')}</option>
+                <option value="uninvoiced">{pickLang(lang, 'غير مفوترة فقط', 'Uninvoiced Only', 'Non facturés')}</option>
+                <option value="invoiced">{pickLang(lang, 'مفوترة فقط', 'Invoiced Only', 'Facturés')}</option>
               </select>
             )}
 
@@ -524,7 +477,7 @@ export function CasesView({
             >
               <input type="checkbox" checked={urgentOnly} onChange={(e) => setUrgentOnly(e.target.checked)} className="accent-[#FF5722]" />
               <Lightning weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
-              {lang === 'ar' ? 'مستعجل' : 'Urgent'}
+              {pickLang(lang, 'مستعجل', 'Urgent', 'Urgent')}
             </label>
 
             <label
@@ -537,7 +490,7 @@ export function CasesView({
             >
               <input type="checkbox" checked={remakeOnly} onChange={(e) => setRemakeOnly(e.target.checked)} className="accent-[#FF5722]" />
               <ArrowCounterClockwise weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
-              {lang === 'ar' ? `Remake (${remakeCasesCount})` : `Remake (${remakeCasesCount})`}
+              {pickLang(lang, `إعادة (${remakeCasesCount})`, `Remake (${remakeCasesCount})`, `Reprises (${remakeCasesCount})`)}
             </label>
           </div>
 
@@ -548,7 +501,7 @@ export function CasesView({
               className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
               <Plus weight="bold" size={14} />
-              {lang === 'ar' ? 'حالة جديدة' : 'New Case'}
+              {pickLang(lang, 'حالة جديدة', 'New Case', 'Nouveau cas')}
             </button>
           )}
         </div>
@@ -667,13 +620,13 @@ export function CasesView({
           <table className="w-full text-start text-xs">
             <thead>
               <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'رقم الحالة' : 'Case #'}</th>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'المريض / الدكتور والفرع' : 'Patient / Doctor & Branch'}</th>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'التركيبة والأسنان' : 'Restoration & Teeth'}</th>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'الحالة والفني المعيّن' : 'Status & Assigned Tech'}</th>
-                <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'التسليم' : 'Due'}</th>
-                {canSeePrices && <th className="px-4 py-3 text-start font-bold">{lang === 'ar' ? 'القيمة / الفاتورة' : 'Total / Billing'}</th>}
-                <th className="px-4 py-3 text-end font-bold">{lang === 'ar' ? 'إجراءات' : 'Actions'}</th>
+                <th className="px-4 py-3 text-start font-bold">{pickLang(lang, 'رقم الحالة', 'Case #', 'N° Cas')}</th>
+                <th className="px-4 py-3 text-start font-bold">{pickLang(lang, 'المريض / الدكتور والفرع', 'Patient / Doctor & Branch', 'Patient / Dentiste')}</th>
+                <th className="px-4 py-3 text-start font-bold">{pickLang(lang, 'التركيبة والأسنان', 'Restoration & Teeth', 'Prothèse & Dents')}</th>
+                <th className="px-4 py-3 text-start font-bold">{pickLang(lang, 'الحالة والفني المعيّن', 'Status & Assigned Tech', 'Statut & Prothésiste')}</th>
+                <th className="px-4 py-3 text-start font-bold">{pickLang(lang, 'التسليم', 'Due', 'Échéance')}</th>
+                {canSeePrices && <th className="px-4 py-3 text-start font-bold">{pickLang(lang, 'القيمة / الفاتورة', 'Total / Billing', 'Montant / Facture')}</th>}
+                <th className="px-4 py-3 text-end font-bold">{pickLang(lang, 'إجراءات', 'Actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -1105,114 +1058,62 @@ export function CasesView({
                   )}
                 </div>
 
-                {/* Production Stages Pipeline (With Technician Assignment & 1-Click Complete Stage) */}
-                <div className="rounded-2xl border p-4 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                  <p className="text-xs font-bold">
-                    {lang === 'ar' ? 'مراحل التصنيع وتوزيع الفنيين' : 'Production Stages & Technician Assignment'}
-                  </p>
-                  <div className="space-y-2">
-                    {detail.stages.map((st) => {
-                      const meta = STAGE_META[st.stage] ?? { ar: `مرحلة ${st.stage}`, en: `Stage ${st.stage}`, code: '' }
-                      const statusMeta = STAGE_STATUS_META[st.status] ?? STAGE_STATUS_META[0]
-                      const isAssignedToMe = Boolean(user?.userId && st.assignedTechnicianId === user.userId)
-                      const canActOnStage = canAssign || isAssignedToMe || !isScopedTech
-                      return (
-                        <div
-                          key={st.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-xs"
-                          style={{
-                            backgroundColor: isAssignedToMe ? 'var(--bg-teal-tint)' : 'var(--bg-surface-solid)',
-                            borderColor: isAssignedToMe ? 'var(--brand-teal)' : 'var(--border-hairline)',
-                          }}
-                        >
-                          <div className="space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-bold">{lang === 'ar' ? meta.ar : meta.en}</span>
-                              <span className="rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: statusMeta.bg, color: statusMeta.fg }}>
-                                {lang === 'ar' ? statusMeta.ar : statusMeta.en}
-                              </span>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                              {canAssign ? (
-                                <select
-                                  value={st.assignedTechnicianId ?? ''}
-                                  onChange={(e) =>
-                                    assignStageMutation.mutate({
-                                      caseId: detail.id,
-                                      stageId: st.id,
-                                      technicianId: e.target.value || null,
-                                    })
-                                  }
-                                  className="rounded-lg border px-2 py-0.5 text-[11px] font-semibold outline-none"
-                                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                                >
-                                  <option value="">{lang === 'ar' ? '— تعيين فني —' : '— Assign Technician —'}</option>
-                                  {technicians.map((tech) => (
-                                    <option key={tech.id} value={tech.id}>
-                                      {tech.fullName} {tech.specialtyLabel ? `(${tech.specialtyLabel})` : ''}
-                                    </option>
-                                  ))}
-                                </select>
-                              ) : (
-                                st.assignedTechnicianName && (
-                                  <span>
-                                    {lang === 'ar' ? `الفني: ${st.assignedTechnicianName}` : `Tech: ${st.assignedTechnicianName}`}
-                                  </span>
-                                )
-                              )}
-                              {st.completedByUserName && (
-                                <span style={{ color: 'var(--semantic-success)' }}>
-                                  ✓ {lang === 'ar' ? `أنهى المرحلة: ${st.completedByUserName}` : `Completed by: ${st.completedByUserName}`}
-                                </span>
-                              )}
-                            </div>
-                          </div>
+                {/* Production Stages Pipeline (Dynamic Workflow + 9 Stage Actions + Audit Logs) */}
+                <DynamicCaseStagesPanel
+                  lang={lang}
+                  caseId={detail.id}
+                  workflowName={detail.workflowTemplateName}
+                  stages={detail.stages}
+                  technicians={technicians}
+                  canAssign={canAssign}
+                  isScopedTech={isScopedTech}
+                  currentUserId={user?.userId}
+                  onAssignTech={(stageId, technicianId) =>
+                    assignStageMutation.mutate({ caseId: detail.id, stageId, technicianId })
+                  }
+                  onNotify={showToast}
+                />
 
-                          {canActOnStage && (
-                            <div className="flex items-center gap-1.5">
-                              {st.status !== StageStatus.InProgress && st.status !== StageStatus.Completed && (
-                                <button
-                                  type="button"
-                                  disabled={stageMutation.isPending}
-                                  onClick={() => stageMutation.mutate({ caseId: detail.id, stageId: st.id, status: StageStatus.InProgress })}
-                                  className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
-                                >
-                                  <Play weight="fill" size={11} style={{ color: 'var(--brand-teal-ink)' }} />
-                                  {lang === 'ar' ? 'ابدأ' : 'Start'}
-                                </button>
-                              )}
-                              {st.status !== StageStatus.Completed && (
-                                <button
-                                  type="button"
-                                  disabled={stageMutation.isPending}
-                                  onClick={() => stageMutation.mutate({ caseId: detail.id, stageId: st.id, status: StageStatus.Completed })}
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-bold text-white"
-                                  style={{ backgroundColor: 'var(--brand-teal-solid)' }}
-                                >
-                                  <CheckCircle weight="fill" size={13} />
-                                  {lang === 'ar' ? 'إنهاء المرحلة' : 'Complete Stage'}
-                                </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Design approval with the doctor (HTML exports only) */}
+                {/* Design & Approval Versioning (STL, OBJ, PLY, PDF, PNG, JPG, HTML) */}
                 <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-                  <p className="text-xs font-bold">{lang === 'ar' ? 'تصميمات للدكتور (موافقة / رفض)' : 'Designs for doctor approval'}</p>
+                  <p className="text-xs font-bold">
+                    {pickLang(lang, 'التصميم والموافقة (Design & Approval)', 'Design & Approval', 'Conception et approbation')}
+                  </p>
                   <CaseDesignsPanel
                     key={detail.id}
                     lang={lang}
-                    uploadLabel={lang === 'ar' ? 'ارفع تصميم HTML للدكتور' : 'Upload HTML design'}
+                    mode="lab"
+                    uploadLabel={pickLang(lang, 'رفع إصدار تصميم', 'Upload Design Version', 'Téléverser une conception')}
+                    onDesignChanged={invalidateAll}
                     endpoints={{
                       list: `/api/v1/cases/${detail.id}/designs`,
                       upload: `/api/v1/cases/${detail.id}/designs`,
                       download: (id) => `/api/v1/cases/${detail.id}/designs/${id}/download`,
+                      sendForApproval: (id) => `/api/v1/cases/${detail.id}/designs/${id}/send`,
+                      addComment: (id) => `/api/v1/cases/${detail.id}/designs/${id}/comments`,
+                      commentAttachment: (dId, cId) => `/api/v1/cases/${detail.id}/designs/${dId}/comments/${cId}/attachment`,
+                      referenceDownload: (id) => `/api/v1/cases/${detail.id}/designs/${id}/reference`,
                     }}
+                  />
+                </div>
+
+                {/* Doctor Conversation vs Strictly Isolated Internal Lab Notes */}
+                <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <p className="text-xs font-bold">
+                    {pickLang(lang, 'التواصل مع الطبيب والملاحظات الداخلية', 'Doctor Chat & Internal Lab Notes', 'Messagerie dentiste & notes internes')}
+                  </p>
+                  <CaseMessagesPanel key={`msg-${detail.id}`} lang={lang} caseId={detail.id} />
+                </div>
+
+                {/* External Manufacturing (Outsourcing) */}
+                <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <CaseOutsourcingPanel
+                    key={`out-${detail.id}`}
+                    lang={lang}
+                    caseId={detail.id}
+                    items={detail.items}
+                    stages={detail.stages}
+                    canCreate={canAssign}
                   />
                 </div>
 
@@ -1318,74 +1219,28 @@ export function CasesView({
         </div>
       )}
 
-      {/* Remake Modal with Original Technician Attribution & Reassignment */}
+      {/* Advanced Item-Level & Full Case Remake Modal */}
       {remakeOpen && detail && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setRemakeOpen(false)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-base font-bold">
-              {lang === 'ar' ? `إعادة تصنيع الحالة ${detail.caseNumber}` : `Remake Case ${detail.caseNumber}`}
-            </h3>
-            <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-              {lang === 'ar'
-                ? 'سيقوم النظام تلقائياً بتوثيق الفني الذي نفّذ الحالة الأصلية في سجل الـ Remake.'
-                : 'The system will automatically record the technician(s) who produced the original case.'}
-            </p>
-            <select
-              value={remakeFault}
-              onChange={(e) => setRemakeFault(Number(e.target.value))}
-              className="w-full rounded-xl border px-3 py-2 text-xs"
-              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-            >
-              <option value={RemakeFaultParty.LabFault}>
-                {lang === 'ar' ? 'خطأ معمل (مجاني 0 ج.م)' : 'Lab Fault (Free — 0 EGP)'}
-              </option>
-              <option value={RemakeFaultParty.ClinicFault}>
-                {lang === 'ar' ? 'خطأ عيادة / تعديل دكتور (مدفوع)' : 'Clinic Fault (Billable)'}
-              </option>
-            </select>
-            {technicians.length > 0 && (
-              <div>
-                <label className="mb-1 block text-[11px] font-semibold">
-                  {lang === 'ar' ? 'توجيه الإعادة لفني معيّن فوراً (اختياري — أو بالسحب في خط الإنتاج)' : 'Reassign Remake to Technician (Optional)'}
-                </label>
-                <select
-                  value={remakeReassignTechId}
-                  onChange={(e) => setRemakeReassignTechId(e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2 text-xs"
-                  style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-                >
-                  <option value="">{lang === 'ar' ? 'تحديد لاحقاً في لوحة توزيع الفنيين' : 'Assign later on Dispatch Board'}</option>
-                  {technicians.map((tech) => (
-                    <option key={tech.id} value={tech.id}>
-                      {tech.fullName} {tech.specialtyLabel ? `(${tech.specialtyLabel})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-            <textarea
-              rows={3}
-              value={remakeReason}
-              onChange={(e) => setRemakeReason(e.target.value)}
-              placeholder={lang === 'ar' ? 'سبب الإعادة (مثال: تعديل اللون أو الإطباق)...' : 'Reason for remake...'}
-              className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
-              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setRemakeOpen(false)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold">
-                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                disabled={!remakeReason.trim() || remakeMutation.isPending}
-                onClick={() => remakeMutation.mutate(detail.id)}
-                className="btn-coral cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
-              >
-                {lang === 'ar' ? 'تأكيد إعادة التصنيع' : 'Create Remake'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <AdvancedRemakeModal
+          lang={lang}
+          caseId={detail.id}
+          caseNumber={detail.caseNumber}
+          items={detail.items}
+          technicians={technicians}
+          onClose={() => setRemakeOpen(false)}
+          onSuccess={(createdNo) => {
+            invalidateAll()
+            setRemakeOpen(false)
+            showToast(
+              pickLang(
+                lang,
+                `تم إنشاء طلب إعادة التصنيع ${createdNo} بنجاح.`,
+                `Remake ${createdNo} created successfully.`,
+                `Reprise ${createdNo} créée avec succès.`,
+              ),
+            )
+          }}
+        />
       )}
 
       {/* 3D STL/OBJ/PLY/Image/PDF Preview Modal (Lazy Loaded — 0KB on initial load!) */}

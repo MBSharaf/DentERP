@@ -11,6 +11,7 @@ public sealed class Doctor : BaseEntity, ITenantEntity, ISoftDeletable
     public string Phone { get; set; } = string.Empty;
     public string? WhatsApp { get; set; }
     public string? Email { get; set; }
+    public string? Specialization { get; set; }
     public string? SyndicateNumber { get; set; }
     public decimal OpeningBalance { get; set; }
     public decimal? CreditLimit { get; set; }

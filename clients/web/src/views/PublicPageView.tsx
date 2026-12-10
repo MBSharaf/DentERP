@@ -26,6 +26,7 @@ import {
   LEGAL_VERSION,
   OFFICE_ADDRESS,
   OFFICE_MAP_URL,
+  pickLegal,
   SUPPORT_EMAIL,
   SUPPORT_PHONE,
   SUPPORT_PHONE_INTL,
@@ -216,21 +217,24 @@ const HTTP_TOO_MANY_REQUESTS = 429
 const RATE_LIMITED_CODE = 'contact_rate_limited'
 
 const ERROR_MESSAGES: Record<string, Record<Lang, string>> = {
-  contact_name_required: { ar: 'من فضلك اكتب اسمك.', en: 'Please enter your name.' },
-  contact_name_too_long: { ar: 'الاسم طويل جداً.', en: 'The name is too long.' },
+  contact_name_required: { ar: 'من فضلك اكتب اسمك.', en: 'Please enter your name.', fr: 'Veuillez saisir votre nom.' },
+  contact_name_too_long: { ar: 'الاسم طويل جداً.', en: 'The name is too long.', fr: 'Le nom est trop long.' },
   contact_channel_required: {
     ar: 'اكتب بريدك الإلكتروني أو رقم موبايلك علشان نقدر نرد عليك.',
     en: 'Enter an email or a phone number so we can reply.',
+    fr: 'Saisissez un e-mail ou un numéro de téléphone afin que nous puissions vous répondre.',
   },
-  contact_email_invalid: { ar: 'البريد الإلكتروني غير صحيح.', en: 'Please enter a valid email address.' },
-  contact_phone_invalid: { ar: 'رقم الموبايل غير صحيح.', en: 'Please enter a valid phone number.' },
+  contact_email_invalid: { ar: 'البريد الإلكتروني غير صحيح.', en: 'Please enter a valid email address.', fr: 'Adresse e-mail invalide.' },
+  contact_phone_invalid: { ar: 'رقم الموبايل غير صحيح.', en: 'Please enter a valid phone number.', fr: 'Numéro de téléphone invalide.' },
   [RATE_LIMITED_CODE]: {
     ar: 'محاولات كتير ورا بعض، استنى دقيقة وحاول تاني.',
     en: 'Too many attempts, please wait a minute and try again.',
+    fr: 'Trop de tentatives, veuillez patienter une minute.',
   },
   contact_message_length: {
     ar: `الرسالة لازم تكون بين ${MIN_MESSAGE_LENGTH} و ${MAX_MESSAGE_LENGTH} حرف.`,
     en: `The message must be between ${MIN_MESSAGE_LENGTH} and ${MAX_MESSAGE_LENGTH} characters.`,
+    fr: `Le message doit contenir entre ${MIN_MESSAGE_LENGTH} et ${MAX_MESSAGE_LENGTH} caractères.`,
   },
 }
 
@@ -245,8 +249,8 @@ interface ContactForm {
 }
 
 const SUBMIT_LABELS: Record<'idle' | 'sending', Record<Lang, string>> = {
-  idle: { ar: 'إرسال', en: 'Send' },
-  sending: { ar: 'جاري الإرسال...', en: 'Sending...' },
+  idle: { ar: 'إرسال', en: 'Send', fr: 'Envoyer' },
+  sending: { ar: 'جاري الإرسال...', en: 'Sending...', fr: 'Envoi...' },
 }
 
 const EMPTY_FORM: ContactForm = { fullName: '', email: '', phone: '', labName: '', subject: '', message: '', website: '' }
@@ -505,7 +509,7 @@ function LegalPage({ lang, slug }: { lang: Lang; slug: LegalSlug }) {
                     color: active ? 'var(--brand-teal-ink)' : 'var(--ink-secondary)',
                   }}
                 >
-                  {d.title[lang]}
+                  {pickLegal(d.title, lang)}
                 </a>
               </li>
             )
@@ -514,15 +518,15 @@ function LegalPage({ lang, slug }: { lang: Lang; slug: LegalSlug }) {
       </nav>
 
       <article className="bento-card p-6">
-        <h1 className="text-2xl font-extrabold">{doc.title[lang]}</h1>
+        <h1 className="text-2xl font-extrabold">{pickLegal(doc.title, lang)}</h1>
         <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
           {isAr ? `الإصدار ${LEGAL_VERSION} · آخر تحديث ${LEGAL_UPDATED_AT}` : `Version ${LEGAL_VERSION} · Last updated ${LEGAL_UPDATED_AT}`}
         </p>
         <p className="mt-3 text-sm leading-7" style={{ color: 'var(--ink-secondary)' }}>
-          {doc.summary[lang]}
+          {pickLegal(doc.summary, lang)}
         </p>
         <div className="mt-5 space-y-5 text-sm leading-7" style={{ color: 'var(--ink-secondary)' }}>
-          {doc.sections[lang].map((s) => (
+          {pickLegal(doc.sections, lang).map((s) => (
             <section key={s.heading}>
               <h2 className="mb-1 text-sm font-extrabold" style={{ color: 'var(--ink-primary)' }}>
                 {s.heading}

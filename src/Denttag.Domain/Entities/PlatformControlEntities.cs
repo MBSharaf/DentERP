@@ -104,6 +104,13 @@ public sealed class AppNotification
     public string Severity { get; set; } = "Info";   // Info | Success | Warning | Urgent
     public string TitleAr { get; set; } = string.Empty;
     public string BodyAr { get; set; } = string.Empty;
+    public string? TitleEn { get; set; }
+    public string? BodyEn { get; set; }
+    public string? TitleFr { get; set; }
+    public string? BodyFr { get; set; }
+    public string? EventType { get; set; }
+    public string? DedupeKey { get; set; }
+    public string? RequiresPermission { get; set; }
     public string ActionRoute { get; set; } = string.Empty; // nav key in React UI
     public string? EntityId { get; set; }
     public bool IsRead { get; set; }

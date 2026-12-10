@@ -268,12 +268,18 @@ public sealed class LabSupportTicketsController(IPlatformControlService platform
 [Route("api/v1/notifications")]
 [Authorize]
 [Produces("application/json")]
-public sealed class NotificationsController(INotificationService notifications) : ControllerBase
+public sealed class NotificationsController(
+    INotificationService notifications,
+    Denttag.Application.Abstractions.ITenantContext tenantContext) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(NotificationsFeedDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<NotificationsFeedDto>> GetMine([FromQuery] int take = 30, CancellationToken ct = default) =>
-        Ok(await notifications.GetMyNotificationsAsync(take, ct));
+    public async Task<ActionResult<NotificationsFeedDto>> GetMine(
+        [FromQuery] int take = 30,
+        [FromQuery] string? category = null,
+        [FromQuery] bool unreadOnly = false,
+        CancellationToken ct = default) =>
+        Ok(await notifications.GetMyNotificationsAsync(take, category, unreadOnly, ct));
 
     [HttpPatch("{id:guid}/read")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -285,9 +291,44 @@ public sealed class NotificationsController(INotificationService notifications) 
 
     [HttpPost("read-all")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    public async Task<IActionResult> MarkAllRead(CancellationToken ct)
+    public async Task<IActionResult> MarkAllRead([FromQuery] string? category = null, CancellationToken ct = default)
     {
-        await notifications.MarkAllReadAsync(ct);
+        await notifications.MarkAllReadAsync(category, ct);
         return NoContent();
+    }
+
+    [HttpGet("preferences")]
+    [ProducesResponseType(typeof(NotificationPreferencesDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<NotificationPreferencesDto>> GetPreferences(CancellationToken ct) =>
+        Ok(await notifications.GetMyPreferencesAsync(ct));
+
+    [HttpPut("preferences")]
+    [ProducesResponseType(typeof(NotificationPreferencesDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<NotificationPreferencesDto>> UpdatePreferences(
+        [FromBody] NotificationPreferencesDto prefs,
+        CancellationToken ct) =>
+        Ok(await notifications.UpdateMyPreferencesAsync(prefs, ct));
+
+    [HttpGet("reminder-rules")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [ProducesResponseType(typeof(SmartReminderRuleDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SmartReminderRuleDto>> GetReminderRules(CancellationToken ct) =>
+        Ok(await notifications.GetSmartReminderRulesAsync(ct));
+
+    [HttpPut("reminder-rules")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [ProducesResponseType(typeof(SmartReminderRuleDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SmartReminderRuleDto>> UpdateReminderRules(
+        [FromBody] SmartReminderRuleDto rules,
+        CancellationToken ct) =>
+        Ok(await notifications.UpdateSmartReminderRulesAsync(rules, ct));
+
+    [HttpPost("run-reminders")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [ProducesResponseType(typeof(SmartReminderRunSummaryDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<SmartReminderRunSummaryDto>> RunRemindersNow(CancellationToken ct)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        return Ok(await notifications.EvaluateSmartRemindersForTenantAsync(tenantId, ct));
     }
 }

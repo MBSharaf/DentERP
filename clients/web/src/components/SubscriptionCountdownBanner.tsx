@@ -45,11 +45,15 @@ const DEFAULT_PLANS: SubscriptionPlan[] = [
   { code: 'ANNUAL', nameAr: 'الباقة السنوية', nameEn: 'Annual Plan', durationDays: 455, months: 15, priceEgp: 18750, savingsEgp: 6250, basePriceEgp: 25000, discountPercent: 25, paidMonths: 12, freeMonths: 3, badgeAr: 'الأكثر توفيراً · خصم 25% + 3 شهور مجاناً', badgeEn: 'Best value · 25% off + 3 months free' },
 ]
 
-function planLengthLabel(p: SubscriptionPlan, lang: 'ar' | 'en') {
+function planLengthLabel(p: SubscriptionPlan, lang: Lang) {
   const paid = p.paidMonths ?? p.months
   const free = p.freeMonths ?? 0
-  if (free === 0) return lang === 'ar' ? `${p.months} شهر` : `${p.months} mo`
-  return lang === 'ar' ? `${paid} شهور + ${free} مجاناً = ${p.months} شهر` : `${paid} mo + ${free} free = ${p.months} mo`
+  if (free === 0) return lang === 'ar' ? `${p.months} شهر` : lang === 'fr' ? `${p.months} mois` : `${p.months} mo`
+  return lang === 'ar'
+    ? `${paid} شهور + ${free} مجاناً = ${p.months} شهر`
+    : lang === 'fr'
+      ? `${paid} mois + ${free} offerts = ${p.months} mois`
+      : `${paid} mo + ${free} free = ${p.months} mo`
 }
 
 function computeCountdown(endsAtUtc: string): CountdownParts {

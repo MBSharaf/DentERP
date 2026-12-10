@@ -304,11 +304,40 @@ public sealed record AppNotificationDto(
     string ActionRoute,
     string? EntityId,
     bool IsRead,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    string? TitleEn = null,
+    string? BodyEn = null,
+    string? TitleFr = null,
+    string? BodyFr = null,
+    string? EventType = null);
 
 public sealed record NotificationsFeedDto(
     int UnreadCount,
-    IReadOnlyList<AppNotificationDto> Items);
+    IReadOnlyList<AppNotificationDto> Items,
+    Dictionary<string, int>? CategoryUnreadCounts = null);
+
+public sealed record NotificationPreferencesDto(
+    IReadOnlyList<string> EnabledCategories,
+    bool InAppEnabled = true,
+    bool BrowserPushEnabled = false,
+    bool EmailEnabled = false,
+    bool WhatsAppEnabled = false);
+
+public sealed record SmartReminderRuleDto(
+    int DesignApprovalFirstHours = 24,
+    int DesignApprovalSecondHours = 48,
+    int CaseOverdueReminderHours = 24,
+    int SupplierOverdueReminderHours = 24,
+    int LowStockReminderHours = 24,
+    int ReceivablesOverdueDays = 30,
+    bool IsEnabled = true);
+
+public sealed record SmartReminderRunSummaryDto(
+    int DesignRemindersSent,
+    int CaseOverdueRemindersSent,
+    int SupplierOverdueRemindersSent,
+    int LowStockRemindersSent,
+    int ReceivablesRemindersSent);
 
 public sealed record PlatformSearchHitDto(
     Guid Id,
@@ -328,9 +357,32 @@ public interface INotificationService
     Task NotifyUserAsync(Guid? tenantId, Guid targetUserId, string category, string severity, string titleAr, string bodyAr, string actionRoute, string? entityId = null, CancellationToken ct = default);
     Task NotifyRoleAsync(Guid? tenantId, string targetRole, string category, string severity, string titleAr, string bodyAr, string actionRoute, string? entityId = null, CancellationToken ct = default);
     Task NotifyPlatformTeamAsync(string category, string severity, string titleAr, string bodyAr, string actionRoute, string? entityId = null, CancellationToken ct = default);
-    Task<NotificationsFeedDto> GetMyNotificationsAsync(int take = 30, CancellationToken ct = default);
+    Task NotifyEventAsync(
+        Guid tenantId,
+        Guid? targetUserId,
+        string? targetRole,
+        string category,
+        string severity,
+        string eventType,
+        string titleAr,
+        string bodyAr,
+        string? titleEn = null,
+        string? bodyEn = null,
+        string? titleFr = null,
+        string? bodyFr = null,
+        string actionRoute = "",
+        string? entityId = null,
+        string? dedupeKey = null,
+        string? requiresPermission = null,
+        CancellationToken ct = default);
+    Task<NotificationsFeedDto> GetMyNotificationsAsync(int take = 30, string? category = null, bool unreadOnly = false, CancellationToken ct = default);
     Task MarkReadAsync(Guid id, CancellationToken ct = default);
-    Task MarkAllReadAsync(CancellationToken ct = default);
+    Task MarkAllReadAsync(string? category = null, CancellationToken ct = default);
+    Task<NotificationPreferencesDto> GetMyPreferencesAsync(CancellationToken ct = default);
+    Task<NotificationPreferencesDto> UpdateMyPreferencesAsync(NotificationPreferencesDto prefs, CancellationToken ct = default);
+    Task<SmartReminderRuleDto> GetSmartReminderRulesAsync(CancellationToken ct = default);
+    Task<SmartReminderRuleDto> UpdateSmartReminderRulesAsync(SmartReminderRuleDto rules, CancellationToken ct = default);
+    Task<SmartReminderRunSummaryDto> EvaluateSmartRemindersForTenantAsync(Guid tenantId, CancellationToken ct = default);
 }
 
 public interface IPlatformControlService

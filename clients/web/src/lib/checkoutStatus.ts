@@ -10,7 +10,7 @@ export const CHECKOUT_STATUS_STYLE: Record<CheckoutStatusName, CSSProperties> = 
 }
 
 export const CHECKOUT_STATUS_LABEL: Record<CheckoutStatusName, Record<Lang, string>> = {
-  Paid: { ar: 'مدفوع ومفعّل', en: 'Paid' },
-  Failed: { ar: 'فشل الدفع', en: 'Failed' },
-  Pending: { ar: 'لم يكتمل بعد', en: 'Not completed' },
+  Paid: { ar: 'مدفوع ومفعّل', en: 'Paid', fr: 'Payé' },
+  Failed: { ar: 'فشل الدفع', en: 'Failed', fr: 'Échoué' },
+  Pending: { ar: 'لم يكتمل بعد', en: 'Not completed', fr: 'En attente' },
 }

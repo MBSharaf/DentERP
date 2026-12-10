@@ -10,13 +10,20 @@ public sealed class CaseDesignTests
     [Theory]
     [InlineData("crown.html")]
     [InlineData("Bridge.HTM")]
-    public void HtmlFiles_AreAccepted(string name) => Assert.Equal(name, CaseDesign.ValidateFileName(name));
+    [InlineData("scan.stl")]
+    [InlineData("arch.obj")]
+    [InlineData("model.ply")]
+    [InlineData("plan.pdf")]
+    [InlineData("preview.png")]
+    [InlineData("shade.jpg")]
+    public void SupportedDesignFiles_AreAccepted(string name) => Assert.Equal(name, CaseDesign.ValidateFileName(name));
 
     [Theory]
-    [InlineData("scan.stl")]
+    [InlineData("malware.exe")]
     [InlineData("design.html.exe")]
+    [InlineData("script.js")]
     [InlineData("")]
-    public void NonHtmlFiles_AreRejected(string name) =>
+    public void UnsupportedDesignFiles_AreRejected(string name) =>
         Assert.Throws<DomainRuleException>(() => CaseDesign.ValidateFileName(name));
 
     [Theory]

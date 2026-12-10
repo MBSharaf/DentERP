@@ -42,6 +42,16 @@ const COPY: Record<Lang, { waiting: string; waitingHint: string; paid: string; f
     until: 'Subscription valid until',
     close: 'Close',
   },
+  fr: {
+    waiting: 'Confirmation du paiement avec Paymob…',
+    waitingHint: 'Gardez cette page ouverte quelques secondes.',
+    paid: 'Paiement reçu, forfait activé',
+    failed: 'Le paiement a échoué',
+    failedHint: 'Aucun montant n’a été débité. Vous pouvez réessayer depuis Abonnement.',
+    timeout: 'En attente de confirmation Paymob. Le forfait s’activera automatiquement dès réception.',
+    until: 'Abonnement valable jusqu’au',
+    close: 'Fermer',
+  },
 }
 
 const TONE: Record<CheckoutStatusName, { bg: string; fg: string }> = {

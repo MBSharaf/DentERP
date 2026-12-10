@@ -9,10 +9,16 @@ public sealed class LabServiceConfig : IEntityTypeConfiguration<LabService>
     public void Configure(EntityTypeBuilder<LabService> b)
     {
         b.HasIndex(x => new { x.TenantId, x.SortOrder });
+        b.Property(x => x.Code).HasMaxLength(48);
         b.Property(x => x.Category).HasMaxLength(80);
         b.Property(x => x.NameAr).HasMaxLength(160).IsRequired();
         b.Property(x => x.NameEn).HasMaxLength(160).IsRequired();
+        b.Property(x => x.NameFr).HasMaxLength(160);
+        b.Property(x => x.Description).HasMaxLength(500);
+        b.Property(x => x.Material).HasMaxLength(100);
         b.Property(x => x.DefaultStagesCsv).HasMaxLength(160);
+        b.Property(x => x.RequiredDepartmentsCsv).HasMaxLength(300);
+        b.HasOne(x => x.WorkflowTemplate).WithMany().HasForeignKey(x => x.WorkflowTemplateId).OnDelete(DeleteBehavior.SetNull);
     }
 }
 
@@ -64,11 +70,18 @@ public sealed class DentalCaseConfig : IEntityTypeConfiguration<DentalCase>
         b.HasIndex(x => new { x.TenantId, x.IsDeleted, x.Status, x.DueDateUtc });
         b.HasIndex(x => new { x.TenantId, x.ParentCaseId });
         b.HasIndex(x => new { x.TenantId, x.InvoiceId });
+        b.HasIndex(x => new { x.TenantId, x.CurrentDepartmentId, x.Status });
         b.Property(x => x.CaseNumber).HasMaxLength(32).IsRequired();
         b.Property(x => x.PatientName).HasMaxLength(160).IsRequired();
         b.Property(x => x.PickupAddress).HasMaxLength(300);
         b.Property(x => x.RemakeReason).HasMaxLength(400);
         b.Property(x => x.OriginalResponsibleTechnicianName).HasMaxLength(160);
+        b.Property(x => x.WorkflowTemplateNameSnapshot).HasMaxLength(180);
+        b.Property(x => x.CurrentDepartmentName).HasMaxLength(160);
+        b.Property(x => x.CurrentStageCode).HasMaxLength(64);
+        b.Property(x => x.CurrentStageNameAr).HasMaxLength(160);
+        b.Property(x => x.CurrentStageNameEn).HasMaxLength(160);
+        b.Property(x => x.HoldReason).HasMaxLength(500);
         b.HasOne(x => x.Doctor).WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
         b.HasOne(x => x.Clinic).WithMany().HasForeignKey(x => x.ClinicId).OnDelete(DeleteBehavior.SetNull);
         b.HasOne(x => x.Invoice).WithMany().HasForeignKey(x => x.InvoiceId).OnDelete(DeleteBehavior.SetNull);
@@ -83,6 +96,7 @@ public sealed class CaseItemConfig : IEntityTypeConfiguration<CaseItem>
         b.Property(x => x.ServiceNameSnapshotAr).HasMaxLength(160);
         b.Property(x => x.ServiceNameSnapshotEn).HasMaxLength(160);
         b.Property(x => x.CategorySnapshot).HasMaxLength(100);
+        b.Property(x => x.MaterialSnapshot).HasMaxLength(100);
         b.Property(x => x.ToothNumbersCsv).HasMaxLength(200);
         b.Property(x => x.Shade).HasMaxLength(24);
         b.HasOne(x => x.Case).WithMany(c => c.Items).HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Cascade);
@@ -94,8 +108,17 @@ public sealed class CaseStageConfig : IEntityTypeConfiguration<CaseStage>
 {
     public void Configure(EntityTypeBuilder<CaseStage> b)
     {
-        b.HasIndex(x => new { x.TenantId, x.CaseId, x.Stage }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.CaseId, x.SortOrder }).IsUnique();
+        b.HasIndex(x => new { x.TenantId, x.DepartmentId, x.Status });
         b.HasIndex(x => new { x.TenantId, x.AssignedTechnicianId, x.Status, x.CompletedAtUtc });
+        b.Property(x => x.StageCode).HasMaxLength(64);
+        b.Property(x => x.StageNameAr).HasMaxLength(160);
+        b.Property(x => x.StageNameEn).HasMaxLength(160);
+        b.Property(x => x.StageNameFr).HasMaxLength(160);
+        b.Property(x => x.DepartmentName).HasMaxLength(160);
+        b.Property(x => x.HoldReason).HasMaxLength(500);
+        b.Property(x => x.ApprovedByManagerName).HasMaxLength(160);
+        b.Property(x => x.ProblemDescription).HasMaxLength(1000);
         b.Property(x => x.AssignedTechnicianName).HasMaxLength(160);
         b.Property(x => x.CompletedByUserName).HasMaxLength(160);
         b.HasOne(x => x.Case).WithMany(c => c.Stages).HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Cascade);

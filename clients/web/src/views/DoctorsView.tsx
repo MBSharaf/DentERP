@@ -506,7 +506,15 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {isLabOwner && <DoctorPortalAccess key={detail.id} lang={lang} doctorId={detail.id} defaultPhone={detail.phone ?? ''} />}
+                  {(isLabOwner || user?.role === 'LabManager') && (
+                    <DoctorPortalAccess
+                      key={detail.id}
+                      lang={lang}
+                      doctorId={detail.id}
+                      defaultPhone={detail.phone ?? ''}
+                      doctorName={lang === 'ar' ? detail.fullNameAr : detail.fullNameEn || detail.fullNameAr}
+                    />
+                  )}
                   <button
                     type="button"
                     onClick={() =>

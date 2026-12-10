@@ -16,6 +16,7 @@ import {
 } from '@phosphor-icons/react'
 import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
 import { authedJson } from '../api/client'
+import { pickLang } from '../api/enums'
 import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { EmailVerifyLinkNotice } from '../components/EmailVerification'
 import { PwaInstallBanner } from '../components/PwaInstallBanner'
@@ -105,8 +106,7 @@ function fmtEgp(n: number) {
 
 export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewProps) {
   const { login, registerLab, expiredNotice, clearExpiredNotice } = useAuth()
-  const isAr = lang === 'ar'
-  const tr = (ar: string, en: string) => (isAr ? ar : en)
+  const tr = (ar: string, en: string, fr?: string) => pickLang(lang, ar, en, fr)
 
   const [mode, setMode] = useState<AuthMode>('login')
   const [forgotStep, setForgotStep] = useState<ForgotStep>('request')
@@ -223,15 +223,15 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
 
   const showCrown = typeof window !== 'undefined' && window.innerWidth >= WIDE_SCREEN_PX
 
-  const loginLabel = busy ? tr('جاري الدخول...', 'Signing in...') : tr('تسجيل الدخول', 'Sign in')
-  const registerLabel = busy ? tr('جاري تجهيز المعمل...', 'Creating your lab...') : tr('إنشاء حساب المعمل', 'Create lab account')
-  const sendCodeLabel = busy ? tr('جاري الإرسال...', 'Sending...') : tr('ابعتلي كود الاستعادة', 'Send me a reset code')
-  const resetLabel = busy ? tr('جاري الحفظ...', 'Saving...') : tr('حفظ كلمة المرور الجديدة', 'Save new password')
+  const loginLabel = busy ? tr('جاري الدخول...', 'Signing in...', 'Connexion...') : tr('تسجيل الدخول', 'Sign in', 'Se connecter')
+  const registerLabel = busy ? tr('جاري تجهيز المعمل...', 'Creating your lab...', 'Création du labo...') : tr('إنشاء حساب المعمل', 'Create lab account', 'Créer le compte laboratoire')
+  const sendCodeLabel = busy ? tr('جاري الإرسال...', 'Sending...', 'Envoi...') : tr('ابعتلي كود الاستعادة', 'Send me a reset code', 'Envoyer le code')
+  const resetLabel = busy ? tr('جاري الحفظ...', 'Saving...', 'Enregistrement...') : tr('حفظ كلمة المرور الجديدة', 'Save new password', 'Enregistrer le mot de passe')
 
   const headings: Record<AuthMode, { title: string; subtitle: string }> = {
-    login: { title: tr('مرحباً بعودتك', 'Welcome back'), subtitle: tr('سجّل دخولك لحساب معملك', 'Sign in to your lab account') },
-    register: { title: tr('سجّل معملك', 'Register your lab'), subtitle: tr('شهر تجريبي مجاني بعد موافقة فريق دنت تاج', '30-day free trial once our team approves your lab') },
-    forgot: { title: tr('نسيت كلمة المرور؟', 'Forgot your password?'), subtitle: tr('هنبعتلك كود من 6 أرقام تغيّر بيه كلمة المرور', 'We will send you a 6-digit code to set a new one') },
+    login: { title: tr('مرحباً بعودتك', 'Welcome back', 'Bon retour'), subtitle: tr('سجّل دخولك لحساب معملك', 'Sign in to your lab account', 'Connectez-vous à votre laboratoire dentaire') },
+    register: { title: tr('سجّل معملك', 'Register your lab', 'Inscrire votre laboratoire'), subtitle: tr('شهر تجريبي مجاني بعد موافقة فريق دنت تاج', '30-day free trial once our team approves your lab', 'Essai gratuit de 30 jours après validation') },
+    forgot: { title: tr('نسيت كلمة المرور؟', 'Forgot your password?', 'Mot de passe oublié ?'), subtitle: tr('هنبعتلك كود من 6 أرقام تغيّر بيه كلمة المرور', 'We will send you a 6-digit code to set a new one', 'Un code à 6 chiffres vous sera envoyé') },
   }
 
   return (
@@ -250,9 +250,9 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
             />
             <div className="relative space-y-3">
               <h1 className="font-display text-2xl font-bold leading-snug text-white sm:text-[32px] sm:leading-tight">
-                {tr('حالات معملك، فنيّينك، مخزنك، وحساباتك في مكان واحد.', 'Your cases, technicians, stock and accounts in one place.')}
+                {tr('حالات معملك، فنيّينك، مخزنك، وحساباتك في مكان واحد.', 'Your cases, technicians, stock and accounts in one place.', 'Vos cas, prothésistes, stocks et comptabilité réunis.')}
               </h1>
-              <p className="text-sm text-white/70">{tr('نظام إدارة معامل الأسنان في مصر', 'The dental lab management system for Egypt')}</p>
+              <p className="text-sm text-white/70">{tr('نظام إدارة معامل الأسنان في مصر', 'The dental lab management system for Egypt', 'Système de gestion pour laboratoires de prothèse dentaire')}</p>
             </div>
 
             {showCrown && (
@@ -305,7 +305,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
             <div className="flex items-center justify-end gap-2">
               <button type="button" onClick={onToggleLang} className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold">
                 <Translate weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
-                {tr('EN', 'عربي')}
+                {lang === 'ar' ? 'EN / FR' : lang === 'en' ? 'Français' : 'العربية'}
               </button>
               <button
                 type="button"
@@ -359,8 +359,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder={tr('البريد الإلكتروني أو موبايل الدكتور', 'Email or doctor mobile')}
-                      aria-label={tr('البريد الإلكتروني أو موبايل الدكتور', 'Email or doctor mobile')}
+                      placeholder={tr('البريد الإلكتروني أو موبايل الدكتور', 'Email or doctor mobile', 'E-mail ou téléphone du dentiste')}
+                      aria-label={tr('البريد الإلكتروني أو موبايل الدكتور', 'Email or doctor mobile', 'E-mail ou téléphone du dentiste')}
                       className={`${inputCls} px-11 text-start placeholder:text-start`}
                       style={inputStyle}
                     />
@@ -374,8 +374,8 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder={tr('كلمة المرور', 'Password')}
-                        aria-label={tr('كلمة المرور', 'Password')}
+                        placeholder={tr('كلمة المرور', 'Password', 'Mot de passe')}
+                        aria-label={tr('كلمة المرور', 'Password', 'Mot de passe')}
                         className={`${inputCls} px-11 text-start placeholder:text-start`}
                         style={inputStyle}
                       />
@@ -391,7 +391,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     </IconField>
                     <div className="mt-2 flex justify-end">
                       <button type="button" onClick={() => switchMode('forgot')} className="cursor-pointer text-xs font-semibold hover:underline" style={{ color: 'var(--brand-teal-ink)' }}>
-                        {tr('نسيت كلمة المرور؟', 'Forgot password?')}
+                        {tr('نسيت كلمة المرور؟', 'Forgot password?', 'Mot de passe oublié ?')}
                       </button>
                     </div>
                   </div>
@@ -400,9 +400,9 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                     {loginLabel}
                   </button>
                   <p className="pt-2 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-                    {tr('معندكش حساب؟ ', 'No account yet? ')}
+                    {tr('معندكش حساب؟ ', 'No account yet? ', 'Pas encore de compte ? ')}
                     <button type="button" onClick={() => switchMode('register')} className="cursor-pointer font-bold hover:underline" style={{ color: 'var(--accent-coral-ink)' }}>
-                      {tr('سجّل معملك مجاناً', 'Register your lab for free')}
+                      {tr('سجّل معملك مجاناً', 'Register your lab for free', 'Inscrire votre laboratoire gratuitement')}
                     </button>
                   </p>
                 </form>

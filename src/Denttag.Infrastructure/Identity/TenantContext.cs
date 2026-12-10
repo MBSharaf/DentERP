@@ -11,6 +11,8 @@ public static class DentClaimTypes
     public const string TenantId = "tenant_id";
     public const string CanViewPrices = "can_view_prices";
     public const string FullName = "full_name";
+    public const string DoctorId = "doctor_id";
+    public const string PortalLinkId = "portal_link_id";
 }
 
 public sealed class HttpTenantContext(IHttpContextAccessor httpContextAccessor) : ITenantContext

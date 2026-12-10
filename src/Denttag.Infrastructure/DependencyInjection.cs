@@ -6,17 +6,21 @@ using Denttag.Application.Auth;
 using Denttag.Application.Cases;
 using Denttag.Application.Contact;
 using Denttag.Application.Dashboard;
+using Denttag.Application.DataTransfer;
 using Denttag.Application.Doctors;
 using Denttag.Application.Inventory;
 using Denttag.Application.Invoices;
 using Denttag.Application.LabProfile;
 using Denttag.Application.Milling;
+using Denttag.Application.Outsourcing;
 using Denttag.Application.Payments;
 using Denttag.Application.Portal;
 using Denttag.Application.Platform;
+using Denttag.Application.Remakes;
 using Denttag.Application.Services;
 using Denttag.Application.Staff;
 using Denttag.Application.Tenants;
+using Denttag.Application.Workflows;
 using Denttag.Infrastructure.Email;
 using Denttag.Infrastructure.Accounting;
 using Denttag.Infrastructure.Documents;
@@ -109,6 +113,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IFileStorageService, LocalFileStorageService>();
         services.AddScoped<ITenantDataSeeder, DefaultLabCatalogSeeder>();
+        services.AddScoped<ITenantDataSeeder, DefaultWorkflowSeeder>();
         services.AddScoped<ITenantDataSeeder, DefaultChartOfAccountsSeeder>();
 
         services.AddScoped<JwtTokenService>();
@@ -141,6 +146,13 @@ public static class DependencyInjection
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<ITenantSequenceGenerator, TenantSequenceGenerator>();
         services.AddScoped<ITechnicianCommissionService, TechnicianCommissionService>();
+        services.AddScoped<IDepartmentService, DepartmentService>();
+        services.AddScoped<IWorkflowTemplateService, WorkflowTemplateService>();
+        services.AddScoped<IWorkflowExecutionService, WorkflowExecutionService>();
+        services.AddScoped<IOutsourcingService, OutsourcingService>();
+        services.AddScoped<IRemakeService, RemakeService>();
+        services.AddScoped<IDataTransferService, DataTransferService>();
+        services.AddHostedService<SmartReminderHostedService>();
 
         services.Configure<PaymobOptions>(configuration.GetSection(PaymobOptions.SectionName));
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));

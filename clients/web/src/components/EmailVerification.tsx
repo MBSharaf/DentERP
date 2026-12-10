@@ -45,6 +45,16 @@ const COPY: Record<Lang, Record<'checking' | 'done' | 'failed' | 'close' | 'pend
     resend: 'Resend link',
     resent: 'A new link is on its way. Check your inbox (and spam).',
   },
+  fr: {
+    checking: 'Vérification de votre e-mail…',
+    done: 'Votre adresse e-mail est confirmée ✓',
+    failed: 'Ce lien est invalide ou expiré. Connectez-vous pour en demander un nouveau.',
+    close: 'Fermer',
+    pending: 'Confirmez votre e-mail',
+    pendingHint: 'Nous vous avons envoyé un lien de confirmation. Ouvrez-le pour recevoir les alertes et réinitialisations.',
+    resend: 'Renvoyer le lien',
+    resent: 'Un nouveau lien vient d’être envoyé. Vérifiez votre boîte de réception (et les spams).',
+  },
 }
 
 /** Confirms the email when the user arrives from the verification link (signed in or not). */

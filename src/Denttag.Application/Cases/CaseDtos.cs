@@ -28,7 +28,8 @@ public sealed record CreateCaseRequest(
     IReadOnlyList<ProductionStage>? Stages = null,
     string? ShadeDiagramImageBase64 = null,
     string? ShadeDiagramNotesJson = null,
-    Guid? InitialTechnicianId = null);
+    Guid? InitialTechnicianId = null,
+    Guid? WorkflowTemplateId = null);
 
 public sealed record UpdateCaseRequest(
     Guid? ClinicId,
@@ -109,7 +110,26 @@ public sealed record CaseStageDto(
     string? CompletedByUserName,
     string Notes,
     DateTimeOffset? StartedAtUtc,
-    DateTimeOffset? CompletedAtUtc);
+    DateTimeOffset? CompletedAtUtc,
+    string? StageCode = null,
+    string? StageNameAr = null,
+    string? StageNameEn = null,
+    string? StageNameFr = null,
+    Guid? DepartmentId = null,
+    string? DepartmentName = null,
+    decimal EstimatedHours = 4m,
+    bool IsMandatory = true,
+    bool RequiresManagerApproval = false,
+    bool RequiresDoctorApproval = false,
+    bool AllowReturnToPrevious = true,
+    IReadOnlyList<string>? AllowedNextStageCodes = null,
+    bool IsPaused = false,
+    bool IsOnHold = false,
+    string? HoldReason = null,
+    string? ApprovedByManagerName = null,
+    DateTimeOffset? ApprovedAtUtc = null,
+    bool ProblemReported = false,
+    string? ProblemDescription = null);
 
 public sealed record CaseAttachmentDto(
     Guid Id,
@@ -161,7 +181,12 @@ public sealed record CaseSummaryDto(
     decimal? TotalAmount,
     Guid? InvoiceId,
     string? InvoiceNumber,
-    int AttachmentCount);
+    int AttachmentCount,
+    Guid? CurrentDepartmentId = null,
+    string? CurrentDepartmentName = null,
+    string? CurrentStageNameAr = null,
+    string? CurrentStageNameEn = null,
+    bool IsOnHold = false);
 
 public sealed record CaseDetailDto(
     Guid Id,
@@ -201,7 +226,13 @@ public sealed record CaseDetailDto(
     IReadOnlyList<CaseItemDto> Items,
     IReadOnlyList<CaseStageDto> Stages,
     IReadOnlyList<CaseAttachmentDto> Attachments,
-    IReadOnlyList<CaseHistoryDto> History);
+    IReadOnlyList<CaseHistoryDto> History,
+    Guid? WorkflowTemplateId = null,
+    string? WorkflowTemplateName = null,
+    Guid? CurrentDepartmentId = null,
+    string? CurrentDepartmentName = null,
+    bool IsOnHold = false,
+    string? HoldReason = null);
 
 public sealed record GlobalSearchHit(Guid Id, string Title, string Subtitle, string Kind, string? Badge = null);
 

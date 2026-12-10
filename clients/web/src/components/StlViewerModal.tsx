@@ -24,6 +24,8 @@ interface StlViewerModalProps {
     extension: string
     contentType: string
   }
+  customDownloadUrl?: string
+  allowDownload?: boolean
   onClose: () => void
 }
 
@@ -36,7 +38,14 @@ interface ModelStats {
   triangles: number
 }
 
-export function StlViewerModal({ lang, caseId, attachment, onClose }: StlViewerModalProps) {
+export function StlViewerModal({
+  lang,
+  caseId,
+  attachment,
+  customDownloadUrl,
+  allowDownload = true,
+  onClose,
+}: StlViewerModalProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const [matPreset, setMatPreset] = useState<MaterialPreset>('zirconia')
   const [autoRotate, setAutoRotate] = useState(true)
@@ -56,7 +65,7 @@ export function StlViewerModal({ lang, caseId, attachment, onClose }: StlViewerM
   const isImage = ['.png', '.jpg', '.jpeg', '.webp'].includes(ext)
   const isPdf = ext === '.pdf'
 
-  const downloadPath = `/api/v1/cases/${caseId}/attachments/${attachment.id}/download`
+  const downloadPath = customDownloadUrl ?? `/api/v1/cases/${caseId}/attachments/${attachment.id}/download`
 
   useEffect(() => {
     autoRotateRef.current = autoRotate
@@ -370,14 +379,16 @@ export function StlViewerModal({ lang, caseId, attachment, onClose }: StlViewerM
                 </button>
               </>
             )}
-            <button
-              type="button"
-              onClick={() => void downloadAuthedFile(downloadPath, attachment.originalFileName)}
-              className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
-            >
-              <DownloadSimple weight="duotone" size={15} />
-              {isAr ? 'تحميل' : 'Download'}
-            </button>
+            {allowDownload && (
+              <button
+                type="button"
+                onClick={() => void downloadAuthedFile(downloadPath, attachment.originalFileName)}
+                className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
+              >
+                <DownloadSimple weight="duotone" size={15} />
+                {isAr ? 'تحميل' : lang === 'fr' ? 'Télécharger' : 'Download'}
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

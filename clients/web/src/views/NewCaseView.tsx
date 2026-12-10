@@ -60,6 +60,9 @@ interface LabServiceDto {
   estimatedDays: number
   isMockupService: boolean
   isActive: boolean
+  workflowTemplateId?: string | null
+  workflowTemplateNameAr?: string | null
+  workflowTemplateNameEn?: string | null
 }
 
 interface DoctorPriceDto {
@@ -306,7 +309,8 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               shade,
             },
           ],
-          stages: selectedStages.length > 0 ? selectedStages : [ProductionStage.Design],
+          stages: !isMockup && activeService.workflowTemplateId ? null : (selectedStages.length > 0 ? selectedStages : [ProductionStage.Design]),
+          workflowTemplateId: !isMockup && activeService.workflowTemplateId ? activeService.workflowTemplateId : null,
           shadeDiagramImageBase64: diagramImage,
           shadeDiagramNotesJson: diagramNotesJson || null,
           initialTechnicianId: isSupervisor && initialTechId ? initialTechId : null,

@@ -9,4 +9,5 @@ public interface ITenantSequenceGenerator
     Task<int> NextJournalAsync(Guid tenantId, CancellationToken ct = default);
     Task<int> NextPurchaseAsync(Guid tenantId, CancellationToken ct = default);
     Task<int> NextBlockAsync(Guid tenantId, CancellationToken ct = default);
+    Task<int> NextOutsourcingAsync(Guid tenantId, CancellationToken ct = default);
 }
