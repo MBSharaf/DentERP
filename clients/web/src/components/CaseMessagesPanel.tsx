@@ -147,7 +147,8 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
           value={body}
           onChange={(e) => setBody(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey && (body.trim() || file)) {
+            // isComposing: Enter that confirms an Arabic/IME candidate must not send; isPending: no double send.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !sendMutation.isPending && (body.trim() || file)) {
               e.preventDefault()
               sendMutation.mutate()
             }

@@ -8,6 +8,7 @@ import {
   UploadSimple,
   WarningCircle,
 } from '@phosphor-icons/react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedFetch, downloadAuthedFile } from '../api/client'
 import { pickLang } from '../api/enums'
@@ -100,6 +101,7 @@ export function DataTransferView({
   const [validation, setValidation] = useState<DoctorImportValidationSummary | null>(null)
   const [duplicateMode, setDuplicateMode] = useState<number>(0) // 0 Skip, 1 UpdateExisting, 2 ImportAsNew
   const [importResult, setImportResult] = useState<DoctorImportResultDto | null>(null)
+  const queryClient = useQueryClient()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -185,6 +187,7 @@ export function DataTransferView({
         throw new Error(b?.detail ?? 'Import failed')
       }
       setImportResult((await res.json()) as DoctorImportResultDto)
+      void queryClient.invalidateQueries({ queryKey: ['doctors'] })
       setStep(4)
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Error')
@@ -212,8 +215,8 @@ export function DataTransferView({
     setError(null)
     try {
       const qs = new URLSearchParams({ entity, format })
-      if (fromDate) qs.set('fromDate', new Date(fromDate).toISOString())
-      if (toDate) qs.set('toDate', new Date(toDate).toISOString())
+      if (fromDate) qs.set('fromDate', new Date(`${fromDate}T00:00:00`).toISOString())
+      if (toDate) qs.set('toDate', new Date(`${toDate}T23:59:59.999`).toISOString())
       if (exportStatus.trim()) qs.set('status', exportStatus.trim())
       await downloadAuthedFile(`/api/v1/data-transfer/export?${qs.toString()}`, `denttag-${entity.toLowerCase()}.${format}`)
     } catch (e) {

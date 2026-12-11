@@ -1,7 +1,7 @@
 import { Barcode, Printer, QrCode, WarningCircle, X } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { fmtDate, fmtMoney, pickLang, STAGE_META } from '../api/enums'
+import { fmtDate, fmtMoney, isGlobalFinanceMasked, pickLang, STAGE_META } from '../api/enums'
 import logoLightUrl from '../assets/logo-mark.png'
 import type { Lang } from '../i18n/translations'
 import { useLabLogoUrl } from './LabLogo'
@@ -237,7 +237,9 @@ type LabelPreset = 'thermal-80-slip' | 'a5-ticket' | '60x40' | '50x30'
 
 export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintModalProps) {
   const [preset, setPreset] = useState<LabelPreset>('thermal-80-slip')
-  const [showPriceOnSlip, setShowPriceOnSlip] = useState(Boolean(info.totalAmount && info.totalAmount > 0))
+  // The slip goes to the doctor: the price is opt-in, and never offered while finance is locked.
+  const priceAllowed = !isGlobalFinanceMasked() && typeof info.totalAmount === 'number' && info.totalAmount > 0
+  const [showPriceOnSlip, setShowPriceOnSlip] = useState(false)
   const labLogoUrl = useLabLogoUrl()
   const isAr = lang === 'ar'
   const tr = (ar: string, en: string, fr: string) => pickLang(lang, ar, en, fr)
@@ -302,12 +304,12 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
 
   const buildThermal80DoctorSlipHtml = () => {
     const priceSection =
-      showPriceOnSlip && typeof info.totalAmount === 'number' && info.totalAmount > 0
+      showPriceOnSlip && priceAllowed
         ? `
           <div class="slip-fin">
             <div class="slip-fin-row">
               <span>${info.invoiceNumber ? `فاتورة: ${escapeHtml(info.invoiceNumber)}` : 'قيمة الحالة'}</span>
-              <strong>الإجمالي: ${escapeHtml(info.totalAmount.toLocaleString('en-US', { maximumFractionDigits: 2 }))} ج.م</strong>
+              <strong>الإجمالي: ${escapeHtml(fmtMoney(info.totalAmount, 'ar'))}</strong>
             </div>
             ${
               (info.discountAmount ?? 0) > 0 || (info.advanceDepositAmount ?? 0) > 0
@@ -777,7 +779,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
             ))}
           </div>
 
-          {preset === 'thermal-80-slip' && typeof info.totalAmount === 'number' && info.totalAmount > 0 && (
+          {preset === 'thermal-80-slip' && priceAllowed && (
             <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
               <input
                 type="checkbox"
@@ -934,10 +936,10 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
               </div>
 
               {/* Optional Price Strip */}
-              {showPriceOnSlip && typeof info.totalAmount === 'number' && info.totalAmount > 0 && (
+              {showPriceOnSlip && priceAllowed && (
                 <div className="mt-2 flex items-center justify-between border-t border-slate-400 pt-1.5 text-[10.5px]">
                   <span className="text-slate-600">{info.invoiceNumber ? `فاتورة: ${info.invoiceNumber}` : 'قيمة الحالة'}</span>
-                  <strong className="font-num font-black">{info.totalAmount.toLocaleString('en-US')} ج.م</strong>
+                  <strong className="font-num font-black">{fmtMoney(info.totalAmount, 'ar')}</strong>
                 </div>
               )}
 

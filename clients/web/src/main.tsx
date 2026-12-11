@@ -1,11 +1,13 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-sans-arabic'
 import '@fontsource-variable/jetbrains-mono'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App.tsx'
+import { extractApiError } from './api/client'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
+import { MUTATION_ERROR_EVENT, MutationErrorToast } from './components/MutationErrorToast'
 import { AuthProvider } from './context/AuthContext.tsx'
 import './index.css'
 import { initMonitoring } from './lib/monitoring'
@@ -13,6 +15,18 @@ import { initMonitoring } from './lib/monitoring'
 initMonitoring()
 
 const queryClient = new QueryClient({
+  // Any mutation without its own onError still tells the user it failed.
+  mutationCache: new MutationCache({
+    onError: (error, _vars, _ctx, mutation) => {
+      if (mutation.options.onError) return
+      const fallbacks: Record<string, string> = {
+        ar: 'تعذر حفظ العملية. حاول مرة أخرى.',
+        fr: "L'action n'a pas pu être enregistrée. Réessayez.",
+      }
+      const fallback = fallbacks[document.documentElement.lang] ?? 'The action could not be saved. Please try again.'
+      window.dispatchEvent(new CustomEvent(MUTATION_ERROR_EVENT, { detail: extractApiError(error, fallback) }))
+    },
+  }),
   defaultOptions: {
     queries: {
       staleTime: 15_000,
@@ -38,6 +52,7 @@ createRoot(document.getElementById('root')!).render(
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <App />
+          <MutationErrorToast />
         </AuthProvider>
       </QueryClientProvider>
     </AppErrorBoundary>

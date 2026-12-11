@@ -69,7 +69,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
       stageLabel: doctorApproved
         ? t('تم اعتماد الطبيب ✓', 'Doctor Approved ✓', 'Validé par dentiste ✓')
         : t('بانتظار موافقة الطبيب', 'Awaiting Approval', 'Attente validation'),
-      accent: doctorApproved ? 'var(--semantic-success)' : '#D97706',
+      accent: doctorApproved ? 'var(--semantic-success)' : '#B45309',
       bg: doctorApproved ? 'var(--semantic-success-bg)' : 'var(--semantic-warning-bg)',
       textColor: doctorApproved ? 'var(--semantic-success)' : 'var(--semantic-warning)',
     },
@@ -149,7 +149,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                   <div className="font-display text-sm font-extrabold leading-tight">
                     <BrandWordmark lang={lang} />
                   </div>
-                  <div className="truncate text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                  <div className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                     {t('معمل النيل للأسنان', 'Nile Dental Lab', 'Labo Dentaire du Nil')}
                   </div>
                 </div>
@@ -184,12 +184,12 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
             </div>
 
             <div
-              className="rounded-xl border p-2.5 text-[10px]"
+              className="rounded-xl border p-2.5 text-[11px]"
               style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-solid)' }}
             >
               <div className="flex items-center justify-between font-bold">
                 <span>{t('الالتزام بالمواعيد', 'On-Time Rate', 'Ponctualité')}</span>
-                <span className="font-num text-[#03AB96]">97.4%</span>
+                <span className="font-num text-[var(--brand-emerald-ink)]">97.4%</span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--bg-surface-subtle)' }}>
                 <div className="h-full w-[94%] rounded-full bg-gradient-to-r from-[#03AB96] to-[#76ABAE]" />
@@ -204,22 +204,22 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
               {/* 4 KPI Micro-cards */}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {[
-                  { label: t('حالات نشطة', 'Active Cases', 'Cas actifs'), val: '148', delta: '+12%', color: '#03AB96' },
-                  { label: t('بانتظار الطبيب', 'Awaiting Doc', 'Attente Dr'), val: doctorApproved ? '5' : '6', delta: t('رابط واتساب', 'WhatsApp', 'WhatsApp'), color: '#D97706' },
-                  { label: t('جاهز للتسليم', 'Ready Today', 'Prêts'), val: '24', delta: '97.4%', color: '#0284C7' },
-                  { label: t('إيراد الشهر', 'Monthly Rev.', 'Revenu'), val: '284K', delta: t('ج.م', 'EGP', 'EGP'), color: '#FF5722' },
+                  { label: t('حالات نشطة', 'Active Cases', 'Cas actifs'), val: '148', delta: '+12%', color: '#027A6C' },
+                  { label: t('بانتظار الطبيب', 'Awaiting Doc', 'Attente Dr'), val: doctorApproved ? '5' : '6', delta: t('رابط واتساب', 'WhatsApp', 'WhatsApp'), color: '#B45309' },
+                  { label: t('جاهز للتسليم', 'Ready Today', 'Prêts'), val: '24', delta: '97.4%', color: '#0369A1' },
+                  { label: t('إيراد الشهر', 'Monthly Rev.', 'Revenu'), val: '284K', delta: t('ج.م', 'EGP', 'EGP'), color: '#C2410C' },
                 ].map((k) => (
                   <div
                     key={k.label}
                     className="rounded-2xl border p-3 text-start"
                     style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-2)' }}
                   >
-                    <p className="truncate text-[10px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+                    <p className="truncate text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
                       {k.label}
                     </p>
                     <div className="mt-1 flex items-baseline justify-between gap-1">
                       <span className="font-num text-lg font-extrabold">{k.val}</span>
-                      <span className="text-[10px] font-bold" style={{ color: k.color }}>
+                      <span className="text-[11px] font-bold" style={{ color: k.color }}>
                         {k.delta}
                       </span>
                     </div>
@@ -240,7 +240,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                     </span>
                   </div>
                   <span
-                    className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                    className="rounded-full px-2 py-0.5 text-[11px] font-bold"
                     style={{ background: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
                   >
                     {t('مباشر', 'LIVE', 'LIVE')}
@@ -266,7 +266,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                         </p>
                       </div>
                       <span
-                        className="rounded-full px-2.5 py-1 text-[10px] font-bold"
+                        className="rounded-full px-2.5 py-1 text-[11px] font-bold"
                         style={{ background: c.bg, color: c.textColor }}
                       >
                         {c.stageLabel}
@@ -304,7 +304,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                   onClick={() => setDoctorApproved((v) => !v)}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-white transition active:scale-95"
                   style={{
-                    background: doctorApproved ? '#15803D' : '#03AB96',
+                    background: doctorApproved ? '#15803D' : '#027A6C',
                   }}
                 >
                   <CheckCircle weight="bold" size={15} />
@@ -319,14 +319,14 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
             <div className="bento-hero flex flex-col justify-between overflow-hidden rounded-2xl p-4">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-start">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#9FD0D3]">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#9FD0D3]">
                     {t('معاينة CAD / CAM ثلاثية الأبعاد', 'Interactive 3D CAD/CAM Engine', 'Moteur CAD/CAM 3D')}
                   </p>
                   <p className="text-xs font-extrabold text-white">
                     {t('زيركونيا مولار · اسحب للدوران 360°', 'Zirconia Molar · Drag to Orbit 360°', 'Molaire Zircone · Glisser 360°')}
                   </p>
                 </div>
-                <span className="font-mono-code rounded-lg bg-white/10 px-2 py-1 text-[10px] font-bold text-[#8CEAE0]">
+                <span className="font-mono-code rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold text-[#8CEAE0]">
                   VITA {shade.code}
                 </span>
               </div>
@@ -363,9 +363,9 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                         key={b.idx}
                         type="button"
                         onClick={() => setStage(b.idx)}
-                        className="cursor-pointer rounded-xl px-2 py-1.5 text-[10px] font-bold transition"
+                        className="cursor-pointer rounded-xl px-2 py-1.5 text-[11px] font-bold transition"
                         style={{
-                          background: active ? '#03AB96' : 'rgba(255,255,255,0.08)',
+                          background: active ? '#027A6C' : 'rgba(255,255,255,0.08)',
                           color: active ? '#ffffff' : 'rgba(255,255,255,0.78)',
                         }}
                       >
@@ -375,7 +375,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                   })}
                 </div>
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-white/6 px-3 py-1.5">
-                  <span className="text-[10px] font-semibold text-white/70">
+                  <span className="text-[11px] font-semibold text-white/70">
                     {t('درجة اللون VITA:', 'VITA Shade:', 'Teinte VITA :')}
                   </span>
                   <div className="flex items-center gap-1.5">
@@ -387,7 +387,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                           setShadeIdx(i)
                           if (stage < 2) setStage(3)
                         }}
-                        className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold transition"
+                        className="flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold transition"
                         style={{
                           background: shadeIdx === i ? 'rgba(255,255,255,0.22)' : 'transparent',
                           color: '#ffffff',

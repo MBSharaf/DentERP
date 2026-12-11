@@ -214,7 +214,7 @@ export default function DoctorPortalView({
         })
         if (!res.ok) {
           const b = (await res.json().catch(() => null)) as { detail?: string } | null
-          throw new Error(b?.detail ?? pickLang(lang, 'الرابط غير صالح أو تم إلغاؤه أو انتهت صلاحيته.', 'Portal link is invalid, revoked, or expired.', 'Lien invalide, révoqué ou expiré.'))
+          throw new Error(b?.detail ?? '')
         }
         const data = (await res.json()) as { accessToken: string }
         if (!cancelled) {
@@ -222,17 +222,18 @@ export default function DoctorPortalView({
           setLinkReady(true)
         }
       } catch (e) {
-        if (!cancelled) setLinkError(e instanceof Error ? e.message : 'Invalid link')
+        // An empty message means "no server detail": the localized text is chosen at render time.
+        if (!cancelled) setLinkError(e instanceof Error ? e.message : '')
       }
     })()
     return () => {
       cancelled = true
       setPortalLinkAccessToken(null)
     }
-  }, [linkToken, lang])
+  }, [linkToken])
 
   const mustChange = !linkToken && Boolean(user?.mustChangePassword)
-  const enabled = linkReady && !mustChange && !linkError
+  const enabled = linkReady && !mustChange && linkError === null
 
   const dashQuery = useQuery({
     queryKey: ['portal-dashboard', linkToken ?? user?.userId],
@@ -311,13 +312,13 @@ export default function DoctorPortalView({
       ]
     : []
 
-  if (linkError) {
+  if (linkError !== null) {
     return (
       <div dir={lang === 'ar' ? 'rtl' : 'ltr'} className="flex min-h-screen items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-primary)' }}>
         <div className="card-surface max-w-md space-y-3 rounded-2xl p-6 text-center">
           <WarningCircle weight="duotone" size={44} className="mx-auto" style={{ color: 'var(--accent-coral)' }} />
           <h2 className="text-lg font-black">{pickLang(lang, 'تعذر فتح بوابة الطبيب', 'Unable to open Doctor Portal', 'Impossible d’ouvrir le portail')}</h2>
-          <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>{linkError}</p>
+          <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>{linkError || pickLang(lang, 'الرابط غير صالح أو تم إلغاؤه أو انتهت صلاحيته.', 'Portal link is invalid, revoked, or expired.', 'Lien invalide, révoqué ou expiré.')}</p>
         </div>
       </div>
     )

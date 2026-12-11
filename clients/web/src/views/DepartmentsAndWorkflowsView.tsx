@@ -733,7 +733,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                         <PencilSimple size={13} />
                         {pickLang(lang, 'تعديل', 'Edit', 'Modifier')}
                       </button>
-                      <button type="button" onClick={() => deleteDeptMutation.mutate(d.id)} className="cursor-pointer rounded-lg p-1.5" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                      <button type="button" aria-label={pickLang(lang, 'حذف القسم', 'Delete department', 'Supprimer le département')} title={pickLang(lang, 'حذف القسم', 'Delete department', 'Supprimer le département')} onClick={() => { if (window.confirm(pickLang(lang, `حذف قسم "${d.nameAr}"؟`, `Delete the "${d.nameEn || d.nameAr}" department?`, `Supprimer le département « ${d.nameEn || d.nameAr} » ?`))) deleteDeptMutation.mutate(d.id) }} className="cursor-pointer rounded-lg p-1.5" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
                         <Trash size={13} />
                       </button>
                     </div>
@@ -860,7 +860,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                       <button type="button" onClick={() => openEditWf(w)} className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold">
                         <PencilSimple size={14} /> {pickLang(lang, 'تعديل المسار', 'Edit Builder', 'Éditer')}
                       </button>
-                      <button type="button" onClick={() => deleteWfMutation.mutate(w.id)} className="cursor-pointer rounded-lg p-1.5" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                      <button type="button" aria-label={pickLang(lang, 'حذف المسار', 'Delete workflow', 'Supprimer le flux')} title={pickLang(lang, 'حذف المسار', 'Delete workflow', 'Supprimer le flux')} onClick={() => { if (window.confirm(pickLang(lang, `حذف مسار "${w.nameAr}"؟`, `Delete the "${w.nameEn || w.nameAr}" workflow?`, `Supprimer le flux « ${w.nameEn || w.nameAr} » ?`))) deleteWfMutation.mutate(w.id) }} className="cursor-pointer rounded-lg p-1.5" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
                         <Trash size={14} />
                       </button>
                     </div>

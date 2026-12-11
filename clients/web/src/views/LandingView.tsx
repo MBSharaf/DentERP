@@ -216,7 +216,7 @@ export function LandingView({
               <div className="font-display text-lg font-extrabold leading-tight">
                 <BrandWordmark lang={lang} />
               </div>
-              <div className="hidden text-[10px] font-semibold sm:block" style={{ color: 'var(--ink-muted)' }}>
+              <div className="hidden text-[11px] font-semibold sm:block" style={{ color: 'var(--ink-muted)' }}>
                 {t('نظام ERP لمعامل الأسنان', 'Dental Lab Cloud ERP', 'ERP Laboratoire Dentaire')}
               </div>
             </div>
@@ -251,7 +251,7 @@ export function LandingView({
                   onClick={() => onSelectLang(code)}
                   className="cursor-pointer rounded-lg px-2 py-1 text-[11px] font-extrabold transition"
                   style={{
-                    background: lang === code ? '#03AB96' : 'transparent',
+                    background: lang === code ? 'var(--brand-emerald-ink)' : 'transparent',
                     color: lang === code ? '#ffffff' : 'var(--ink-secondary)',
                   }}
                 >
@@ -338,7 +338,7 @@ export function LandingView({
                     onClick={() => onSelectLang(code)}
                     className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-extrabold"
                     style={{
-                      background: lang === code ? '#03AB96' : 'var(--bg-surface-2)',
+                      background: lang === code ? 'var(--brand-emerald-ink)' : 'var(--bg-surface-2)',
                       color: lang === code ? '#ffffff' : 'var(--ink-secondary)',
                     }}
                   >
@@ -456,7 +456,7 @@ export function LandingView({
               t('عزل كامل للبيانات ونسخ احتياطي يومي', 'Strict lab isolation & daily backups', 'Isolation stricte & sauvegardes'),
             ].map((item) => (
               <span key={item} className="inline-flex items-center gap-1.5">
-                <CheckCircle weight="fill" size={15} className="text-[#03AB96]" />
+                <CheckCircle weight="fill" size={15} className="text-[var(--brand-emerald-ink)]" />
                 <span>{item}</span>
               </span>
             ))}
@@ -498,7 +498,7 @@ export function LandingView({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {HERO_METRICS.map((m) => (
             <div key={m.label.en} className="bento-card bento-card-interactive p-5">
-              <p className="font-display text-2xl font-extrabold sm:text-3xl" style={{ color: '#03AB96' }}>
+              <p className="font-display text-2xl font-extrabold sm:text-3xl" style={{ color: 'var(--brand-emerald-ink)' }}>
                 {tr3(m.value, lang)}
               </p>
               <h2 className="mt-2 text-sm font-extrabold">{tr3(m.label, lang)}</h2>
@@ -542,7 +542,7 @@ export function LandingView({
           <div className="bento-card bento-card-interactive flex flex-col justify-between p-6 md:col-span-6 lg:col-span-7">
             <div>
               <div className="mb-3 flex items-center gap-2.5">
-                <span className="icon-badge h-11 w-11" style={{ background: 'var(--bg-teal-tint)', color: '#03AB96' }}>
+                <span className="icon-badge h-11 w-11" style={{ background: 'var(--bg-teal-tint)', color: 'var(--brand-emerald-ink)' }}>
                   <FlowArrow weight="duotone" size={24} />
                 </span>
                 <div>
@@ -578,12 +578,12 @@ export function LandingView({
                 >
                   <div className="flex items-center justify-between text-[11px] font-extrabold">
                     <span className="truncate">{col.name}</span>
-                    <span className="font-num rounded-md px-1.5 py-0.5 text-[10px]" style={{ background: 'var(--bg-surface-solid)' }}>
+                    <span className="font-num rounded-md px-1.5 py-0.5 text-[11px]" style={{ background: 'var(--bg-surface-solid)' }}>
                       {col.count}
                     </span>
                   </div>
                   <div
-                    className="mt-2 rounded-lg px-2 py-1 text-[10px] font-bold"
+                    className="mt-2 rounded-lg px-2 py-1 text-[11px] font-bold"
                     style={{
                       background: col.urgent ? 'var(--bg-coral-tint)' : 'var(--bg-teal-tint)',
                       color: col.urgent ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)',
@@ -630,7 +630,7 @@ export function LandingView({
 
           {/* Card 3: 32-Tooth Chart & QR Stickers (4-col) */}
           <div className="bento-card bento-card-interactive p-5 md:col-span-3 lg:col-span-4">
-            <span className="icon-badge mb-3 h-10 w-10" style={{ background: 'var(--bg-teal-tint)', color: '#03AB96' }}>
+            <span className="icon-badge mb-3 h-10 w-10" style={{ background: 'var(--bg-teal-tint)', color: 'var(--brand-emerald-ink)' }}>
               <Barcode weight="duotone" size={22} />
             </span>
             <h3 className="text-sm font-extrabold">{t('مخطط 32 سن وباركود QR للعلب', '32-Tooth FDI Chart & QR Labels', 'Schéma 32 dents & QR')}</h3>
@@ -643,7 +643,7 @@ export function LandingView({
             </p>
             <div className="mt-3 flex flex-wrap gap-1" dir="ltr">
               {['#11', '#12', '#21', '#22', 'A2', 'QR'].map((x) => (
-                <span key={x} className="font-mono-code rounded-md px-2 py-0.5 text-[10px] font-bold" style={{ background: 'var(--bg-surface-2)', color: 'var(--brand-teal-ink)' }}>
+                <span key={x} className="font-mono-code rounded-md px-2 py-0.5 text-[11px] font-bold" style={{ background: 'var(--bg-surface-2)', color: 'var(--brand-teal-ink)' }}>
                   {x}
                 </span>
               ))}
@@ -697,7 +697,7 @@ export function LandingView({
                 </div>
               </div>
               <span
-                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-bold"
+                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold"
                 style={{ background: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}
               >
                 <LockKey weight="bold" size={12} />
@@ -725,7 +725,7 @@ export function LandingView({
                     className="flex items-center gap-2 rounded-xl border px-3 py-2 text-[11px] font-bold"
                     style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-2)' }}
                   >
-                    <Icon weight="duotone" size={16} style={{ color: '#03AB96' }} />
+                    <Icon weight="duotone" size={16} style={{ color: 'var(--brand-emerald-ink)' }} />
                     <span className="truncate">{x.label}</span>
                   </div>
                 )
@@ -737,7 +737,7 @@ export function LandingView({
           <div className="bento-card bento-card-interactive flex flex-col justify-between p-6 md:col-span-6 lg:col-span-5">
             <div className="space-y-4">
               <div className="flex items-start gap-3">
-                <span className="icon-badge h-10 w-10 shrink-0" style={{ background: 'var(--bg-teal-tint)', color: '#03AB96' }}>
+                <span className="icon-badge h-10 w-10 shrink-0" style={{ background: 'var(--bg-teal-tint)', color: 'var(--brand-emerald-ink)' }}>
                   <BellRinging weight="duotone" size={21} />
                 </span>
                 <div>
@@ -813,15 +813,15 @@ export function LandingView({
                   <span
                     className="font-mono-code flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-xs font-extrabold transition"
                     style={{
-                      borderColor: active ? '#03AB96' : 'var(--border-strong)',
-                      background: active ? '#03AB96' : 'var(--bg-surface-2)',
+                      borderColor: active ? 'var(--brand-emerald-ink)' : 'var(--border-strong)',
+                      background: active ? 'var(--brand-emerald-ink)' : 'var(--bg-surface-2)',
                       color: active ? '#ffffff' : 'var(--ink-primary)',
                     }}
                   >
                     {step.num}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <span className="text-[11px] font-extrabold" style={{ color: active ? '#03AB96' : 'var(--ink-muted)' }}>
+                    <span className="text-[11px] font-extrabold" style={{ color: active ? 'var(--brand-emerald-ink)' : 'var(--ink-muted)' }}>
                       {tr3(step.stageBadge, lang)}
                     </span>
                     <h3 className="mt-0.5 text-sm font-extrabold leading-snug">{tr3(step.title, lang)}</h3>
@@ -938,21 +938,21 @@ export function LandingView({
                     <BrandMark size={28} variant="dark" />
                     <div className="text-start">
                       <p className="text-xs font-extrabold text-white">{t('معمل النيل', 'Nile Lab', 'Labo du Nil')}</p>
-                      <p className="text-[10px] text-[#9FD0D3]">{t('أهلاً د. سارة عادل', 'Hello Dr. Sara Adel', 'Bonjour Dre Sara')}</p>
+                      <p className="text-[11px] text-[#9FD0D3]">{t('أهلاً د. سارة عادل', 'Hello Dr. Sara Adel', 'Bonjour Dre Sara')}</p>
                     </div>
                   </div>
-                  <span className="rounded-full bg-[#03AB96]/25 px-2 py-0.5 text-[9px] font-bold text-[#8CEAE0]">
+                  <span className="rounded-full bg-[#03AB96]/25 px-2 py-0.5 text-[11px] font-bold text-[#8CEAE0]">
                     Mobile-First
                   </span>
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div className="rounded-xl bg-white/6 p-2.5 text-start">
-                    <p className="text-[10px] text-white/60">{t('بانتظار موافقتك', 'Need Approval', 'À valider')}</p>
+                    <p className="text-[11px] text-white/60">{t('بانتظار موافقتك', 'Need Approval', 'À valider')}</p>
                     <p className="font-num mt-0.5 text-lg font-extrabold text-[#FBBF24]">2</p>
                   </div>
                   <div className="rounded-xl bg-white/6 p-2.5 text-start">
-                    <p className="text-[10px] text-white/60">{t('قيد التصنيع', 'In Lab', 'En cours')}</p>
+                    <p className="text-[11px] text-white/60">{t('قيد التصنيع', 'In Lab', 'En cours')}</p>
                     <p className="font-num mt-0.5 text-lg font-extrabold text-[#08C4B4]">9</p>
                   </div>
                 </div>
@@ -963,7 +963,7 @@ export function LandingView({
                     { id: 'CS-26-0402', desc: t('زيركونيا كراون · #14', 'Zirconia Crown · #14', 'Couronne Zircone'), status: t('جاهز للتسليم', 'Ready', 'Prêt'), color: '#4ADE80' },
                   ].map((item) => (
                     <div key={item.id} className="rounded-xl border border-white/10 bg-white/4 p-2.5 text-start">
-                      <div className="flex items-center justify-between text-[10px]">
+                      <div className="flex items-center justify-between text-[11px]">
                         <span dir="ltr" className="font-mono-code font-bold text-[#9FD0D3]">{item.id}</span>
                         <span className="font-bold" style={{ color: item.color }}>{item.status}</span>
                       </div>
@@ -977,7 +977,7 @@ export function LandingView({
               <div className="rounded-[28px] border border-[#03AB96]/35 bg-[#121C25]/95 p-4 shadow-2xl sm:translate-y-4">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <span className="text-xs font-extrabold text-white">{t('مراجعة التصميم V2', 'Design Review V2', 'Design V2')}</span>
-                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[9px] font-bold text-amber-300">
+                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">
                     STL 3D
                   </span>
                 </div>
@@ -987,11 +987,11 @@ export function LandingView({
                   <p className="mt-2 text-[11px] font-bold text-white">
                     {t('سن #21 – #23 · لون A1', 'Teeth #21–#23 · Shade A1', 'Dents #21–#23 · A1')}
                   </p>
-                  <p className="text-[10px] text-white/65">{t('معاينة تفاعلية ثلاثية الأبعاد', 'Interactive 3D Preview', 'Aperçu 3D interactif')}</p>
+                  <p className="text-[11px] text-white/65">{t('معاينة تفاعلية ثلاثية الأبعاد', 'Interactive 3D Preview', 'Aperçu 3D interactif')}</p>
                 </div>
 
                 <div className="mt-3 grid grid-cols-2 gap-2">
-                  <div className="flex items-center justify-center gap-1 rounded-xl bg-[#03AB96] py-2 text-[11px] font-extrabold text-white">
+                  <div className="flex items-center justify-center gap-1 rounded-xl bg-[var(--brand-emerald-ink)] py-2 text-[11px] font-extrabold text-white">
                     <CheckCircle weight="bold" size={14} />
                     <span>{t('اعتماد', 'Approve', 'Valider')}</span>
                   </div>
@@ -1001,7 +1001,7 @@ export function LandingView({
                   </div>
                 </div>
 
-                <div className="mt-3 rounded-xl bg-white/6 p-2.5 text-start text-[10px] text-white/75">
+                <div className="mt-3 rounded-xl bg-white/6 p-2.5 text-start text-[11px] text-white/75">
                   <span className="font-bold text-[#8CEAE0]">{t('المصمم:', 'Designer:', 'Designer :')}</span>{' '}
                   {t('تم تعديل حواف الـ Margin كما طلبت يا دكتور.', 'Margins adjusted as requested, Doctor.', 'Marges ajustées selon votre retour.')}
                 </div>
@@ -1030,7 +1030,7 @@ export function LandingView({
           {[
             {
               icon: FlowArrow,
-              accent: '#03AB96',
+              accent: 'var(--brand-emerald-ink)',
               tint: 'var(--bg-teal-tint)',
               title: t('1. الإنتاج والـ CAD/CAM', '1. Production & CAD/CAM', '1. Production & CAD/CAM'),
               points: [
@@ -1052,7 +1052,7 @@ export function LandingView({
             },
             {
               icon: Package,
-              accent: '#FF5722',
+              accent: 'var(--accent-coral-ink)',
               tint: 'var(--bg-coral-tint)',
               title: t('3. المخزون وبلوكات الخراطة', '3. Inventory & Milling Blocks', '3. Stock & Blocs d’usinage'),
               points: [
@@ -1121,7 +1121,7 @@ export function LandingView({
                 className="rounded-2xl border p-4"
                 style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-2)' }}
               >
-                <span className="font-mono-code inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#03AB96] text-sm font-extrabold text-white">
+                <span className="font-mono-code inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand-emerald-ink)] text-sm font-extrabold text-white">
                   {s.num}
                 </span>
                 <h3 className="mt-3 text-sm font-extrabold">{s.title}</h3>
@@ -1133,7 +1133,7 @@ export function LandingView({
                     {s.tags.map((tag) => (
                       <span
                         key={tag}
-                        className="rounded-md border px-2 py-0.5 text-[10px] font-bold"
+                        className="rounded-md border px-2 py-0.5 text-[11px] font-bold"
                         style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-solid)', color: 'var(--brand-teal-ink)' }}
                       >
                         {tag}
@@ -1172,7 +1172,7 @@ export function LandingView({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="bento-card p-5">
-              <Database weight="duotone" size={26} style={{ color: '#03AB96' }} />
+              <Database weight="duotone" size={26} style={{ color: 'var(--brand-emerald-ink)' }} />
               <h3 className="mt-3 text-sm font-extrabold">{t('عزل تام بين المعامل', 'Strict Multi-Tenant Isolation', 'Isolation stricte')}</h3>
               <p className="mt-1.5 text-xs leading-6" style={{ color: 'var(--ink-secondary)' }}>
                 {t('فلاتر إلزامية على مستوى قاعدة البيانات تمنع أي معمل من الوصول لبيانات معمل آخر.', 'Mandatory tenant filters at the database layer guarantee zero cross-lab visibility.', 'Filtres obligatoires en base garantissant zéro fuite entre laboratoires.')}
@@ -1190,7 +1190,7 @@ export function LandingView({
             <div className="bento-card flex flex-wrap items-center justify-between gap-4 p-5 sm:col-span-2">
               <div className="max-w-lg">
                 <div className="flex items-center gap-2">
-                  <UploadSimple weight="duotone" size={22} style={{ color: '#03AB96' }} />
+                  <UploadSimple weight="duotone" size={22} style={{ color: 'var(--brand-emerald-ink)' }} />
                   <h3 className="text-sm font-extrabold">
                     {t('نزّل نسخة كاملة من بيانات معملك ومرفقاتك بضغطة زر', 'Download a full backup of your lab & attachments anytime', 'Téléchargez une sauvegarde complète à tout moment')}
                   </h3>
@@ -1240,7 +1240,7 @@ export function LandingView({
               className={`relative flex flex-col justify-between rounded-[26px] p-6 sm:p-7 ${plan.highlight ? 'bento-hero' : 'bento-card bento-card-interactive'}`}
             >
               {plan.badge && (
-                <span className="absolute -top-3.5 start-6 rounded-full bg-[#FF5722] px-3.5 py-1 text-[11px] font-extrabold text-white shadow-md">
+                <span className="absolute -top-3.5 start-6 rounded-full bg-[#BF360C] px-3.5 py-1 text-[11px] font-extrabold text-white shadow-md">
                   {tr3(plan.badge, lang)}
                 </span>
               )}
@@ -1251,7 +1251,7 @@ export function LandingView({
                 </h3>
                 <p
                   className="mt-1 text-xs font-bold"
-                  style={{ color: plan.highlight ? '#8CEAE0' : '#03AB96' }}
+                  style={{ color: plan.highlight ? '#8CEAE0' : 'var(--brand-emerald-ink)' }}
                 >
                   {tr3(plan.bonus, lang)}
                 </p>
@@ -1263,7 +1263,7 @@ export function LandingView({
                   <span className={`text-sm font-bold ${plan.highlight ? 'text-white/75' : ''}`} style={!plan.highlight ? { color: 'var(--ink-secondary)' } : undefined}>
                     {t('ج.م', 'EGP', 'EGP')}
                   </span>
-                  <span className={`font-num text-sm line-through ${plan.highlight ? 'text-white/45' : ''}`} style={!plan.highlight ? { color: 'var(--ink-subtle)' } : undefined}>
+                  <span className={`font-num text-sm line-through ${plan.highlight ? 'text-white/70' : ''}`} style={!plan.highlight ? { color: 'var(--ink-muted)' } : undefined}>
                     {fmtEgp(plan.oldPrice)}
                   </span>
                 </div>
@@ -1342,7 +1342,7 @@ export function LandingView({
                 },
                 {
                   icon: Phone,
-                  color: '#03AB96',
+                  color: 'var(--brand-emerald-ink)',
                   label: t('اتصال هاتفي', 'Phone Call', 'Téléphone'),
                   value: SUPPORT_PHONE,
                   href: `tel:${SUPPORT_PHONE_INTL}`,
@@ -1350,7 +1350,7 @@ export function LandingView({
                 },
                 {
                   icon: EnvelopeSimple,
-                  color: '#03AB96',
+                  color: 'var(--brand-emerald-ink)',
                   label: t('البريد الإلكتروني', 'Email', 'E-mail'),
                   value: SUPPORT_EMAIL,
                   href: `mailto:${SUPPORT_EMAIL}`,
@@ -1393,7 +1393,7 @@ export function LandingView({
           >
             {contactStatus === 'sent' ? (
               <div className="flex h-full flex-col items-center justify-center gap-3 py-12 text-center">
-                <CheckCircle weight="duotone" size={56} className="text-[#03AB96]" />
+                <CheckCircle weight="duotone" size={56} className="text-[var(--brand-emerald-ink)]" />
                 <h3 className="font-display text-xl font-extrabold">
                   {t('وصلنا طلبك بنجاح!', 'Request Received!', 'Demande bien reçue !')}
                 </h3>
@@ -1448,10 +1448,13 @@ export function LandingView({
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                    <label htmlFor="landing-full-name" className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
                       {t('الاسم بالكامل *', 'Full Name *', 'Nom complet *')}
                     </label>
                     <input
+                      id="landing-full-name"
+                      name="name"
+                      autoComplete="name"
                       className={inputCls}
                       style={inputStyle}
                       value={fullName}
@@ -1461,10 +1464,13 @@ export function LandingView({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                    <label htmlFor="landing-lab-name" className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
                       {t('اسم المعمل', 'Dental Lab Name', 'Nom du laboratoire')}
                     </label>
                     <input
+                      id="landing-lab-name"
+                      name="organization"
+                      autoComplete="organization"
                       className={inputCls}
                       style={inputStyle}
                       value={labName}
@@ -1474,10 +1480,13 @@ export function LandingView({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                    <label htmlFor="landing-phone" className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
                       {t('رقم الموبايل / واتساب *', 'Mobile / WhatsApp *', 'Mobile / WhatsApp *')}
                     </label>
                     <input
+                      id="landing-phone"
+                      name="phone"
+                      autoComplete="tel"
                       className={inputCls}
                       style={inputStyle}
                       type="tel"
@@ -1489,10 +1498,13 @@ export function LandingView({
                     />
                   </div>
                   <div>
-                    <label className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                    <label htmlFor="landing-email" className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
                       {t('البريد الإلكتروني', 'Email (optional)', 'E-mail (optionnel)')}
                     </label>
                     <input
+                      id="landing-email"
+                      name="email"
+                      autoComplete="email"
                       className={inputCls}
                       style={inputStyle}
                       type="email"
@@ -1506,10 +1518,13 @@ export function LandingView({
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
+                  <label htmlFor="landing-message" className="mb-1 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
                     {t('عدد الفنيين أو تفاصيل استفسارك', 'Lab size or notes', 'Taille du labo ou message')}
                   </label>
                   <textarea
+                      id="landing-message"
+                      name="message"
+                      autoComplete="off"
                     className={inputCls}
                     style={inputStyle}
                     rows={3}
@@ -1592,7 +1607,7 @@ export function LandingView({
                     weight="bold"
                     size={18}
                     className={`shrink-0 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-                    style={{ color: '#03AB96' }}
+                    style={{ color: 'var(--brand-emerald-ink)' }}
                   />
                 </button>
                 {isOpen && (
@@ -1663,7 +1678,7 @@ export function LandingView({
         target="_blank"
         rel="noopener"
         aria-label={t('تواصل معنا عبر واتساب', 'Chat with Denttag on WhatsApp', 'Contacter Denttag sur WhatsApp')}
-        className="fixed bottom-5 end-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#16A34A] px-4 py-3 text-xs font-extrabold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-[#15803D]"
+        className="fixed bottom-5 end-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#15803D] px-4 py-3 text-xs font-extrabold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-[#166534]"
       >
         <WhatsappLogo weight="fill" size={20} />
         <span className="hidden sm:inline">{t('استشارة واتساب', 'WhatsApp Sales', 'WhatsApp')}</span>

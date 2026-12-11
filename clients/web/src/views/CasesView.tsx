@@ -1301,7 +1301,7 @@ export function CasesView({
               labNameAr: user?.labNameAr,
               labNameEn: user?.labNameEn,
               invoiceNumber: detail.invoiceNumber,
-              totalAmount: detail.totalAmount,
+              totalAmount: canSeePrices ? detail.totalAmount : null,
               discountAmount: detail.discountAmount,
               advanceDepositAmount: detail.advanceDepositAmount,
             }}

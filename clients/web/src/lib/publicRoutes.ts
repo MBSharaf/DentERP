@@ -41,11 +41,11 @@ export function parsePublicRoute(rawPathname: string): PublicRoute | null {
     if (doc) return { kind: 'legal', slug: doc.slug }
   }
   if (lower.startsWith(DOCTOR_PORTAL_PREFIX)) {
-    const token = decodeURIComponent(trimmed.slice(DOCTOR_PORTAL_PREFIX.length)).trim()
+    const token = safeDecode(trimmed.slice(DOCTOR_PORTAL_PREFIX.length)).trim()
     if (token) return { kind: 'doctor-portal', token }
   }
   if (lower.startsWith(SUPPLIER_ORDER_PREFIX)) {
-    const token = decodeURIComponent(trimmed.slice(SUPPLIER_ORDER_PREFIX.length)).trim()
+    const token = safeDecode(trimmed.slice(SUPPLIER_ORDER_PREFIX.length)).trim()
     if (token) return { kind: 'supplier-order', token }
   }
   return null
@@ -81,4 +81,13 @@ function getPathname(): string {
 export function usePublicRoute(): PublicRoute | null {
   const pathname = useSyncExternalStore(subscribe, getPathname)
   return parsePublicRoute(pathname)
+}
+
+/** A malformed escape such as "%E0%A4%A" in a pasted link must not crash the app at startup. */
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
 }

@@ -25,15 +25,18 @@
   --brand-teal-hover: #5c979a;
   --brand-teal-solid: #3a7578;
   --brand-teal-ink: #275d60;
+  /* Logo emerald: #03ab96 is for fills only; text uses the -ink tone (AA on light surfaces). */
+  --brand-emerald: #03ab96;
+  --brand-emerald-ink: #027a6c;
 
   --accent-coral: #ff5722;
-  --accent-coral-gradient: linear-gradient(180deg, #ff7043 0%, #ff5722 55%, #e64a19 100%);
+  --accent-coral-gradient: linear-gradient(180deg, #e2532a 0%, #cf3f12 55%, #bf3a10 100%);
   --accent-coral-shadow: 0 10px 26px -8px rgba(255, 87, 34, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.34);
   --accent-coral-ink: #c63b10;
 
   --ink-primary: #303841;
   --ink-secondary: #4b5563;
-  --ink-muted: #6c7785;
+  --ink-muted: #5f6b79;
   --ink-subtle: #94a0ae;
 
   --border-hairline: rgba(48, 56, 65, 0.08);
@@ -98,6 +101,8 @@
   --brand-teal-hover: #94c5c8;
   --brand-teal-solid: #76abae;
   --brand-teal-ink: #9fd0d3;
+  --brand-emerald: #03ab96;
+  --brand-emerald-ink: #5fdcc8;
 
   --accent-coral: #ff5722;
   --accent-coral-gradient: linear-gradient(180deg, #ff7448 0%, #ff5722 58%, #e04413 100%);

@@ -276,7 +276,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
             <div className="relative mt-5 space-y-3 lg:mt-0">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-xs font-bold text-white">{tr('الباقات', 'Plans')}</p>
-                <span className="rounded-full bg-[#FF5722] px-2.5 py-1 text-[10px] font-bold text-white">
+                <span className="rounded-full bg-[#BF360C] px-2.5 py-1 text-[11px] font-bold text-white">
                   {tr('خصم 25% على كل الباقات', '25% off every plan')}
                 </span>
               </div>
@@ -291,15 +291,15 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                     }}
                   >
                     {p.highlight && (
-                      <span className="absolute -top-2.5 start-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#FF5722] px-2 py-0.5 text-[9px] font-bold text-white rtl:translate-x-1/2">
+                      <span className="absolute -top-2.5 start-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#BF360C] px-2 py-0.5 text-[11px] font-bold text-white rtl:translate-x-1/2">
                         {tr('الأوفر', 'Best value')}
                       </span>
                     )}
                     <p className="text-sm font-bold text-white">{tr(p.ar, p.en)}</p>
-                    <p className="text-[10px] font-semibold text-[#9FD0D3]">{tr(p.freeAr, p.freeEn)}</p>
-                    <p className="font-num mt-2 text-[10px] text-white/45 line-through">{fmtEgp(p.oldPrice)}</p>
+                    <p className="text-[11px] font-semibold text-[#9FD0D3]">{tr(p.freeAr, p.freeEn)}</p>
+                    <p className="font-num mt-2 text-[11px] text-white/70 line-through">{fmtEgp(p.oldPrice)}</p>
                     <p className="font-num text-base font-bold leading-tight text-white sm:text-lg">{fmtEgp(p.price)}</p>
-                    <p className="text-[10px] text-white/60">{tr('ج.م', 'EGP')}</p>
+                    <p className="text-[11px] text-white/60">{tr('ج.م', 'EGP')}</p>
                   </div>
                 ))}
               </div>
@@ -352,7 +352,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
               {expiredNotice && (
                 <div className="mb-4 flex items-start justify-between gap-2 rounded-2xl border p-3 text-xs font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}>
                   <span>{expiredNotice}</span>
-                  <button type="button" onClick={clearExpiredNotice} className="shrink-0 cursor-pointer text-[10px] underline">
+                  <button type="button" onClick={clearExpiredNotice} className="shrink-0 cursor-pointer text-[11px] underline">
                     {tr('إغلاق', 'Close')}
                   </button>
                 </div>
@@ -571,7 +571,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                         className="btn-surface flex cursor-pointer flex-col rounded-xl px-2.5 py-2 text-start disabled:opacity-50"
                       >
                         <span className="text-[11px] font-bold">{tr(acct.ar, acct.en)}</span>
-                        <span dir="ltr" className="font-mono-code truncate text-[9px]" style={{ color: 'var(--ink-muted)' }}>{acct.email}</span>
+                        <span dir="ltr" className="font-mono-code truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>{acct.email}</span>
                       </button>
                     ))}
                   </div>
