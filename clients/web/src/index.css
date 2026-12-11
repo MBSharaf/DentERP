@@ -307,3 +307,50 @@ html[lang='ar'] .font-display {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--brand-teal);
 }
+
+/* Automatic Light/Dark Denttag logo switching without React flicker */
+.brand-logo-dark {
+  display: none;
+}
+
+[data-theme='dark'] .brand-logo-light {
+  display: none;
+}
+
+[data-theme='dark'] .brand-logo-dark {
+  display: block;
+}
+
+/* Smooth infinite workflow marquee for the marketing landing page */
+@keyframes denttag-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.denttag-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: denttag-marquee 34s linear infinite;
+}
+
+.denttag-marquee-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .denttag-marquee-track {
+    animation: none;
+  }
+}
+
+/* Subtle architectural dot/grid texture for hero & CTA surfaces */
+.denttag-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--border-hairline) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--border-hairline) 1px, transparent 1px);
+  background-size: 56px 56px;
+}

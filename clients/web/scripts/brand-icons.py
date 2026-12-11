@@ -1,123 +1,284 @@
-"""Render the Denttag app icons (crowned molar on an ink tile) to PNG.
+"""Generate all Denttag brand logo & PWA icon assets from the official crowned-molar mark.
 
-The geometry mirrors src/components/BrandMark.tsx; run after changing it:
-    python -I clients/web/scripts/brand-icons.py
-Needs Pillow only. Shapes are flattened to polygons and drawn 4x oversized, then downsampled for clean edges.
+Usage:
+    python clients/web/scripts/brand-icons.py [--source path/to/raw-logo.jpg]
+
+When --source is omitted, reads clients/web/public/logo-mark.png directly.
+Needs Pillow + numpy only.
 """
 
-import re
+from __future__ import annotations
+
+import argparse
+import base64
+from io import BytesIO
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageDraw
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
-INK = (48, 56, 65, 255)  # #303841
-CORAL = (255, 87, 34, 255)  # #FF5722
-TOOTH = (246, 245, 242, 255)  # #F6F5F2
+WEB_ROOT = Path(__file__).resolve().parent.parent
+PUBLIC_DIR = WEB_ROOT / "public"
+ICONS_DIR = PUBLIC_DIR / "icons"
+SRC_ASSETS_DIR = WEB_ROOT / "src" / "assets"
 
-TOOTH_PATH = (
-    "M18.5 29 C25 29 30 33.5 30 40 L30 42 C38 44.5 46 44.5 54 42 L54 40 C54 33.5 59 29 65.5 29 "
-    "C72 29 77 33.5 77 40 L77 43 C81.5 43.5 84 46 84 50 C84 55 80 58 77 62 C76 72 75.5 84 74 92 "
-    "C73 97 70 100 65.5 100 C61 100 58 97 57.5 92 C57 84 56.5 74 52 68 C49 64.5 45 63 42 63 "
-    "C39 63 35 64.5 32 68 C27.5 74 27 84 26.5 92 C26 97 23 100 18.5 100 C14 100 11 97 10 92 "
-    "C8.5 84 8 72 7 62 C4 58 0 55 0 50 C0 46 2.5 43.5 7 43 L7 40 C7 33.5 12 29 18.5 29 Z"
-)
-GUM_WIDTH = 3.2
-OVERSAMPLE = 4
-CURVE_STEPS = 24
-TILE = 120  # icon grid
-TILE_RADIUS = 28
-MOLAR_OFFSET = (18, 3)  # molar position on the 120 grid
-MASKABLE_SCALE = 0.8  # keep the molar inside the maskable safe zone
+TILE_RADIUS_RATIO = 28 / 120
+MASKABLE_SCALE = 0.78
 
 
-def cubic(p0, p1, p2, p3, steps=CURVE_STEPS):
-    pts = []
-    for i in range(1, steps + 1):
-        t = i / steps
-        u = 1 - t
-        pts.append((
-            u**3 * p0[0] + 3 * u * u * t * p1[0] + 3 * u * t * t * p2[0] + t**3 * p3[0],
-            u**3 * p0[1] + 3 * u * u * t * p1[1] + 3 * u * t * t * p2[1] + t**3 * p3[1],
-        ))
-    return pts
+def extract_rgba_from_white_bg(src_path: Path) -> tuple[Image.Image, Image.Image]:
+    """Extract halo-free transparent light & dark variants from a white-background logo image."""
+    im = Image.open(src_path).convert("RGB")
+    arr = np.asarray(im, dtype=np.float32)
 
-
-def quad(p0, p1, p2, steps=CURVE_STEPS):
-    return [((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
-             (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
-            for t in (i / steps for i in range(steps + 1))]
-
-
-def flatten(path):
-    """Flatten an M/L/C/Z path (absolute commands only) to a point list."""
-    # Split commands from numbers: "M18.5 29 C25" -> ["M", "18.5", "29", "C", "25"]; "-5" stays one token.
-    tokens = re.findall(r"[MLCZ]|-?\d*\.?\d+", path)
-    pts, i, cmd = [], 0, None
-    while i < len(tokens):
-        if tokens[i].isalpha():
-            cmd = tokens[i]
-            i += 1
-            if cmd == "Z":
-                continue
-        nums = lambda n: [float(v) for v in tokens[i:i + n]]
-        if cmd in ("M", "L"):
-            x, y = nums(2)
-            pts.append((x, y))
-            i += 2
-        elif cmd == "C":
-            x1, y1, x2, y2, x, y = nums(6)
-            pts.extend(cubic(pts[-1], (x1, y1), (x2, y2), (x, y)))
-            i += 6
-        else:
-            raise ValueError(f"unsupported path command {cmd!r}")
-    return pts
-
-
-def render(size, background, scale=1.0, rounded=True):
-    big = size * OVERSAMPLE
-    k = big / TILE  # pixels per grid unit
-    ox, oy = MOLAR_OFFSET
-    # centre the molar on the tile when it is scaled down for the maskable icon
-    cx, cy = TILE / 2, TILE / 2
-    def to_px(p):
-        x = cx + ((p[0] + ox) - cx) * scale
-        y = cy + ((p[1] + oy) - cy) * scale
-        return (x * k, y * k)
-
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-    if rounded:
-        draw.rounded_rectangle((0, 0, big - 1, big - 1), radius=TILE_RADIUS * k, fill=background)
+    # Crop safely around the crowned tooth mark (excludes any faint bottom text below y=645 on 1024x814 source)
+    h, w, _ = arr.shape
+    if (w, h) == (1024, 814):
+        crop = arr[108:642, 326:698, :]
     else:
-        draw.rectangle((0, 0, big, big), fill=background)
+        crop = arr
 
-    tooth = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(tooth).polygon([to_px(p) for p in flatten(TOOTH_PATH)], fill=255)
+    r, g, b = crop[:, :, 0], crop[:, :, 1], crop[:, :, 2]
+    dr = 255.0 - r
+    dg = 255.0 - g
+    db = 255.0 - b
+    max_d = np.maximum(np.maximum(dr, dg), db)
 
-    crown_area = Image.new("L", (big, big), 0)
-    crown_outline = [(-5, 0), (90, 0), (90, 53)] + quad((90, 53), (42, 63), (-5, 53))
-    ImageDraw.Draw(crown_area).polygon([to_px(p) for p in crown_outline], fill=255)
+    alpha_rough = np.clip((max_d - 6.0) / 238.0, 0.0, 1.0)
+    g_unmix = np.clip(255.0 - dg / np.maximum(alpha_rough, 0.08), 0.0, 255.0)
+    # Navy (#112B47) has g ~ 43; emerald-teal (#03AB96) has g ~ 171
+    w_teal = np.clip((g_unmix - 70.0) / 65.0, 0.0, 1.0)
 
-    gum = Image.new("L", (big, big), 0)
-    ImageDraw.Draw(gum).line([to_px(p) for p in quad((-5, 54.5), (42, 64.5), (90, 54.5))],
-                             fill=255, width=max(1, round(GUM_WIDTH * k * scale)))
+    r_fg = 17.0 * (1.0 - w_teal) + 3.0 * w_teal
+    alpha = np.clip((255.0 - r) / (255.0 - r_fg), 0.0, 1.0)
+    alpha = np.where(max_d < 10.0, 0.0, alpha)
+    alpha = np.where(alpha > 0.96, 1.0, alpha)
 
-    visible = ImageChops.subtract(tooth, gum)
-    crown = ImageChops.multiply(visible, crown_area)
-    root = ImageChops.subtract(visible, crown_area)
-    img.paste(TOOTH, mask=root)
-    img.paste(CORAL, mask=crown)
-    return img.resize((size, size), Image.LANCZOS)
+    safe_a = np.maximum(alpha, 0.03)
+    cr = np.clip((r - (1.0 - alpha) * 255.0) / safe_a, 0.0, 255.0)
+    cg = np.clip((g - (1.0 - alpha) * 255.0) / safe_a, 0.0, 255.0)
+    cb = np.clip((b - (1.0 - alpha) * 255.0) / safe_a, 0.0, 255.0)
+
+    low_a = alpha < 0.25
+    target_r = 17.0 * (1.0 - w_teal) + 3.0 * w_teal
+    target_g = 43.0 * (1.0 - w_teal) + 171.0 * w_teal
+    target_b = 71.0 * (1.0 - w_teal) + 150.0 * w_teal
+    blend = np.clip(alpha / 0.25, 0.0, 1.0)
+    cr = np.where(low_a, cr * blend + target_r * (1.0 - blend), cr)
+    cg = np.where(low_a, cg * blend + target_g * (1.0 - blend), cg)
+    cb = np.where(low_a, cb * blend + target_b * (1.0 - blend), cb)
+
+    light_rgba = np.stack([cr, cg, cb, alpha * 255.0], axis=-1).astype(np.uint8)
+
+    # Dark-mode variant: preserve vibrant emerald-teal, remap deep navy to luminous pearl-ice (#E6F1FA)
+    navy_w = 1.0 - w_teal
+    dr_c = cr * w_teal + (230.0 + (cr - 17.0) * 0.25) * navy_w
+    dg_c = np.clip(cg * 1.08, 0, 255) * w_teal + (241.0 + (cg - 43.0) * 0.20) * navy_w
+    db_c = np.clip(cb * 1.08, 0, 255) * w_teal + (250.0 + (cb - 71.0) * 0.15) * navy_w
+    dark_rgba = np.stack(
+        [
+            np.clip(dr_c, 0, 255),
+            np.clip(dg_c, 0, 255),
+            np.clip(db_c, 0, 255),
+            alpha * 255.0,
+        ],
+        axis=-1,
+    ).astype(np.uint8)
+
+    ys, xs = np.where(light_rgba[:, :, 3] > 12)
+    y0, y1 = max(0, int(ys.min()) - 4), min(light_rgba.shape[0], int(ys.max()) + 5)
+    x0, x1 = max(0, int(xs.min()) - 4), min(light_rgba.shape[1], int(xs.max()) + 5)
+
+    return (
+        Image.fromarray(light_rgba[y0:y1, x0:x1], "RGBA"),
+        Image.fromarray(dark_rgba[y0:y1, x0:x1], "RGBA"),
+    )
 
 
-def main():
-    out = Path(__file__).resolve().parent.parent / "public" / "icons"
-    render(192, INK).save(out / "icon-192.png")
-    render(512, INK).save(out / "icon-512.png")
-    # iOS adds its own rounding and ignores transparency, so the touch icon is a full square
-    render(180, INK, rounded=False).save(out / "apple-touch-icon-180.png")
-    render(512, INK, scale=MASKABLE_SCALE, rounded=False).save(out / "icon-maskable-512.png")
-    print("icons written to", out)
+def fit_square(img: Image.Image, size: int, pad_ratio: float = 0.05) -> Image.Image:
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    usable = int(round(size * (1.0 - 2 * pad_ratio)))
+    scale = min(usable / img.width, usable / img.height)
+    nw, nh = max(1, int(round(img.width * scale))), max(1, int(round(img.height * scale)))
+    resized = img.resize((nw, nh), Image.LANCZOS)
+    canvas.alpha_composite(resized, ((size - nw) // 2, (size - nh) // 2))
+    return canvas
+
+
+def render_tile(mark: Image.Image, size: int, *, rounded: bool = True, scale: float = 0.84) -> Image.Image:
+    """Render the new crowned-molar logo centered on a crisp studio-white icon tile."""
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    bg = (255, 255, 255, 255)
+    border = (224, 234, 238, 255)
+    if rounded:
+        r = max(4, int(round(size * TILE_RADIUS_RATIO)))
+        draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=r, fill=bg, outline=border, width=max(1, size // 64))
+    else:
+        draw.rectangle((0, 0, size, size), fill=bg)
+
+    mark_px = max(1, int(round(size * scale)))
+    resized = mark.resize((mark_px, mark_px), Image.LANCZOS)
+    offset = (size - mark_px) // 2
+    img.alpha_composite(resized, (offset, offset))
+    return img
+
+
+def write_favicon_svg(mark: Image.Image, out_path: Path) -> None:
+    """Write a crisp rounded-tile SVG favicon with the exact new crowned-molar logo."""
+    buf = BytesIO()
+    mark.resize((128, 128), Image.LANCZOS).save(buf, format="PNG", optimize=True)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">\n'
+        '  <defs>\n'
+        '    <linearGradient id="tileBg" x1="0" y1="0" x2="1" y2="1">\n'
+        '      <stop offset="0%" stop-color="#FFFFFF"/>\n'
+        '      <stop offset="100%" stop-color="#F2F8F9"/>\n'
+        '    </linearGradient>\n'
+        '  </defs>\n'
+        '  <rect width="120" height="120" rx="28" fill="url(#tileBg)" stroke="#D9E6EA" stroke-width="2"/>\n'
+        f'  <image href="data:image/png;base64,{b64}" x="12" y="12" width="96" height="96" preserveAspectRatio="xMidYMid meet"/>\n'
+        '</svg>\n'
+    )
+    out_path.write_text(svg, encoding="utf-8")
+
+
+def write_og_card(dark_mark: Image.Image, out_path: Path) -> None:
+    """Generate a 1200x630 Open Graph / social share card for paid ads & link previews."""
+    w, h = 1200, 630
+    arr = np.zeros((h, w, 4), dtype=np.float32)
+    yy, xx = np.mgrid[0:h, 0:w]
+    nx = xx / w
+    ny = yy / h
+
+    # Deep slate gradient matching Denttag's hero surface (#141A21 -> #1E2832)
+    r = 20.0 + 14.0 * (1.0 - ny)
+    g = 26.0 + 18.0 * (1.0 - ny)
+    b = 33.0 + 22.0 * (1.0 - ny)
+
+    # Top-right clinical teal aura (#03AB96 / #76ABAE)
+    d1 = np.sqrt(((nx - 0.85) * 1.4) ** 2 + ((ny - 0.12) * 1.2) ** 2)
+    g1 = np.clip(1.0 - d1 / 0.85, 0.0, 1.0) ** 2
+    r += 3.0 * g1 * 0.45
+    g += 171.0 * g1 * 0.34
+    b += 150.0 * g1 * 0.34
+
+    # Bottom-left subtle warm coral rim (#FF5722)
+    d2 = np.sqrt(((nx - 0.10) * 1.5) ** 2 + ((ny - 0.92) * 1.4) ** 2)
+    g2 = np.clip(1.0 - d2 / 0.72, 0.0, 1.0) ** 2
+    r += 255.0 * g2 * 0.18
+    g += 87.0 * g2 * 0.14
+    b += 34.0 * g2 * 0.12
+
+    arr[:, :, 0] = np.clip(r, 0, 255)
+    arr[:, :, 1] = np.clip(g, 0, 255)
+    arr[:, :, 2] = np.clip(b, 0, 255)
+    arr[:, :, 3] = 255.0
+
+    card = Image.fromarray(arr.astype(np.uint8), "RGBA")
+    draw = ImageDraw.Draw(card)
+
+    # Hairline outer luxury frame
+    draw.rounded_rectangle((28, 28, w - 28, h - 28), radius=32, outline=(118, 171, 174, 70), width=2)
+
+    # Place crisp luminous dark-mode logo on the right
+    mark_sized = dark_mark.resize((320, 320), Image.LANCZOS)
+    card.alpha_composite(mark_sized, (790, 155))
+
+    # Load clean system font fallback
+    font_paths = [
+        r"C:\Windows\Fonts\segoeuib.ttf",
+        r"C:\Windows\Fonts\arialbd.ttf",
+    ]
+    reg_paths = [
+        r"C:\Windows\Fonts\segoeui.ttf",
+        r"C:\Windows\Fonts\arial.ttf",
+    ]
+    font_bold = next((p for p in font_paths if Path(p).exists()), None)
+    font_reg = next((p for p in reg_paths if Path(p).exists()), None)
+
+    f_badge = ImageFont.truetype(font_bold, 22) if font_bold else ImageFont.load_default()
+    f_title = ImageFont.truetype(font_bold, 74) if font_bold else ImageFont.load_default()
+    f_sub = ImageFont.truetype(font_bold, 32) if font_bold else ImageFont.load_default()
+    f_body = ImageFont.truetype(font_reg, 24) if font_reg else ImageFont.load_default()
+
+    # Subtle translucent teal pill badge (alpha-composited cleanly)
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    badge_text = "CLOUD DENTAL LAB ERP SYSTEM"
+    bt_w = odraw.textlength(badge_text, font=f_badge)
+    odraw.rounded_rectangle(
+        (84, 94, int(84 + bt_w + 48), 144),
+        radius=25,
+        fill=(3, 171, 150, 44),
+        outline=(8, 196, 180, 140),
+        width=2,
+    )
+    card.alpha_composite(overlay)
+    draw = ImageDraw.Draw(card)
+    draw.text((108, 106), badge_text, fill=(140, 234, 224, 255), font=f_badge)
+
+    # Brand lockup
+    draw.text((84, 172), "Dent", fill=(245, 248, 250, 255), font=f_title)
+    dent_w = draw.textlength("Dent", font=f_title)
+    draw.text((84 + dent_w, 172), "tag", fill=(8, 196, 180, 255), font=f_title)
+
+    # Value proposition
+    draw.text((84, 276), "All-in-One Operating System", fill=(235, 242, 247, 255), font=f_sub)
+    draw.text((84, 320), "for Modern Dental Laboratories", fill=(235, 242, 247, 255), font=f_sub)
+
+    draw.text(
+        (84, 392),
+        "32-Tooth Chart  •  3D STL & Design Approval  •  Doctor Portal",
+        fill=(158, 176, 192, 255),
+        font=f_body,
+    )
+    draw.text(
+        (84, 430),
+        "Dynamic Workflows  •  External Milling  •  Accounting & Payroll",
+        fill=(158, 176, 192, 255),
+        font=f_body,
+    )
+
+    # CTA pill accent
+    draw.rounded_rectangle((84, 496, 412, 554), radius=16, fill=(255, 87, 34, 255))
+    draw.text((116, 511), "Start 30-Day Free Trial  ->", fill=(255, 255, 255, 255), font=f_badge)
+
+    card.convert("RGB").save(out_path, format="PNG", optimize=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--source", type=Path, default=None, help="Raw logo image on white background")
+    args = parser.parse_args()
+
+    ICONS_DIR.mkdir(parents=True, exist_ok=True)
+    SRC_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+
+    if args.source is not None:
+        light_tight, dark_tight = extract_rgba_from_white_bg(args.source)
+        light_512 = fit_square(light_tight, 512, pad_ratio=0.05)
+        dark_512 = fit_square(dark_tight, 512, pad_ratio=0.05)
+        light_512.save(PUBLIC_DIR / "logo-mark.png", optimize=True)
+        dark_512.save(PUBLIC_DIR / "logo-mark-dark.png", optimize=True)
+    else:
+        light_512 = Image.open(PUBLIC_DIR / "logo-mark.png").convert("RGBA")
+        dark_512 = Image.open(PUBLIC_DIR / "logo-mark-dark.png").convert("RGBA")
+
+    # Compact high-DPI assets imported directly into React (Vite hashed + works under any base path)
+    light_512.resize((256, 256), Image.LANCZOS).save(SRC_ASSETS_DIR / "logo-mark.png", optimize=True)
+    dark_512.resize((256, 256), Image.LANCZOS).save(SRC_ASSETS_DIR / "logo-mark-dark.png", optimize=True)
+
+    # PWA & browser icons
+    render_tile(light_512, 192, rounded=True, scale=0.84).save(ICONS_DIR / "icon-192.png", optimize=True)
+    render_tile(light_512, 512, rounded=True, scale=0.84).save(ICONS_DIR / "icon-512.png", optimize=True)
+    render_tile(light_512, 180, rounded=False, scale=0.82).save(ICONS_DIR / "apple-touch-icon-180.png", optimize=True)
+    render_tile(light_512, 512, rounded=False, scale=MASKABLE_SCALE).save(ICONS_DIR / "icon-maskable-512.png", optimize=True)
+
+    write_favicon_svg(light_512, PUBLIC_DIR / "icon.svg")
+    write_og_card(dark_512, PUBLIC_DIR / "og-image.png")
+    print("All Denttag brand icons & OG card generated cleanly.")
 
 
 if __name__ == "__main__":

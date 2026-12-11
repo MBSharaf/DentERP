@@ -1,7 +1,8 @@
-import { CheckCircle, DownloadSimple, Factory, WarningCircle } from '@phosphor-icons/react'
+import { CheckCircle, DownloadSimple, WarningCircle } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../api/client'
 import { fmtDate, OUTSOURCING_STATUS_META, pickLang } from '../api/enums'
+import { BrandMark } from '../components/BrandMark'
 import type { Lang } from '../i18n/translations'
 
 interface PublicSupplierOrder {
@@ -87,7 +88,7 @@ export default function SupplierShareView({ token, lang, onSelectLang }: { token
       <div className="mx-auto max-w-3xl space-y-4">
         <div className="card-surface flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
           <div className="flex items-center gap-2.5">
-            <Factory weight="duotone" size={26} style={{ color: 'var(--brand-teal-ink)' }} />
+            <BrandMark size={36} />
             <div>
               <h1 className="text-base font-black">{pickLang(lang, order.labNameAr, order.labNameEn)}</h1>
               <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>

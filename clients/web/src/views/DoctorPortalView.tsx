@@ -11,7 +11,6 @@ import {
   PaperPlaneTilt,
   SignOut,
   SquaresFour,
-  Tooth,
   WarningCircle,
   X,
 } from '@phosphor-icons/react'
@@ -26,6 +25,7 @@ import {
   setPortalLinkAccessToken,
 } from '../api/client'
 import { CASE_STATUS_META, fmtDate, pickLang, STAGE_STATUS_META } from '../api/enums'
+import { BrandMark } from '../components/BrandMark'
 import { CaseDesignsPanel, DesignStatus } from '../components/CaseDesignsPanel'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
@@ -332,9 +332,7 @@ export default function DoctorPortalView({
             {logoUrl ? (
               <img src={logoUrl} alt="Lab logo" className="h-10 w-10 rounded-xl border object-contain p-0.5" style={{ borderColor: 'var(--border-hairline)' }} />
             ) : (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-teal-tint)' }}>
-                <Tooth weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
-              </div>
+              <BrandMark size={38} />
             )}
             <div className="min-w-0">
               <div className="truncate text-sm font-black">

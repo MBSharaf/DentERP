@@ -14,15 +14,16 @@ import {
   SunHorizon,
   Translate,
 } from '@phosphor-icons/react'
-import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { authedJson } from '../api/client'
 import { pickLang } from '../api/enums'
 import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { EmailVerifyLinkNotice } from '../components/EmailVerification'
 import { PwaInstallBanner } from '../components/PwaInstallBanner'
+import { SiteFooter } from '../components/SiteFooter'
 import { useAuth } from '../context/AuthContext'
 import type { Lang, Theme } from '../i18n/translations'
-import { appHref, legalPath } from '../lib/publicRoutes'
+import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
 
 const DentalCrown3D = lazy(async () => {
   const m = await import('../components/DentalCrown3D')
@@ -79,6 +80,7 @@ const DEMO_LAB_ACCOUNTS = [
 interface AuthViewProps {
   lang: Lang
   theme: Theme
+  initialMode?: AuthMode
   onToggleLang: () => void
   onToggleTheme: () => void
 }
@@ -104,11 +106,14 @@ function fmtEgp(n: number) {
   return n.toLocaleString('en-US')
 }
 
-export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewProps) {
+export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onToggleTheme }: AuthViewProps) {
   const { login, registerLab, expiredNotice, clearExpiredNotice } = useAuth()
   const tr = (ar: string, en: string, fr?: string) => pickLang(lang, ar, en, fr)
 
-  const [mode, setMode] = useState<AuthMode>('login')
+  const [mode, setMode] = useState<AuthMode>(initialMode)
+  useEffect(() => {
+    setMode(initialMode)
+  }, [initialMode])
   const [forgotStep, setForgotStep] = useState<ForgotStep>('request')
   const [email, setEmail] = useState(SHOW_DEV_DEMO ? 'owner@nilelab.eg' : '')
   const [password, setPassword] = useState(SHOW_DEV_DEMO ? DEMO_PASSWORD : '')
@@ -138,6 +143,11 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
     if (next === 'forgot') {
       setForgotStep('request')
       setForgotEmail(email.includes('@') ? email : '')
+    } else if (typeof window !== 'undefined') {
+      const target = next === 'register' ? appHref('/signup') : appHref('/login')
+      if (window.location.pathname !== target) {
+        window.history.replaceState(null, '', target)
+      }
     }
   }
 
@@ -302,19 +312,29 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
 
           {/* Form panel */}
           <section className="order-1 flex flex-col rounded-3xl px-2 py-3 sm:px-6 lg:order-2 lg:px-10">
-            <div className="flex items-center justify-end gap-2">
-              <button type="button" onClick={onToggleLang} className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold">
-                <Translate weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
-                {lang === 'ar' ? 'EN / FR' : lang === 'en' ? 'Français' : 'العربية'}
-              </button>
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={onToggleTheme}
-                aria-label={theme === 'light' ? tr('الوضع الداكن', 'Dark mode') : tr('الوضع الفاتح', 'Light mode')}
-                className="btn-surface inline-flex cursor-pointer items-center rounded-xl px-2.5 py-1.5"
+                onClick={() => navigatePublic('/')}
+                className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
               >
-                {theme === 'light' ? <MoonStars weight="duotone" size={16} /> : <SunHorizon weight="duotone" size={16} className="text-[#FF7043]" />}
+                <ArrowLeft size={14} className="rtl:rotate-180" />
+                <span>{tr('الموقع الرئيسي', 'Website', 'Site web')}</span>
               </button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={onToggleLang} className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold">
+                  <Translate weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
+                  {lang === 'ar' ? 'EN / FR' : lang === 'en' ? 'Français' : 'العربية'}
+                </button>
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  aria-label={theme === 'light' ? tr('الوضع الداكن', 'Dark mode') : tr('الوضع الفاتح', 'Light mode')}
+                  className="btn-surface inline-flex cursor-pointer items-center rounded-xl px-2.5 py-1.5"
+                >
+                  {theme === 'light' ? <MoonStars weight="duotone" size={16} /> : <SunHorizon weight="duotone" size={16} className="text-[#FF7043]" />}
+                </button>
+              </div>
             </div>
 
             <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-4">
@@ -496,7 +516,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
                 <form onSubmit={handleRegister} className="space-y-3">
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <input required value={labNameAr} onChange={(e) => setLabNameAr(e.target.value)} placeholder={tr('اسم المعمل (عربي)', 'Lab name (Arabic)')} aria-label={tr('اسم المعمل (عربي)', 'Lab name (Arabic)')} className={`${inputCls} px-3.5`} style={inputStyle} />
-                    <input dir="ltr" value={labNameEn} onChange={(e) => setLabNameEn(e.target.value)} placeholder={tr('اسم المعمل (إنجليزي - اختياري)', 'Lab name (English, optional)')} aria-label={tr('اسم المعمل بالإنجليزي', 'Lab name (English)')} className={`${inputCls} px-3.5`} style={inputStyle} />
+                    <input dir="ltr" value={labNameEn} onChange={(e) => setLabNameEn(e.target.value)} placeholder={tr('اسم المعمل (إنجليزي - اختياري)', 'Lab name (EN, optional)', 'Nom du labo (EN, optionnel)')} aria-label={tr('اسم المعمل بالإنجليزي', 'Lab name (English)')} className={`${inputCls} px-3.5`} style={inputStyle} />
                     <input required value={governorate} onChange={(e) => setGovernorate(e.target.value)} placeholder={tr('المحافظة', 'Governorate')} aria-label={tr('المحافظة', 'Governorate')} className={`${inputCls} px-3.5`} style={inputStyle} />
                     <input required value={city} onChange={(e) => setCity(e.target.value)} placeholder={tr('المدينة / المنطقة', 'City / area')} aria-label={tr('المدينة / المنطقة', 'City / area')} className={`${inputCls} px-3.5`} style={inputStyle} />
                     <input required value={ownerFullName} onChange={(e) => setOwnerFullName(e.target.value)} placeholder={tr('اسم صاحب المعمل', 'Owner full name')} aria-label={tr('اسم صاحب المعمل', 'Owner full name')} className={`${inputCls} px-3.5`} style={inputStyle} />
@@ -560,6 +580,7 @@ export function AuthView({ lang, theme, onToggleLang, onToggleTheme }: AuthViewP
             </div>
           </section>
         </div>
+        <SiteFooter lang={lang} variant="compact" />
       </div>
     </div>
   )

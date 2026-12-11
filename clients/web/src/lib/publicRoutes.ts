@@ -2,11 +2,13 @@ import { useSyncExternalStore } from 'react'
 import { findLegalDoc, type LegalSlug } from '../content/legalDocs'
 
 /**
- * Tiny path router for the public pages (/about, /contact, /legal/<slug>).
- * The rest of the app is state-driven, so these are the only real URLs; nginx serves
- * index.html for every path, so they also work on a full reload or a shared link.
+ * Tiny path router for the public pages (/home, /login, /signup, /about, /contact, /legal/<slug>,
+ * /doctor-portal/<token>, /supplier-order/<token>).
+ * nginx / SPA fallback serves index.html for every path, so shared links and full reloads work seamlessly.
  */
 export type PublicRoute =
+  | { kind: 'home' }
+  | { kind: 'auth'; mode: 'login' | 'register' }
   | { kind: 'about' }
   | { kind: 'contact' }
   | { kind: 'legal'; slug: LegalSlug }
@@ -17,8 +19,6 @@ const LEGAL_PREFIX = '/legal/'
 const DOCTOR_PORTAL_PREFIX = '/doctor-portal/'
 const SUPPLIER_ORDER_PREFIX = '/supplier-order/'
 /** Vite base path without its trailing slash: '' in production, '/DentERP' on the GitHub Pages preview. */
-// The regex drops one trailing slash: "/DentERP/" becomes "/DentERP", "/" becomes "".
-// Try it: https://regex101.com/?regex=%5C%2F%24&testString=%2FDentERP%2F&flavor=javascript
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, '')
 const NAVIGATE_EVENT = 'denttag:navigate'
 
@@ -31,6 +31,9 @@ export function parsePublicRoute(rawPathname: string): PublicRoute | null {
   const pathname = BASE && rawPathname.startsWith(BASE) ? rawPathname.slice(BASE.length) : rawPathname
   const trimmed = pathname.replace(/\/+$/, '')
   const lower = trimmed.toLowerCase()
+  if (lower === '/home' || lower === '/website') return { kind: 'home' }
+  if (lower === '/login' || lower === '/signin') return { kind: 'auth', mode: 'login' }
+  if (lower === '/signup' || lower === '/register') return { kind: 'auth', mode: 'register' }
   if (lower === '/about') return { kind: 'about' }
   if (lower === '/contact') return { kind: 'contact' }
   if (lower.startsWith(LEGAL_PREFIX)) {
@@ -52,7 +55,7 @@ export function legalPath(slug: LegalSlug): string {
   return `${LEGAL_PREFIX}${slug}`
 }
 
-/** Client-side navigation; pass '/' to leave the public pages and go back to the app. */
+/** Client-side navigation; pass '/' to return to the root landing or signed-in workspace. */
 export function navigatePublic(path: string): void {
   const href = appHref(path)
   if (window.location.pathname === href) return
@@ -74,7 +77,7 @@ function getPathname(): string {
   return window.location.pathname
 }
 
-/** The public page for the current URL, or null when the app itself should render. */
+/** The public page for the current URL, or null when the root view should render. */
 export function usePublicRoute(): PublicRoute | null {
   const pathname = useSyncExternalStore(subscribe, getPathname)
   return parsePublicRoute(pathname)

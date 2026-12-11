@@ -64,12 +64,13 @@ import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { canRoleViewSubscription, SubscriptionCountdownBanner, subscriptionNeedsAttention } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
-import { usePublicRoute } from './lib/publicRoutes'
+import { navigatePublic, usePublicRoute } from './lib/publicRoutes'
 
 // Lazy-loaded route views & heavy modals (Code Splitting for instant initial load!)
 const AccountingView = lazy(() => import('./views/AccountingView').then((m) => ({ default: m.AccountingView })))
 const AdminTenantsView = lazy(() => import('./views/AdminTenantsView').then((m) => ({ default: m.AdminTenantsView })))
 const AuthView = lazy(() => import('./views/AuthView').then((m) => ({ default: m.AuthView })))
+const LandingView = lazy(() => import('./views/LandingView').then((m) => ({ default: m.LandingView })))
 const CasesView = lazy(() => import('./views/CasesView').then((m) => ({ default: m.CasesView })))
 const DoctorPortalView = lazy(() => import('./views/DoctorPortalView'))
 const LabApprovalsView = lazy(() => import('./views/LabApprovalsView'))
@@ -141,8 +142,22 @@ interface LabGlobalSearchResult {
 
 export function App() {
   const { isAuthenticated, user, logout } = useAuth()
-  const [lang, setLang] = useState<Lang>('ar')
-  const [theme, setTheme] = useState<Theme>('light')
+  const [lang, setLang] = useState<Lang>(() => {
+    try {
+      const saved = localStorage.getItem('denttag_lang')
+      return saved === 'en' || saved === 'fr' || saved === 'ar' ? saved : 'ar'
+    } catch {
+      return 'ar'
+    }
+  })
+  const [theme, setTheme] = useState<Theme>(() => {
+    try {
+      const saved = localStorage.getItem('denttag_theme')
+      return saved === 'dark' || saved === 'light' ? saved : 'light'
+    } catch {
+      return 'light'
+    }
+  })
   const [activeNav, setActiveNav] = useState<NavKey>('dashboard')
   const [railCollapsed, setRailCollapsed] = useState(false)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
@@ -247,15 +262,31 @@ export function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
     document.title = pickLang(
       lang,
-      'دنت تاج — إدارة معامل الأسنان',
-      'Denttag — Dental Lab Operations',
-      'Denttag — Gestion de Laboratoire Dentaire',
+      'دنت تاج (Denttag) — نظام ERP السحابي المتكامل لإدارة معامل الأسنان',
+      'Denttag — Cloud Dental Lab ERP System',
+      'Denttag — ERP Cloud pour Laboratoires Dentaires',
     )
+    try {
+      localStorage.setItem('denttag_lang', lang)
+    } catch {
+      // ignore storage quota errors
+    }
   }, [lang])
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme)
+    try {
+      localStorage.setItem('denttag_theme', theme)
+    } catch {
+      // ignore storage quota errors
+    }
   }, [theme])
+
+  useEffect(() => {
+    if (isAuthenticated && publicRoute?.kind === 'auth') {
+      navigatePublic('/')
+    }
+  }, [isAuthenticated, publicRoute])
 
   useEffect(() => {
     if (!user) return
@@ -309,7 +340,7 @@ export function App() {
 
   const visibleBroadcasts = (labBroadcastsQuery.data ?? []).filter((a) => !dismissedBroadcastIds.includes(a.id))
 
-  // Public & token-scoped portals (/doctor-portal/:token, /supplier-order/:token, /about, /contact, /legal/*)
+  // Public & token-scoped portals (/home, /login, /signup, /doctor-portal/:token, /supplier-order/:token, /about, /contact, /legal/*)
   if (publicRoute) {
     if (publicRoute.kind === 'doctor-portal') {
       return (
@@ -325,27 +356,72 @@ export function App() {
         </Suspense>
       )
     }
-    return (
-      <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
-        <PublicPageView
-          route={publicRoute}
-          lang={lang}
-          theme={theme}
-          onToggleLang={cycleLang}
-          onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
-        />
-      </Suspense>
-    )
+    if (publicRoute.kind === 'home') {
+      return (
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+          <LandingView
+            lang={lang}
+            theme={theme}
+            onSelectLang={setLang}
+            onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+            isAuthenticated={isAuthenticated}
+          />
+        </Suspense>
+      )
+    }
+    if (publicRoute.kind === 'auth') {
+      if (!isAuthenticated) {
+        return (
+          <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+            <AuthView
+              lang={lang}
+              theme={theme}
+              initialMode={publicRoute.mode}
+              onToggleLang={cycleLang}
+              onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+            />
+          </Suspense>
+        )
+      }
+    } else {
+      return (
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+          <PublicPageView
+            route={publicRoute}
+            lang={lang}
+            theme={theme}
+            onToggleLang={cycleLang}
+            onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+          />
+        </Suspense>
+      )
+    }
   }
 
   if (!isAuthenticated) {
+    // Preserve emailed verification links (`/?verifyEmail=1&uid=...&token=...`) by routing straight to AuthView
+    const isVerifyEmailLanding = typeof window !== 'undefined' && window.location.search.includes('verifyEmail=')
+    if (isVerifyEmailLanding) {
+      return (
+        <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
+          <AuthView
+            lang={lang}
+            theme={theme}
+            initialMode="login"
+            onToggleLang={cycleLang}
+            onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+          />
+        </Suspense>
+      )
+    }
     return (
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
-        <AuthView
+        <LandingView
           lang={lang}
           theme={theme}
-          onToggleLang={cycleLang}
+          onSelectLang={setLang}
           onToggleTheme={() => setTheme((p) => (p === 'light' ? 'dark' : 'light'))}
+          isAuthenticated={false}
         />
       </Suspense>
     )

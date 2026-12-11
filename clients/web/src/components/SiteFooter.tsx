@@ -49,8 +49,10 @@ function PoweredBy() {
 export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
   const isAr = lang === 'ar'
   const companyLinks = [
+    { href: '/home', label: pickLang(lang, 'الموقع الرئيسي', 'Home', 'Accueil') },
     { href: '/about', label: pickLang(lang, 'من نحن', 'About us', 'À propos') },
     { href: '/contact', label: pickLang(lang, 'تواصل معنا', 'Contact us', 'Nous contacter') },
+    { href: '/signup', label: pickLang(lang, 'ابدأ مجاناً 30 يوم', '30-Day Free Trial', 'Essai gratuit 30 j') },
   ]
   const legalLinks = LEGAL_DOCS.map((d) => ({ href: legalPath(d.slug), label: pickLegal(d.title, lang) }))
   const copyright = pickLang(
@@ -100,9 +102,12 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
             </span>
           </div>
           <p className="leading-6">
-            {isAr
-              ? 'نظام سحابي متكامل لإدارة معامل الأسنان في مصر: الحالات، الإنتاج، الفواتير، والحسابات.'
-              : 'An all-in-one cloud system for dental labs in Egypt: cases, production, invoicing and accounting.'}
+            {pickLang(
+              lang,
+              'نظام ERP السحابي المتكامل لإدارة معامل الأسنان: الحالات، المسارات الديناميكية، بوابة الطبيب، اعتماد 3D، التصنيع الخارجي، الفواتير والمحاسبة.',
+              'All-in-one cloud ERP for dental labs: cases, dynamic workflows, Doctor Portal, 3D approvals, outsourcing, invoicing & accounting.',
+              'ERP cloud tout-en-un pour laboratoires dentaires : cas, workflows, Portail Dentiste, 3D, sous-traitance et comptabilité.',
+            )}
           </p>
         </div>
 

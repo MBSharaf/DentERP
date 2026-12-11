@@ -1,5 +1,6 @@
 import { ArrowClockwise, HourglassMedium, SignOut, XCircle } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { useAuth } from '../context/AuthContext'
 import { EmailUnverifiedBanner, EmailVerifyLinkNotice } from '../components/EmailVerification'
 import type { Lang } from '../i18n/translations'
@@ -37,7 +38,11 @@ export default function LabPendingApprovalView({ lang, rejected }: { lang: Lang;
   const copy = rejected ? rejectedCopy : pendingCopy
   return (
     <div dir={ar ? 'rtl' : 'ltr'} className="flex min-h-screen items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-primary)' }}>
-      <div className="card-surface w-full max-w-lg space-y-4 rounded-3xl p-8 text-center">
+      <div className="bento-card w-full max-w-lg space-y-4 rounded-3xl p-8 text-center">
+        <div className="inline-flex items-center justify-center gap-2.5">
+          <BrandMark size={42} />
+          <span className="font-display text-xl font-extrabold"><BrandWordmark lang={lang} /></span>
+        </div>
         <EmailVerifyLinkNotice lang={lang} />
         <EmailUnverifiedBanner lang={lang} />
         <Icon weight="duotone" size={56} className="mx-auto" style={{ color: rejected ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }} />

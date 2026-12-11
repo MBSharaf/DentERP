@@ -77,7 +77,7 @@ export function PublicPageView({ route, lang, theme, onToggleLang, onToggleTheme
               className="btn-coral flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
             >
               <BackIcon size={14} weight="bold" />
-              {isAr ? 'العودة للنظام' : 'Back to the app'}
+              {lang === 'ar' ? 'الرئيسية' : lang === 'fr' ? 'Accueil' : 'Home'}
             </button>
           </div>
         </div>
@@ -199,7 +199,7 @@ function AboutPage({ lang }: { lang: Lang }) {
         </button>
         <button
           type="button"
-          onClick={() => navigatePublic('/')}
+          onClick={() => navigatePublic('/signup')}
           className="btn-surface cursor-pointer rounded-xl px-5 py-2.5 text-sm font-bold"
         >
           {isAr ? 'جرّب مجاناً 30 يوم' : 'Try it free for 30 days'}
