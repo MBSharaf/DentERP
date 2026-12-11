@@ -89,11 +89,21 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
         var inv2 = await singleRes.Content.ReadFromJsonAsync<InvoiceDetailDto>();
         Assert.Contains("Renamed Lab Brand", inv2!.LabProfileSnapshotJson);
 
-        // Verify Lab-Branded PDF Invoice & Job Ticket PDF start with "%PDF-"
+        // Verify Lab-Branded PDF Invoice (A4 + 80mm Egyptian Dental Lab Thermal Slip) & Job Ticket PDF start with "%PDF-"
         var pdfRes = await client.GetAsync($"/api/v1/invoices/{inv1.Id}/pdf?format=a4&lang=ar");
         var pdfBytes = await pdfRes.Content.ReadAsByteArrayAsync();
         Assert.True(pdfRes.IsSuccessStatusCode, $"PDF failed ({pdfRes.StatusCode}): {Encoding.UTF8.GetString(pdfBytes)}");
         Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
+
+        var thermalConsolidatedRes = await client.GetAsync($"/api/v1/invoices/{inv1.Id}/pdf?format=thermal80&lang=ar");
+        var thermalConsolidatedBytes = await thermalConsolidatedRes.Content.ReadAsByteArrayAsync();
+        Assert.True(thermalConsolidatedRes.IsSuccessStatusCode, $"Consolidated 80mm PDF failed ({thermalConsolidatedRes.StatusCode}): {Encoding.UTF8.GetString(thermalConsolidatedBytes)}");
+        Assert.Equal("%PDF-", Encoding.ASCII.GetString(thermalConsolidatedBytes, 0, 5));
+
+        var thermalSingleRes = await client.GetAsync($"/api/v1/invoices/{inv2.Id}/pdf?format=thermal80&lang=ar");
+        var thermalSingleBytes = await thermalSingleRes.Content.ReadAsByteArrayAsync();
+        Assert.True(thermalSingleRes.IsSuccessStatusCode, $"Single-case 80mm lab slip PDF failed ({thermalSingleRes.StatusCode}): {Encoding.UTF8.GetString(thermalSingleBytes)}");
+        Assert.Equal("%PDF-", Encoding.ASCII.GetString(thermalSingleBytes, 0, 5));
 
         var ticketRes = await client.GetAsync($"/api/v1/cases/{c1.Id}/job-ticket.pdf");
         var ticketBytes = await ticketRes.Content.ReadAsByteArrayAsync();

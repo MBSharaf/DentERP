@@ -44,6 +44,7 @@ interface DoctorClinicDto {
 
 interface DoctorSummary {
   id: string
+  code?: string | null
   fullNameAr: string
   phone: string
   defaultClinicName?: string | null
@@ -75,6 +76,7 @@ interface DoctorPriceDto {
 interface CreatedCaseResponse {
   id: string
   caseNumber: string
+  totalAmount?: number | null
 }
 
 interface NewCaseViewProps {
@@ -339,8 +341,11 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         caseNumber: created.caseNumber,
         patientName: patientName.trim(),
         doctorNameAr: selectedDoc?.fullNameAr ?? '',
+        doctorCode: selectedDoc?.code ?? null,
         doctorPhone: selectedDoc?.phone ?? null,
         clinicName: selectedClinic?.name ?? selectedDoc?.defaultClinicName ?? null,
+        clinicGovernorate: selectedClinic?.governorate ?? null,
+        clinicCity: selectedClinic?.city ?? null,
         serviceSummary: activeService.nameAr,
         toothNumbersSummary: selectedTeeth.join(', '),
         totalUnits: selectedTeeth.length,
@@ -366,6 +371,10 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           assignedTechnicianName: idx === 0 && assignedTech ? assignedTech.fullName : null,
         })),
         labNameAr: user?.labNameAr ?? null,
+        labNameEn: user?.labNameEn ?? null,
+        totalAmount: created.totalAmount ?? null,
+        discountAmount: discount,
+        advanceDepositAmount: deposit,
       }
 
       return { created, printTicket, ticketSnapshot }

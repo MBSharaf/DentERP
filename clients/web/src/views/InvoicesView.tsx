@@ -240,17 +240,17 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
+                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
+                    className="btn-coral inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-bold"
+                  >
+                    <Printer weight="duotone" size={14} /> {lang === 'ar' ? 'إيصال 80mm' : '80mm Slip'}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
                     className="btn-surface inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                   >
                     <FilePdf weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} /> A4 PDF
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
-                    className="btn-surface inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-bold"
-                  >
-                    <Printer weight="duotone" size={14} /> 80mm
                   </button>
                   {inv.status !== InvoiceStatus.Voided && inv.balanceDue > 0 && (
                     <button
@@ -334,21 +334,21 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                         <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            title={lang === 'ar' ? 'فاتورة / إيصال تسليم للدكتور (80mm حراري)' : 'Thermal 80mm Doctor Delivery Slip'}
+                            onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
+                            className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
+                          >
+                            <Printer weight="duotone" size={13} />
+                            {lang === 'ar' ? '80mm للدكتور' : '80mm Slip'}
+                          </button>
+                          <button
+                            type="button"
                             title="A4 Branded PDF"
                             onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
                             className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
                           >
                             <FilePdf weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
                             A4
-                          </button>
-                          <button
-                            type="button"
-                            title="Thermal 80mm PDF"
-                            onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
-                            className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
-                          >
-                            <Printer weight="duotone" size={13} />
-                            80mm
                           </button>
                           {inv.status !== InvoiceStatus.Voided && inv.balanceDue > 0 && (
                             <button

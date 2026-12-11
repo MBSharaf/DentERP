@@ -47,7 +47,7 @@ public sealed class DocumentExportService(
         CancellationToken ct = default)
     {
         var invoice = await db.Invoices.AsNoTracking()
-                          .Include(i => i.Doctor)
+                          .Include(i => i.Doctor).ThenInclude(d => d!.Clinics)
                           .Include(i => i.Lines)
                           .FirstOrDefaultAsync(i => i.Id == invoiceId, ct)
                       ?? throw new NotFoundException(nameof(Invoice), invoiceId);
@@ -64,37 +64,71 @@ public sealed class DocumentExportService(
             ? await TryLoadAssetBytesAsync(liveLab?.StampStorageKey, ct)
             : null;
 
+        // Load linked dental cases so the 80mm thermal lab slip & A4 invoice carry real clinical details
+        // (Palmer tooth chart, receive/due dates, technician, remake parent case #, clinic governorate & notes)
+        var linkedCaseIds = invoice.Lines
+            .Where(l => l.CaseId.HasValue)
+            .Select(l => l.CaseId!.Value)
+            .Distinct()
+            .ToList();
+
+        var linkedCases = linkedCaseIds.Count == 0
+            ? []
+            : await db.DentalCases.AsNoTracking()
+                .Include(c => c.Clinic)
+                .Include(c => c.Items)
+                .Include(c => c.Stages)
+                .Where(c => linkedCaseIds.Contains(c.Id))
+                .ToListAsync(ct);
+
+        var primaryCase = linkedCases.Count == 1 ? linkedCases[0] : null;
+        string? parentCaseNumber = null;
+        if (primaryCase?.ParentCaseId is Guid parentId)
+        {
+            parentCaseNumber = await db.DentalCases.AsNoTracking()
+                .Where(p => p.Id == parentId)
+                .Select(p => p.CaseNumber)
+                .FirstOrDefaultAsync(ct);
+        }
+
         var qrText = $"Denttag|INV:{invoice.InvoiceNumber}|LAB:{labSnap?.NameEn}|TOTAL:{invoice.TotalAmount:0.00}|DATE:{invoice.IssueDateUtc:yyyy-MM-dd}";
         var qrBytes = GenerateQrPng(qrText);
 
-        var isAr = !string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase);
-        var isThermal = string.Equals(format, "thermal80", StringComparison.OrdinalIgnoreCase);
+        var isAr = !string.Equals(lang, "en", StringComparison.OrdinalIgnoreCase)
+                   && !string.Equals(lang, "fr", StringComparison.OrdinalIgnoreCase);
+        var isFr = string.Equals(lang, "fr", StringComparison.OrdinalIgnoreCase);
+        var isThermal = string.Equals(format, "thermal80", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(format, "slip", StringComparison.OrdinalIgnoreCase);
         var display = labSnap?.DisplayOptions ?? new InvoiceDisplayOptions();
+
+        if (isThermal)
+        {
+            var thermalBytes = RenderThermalLabSlipPdf(
+                invoice, labSnap, logoBytes, primaryCase, linkedCases, parentCaseNumber, display, isAr, isFr);
+            return (thermalBytes, $"{invoice.InvoiceNumber}-80mm.pdf");
+        }
+
+        var defaultClinic = primaryCase?.Clinic
+                            ?? invoice.Doctor?.Clinics?.FirstOrDefault(cl => cl.IsDefault)
+                            ?? invoice.Doctor?.Clinics?.FirstOrDefault();
+        var doctorLocation = string.Join(" - ", new[] { defaultClinic?.Governorate, defaultClinic?.City }
+            .Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
 
         var doc = Document.Create(container =>
         {
             container.Page(page =>
             {
-                if (isThermal)
-                {
-                    page.ContinuousSize(80, Unit.Millimetre);
-                    page.Margin(4, Unit.Millimetre);
-                }
-                else
-                {
-                    page.Size(PageSizes.A4);
-                    page.Margin(24);
-                }
-
+                page.Size(PageSizes.A4);
+                page.Margin(24);
                 page.PageColor(Colors.White);
-                page.DefaultTextStyle(x => x.FontFamily(ArabicFont, LatinFont).FontSize(isThermal ? 8.5f : 10f).FontColor("#303841"));
+                page.DefaultTextStyle(x => x.FontFamily(ArabicFont, LatinFont).FontSize(10f).FontColor("#222831"));
                 if (isAr) page.ContentFromRightToLeft();
 
                 page.Header().Column(col =>
                 {
                     col.Item().Row(row =>
                     {
-                        if (logoBytes is not null && !isThermal)
+                        if (logoBytes is not null)
                         {
                             row.ConstantItem(64).Height(48).Image(logoBytes).FitArea();
                             row.ConstantItem(12);
@@ -103,11 +137,11 @@ public sealed class DocumentExportService(
                         row.RelativeItem().Column(info =>
                         {
                             info.Item().Text(isAr ? (labSnap?.NameAr ?? "Dental Lab") : (labSnap?.NameEn ?? "Dental Lab"))
-                                .FontSize(isThermal ? 12 : 17).Bold().FontColor("#303841");
+                                .FontSize(17).Bold().FontColor("#112B47");
 
                             var tagline = isAr ? labSnap?.TaglineAr : labSnap?.TaglineEn;
                             if (!string.IsNullOrWhiteSpace(tagline))
-                                info.Item().Text(tagline).FontSize(isThermal ? 7.5f : 9).FontColor("#3A7578");
+                                info.Item().Text(tagline).FontSize(9).FontColor("#03AB96");
 
                             var contactLine = string.Join(" · ", new[]
                             {
@@ -116,12 +150,12 @@ public sealed class DocumentExportService(
                                 labSnap?.PhonePrimary,
                             }.Where(s => !string.IsNullOrWhiteSpace(s)));
                             if (!string.IsNullOrEmpty(contactLine))
-                                info.Item().Text(contactLine).FontSize(isThermal ? 7.5f : 8.5f).FontColor("#6B7785");
+                                info.Item().Text(contactLine).FontSize(8.5f).FontColor("#6B7785");
 
                             if (!string.IsNullOrWhiteSpace(labSnap?.CommercialRegister))
                             {
                                 info.Item().Text(isAr ? $"سجل تجاري: {labSnap.CommercialRegister}" : $"CR: {labSnap.CommercialRegister}")
-                                    .FontSize(isThermal ? 7 : 8).FontColor("#4A5562");
+                                    .FontSize(8).FontColor("#4A5562");
                             }
 
                             if (labSnap?.CustomInvoiceFields is { Count: > 0 })
@@ -129,45 +163,49 @@ public sealed class DocumentExportService(
                                 foreach (var cf in labSnap.CustomInvoiceFields)
                                 {
                                     info.Item().Text($"{(isAr ? cf.LabelAr : cf.LabelEn)}: {cf.Value}")
-                                        .FontSize(isThermal ? 7 : 8).FontColor("#4A5562");
+                                        .FontSize(8).FontColor("#4A5562");
                                 }
                             }
                         });
 
-                        if (!isThermal && display.ShowQrCode)
+                        if (display.ShowQrCode)
                         {
                             row.ConstantItem(64).Height(64).Image(qrBytes).FitArea();
                         }
                     });
 
-                    col.Item().PaddingVertical(8).LineHorizontal(1.5f).LineColor("#76ABAE");
+                    col.Item().PaddingVertical(8).LineHorizontal(1.5f).LineColor("#112B47");
                 });
 
                 page.Content().PaddingVertical(6).Column(col =>
                 {
                     col.Spacing(8);
 
-                    col.Item().Background("#F5F5F5").Padding(isThermal ? 6 : 10).Row(row =>
+                    col.Item().BorderTop(1).BorderRight(1).BorderLeft(0.5f).BorderColor("#B5BDC4").Background("#FAFAFB").Padding(10).Row(row =>
                     {
                         row.RelativeItem().Column(left =>
                         {
                             var docTitle = invoice.DocumentType switch
                             {
-                                InvoiceDocumentType.CreditNote => isAr ? "إشعار دائن (Credit Note)" : "CREDIT NOTE",
+                                InvoiceDocumentType.CreditNote => isAr ? "إشعار دائن (Credit Note)" : isFr ? "AVOIR" : "CREDIT NOTE",
                                 _ => invoice.InvoiceMode == InvoiceMode.Consolidated
-                                    ? (isAr ? "فاتورة مجمّعة للدكتور" : "CONSOLIDATED LAB INVOICE")
-                                    : (isAr ? "فاتورة حالة معمل" : "DENTAL LAB INVOICE"),
+                                    ? (isAr ? "فاتورة مجمّعة للدكتور" : isFr ? "FACTURE GROUPÉE" : "CONSOLIDATED LAB INVOICE")
+                                    : (isAr ? "فاتورة تسليم حالة معمل" : isFr ? "FACTURE DE LABORATOIRE" : "DENTAL LAB INVOICE"),
                             };
-                            left.Item().Text(docTitle).Bold().FontSize(isThermal ? 9.5f : 11.5f).FontColor("#303841");
-                            left.Item().Text($"{(isAr ? "رقم الفاتورة:" : "Invoice #:")} {invoice.InvoiceNumber}").SemiBold();
-                            left.Item().Text($"{(isAr ? "تاريخ الإصدار:" : "Issued:")} {invoice.IssueDateUtc:yyyy-MM-dd}");
-                            left.Item().Text($"{(isAr ? "تاريخ الاستحقاق:" : "Due:")} {invoice.DueDateUtc:yyyy-MM-dd}");
+                            left.Item().Text(docTitle).Bold().FontSize(11.5f).FontColor("#112B47");
+                            left.Item().Text($"{(isAr ? "رقم الفاتورة:" : isFr ? "Facture N° :" : "Invoice #:")} {invoice.InvoiceNumber}").SemiBold();
+                            left.Item().Text($"{(isAr ? "تاريخ الاستلام / الإصدار:" : isFr ? "Date :" : "Issued:")} {(isAr ? FormatArabicSlipDate(primaryCase?.CreatedAtUtc ?? invoice.IssueDateUtc) : invoice.IssueDateUtc.ToString("yyyy-MM-dd"))}");
+                            left.Item().Text($"{(isAr ? "تاريخ التسليم / الاستحقاق:" : isFr ? "Échéance :" : "Due:")} {(isAr ? FormatArabicSlipDate(primaryCase?.DueDateUtc ?? invoice.DueDateUtc) : invoice.DueDateUtc.ToString("yyyy-MM-dd"))}");
                         });
 
                         row.RelativeItem().Column(right =>
                         {
-                            right.Item().Text(isAr ? "بيانات الدكتور / العيادة" : "Bill To Doctor").Bold().FontColor("#3A7578");
-                            right.Item().Text(invoice.Doctor?.FullNameAr ?? "").SemiBold();
+                            right.Item().Text(isAr ? "بيانات الدكتور / العميل" : isFr ? "Praticien / Client" : "Bill To Doctor").Bold().FontColor("#03AB96");
+                            if (!string.IsNullOrWhiteSpace(invoice.Doctor?.Code))
+                                right.Item().Text($"{(isAr ? "كود العميل:" : "Code:")} {invoice.Doctor.Code}").FontSize(9).FontColor("#4A5562");
+                            right.Item().Text(isAr ? (invoice.Doctor?.FullNameAr ?? "") : (invoice.Doctor?.FullNameEn ?? invoice.Doctor?.FullNameAr ?? "")).SemiBold().FontSize(11);
+                            if (!string.IsNullOrWhiteSpace(doctorLocation))
+                                right.Item().Text(doctorLocation).FontSize(9).FontColor("#4A5562");
                             if (!string.IsNullOrWhiteSpace(invoice.Doctor?.Phone))
                                 right.Item().Text(invoice.Doctor.Phone).FontColor("#6B7785");
                         });
@@ -175,50 +213,29 @@ public sealed class DocumentExportService(
 
                     col.Item().Table(table =>
                     {
-                        if (isThermal)
+                        table.ColumnsDefinition(c =>
                         {
-                            table.ColumnsDefinition(c =>
-                            {
-                                c.RelativeColumn(3);
-                                c.ConstantColumn(22);
-                                c.ConstantColumn(44);
-                            });
-                        }
-                        else
-                        {
-                            table.ColumnsDefinition(c =>
-                            {
-                                c.ConstantColumn(24);
-                                c.ConstantColumn(82);
-                                c.RelativeColumn(2.4f);
-                                c.ConstantColumn(74);
-                                c.ConstantColumn(36);
-                                c.ConstantColumn(62);
-                                c.ConstantColumn(72);
-                            });
-                        }
+                            c.ConstantColumn(24);
+                            c.ConstantColumn(82);
+                            c.RelativeColumn(2.4f);
+                            c.ConstantColumn(74);
+                            c.ConstantColumn(36);
+                            c.ConstantColumn(62);
+                            c.ConstantColumn(72);
+                        });
 
                         table.Header(h =>
                         {
                             static IContainer HeaderCell(IContainer c) =>
-                                c.Background("#303841").PaddingVertical(6).PaddingHorizontal(4);
+                                c.Background("#112B47").PaddingVertical(6).PaddingHorizontal(4);
 
-                            if (isThermal)
-                            {
-                                h.Cell().Element(HeaderCell).Text(isAr ? "البند" : "Item").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "عدد" : "Qty").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "الإجمالي" : "Total").FontColor(Colors.White).Bold();
-                            }
-                            else
-                            {
-                                h.Cell().Element(HeaderCell).Text("#").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "رقم الحالة" : "Case #").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "الوصف / المريض" : "Restoration / Patient").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "الأسنان / اللون" : "Teeth / Shade").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "الوحدات" : "Units").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "سعر الوحدة" : "Unit Price").FontColor(Colors.White).Bold();
-                                h.Cell().Element(HeaderCell).Text(isAr ? "الإجمالي" : "Line Total").FontColor(Colors.White).Bold();
-                            }
+                            h.Cell().Element(HeaderCell).Text("#").FontColor(Colors.White).Bold();
+                            h.Cell().Element(HeaderCell).Text(isAr ? "كود الحالة" : isFr ? "Cas N°" : "Case #").FontColor(Colors.White).Bold();
+                            h.Cell().Element(HeaderCell).Text(isAr ? "التركيبة / المريض" : isFr ? "Prothèse / Patient" : "Restoration / Patient").FontColor(Colors.White).Bold();
+                            h.Cell().Element(HeaderCell).Text(isAr ? "الأسنان / اللون" : isFr ? "Dents / Teinte" : "Teeth / Shade").FontColor(Colors.White).Bold();
+                            h.Cell().Element(HeaderCell).Text(isAr ? "العدد" : isFr ? "Qté" : "Units").FontColor(Colors.White).Bold();
+                            h.Cell().Element(HeaderCell).Text(isAr ? "سعر الوحدة" : isFr ? "P.U." : "Unit Price").FontColor(Colors.White).Bold();
+                            h.Cell().Element(HeaderCell).Text(isAr ? "الإجمالي" : isFr ? "Total" : "Line Total").FontColor(Colors.White).Bold();
                         });
 
                         var idx = 1;
@@ -232,66 +249,57 @@ public sealed class DocumentExportService(
                             if (!display.ShowPatientName && desc.Contains(" — "))
                                 desc = desc.Split(" — ")[0];
 
-                            if (isThermal)
+                            var toothShade = string.Join(" · ", new[]
                             {
-                                table.Cell().Element(BodyCell).Text($"{line.CaseNumberSnapshot}\n{desc}");
-                                table.Cell().Element(BodyCell).Text($"{line.Quantity:0.##}");
-                                table.Cell().Element(BodyCell).Text($"{line.LineTotal:N2}");
-                            }
-                            else
-                            {
-                                var toothShade = string.Join(" · ", new[]
-                                {
-                                    display.ShowTeethFdi ? line.ToothNumbersSnapshot : null,
-                                    display.ShowShade ? line.ShadeSnapshot : null,
-                                }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                                display.ShowTeethFdi ? line.ToothNumbersSnapshot : null,
+                                display.ShowShade ? line.ShadeSnapshot : null,
+                            }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
-                                table.Cell().Element(BodyCell).Text(idx.ToString());
-                                table.Cell().Element(BodyCell).Text(line.CaseNumberSnapshot).FontSize(8.5f);
-                                table.Cell().Element(BodyCell).Text(desc);
-                                table.Cell().Element(BodyCell).Text(toothShade).FontSize(8.5f).FontColor("#4A5562");
-                                table.Cell().Element(BodyCell).Text($"{line.Quantity:0.##}");
-                                table.Cell().Element(BodyCell).Text($"{line.UnitPrice:N2}");
-                                table.Cell().Element(BodyCell).Text($"{line.LineTotal:N2}").SemiBold();
-                            }
+                            table.Cell().Element(BodyCell).Text(idx.ToString());
+                            table.Cell().Element(BodyCell).Text(line.CaseNumberSnapshot).FontSize(8.5f);
+                            table.Cell().Element(BodyCell).Text(desc);
+                            table.Cell().Element(BodyCell).Text(toothShade).FontSize(8.5f).FontColor("#4A5562");
+                            table.Cell().Element(BodyCell).Text($"{line.Quantity:0.##}");
+                            table.Cell().Element(BodyCell).Text($"{line.UnitPrice:N2}");
+                            table.Cell().Element(BodyCell).Text($"{line.LineTotal:N2}").SemiBold();
 
                             idx++;
                         }
                     });
 
-                    col.Item().AlignRight().Width(isThermal ? 190 : 240).Background("#F5F5F5").Padding(10).Column(tot =>
+                    col.Item().AlignRight().Width(240).Background("#F5F7F9").Padding(10).Column(tot =>
                     {
                         tot.Spacing(3);
                         tot.Item().Row(r =>
                         {
-                            r.RelativeItem().Text(isAr ? "المجموع الفرعي:" : "Subtotal:");
-                            r.ConstantItem(90).AlignRight().Text($"{invoice.Subtotal:N2} EGP");
+                            r.RelativeItem().Text(isAr ? "المجموع الفرعي:" : isFr ? "Sous-total :" : "Subtotal:");
+                            r.ConstantItem(95).AlignRight().Text($"{invoice.Subtotal:N2} EGP");
                         });
                         if (invoice.DiscountAmount > 0m)
                         {
                             tot.Item().Row(r =>
                             {
-                                r.RelativeItem().Text(isAr ? "الخصم:" : "Discount:");
-                                r.ConstantItem(90).AlignRight().Text($"-{invoice.DiscountAmount:N2} EGP").FontColor("#FF5722");
+                                r.RelativeItem().Text(isAr ? "الخصم:" : isFr ? "Remise :" : "Discount:");
+                                r.ConstantItem(95).AlignRight().Text($"-{invoice.DiscountAmount:N2} EGP").FontColor("#FF5722");
                             });
                         }
-                        tot.Item().PaddingVertical(3).LineHorizontal(1).LineColor("#76ABAE");
+                        tot.Item().PaddingVertical(3).LineHorizontal(1).LineColor("#03AB96");
                         tot.Item().Row(r =>
                         {
-                            r.RelativeItem().Text(isAr ? "الإجمالي المستحق:" : "Total Amount:").Bold().FontSize(isThermal ? 9.5f : 11.5f);
-                            r.ConstantItem(100).AlignRight().Text($"{invoice.TotalAmount:N2} EGP").Bold().FontSize(isThermal ? 9.5f : 11.5f).FontColor("#303841");
+                            r.RelativeItem().Text(isAr ? "الإجمالي المستحق:" : isFr ? "Total à payer :" : "Total Amount:").Bold().FontSize(11.5f);
+                            r.ConstantItem(100).AlignRight().Text($"{invoice.TotalAmount:N2} EGP").Bold().FontSize(11.5f).FontColor("#112B47");
                         });
                         if (invoice.PaidAmount > 0m)
                         {
                             tot.Item().Row(r =>
                             {
-                                r.RelativeItem().Text(isAr ? "المدفوع:" : "Paid:").FontColor("#15803D");
-                                r.ConstantItem(90).AlignRight().Text($"{invoice.PaidAmount:N2} EGP").FontColor("#15803D");
+                                r.RelativeItem().Text(isAr ? "المدفوع:" : isFr ? "Payé :" : "Paid:").FontColor("#15803D");
+                                r.ConstantItem(95).AlignRight().Text($"{invoice.PaidAmount:N2} EGP").FontColor("#15803D");
                             });
                             tot.Item().Row(r =>
                             {
-                                r.RelativeItem().Text(isAr ? "المتبقي:" : "Balance Due:").Bold().FontColor("#FF5722");
-                                r.ConstantItem(90).AlignRight().Text($"{invoice.BalanceDue:N2} EGP").Bold().FontColor("#FF5722");
+                                r.RelativeItem().Text(isAr ? "المتبقي:" : isFr ? "Reste dû :" : "Balance Due:").Bold().FontColor("#FF5722");
+                                r.ConstantItem(95).AlignRight().Text($"{invoice.BalanceDue:N2} EGP").Bold().FontColor("#FF5722");
                             });
                         }
                     });
@@ -300,23 +308,39 @@ public sealed class DocumentExportService(
                     {
                         col.Item().Border(0.75f).BorderColor("#E3E7EA").Padding(8).Column(pay =>
                         {
-                            pay.Item().Text(isAr ? "بيانات التحويل والدفع:" : "Payment Instructions:").Bold().FontColor("#3A7578");
+                            pay.Item().Text(isAr ? "بيانات التحويل والدفع:" : isFr ? "Modalités de paiement :" : "Payment Instructions:").Bold().FontColor("#03AB96");
                             foreach (var p in labSnap.PaymentInstructions)
                             {
-                                pay.Item().Text($"{p.Method}: {p.Details}").FontSize(isThermal ? 7.5f : 9);
+                                pay.Item().Text($"{p.Method}: {p.Details}").FontSize(9);
                             }
                         });
                     }
 
-                    if (stampBytes is not null && !isThermal)
+                    // Delivery & Try-in signature stub on A4
+                    col.Item().PaddingTop(6).Row(stub =>
                     {
-                        col.Item().AlignRight().Width(90).Height(54).Image(stampBytes).FitArea();
-                    }
+                        stub.RelativeItem().Element(SlipOpenBox).Padding(6).Column(b =>
+                        {
+                            b.Item().Text(isAr ? "خروج بروفة:" : isFr ? "Sortie essayage :" : "Try-In Out:").FontSize(8.5f).SemiBold().FontColor("#4A5562");
+                            b.Item().Height(14);
+                        });
+                        stub.ConstantItem(12);
+                        stub.RelativeItem().Element(SlipOpenBox).Padding(6).Column(b =>
+                        {
+                            b.Item().Text(isAr ? "تسليم نهائي:" : isFr ? "Livraison finale :" : "Final Delivery:").FontSize(8.5f).SemiBold().FontColor("#4A5562");
+                            b.Item().Height(14);
+                        });
+                        if (stampBytes is not null)
+                        {
+                            stub.ConstantItem(12);
+                            stub.ConstantItem(90).Height(54).Image(stampBytes).FitArea();
+                        }
+                    });
 
                     var footer = isAr ? labSnap?.InvoiceFooterAr : labSnap?.InvoiceFooterEn;
                     if (!string.IsNullOrWhiteSpace(footer))
                     {
-                        col.Item().PaddingTop(4).Text(footer).FontSize(isThermal ? 7.5f : 8.5f).FontColor("#6B7785");
+                        col.Item().PaddingTop(4).Text(footer).FontSize(8.5f).FontColor("#6B7785");
                     }
                 });
 
@@ -333,6 +357,474 @@ public sealed class DocumentExportService(
 
         var bytes = doc.GeneratePdf();
         return (bytes, $"{invoice.InvoiceNumber}.pdf");
+    }
+
+    /// <summary>
+    /// Renders the classic 80mm Egyptian dental laboratory thermal slip / doctor invoice:
+    /// Split Lab Logo + Case Code / Client Code + Doctor + Governorate + Patient header,
+    /// Shade + Technician + Remake + Material, Palmer Dental Cross (R ──┼── L) + Unit Count,
+    /// Technical Notes, 3-Date Intake/Due/Intake-2 row, compact financial summary,
+    /// Dash-Dot tear-off perforation, and bottom Try-In / Final Delivery stub.
+    /// </summary>
+    private byte[] RenderThermalLabSlipPdf(
+        Invoice invoice,
+        LabProfileDto? labSnap,
+        byte[]? logoBytes,
+        DentalCase? primaryCase,
+        List<DentalCase> linkedCases,
+        string? parentCaseNumber,
+        InvoiceDisplayOptions display,
+        bool isAr,
+        bool isFr)
+    {
+        var firstLine = invoice.Lines.FirstOrDefault();
+        var doctor = invoice.Doctor;
+        var clinic = primaryCase?.Clinic
+                     ?? doctor?.Clinics?.FirstOrDefault(cl => cl.IsDefault)
+                     ?? doctor?.Clinics?.FirstOrDefault();
+
+        var labTitle = !string.IsNullOrWhiteSpace(labSnap?.NameEn) ? labSnap.NameEn : (labSnap?.NameAr ?? "Denttag Lab");
+        var labSub = !string.IsNullOrWhiteSpace(labSnap?.TaglineEn)
+            ? labSnap.TaglineEn
+            : (!string.IsNullOrWhiteSpace(labSnap?.TaglineAr) ? labSnap.TaglineAr : labSnap?.PhonePrimary);
+
+        var clientCode = !string.IsNullOrWhiteSpace(doctor?.Code) ? doctor.Code : "—";
+        var doctorName = isAr
+            ? (doctor?.FullNameAr ?? doctor?.FullNameEn ?? "")
+            : (doctor?.FullNameEn ?? doctor?.FullNameAr ?? "");
+        var locationText = !string.IsNullOrWhiteSpace(clinic?.Governorate)
+            ? clinic.Governorate
+            : (!string.IsNullOrWhiteSpace(clinic?.City) ? clinic.City : (clinic?.Name ?? ""));
+
+        var rawPatient = primaryCase?.PatientName ?? firstLine?.PatientNameSnapshot ?? "";
+        var patientName = display.ShowPatientName ? rawPatient : "";
+        var caseCode = primaryCase?.CaseNumber
+                       ?? (invoice.InvoiceMode == InvoiceMode.SingleCase ? firstLine?.CaseNumberSnapshot : null)
+                       ?? invoice.InvoiceNumber;
+
+        var shade = display.ShowShade
+            ? (primaryCase?.Items.FirstOrDefault()?.Shade ?? firstLine?.ShadeSnapshot ?? "")
+            : "";
+
+        var primaryService = primaryCase is not null && primaryCase.Items.Count > 0
+            ? (string.IsNullOrWhiteSpace(primaryCase.Items[0].ServiceNameSnapshotEn)
+                ? primaryCase.Items[0].ServiceNameSnapshotAr
+                : primaryCase.Items[0].ServiceNameSnapshotEn.ToUpperInvariant())
+            : (firstLine is not null
+                ? (firstLine.DescriptionEn.Contains(" — ") ? firstLine.DescriptionEn.Split(" — ")[0] : firstLine.DescriptionEn).ToUpperInvariant()
+                : "");
+
+        var techName = primaryCase?.Stages
+            .OrderByDescending(s => s.Status == StageStatus.InProgress ? 2 : s.Status == StageStatus.Completed ? 1 : 0)
+            .ThenBy(s => s.SortOrder)
+            .Select(s => s.AssignedTechnicianName)
+            .FirstOrDefault(n => !string.IsNullOrWhiteSpace(n)) ?? "";
+        var techBadge = ExtractShortTechLabel(techName);
+
+        var isRemake = primaryCase is not null && (primaryCase.ParentCaseId.HasValue || primaryCase.Status == CaseStatus.Remake);
+        var totalUnits = primaryCase is not null
+            ? primaryCase.Items.Sum(i => i.UnitCount)
+            : (int)Math.Round(invoice.Lines.Sum(l => l.Quantity));
+
+        var allTeethCsv = primaryCase is not null
+            ? string.Join(",", primaryCase.Items.Select(i => i.ToothNumbersCsv))
+            : string.Join(",", invoice.Lines.Select(l => l.ToothNumbersSnapshot));
+        var palmer = ParsePalmerQuadrants(allTeethCsv);
+
+        var notesParts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(primaryCase?.Notes))
+            notesParts.Add(primaryCase.Notes.Trim());
+        if (primaryCase is not null && primaryCase.Items.Count > 1)
+        {
+            foreach (var extra in primaryCase.Items.Skip(1))
+            {
+                var svcName = string.IsNullOrWhiteSpace(extra.ServiceNameSnapshotEn) ? extra.ServiceNameSnapshotAr : extra.ServiceNameSnapshotEn;
+                notesParts.Add($"{svcName} ({extra.UnitCount}) {extra.Shade}");
+            }
+        }
+        if (notesParts.Count == 0 && !string.IsNullOrWhiteSpace(invoice.Notes))
+            notesParts.Add(invoice.Notes.Trim());
+        var specLine = string.Join(" · ", notesParts);
+
+        var receiveDateStr = isAr
+            ? FormatArabicSlipDate(primaryCase?.CreatedAtUtc ?? invoice.IssueDateUtc)
+            : (primaryCase?.CreatedAtUtc ?? invoice.IssueDateUtc).ToString("dd MMM, yyyy");
+        var dueDateStr = isAr
+            ? FormatArabicSlipDate(primaryCase?.DueDateUtc ?? invoice.DueDateUtc)
+            : (primaryCase?.DueDateUtc ?? invoice.DueDateUtc).ToString("dd MMM, yyyy");
+
+        var doc = Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.ContinuousSize(80, Unit.Millimetre);
+                page.MarginHorizontal(3.5f, Unit.Millimetre);
+                page.MarginVertical(4f, Unit.Millimetre);
+                page.PageColor(Colors.White);
+                page.DefaultTextStyle(x => x.FontFamily(ArabicFont, LatinFont).FontSize(8.5f).FontColor("#111111"));
+                page.ContentFromRightToLeft();
+
+                page.Content().Column(col =>
+                {
+                    col.Spacing(4);
+
+                    // 1. TOP 2-COLUMN HEADER (RTL: Right = Client/Doctor/Patient, Left = Lab Logo + Name + Case Code)
+                    col.Item().Row(header =>
+                    {
+                        // Right side (Client Code, Doctor Name, Governorate, Patient)
+                        header.RelativeItem(1.18f).Column(right =>
+                        {
+                            right.Spacing(3);
+                            right.Item().Row(codeRow =>
+                            {
+                                codeRow.ConstantItem(38).AlignMiddle().Text(isAr ? "كود العميل" : isFr ? "Code Dr" : "Client ID")
+                                    .FontSize(7.5f).FontColor("#444444");
+                                codeRow.ConstantItem(3);
+                                codeRow.RelativeItem().Element(SlipOpenBox).PaddingVertical(2).PaddingHorizontal(4)
+                                    .AlignCenter().Text(clientCode).FontSize(9f).SemiBold();
+                            });
+
+                            right.Item().PaddingTop(3).AlignCenter().Text(doctorName).FontSize(9.5f).Bold();
+                            if (!string.IsNullOrWhiteSpace(locationText))
+                                right.Item().AlignCenter().Text(locationText).FontSize(8.5f).FontColor("#333333");
+
+                            right.Item().PaddingTop(2).Row(patRow =>
+                            {
+                                patRow.ConstantItem(32).AlignMiddle().Text(isAr ? "المريض" : isFr ? "Patient" : "Patient")
+                                    .FontSize(7.5f).FontColor("#444444");
+                                patRow.ConstantItem(3);
+                                patRow.RelativeItem().Element(SlipOpenBox).PaddingVertical(2).PaddingHorizontal(4)
+                                    .AlignCenter().Text(string.IsNullOrWhiteSpace(patientName) ? " " : patientName).FontSize(8.5f).SemiBold();
+                            });
+                        });
+
+                        header.ConstantItem(6);
+
+                        // Left side (Lab Logo, Lab Name, Owner/Subtitle, Case Code)
+                        header.RelativeItem(0.95f).Column(left =>
+                        {
+                            left.Spacing(2);
+                            if (logoBytes is not null)
+                            {
+                                left.Item().AlignCenter().Height(36).Image(logoBytes).FitArea();
+                            }
+                            left.Item().AlignCenter().Text(labTitle).FontSize(9f).Bold();
+                            if (!string.IsNullOrWhiteSpace(labSub))
+                                left.Item().AlignCenter().Text(labSub).FontSize(7.5f).SemiBold().FontColor("#333333");
+
+                            left.Item().PaddingTop(1).AlignCenter().Text(isAr ? "كود الحاله" : isFr ? "Code Cas" : "Case Code")
+                                .FontSize(7.5f).FontColor("#444444");
+                            left.Item().Element(SlipOpenBox).PaddingVertical(2).PaddingHorizontal(4)
+                                .AlignCenter().Text(caseCode).FontSize(9.5f).Bold();
+                        });
+                    });
+
+                    // Solid black horizontal rule separating header from clinical body
+                    col.Item().PaddingVertical(2).LineHorizontal(1.2f).LineColor("#1F2933");
+
+                    if (invoice.InvoiceMode == InvoiceMode.Consolidated && linkedCases.Count > 1)
+                    {
+                        // Consolidated multi-case thermal invoice: same crisp monochrome thermal aesthetic
+                        col.Item().AlignCenter().Text(isAr ? $"فاتورة مجمّعة — {invoice.InvoiceNumber}" : $"Consolidated Invoice — {invoice.InvoiceNumber}")
+                            .FontSize(8.5f).Bold();
+
+                        foreach (var line in invoice.Lines)
+                        {
+                            var itemDesc = isAr ? line.DescriptionAr : line.DescriptionEn;
+                            if (!display.ShowPatientName && itemDesc.Contains(" — "))
+                                itemDesc = itemDesc.Split(" — ")[0];
+
+                            col.Item().Element(SlipOpenBox).PaddingVertical(3).PaddingHorizontal(5).Column(lc =>
+                            {
+                                lc.Item().Row(r =>
+                                {
+                                    r.RelativeItem().Text($"{line.CaseNumberSnapshot} · {itemDesc}").FontSize(7.5f).Bold();
+                                    r.ConstantItem(46).AlignLeft().Text($"{line.LineTotal:N0}").FontSize(8f).Bold();
+                                });
+                                var meta = string.Join(" · ", new[]
+                                {
+                                    display.ShowTeethFdi && !string.IsNullOrWhiteSpace(line.ToothNumbersSnapshot) ? line.ToothNumbersSnapshot : null,
+                                    display.ShowShade && !string.IsNullOrWhiteSpace(line.ShadeSnapshot) ? line.ShadeSnapshot : null,
+                                    $"{(isAr ? "عدد" : "Qty")}: {line.Quantity:0.##}",
+                                }.Where(s => !string.IsNullOrWhiteSpace(s)));
+                                lc.Item().Text(meta).FontSize(7f).FontColor("#444444");
+                            });
+                        }
+                    }
+                    else
+                    {
+                        // 2. FOLLOW-UP / LINKED CASE # ("تابع رقم")
+                        col.Item().AlignLeft().Width(115).Column(refCol =>
+                        {
+                            refCol.Item().AlignCenter().Text(isAr ? "تابع رقم" : isFr ? "Suite N°" : "Ref #").FontSize(7.5f).FontColor("#444444");
+                            refCol.Item().Element(SlipOpenBox).MinHeight(13).PaddingVertical(1).PaddingHorizontal(4)
+                                .AlignCenter().Text(parentCaseNumber ?? "").FontSize(8f).SemiBold();
+                        });
+
+                        // 3. SHADE + SERVICE/MATERIAL FLANKED BY TECHNICIAN (RIGHT) & REMAKE (LEFT)
+                        col.Item().Row(specRow =>
+                        {
+                            // Right: Technician & Code
+                            specRow.ConstantItem(52).Column(techCol =>
+                            {
+                                techCol.Spacing(2);
+                                techCol.Item().AlignCenter().Text(isAr ? "فنى" : isFr ? "Tech" : "Tech").FontSize(7.5f).FontColor("#444444");
+                                techCol.Item().Row(tr =>
+                                {
+                                    tr.ConstantItem(18).AlignMiddle().Text(isAr ? "كود" : "ID").FontSize(7f).FontColor("#444444");
+                                    tr.RelativeItem().Element(SlipOpenBox).MinHeight(14).PaddingVertical(1).PaddingHorizontal(2)
+                                        .AlignCenter().Text(techBadge).FontSize(7.5f).SemiBold();
+                                });
+                            });
+
+                            specRow.ConstantItem(4);
+
+                            // Center: Shade box stacked over Service/Material box
+                            specRow.RelativeItem().Column(midCol =>
+                            {
+                                midCol.Spacing(2);
+                                midCol.Item().AlignCenter().Text(isAr ? "اللون" : isFr ? "Teinte" : "Shade").FontSize(7.5f).FontColor("#444444");
+                                midCol.Item().Element(SlipOpenBox).MinHeight(15).PaddingVertical(2).PaddingHorizontal(4)
+                                    .AlignCenter().Text(string.IsNullOrWhiteSpace(shade) ? "—" : shade).FontSize(9.5f).Bold();
+                                midCol.Item().Element(SlipOpenBox).MinHeight(16).PaddingVertical(2).PaddingHorizontal(4)
+                                    .AlignCenter().Text(string.IsNullOrWhiteSpace(primaryService) ? "—" : primaryService).FontSize(9.5f).Bold();
+                            });
+
+                            specRow.ConstantItem(4);
+
+                            // Left: Remake indicator ("اعاده")
+                            specRow.ConstantItem(36).AlignBottom().Column(rmCol =>
+                            {
+                                rmCol.Item().AlignCenter().Text(isAr ? "اعاده" : isFr ? "Reprise" : "Remake").FontSize(7.5f).FontColor("#444444");
+                                if (isRemake)
+                                {
+                                    rmCol.Item().Element(SlipOpenBox).PaddingVertical(1)
+                                        .AlignCenter().Text("✓").FontSize(9f).Bold();
+                                }
+                            });
+                        });
+
+                        // 4. PALMER DENTAL CROSS (R ───┼─── L) + TOTAL UNIT COUNT ON LEFT
+                        col.Item().PaddingTop(4).ContentFromLeftToRight().Row(palmerRow =>
+                        {
+                            // Far-left unit count ("عدد / 9") matching photo
+                            palmerRow.ConstantItem(28).AlignMiddle().Column(cnt =>
+                            {
+                                cnt.Item().AlignCenter().Text(isAr ? "عدد" : "Qty").FontSize(7.5f).FontColor("#444444");
+                                cnt.Item().AlignCenter().Text(totalUnits.ToString()).FontSize(10f).Bold();
+                            });
+
+                            palmerRow.ConstantItem(4);
+                            palmerRow.ConstantItem(13).AlignMiddle().AlignCenter().Text("R").FontSize(9.5f).Bold();
+
+                            // 2x2 Anatomical Palmer Quadrant Cross
+                            palmerRow.RelativeItem().Column(cross =>
+                            {
+                                cross.Item().Row(upper =>
+                                {
+                                    upper.RelativeItem()
+                                        .BorderBottom(1.2f).BorderRight(1.2f).BorderColor("#111111")
+                                        .MinHeight(15).PaddingRight(4).PaddingBottom(2).AlignBottom().AlignRight()
+                                        .Text(palmer.UpperRight).FontSize(8.5f).Bold();
+                                    upper.RelativeItem()
+                                        .BorderBottom(1.2f).BorderColor("#111111")
+                                        .MinHeight(15).PaddingLeft(4).PaddingBottom(2).AlignBottom().AlignLeft()
+                                        .Text(palmer.UpperLeft).FontSize(8.5f).Bold();
+                                });
+                                cross.Item().Row(lower =>
+                                {
+                                    lower.RelativeItem()
+                                        .BorderRight(1.2f).BorderColor("#111111")
+                                        .MinHeight(15).PaddingRight(4).PaddingTop(2).AlignTop().AlignRight()
+                                        .Text(palmer.LowerRight).FontSize(8.5f).Bold();
+                                    lower.RelativeItem()
+                                        .MinHeight(15).PaddingLeft(4).PaddingTop(2).AlignTop().AlignLeft()
+                                        .Text(palmer.LowerLeft).FontSize(8.5f).Bold();
+                                });
+                            });
+
+                            palmerRow.ConstantItem(13).AlignMiddle().AlignCenter().Text("L").FontSize(9.5f).Bold();
+                        });
+
+                        // 5. SPECIAL CLINICAL NOTES / BAR / MATERIAL LINE ("WITH METAL BAR")
+                        col.Item().PaddingTop(3).Element(SlipOpenBox).MinHeight(16).PaddingVertical(2).PaddingHorizontal(6)
+                            .AlignCenter().Text(specLine).FontSize(8.5f).Bold();
+                    }
+
+                    // 6. THREE-COLUMN DATES ROW: الاستلام | مطلوبه | استلام 2
+                    col.Item().PaddingTop(3).Row(datesRow =>
+                    {
+                        datesRow.RelativeItem(1.2f).Column(d1 =>
+                        {
+                            d1.Item().AlignCenter().Text(isAr ? "الاستلام" : isFr ? "Reçu le" : "Received").FontSize(7.5f).FontColor("#444444");
+                            d1.Item().Element(SlipOpenBox).MinHeight(16).PaddingVertical(2).PaddingHorizontal(2)
+                                .AlignCenter().Text(receiveDateStr).FontSize(7.5f).Bold();
+                        });
+                        datesRow.ConstantItem(4);
+                        datesRow.RelativeItem(1.05f).Column(d2 =>
+                        {
+                            d2.Item().AlignCenter().Text(isAr ? "مطلوبه" : isFr ? "Prévu le" : "Due Date").FontSize(7.5f).FontColor("#444444");
+                            d2.Item().Element(SlipOpenBox).MinHeight(16).PaddingVertical(2).PaddingHorizontal(2)
+                                .AlignCenter().Text(dueDateStr).FontSize(7.5f).Bold();
+                        });
+                        datesRow.ConstantItem(4);
+                        datesRow.RelativeItem(0.85f).Column(d3 =>
+                        {
+                            d3.Item().AlignCenter().Text(isAr ? "استلام 2" : isFr ? "Reçu 2" : "Intake 2").FontSize(7.5f).FontColor("#444444");
+                            d3.Item().Element(SlipOpenBox).MinHeight(16).PaddingVertical(2).PaddingHorizontal(2)
+                                .AlignCenter().Text("").FontSize(7.5f);
+                        });
+                    });
+
+                    // 7. MONOCHROME THERMAL FINANCIAL SUMMARY (Invoice Total, Discount, Paid, Balance)
+                    col.Item().PaddingTop(3).BorderTop(0.75f).BorderColor("#8A8F94").PaddingTop(3).Column(fin =>
+                    {
+                        fin.Spacing(1.5f);
+                        fin.Item().Row(r =>
+                        {
+                            r.RelativeItem().Text(isAr ? $"فاتورة: {invoice.InvoiceNumber}" : $"Inv: {invoice.InvoiceNumber}")
+                                .FontSize(7.5f).FontColor("#444444");
+                            r.ConstantItem(82).AlignLeft().Text($"{(isAr ? "الإجمالي:" : "Total:")} {invoice.TotalAmount:N0} EGP")
+                                .FontSize(8.5f).Bold();
+                        });
+                        if (invoice.DiscountAmount > 0m || invoice.PaidAmount > 0m)
+                        {
+                            fin.Item().Row(r =>
+                            {
+                                var leftText = invoice.DiscountAmount > 0m
+                                    ? $"{(isAr ? "خصم:" : "Disc:")} {invoice.DiscountAmount:N0}"
+                                    : $"{(isAr ? "مدفوع:" : "Paid:")} {invoice.PaidAmount:N0}";
+                                r.RelativeItem().Text(leftText).FontSize(7.5f).FontColor("#444444");
+                                r.ConstantItem(82).AlignLeft().Text($"{(isAr ? "المتبقي:" : "Due:")} {invoice.BalanceDue:N0} EGP")
+                                    .FontSize(8f).SemiBold();
+                            });
+                        }
+                    });
+
+                    // 8. PERFORATED DASH-DOT TEAR-OFF LINE (- · - · - · - · -)
+                    col.Item().PaddingVertical(4).AlignCenter()
+                        .Text("- · - · - · - · - · - · - · - · - · - · - · - · - · -")
+                        .FontSize(8f).Bold().FontColor("#222222");
+
+                    // 9. BOTTOM DELIVERY / TRY-IN TEAR-OFF STUB
+                    col.Item().AlignCenter().Text(doctorName).FontSize(7.5f).FontColor("#555555");
+
+                    col.Item().Row(stubDates =>
+                    {
+                        stubDates.RelativeItem().Column(s1 =>
+                        {
+                            s1.Item().AlignCenter().Text(isAr ? "خروج بروفه" : isFr ? "Essayage" : "Try-In Out").FontSize(7.5f).FontColor("#333333");
+                            s1.Item().Element(SlipOpenBox).MinHeight(15).Padding(2).Text(" ");
+                        });
+                        stubDates.ConstantItem(12);
+                        stubDates.RelativeItem().Column(s2 =>
+                        {
+                            s2.Item().AlignCenter().Text(isAr ? "تسليم نهائى" : isFr ? "Livraison" : "Final Delivery").FontSize(7.5f).FontColor("#333333");
+                            s2.Item().Element(SlipOpenBox).MinHeight(15).Padding(2).Text(" ");
+                        });
+                    });
+
+                    col.Item().AlignCenter().Width(88).Element(SlipOpenBox).PaddingVertical(2).PaddingHorizontal(6)
+                        .AlignCenter().Text(caseCode).FontSize(9f).Bold();
+
+                    col.Item().PaddingTop(2).Column(noteStub =>
+                    {
+                        noteStub.Item().Text(isAr ? "ملاحظات:" : isFr ? "Remarques :" : "Notes:").FontSize(7.5f).SemiBold().FontColor("#333333");
+                        noteStub.Item().BorderBottom(0.6f).BorderColor("#8A8F94").Height(14);
+                        var footer = isAr ? labSnap?.InvoiceFooterAr : labSnap?.InvoiceFooterEn;
+                        if (!string.IsNullOrWhiteSpace(footer))
+                            noteStub.Item().PaddingTop(3).AlignCenter().Text(footer).FontSize(6.5f).FontColor("#666666");
+                    });
+                });
+            });
+        });
+
+        return doc.GeneratePdf();
+    }
+
+    private static string ExtractShortTechLabel(string? fullName)
+    {
+        if (string.IsNullOrWhiteSpace(fullName)) return string.Empty;
+        var parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        foreach (var part in parts)
+        {
+            var clean = part.TrimEnd('.', '،', ':');
+            if (clean is "م" or "أ" or "د" or "Mr" or "Dr" or "Eng" or "Tech") continue;
+            return part.Length > 10 ? part[..10] : part;
+        }
+        return parts[0];
+    }
+
+    private static IContainer SlipOpenBox(IContainer container) =>
+        container.BorderTop(0.8f).BorderRight(0.75f).BorderLeft(0.55f).BorderColor("#8A8F94");
+
+    private static readonly string[] ArabicMonths =
+    [
+        "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+        "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
+    ];
+
+    private static string FormatArabicSlipDate(DateTimeOffset utc)
+    {
+        var d = utc.ToOffset(TimeSpan.FromHours(2));
+        return $"{d.Day:D2} {ArabicMonths[d.Month - 1]}، {d.Year}";
+    }
+
+    private sealed record PalmerQuadrants(string UpperRight, string UpperLeft, string LowerRight, string LowerLeft);
+
+    private static PalmerQuadrants ParsePalmerQuadrants(string? csv)
+    {
+        var ur = new SortedSet<int>();
+        var ul = new SortedSet<int>();
+        var lr = new SortedSet<int>();
+        var ll = new SortedSet<int>();
+
+        if (!string.IsNullOrWhiteSpace(csv))
+        {
+            var tokens = csv.Split([',', ';', ' ', '·', '/', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            foreach (var rawTok in tokens)
+            {
+                var tok = rawTok.TrimStart('#');
+                if (tok.Contains('-'))
+                {
+                    var parts = tok.Split('-', StringSplitOptions.TrimEntries);
+                    if (parts.Length == 2 && int.TryParse(parts[0], out var a) && int.TryParse(parts[1], out var b))
+                    {
+                        var min = Math.Min(a, b);
+                        var max = Math.Max(a, b);
+                        if (max - min <= 16)
+                        {
+                            for (var n = min; n <= max; n++) AddFdi(n, ur, ul, lr, ll);
+                        }
+                        continue;
+                    }
+                }
+                if (int.TryParse(tok, out var single))
+                    AddFdi(single, ur, ul, lr, ll);
+            }
+        }
+
+        // Standard Palmer order looking at patient:
+        // UpperRight (R side) runs 8..1 toward midline; UpperLeft (L side) runs 1..8 away from midline.
+        return new PalmerQuadrants(
+            string.Join(" ", ur.Reverse()),
+            string.Join(" ", ul),
+            string.Join(" ", lr.Reverse()),
+            string.Join(" ", ll));
+
+        static void AddFdi(int fdi, SortedSet<int> urSet, SortedSet<int> ulSet, SortedSet<int> lrSet, SortedSet<int> llSet)
+        {
+            var q = fdi / 10;
+            var pos = fdi % 10;
+            if (pos < 1 || pos > 8) return;
+            switch (q)
+            {
+                case 1 or 5: urSet.Add(pos); break;
+                case 2 or 6: ulSet.Add(pos); break;
+                case 4 or 8: lrSet.Add(pos); break;
+                case 3 or 7: llSet.Add(pos); break;
+            }
+        }
     }
 
     /// <summary>Renders an official A5 (148 x 210 mm) Laboratory Bench Job Ticket with QR, Clinic Branch, Technician Assignments, and Central Incisor Diagram.</summary>

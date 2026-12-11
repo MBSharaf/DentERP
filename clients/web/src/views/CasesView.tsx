@@ -128,6 +128,10 @@ interface CaseDetailDto {
   currentDepartmentName?: string | null
   isOnHold?: boolean
   holdReason?: string | null
+  doctorCode?: string | null
+  clinicGovernorate?: string | null
+  clinicCity?: string | null
+  parentCaseNumber?: string | null
   attachments: {
     id: string
     originalFileName: string
@@ -302,10 +306,10 @@ export function CasesView({
       invalidateAll()
       showToast(
         lang === 'ar'
-          ? `تم إصدار الفاتورة ${inv.invoiceNumber} — جاري تحميل PDF...`
-          : `Invoice ${inv.invoiceNumber} issued — downloading PDF...`,
+          ? `تم إصدار الفاتورة ${inv.invoiceNumber} — جاري تحميل إيصال 80mm للدكتور...`
+          : `Invoice ${inv.invoiceNumber} issued — downloading 80mm doctor slip...`,
       )
-      await downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}.pdf`)
+      await downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'Error'),
   })
@@ -874,7 +878,7 @@ export function CasesView({
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
                     <Barcode weight="duotone" size={16} />
-                    {lang === 'ar' ? 'تذكرة المعمل A5 + QR / ستيكر' : 'A5 QR Ticket & Box Sticker'}
+                    {lang === 'ar' ? 'إيصال / فاتورة 80mm للدكتور & تذكرة' : '80mm Doctor Slip & Lab Ticket'}
                   </button>
 
                   {canManageInvoices && (
@@ -886,18 +890,28 @@ export function CasesView({
                         className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                       >
                         <Receipt weight="duotone" size={15} />
-                        {lang === 'ar' ? 'إصدار فاتورة للحالة (PDF)' : 'Issue Single Invoice (PDF)'}
+                        {lang === 'ar' ? 'إصدار فاتورة للحالة (80mm PDF)' : 'Issue Invoice (80mm PDF)'}
                       </button>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=a4&lang=${lang}`, `${detail.invoiceNumber}.pdf`)}
-                        className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
-                        style={{ color: 'var(--semantic-success)' }}
-                      >
-                        <FilePdf weight="duotone" size={15} />
-                        {lang === 'ar' ? `تحميل الفاتورة ${detail.invoiceNumber}` : `Download ${detail.invoiceNumber}`}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=thermal80&lang=${lang}`, `${detail.invoiceNumber}-80mm.pdf`)}
+                          className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                        >
+                          <Receipt weight="duotone" size={15} />
+                          {lang === 'ar' ? `فاتورة 80mm (${detail.invoiceNumber})` : `80mm Slip (${detail.invoiceNumber})`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=a4&lang=${lang}`, `${detail.invoiceNumber}-A4.pdf`)}
+                          className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
+                          style={{ color: 'var(--semantic-success)' }}
+                        >
+                          <FilePdf weight="duotone" size={15} />
+                          A4
+                        </button>
+                      </>
                     )
                   )}
 
@@ -1264,8 +1278,11 @@ export function CasesView({
               caseNumber: detail.caseNumber,
               patientName: detail.patientName,
               doctorNameAr: detail.doctorNameAr,
+              doctorCode: detail.doctorCode,
               doctorPhone: detail.doctorPhone,
               clinicName: detail.clinicName,
+              clinicGovernorate: detail.clinicGovernorate,
+              clinicCity: detail.clinicCity,
               serviceSummary: detail.items.map((i) => i.serviceNameAr).join(' + '),
               toothNumbersSummary: detail.items.map((i) => i.toothNumbersCsv).join(' · '),
               totalUnits: detail.items.reduce((acc, i) => acc + i.unitCount, 0),
@@ -1274,6 +1291,7 @@ export function CasesView({
               createdAtUtc: detail.createdAtUtc,
               isUrgent: detail.isUrgent,
               isRemake: Boolean(detail.parentCaseId) || detail.status === CaseStatus.Remake,
+              parentCaseNumber: detail.parentCaseNumber,
               remakeReason: detail.remakeReason,
               notes: detail.notes,
               shadeDiagramImageBase64: detail.shadeDiagramImageBase64,
@@ -1281,6 +1299,11 @@ export function CasesView({
               items: detail.items,
               stages: detail.stages,
               labNameAr: user?.labNameAr,
+              labNameEn: user?.labNameEn,
+              invoiceNumber: detail.invoiceNumber,
+              totalAmount: detail.totalAmount,
+              discountAmount: detail.discountAmount,
+              advanceDepositAmount: detail.advanceDepositAmount,
             }}
             onClose={() => setStickerOpen(false)}
           />

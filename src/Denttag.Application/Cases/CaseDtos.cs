@@ -232,7 +232,11 @@ public sealed record CaseDetailDto(
     Guid? CurrentDepartmentId = null,
     string? CurrentDepartmentName = null,
     bool IsOnHold = false,
-    string? HoldReason = null);
+    string? HoldReason = null,
+    string? DoctorCode = null,
+    string? ClinicGovernorate = null,
+    string? ClinicCity = null,
+    string? ParentCaseNumber = null);
 
 public sealed record GlobalSearchHit(Guid Id, string Title, string Subtitle, string Kind, string? Badge = null);
 

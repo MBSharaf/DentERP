@@ -103,7 +103,7 @@ public sealed class CaseService(
             throw new DomainRuleException("Case number or QR code is required.", "case_number_required");
 
         var entity = await db.DentalCases.AsNoTracking()
-                         .Include(c => c.Doctor)
+                         .Include(c => c.Doctor).ThenInclude(d => d!.Clinics)
                          .Include(c => c.Clinic)
                          .Include(c => c.Invoice)
                          .Include(c => c.Items)
@@ -122,13 +122,22 @@ public sealed class CaseService(
                 throw new NotFoundException(nameof(DentalCase), raw);
         }
 
-        return MapDetail(entity);
+        string? parentCaseNumber = null;
+        if (entity.ParentCaseId.HasValue)
+        {
+            parentCaseNumber = await db.DentalCases.AsNoTracking()
+                .Where(p => p.Id == entity.ParentCaseId.Value)
+                .Select(p => p.CaseNumber)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        return MapDetail(entity, parentCaseNumber);
     }
 
     public async Task<CaseDetailDto> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var entity = await db.DentalCases.AsNoTracking()
-                         .Include(c => c.Doctor)
+                         .Include(c => c.Doctor).ThenInclude(d => d!.Clinics)
                          .Include(c => c.Clinic)
                          .Include(c => c.Invoice)
                          .Include(c => c.Items)
@@ -146,7 +155,16 @@ public sealed class CaseService(
                 throw new NotFoundException(nameof(DentalCase), id);
         }
 
-        return MapDetail(entity);
+        string? parentCaseNumber = null;
+        if (entity.ParentCaseId.HasValue)
+        {
+            parentCaseNumber = await db.DentalCases.AsNoTracking()
+                .Where(p => p.Id == entity.ParentCaseId.Value)
+                .Select(p => p.CaseNumber)
+                .FirstOrDefaultAsync(ct);
+        }
+
+        return MapDetail(entity, parentCaseNumber);
     }
 
     public async Task<CaseDetailDto> CreateAsync(CreateCaseRequest request, CancellationToken ct = default)
@@ -1121,7 +1139,10 @@ public sealed class CaseService(
             c.IsOnHold);
     }
 
-    private CaseDetailDto MapDetail(DentalCase c) => new(
+    private CaseDetailDto MapDetail(DentalCase c, string? parentCaseNumber = null)
+    {
+        var fallbackClinic = c.Clinic ?? c.Doctor?.Clinics?.FirstOrDefault(cl => cl.IsDefault) ?? c.Doctor?.Clinics?.FirstOrDefault();
+        return new(
         c.Id,
         c.CaseNumber,
         c.DoctorId,
@@ -1129,7 +1150,7 @@ public sealed class CaseService(
         c.Doctor?.FullNameEn ?? string.Empty,
         c.Doctor?.Phone ?? string.Empty,
         c.ClinicId,
-        c.Clinic?.Name,
+        c.Clinic?.Name ?? fallbackClinic?.Name,
         c.PatientName,
         c.ImpressionMode,
         c.DeliveryMethod,
@@ -1179,7 +1200,12 @@ public sealed class CaseService(
         c.CurrentDepartmentId,
         c.CurrentDepartmentName,
         c.IsOnHold,
-        c.HoldReason);
+        c.HoldReason,
+        c.Doctor?.Code,
+        fallbackClinic?.Governorate,
+        fallbackClinic?.City,
+        parentCaseNumber);
+    }
 }
 
 public sealed class CaseAttachmentService(
