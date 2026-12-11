@@ -384,7 +384,7 @@ public sealed class RemakeService(
         return await caseService.GetByIdAsync(remake.Id, ct);
     }
 
-    public async Task<IReadOnlyList<RemakeListItemDto>> ListRemakesAsync(
+    public Task<IReadOnlyList<RemakeListItemDto>> ListRemakesAsync(
         DateTimeOffset? fromUtc = null,
         DateTimeOffset? toUtc = null,
         Guid? technicianId = null,
@@ -393,6 +393,20 @@ public sealed class RemakeService(
         RemakeFaultParty? faultParty = null,
         RemakePaymentType? paymentType = null,
         CancellationToken ct = default)
+        => QueryRemakesAsync(fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType, ListLimit, ct);
+
+    private const int ListLimit = 200;
+
+    private async Task<IReadOnlyList<RemakeListItemDto>> QueryRemakesAsync(
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        Guid? technicianId,
+        Guid? departmentId,
+        Guid? doctorId,
+        RemakeFaultParty? faultParty,
+        RemakePaymentType? paymentType,
+        int? limit,
+        CancellationToken ct)
     {
         var q = db.DentalCases.AsNoTracking()
             .Include(c => c.Doctor)
@@ -411,7 +425,8 @@ public sealed class RemakeService(
         if (faultParty.HasValue) q = q.Where(c => c.RemakeFaultParty == faultParty.Value);
         if (paymentType.HasValue) q = q.Where(c => c.RemakePaymentType == paymentType.Value);
 
-        var remakes = await q.OrderByDescending(c => c.CreatedAtUtc).Take(200).ToListAsync(ct);
+        var ordered = q.OrderByDescending(c => c.CreatedAtUtc);
+        var remakes = await (limit.HasValue ? ordered.Take(limit.Value) : ordered).ToListAsync(ct);
 
         var parentIds = remakes.Where(r => r.ParentCaseId.HasValue).Select(r => r.ParentCaseId!.Value).Distinct().ToList();
         var parentNumbers = parentIds.Count == 0
@@ -462,7 +477,8 @@ public sealed class RemakeService(
         var totalCases = await db.DentalCases.AsNoTracking()
             .CountAsync(c => c.ParentCaseId == null && c.Status != CaseStatus.Cancelled && c.CreatedAtUtc >= from && c.CreatedAtUtc <= to, ct);
 
-        var remakes = await ListRemakesAsync(from, to, ct: ct);
+        // The report counts every remake in the range, not just the first page of the list.
+        var remakes = await QueryRemakesAsync(from, to, null, null, null, null, null, limit: null, ct);
 
         var fullCount = remakes.Count(r => r.Scope == RemakeScope.FullCase);
         var partialCount = remakes.Count(r => r.Scope == RemakeScope.PartialItems);

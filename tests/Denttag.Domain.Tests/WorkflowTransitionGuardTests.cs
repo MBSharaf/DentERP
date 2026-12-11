@@ -23,6 +23,42 @@ public sealed class WorkflowTransitionGuardTests
         };
 
     [Fact]
+    public void FinishingALaterStage_IsBlockedWhileAnEarlierMandatoryStageIsOpen()
+    {
+        var s1 = Stage(1, "design", "التصميم", mandatory: true);
+        var s2 = Stage(2, "milling", "التفريز", mandatory: true);
+        var s3 = Stage(3, "glazing", "الجليز", mandatory: true);
+
+        var ex = Assert.Throws<DomainRuleException>(() =>
+            WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone([s1, s2, s3], s3));
+        Assert.Equal("mandatory_stage_cannot_be_skipped", ex.Code);
+    }
+
+    [Fact]
+    public void FinishingALaterStage_IsAllowedOnceEarlierStagesAreCompletedOrSkipped()
+    {
+        var s1 = Stage(1, "design", "التصميم", mandatory: true);
+        var s2 = Stage(2, "tryin", "بروفة", mandatory: true);
+        var s3 = Stage(3, "glazing", "الجليز", mandatory: true);
+        s1.Status = StageStatus.Completed;
+        s2.Status = StageStatus.Skipped;
+
+        WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone([s1, s2, s3], s3);
+    }
+
+    [Fact]
+    public void TransferForward_FromAStageWithAnOpenMandatoryStageBeforeIt_IsBlocked()
+    {
+        var s1 = Stage(1, "design", "التصميم", mandatory: true);
+        var s2 = Stage(2, "milling", "التفريز", mandatory: true);
+        var s3 = Stage(3, "glazing", "الجليز", mandatory: true);
+
+        var ex = Assert.Throws<DomainRuleException>(() =>
+            WorkflowTransitionGuard.EnsureCanTransferForward([s1, s2, s3], s2, s3, hasApprovedDoctorDesign: true));
+        Assert.Equal("mandatory_stage_cannot_be_skipped", ex.Code);
+    }
+
+    [Fact]
     public void TransferForward_CannotSkipMandatoryIntermediateStage()
     {
         var s1 = Stage(1, "design", "التصميم", mandatory: true);

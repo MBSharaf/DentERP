@@ -75,9 +75,14 @@ public sealed class SmartReminderHostedService(
             {
                 await notifications.EvaluateSmartRemindersForTenantAsync(tenantId, ct);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogWarning(ex, "Smart reminder evaluation failed for tenant {TenantId}", tenantId);
+            }
+            finally
+            {
+                // One tenant's failed save must not be retried by every tenant after it.
+                db.ChangeTracker.Clear();
             }
         }
     }

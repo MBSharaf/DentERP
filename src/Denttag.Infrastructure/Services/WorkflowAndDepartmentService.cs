@@ -570,9 +570,9 @@ public sealed class WorkflowExecutionService(
         var stage = ordered.FirstOrDefault(s => s.Id == stageId)
                     ?? throw new NotFoundException(nameof(CaseStage), stageId);
 
-        // Enforce technician assignment scope if user is restricted technician
+        // Everyone below manager/supervisor may act only on stages assigned to them or their department.
         var isManagerOrLead = currentUser.Role is AppRoles.PlatformAdmin or AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Supervisor;
-        if (!isManagerOrLead && currentUser.Role == AppRoles.Technician)
+        if (!isManagerOrLead)
         {
             var isDeptMember = stage.DepartmentId.HasValue && await db.DepartmentMembers.AsNoTracking()
                 .AnyAsync(m => m.DepartmentId == stage.DepartmentId.Value && m.UserId == currentUser.UserId && m.IsActive, ct);
@@ -632,6 +632,7 @@ public sealed class WorkflowExecutionService(
 
             case StageActionType.CompleteStage:
                 WorkflowTransitionGuard.EnsureCanComplete(stage, hasApprovedDesign);
+                WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone(ordered, stage);
                 stage.Status = StageStatus.Completed;
                 stage.IsPaused = false;
                 stage.IsOnHold = false;
@@ -656,6 +657,10 @@ public sealed class WorkflowExecutionService(
                 {
                     // Last stage: complete and mark ReadyForDelivery
                     WorkflowTransitionGuard.EnsureCanComplete(stage, hasApprovedDesign);
+                    WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone(ordered, stage);
+                    var openStage = ordered.FirstOrDefault(s => s.Id != stage.Id && s.IsMandatory && s.Status is not (StageStatus.Completed or StageStatus.Skipped));
+                    if (openStage is not null)
+                        throw new DomainRuleException($"لا يمكن تجهيز الحالة للتسليم قبل إكمال المرحلة الإلزامية '{openStage.StageNameAr}'.", "mandatory_stage_cannot_be_skipped");
                     stage.Status = StageStatus.Completed;
                     stage.CompletedAtUtc = now;
                     stage.CompletedByUserId = currentUser.UserId;

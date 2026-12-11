@@ -532,6 +532,13 @@ public sealed class CaseService(
         if (userScope is not null && userScope.RestrictToOwnCases && stage.AssignedTechnicianId != userScope.UserId)
             throw new DomainRuleException("You can only update stages assigned directly to you.", "stage_not_assigned");
 
+        if (request.Status == StageStatus.Completed && stage.Status != StageStatus.Completed)
+        {
+            await EnsureWorkflowGatesAsync(entity, [stage], ct);
+            if (entity.WorkflowTemplateId.HasValue)
+                WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone(entity.Stages.OrderBy(s => s.SortOrder).ToList(), stage);
+        }
+
         stage.Status = request.Status;
         if (request.Notes is not null) stage.Notes = request.Notes.Trim();
 
@@ -679,6 +686,7 @@ public sealed class CaseService(
 
         if (request.TargetStage == 99)
         {
+            await EnsureWorkflowGatesAsync(entity, ordered, ct);
             foreach (var s in ordered)
             {
                 s.Status = StageStatus.Completed;
@@ -713,6 +721,7 @@ public sealed class CaseService(
                 for (var i = 0; i < ordered.Count; i++) ordered[i].SortOrder = i + 1;
             }
 
+            await EnsureWorkflowGatesAsync(entity, ordered.Where(s => (int)s.Stage < (int)targetEnum), ct);
             foreach (var s in ordered)
             {
                 if ((int)s.Stage < (int)targetEnum)
@@ -1068,6 +1077,20 @@ public sealed class CaseService(
         bool RestrictToOwnCases,
         HashSet<string> AllowedStages,
         List<string> AllowedCategories);
+
+    /// <summary>
+    /// The board and quick-scan shortcuts still honour a dynamic workflow's approval gates
+    /// (manager approval, doctor design approval, on hold) for every stage they would complete.
+    /// </summary>
+    private async Task EnsureWorkflowGatesAsync(DentalCase entity, IEnumerable<CaseStage> completing, CancellationToken ct)
+    {
+        if (!entity.WorkflowTemplateId.HasValue) return;
+        var open = completing.Where(s => s.Status is not (StageStatus.Completed or StageStatus.Skipped)).ToList();
+        if (open.Count == 0) return;
+        var hasApprovedDesign = await db.CaseDesigns.AsNoTracking().AnyAsync(d =>
+            d.CaseId == entity.Id && d.Direction == DesignDirection.LabToDoctor && d.Status == DesignReviewStatus.Approved, ct);
+        foreach (var s in open) WorkflowTransitionGuard.EnsureCanComplete(s, hasApprovedDesign);
+    }
 
     private async Task<UserScopeInfo?> ResolveCurrentUserScopeAsync(CancellationToken ct)
     {

@@ -306,9 +306,13 @@ public sealed class CaseDesignService(
                 .SetProperty(l => l.IsRevoked, true)
                 .SetProperty(l => l.RevokedAtUtc, now), ct);
 
-        DateTimeOffset? expiresAt = request.ExpiresAtUtc;
-        if (!expiresAt.HasValue && request.ExpiresInDays.HasValue && request.ExpiresInDays.Value > 0)
-            expiresAt = now.AddDays(Math.Clamp(request.ExpiresInDays.Value, 1, 730));
+        // A link shared over WhatsApp must not live forever: default 90 days, never past 2 years or in the past.
+        const int DefaultLinkDays = 90, MaxLinkDays = 730;
+        DateTimeOffset expiresAt = request.ExpiresAtUtc
+                                   ?? now.AddDays(request.ExpiresInDays is > 0 ? Math.Min(request.ExpiresInDays.Value, MaxLinkDays) : DefaultLinkDays);
+        if (expiresAt <= now)
+            throw new DomainRuleException("تاريخ انتهاء الرابط يجب أن يكون في المستقبل.", "invalid_link_expiry");
+        if (expiresAt > now.AddDays(MaxLinkDays)) expiresAt = now.AddDays(MaxLinkDays);
 
         var rawBytes = RandomNumberGenerator.GetBytes(32);
         var rawToken = Convert.ToBase64String(rawBytes).Replace('+', '-').Replace('/', '_').TrimEnd('=');
@@ -966,20 +970,14 @@ public sealed class DoctorPortalService(
         var dentalCase = await db.DentalCases.Include(c => c.Stages).FirstOrDefaultAsync(c => c.Id == design.CaseId, ct);
         if (dentalCase is not null)
         {
-            var approvalStage = dentalCase.Stages.OrderBy(s => s.SortOrder)
-                .FirstOrDefault(s => s.RequiresDoctorApproval && s.Status != StageStatus.Completed);
+            // The approval only unblocks a stage that is waiting for it; finishing the stage (and any
+            // manager approval it needs) stays with the lab's normal workflow action.
+            var approvalStage = dentalCase.Stages
+                .FirstOrDefault(s => s.RequiresDoctorApproval && s.Status == StageStatus.WaitingApproval);
             if (approvalStage is not null)
             {
-                approvalStage.Status = StageStatus.Completed;
-                approvalStage.CompletedAtUtc = now;
-                approvalStage.CompletedByUserName = doctorName;
-                var nextStage = dentalCase.Stages.OrderBy(s => s.SortOrder)
-                    .FirstOrDefault(s => s.SortOrder > approvalStage.SortOrder && s.Status == StageStatus.NotStarted);
-                if (nextStage is not null)
-                {
-                    nextStage.Status = StageStatus.InProgress;
-                    nextStage.StartedAtUtc ??= now;
-                }
+                approvalStage.Status = StageStatus.InProgress;
+                approvalStage.StartedAtUtc ??= now;
                 WorkflowExecutionService.SyncCurrentCasePosition(dentalCase);
             }
 
@@ -1125,6 +1123,7 @@ public sealed class DoctorPortalService(
 
     public async Task<DesignFile> DownloadDesignCommentAttachmentAsync(Guid designId, Guid commentId, CancellationToken ct = default)
     {
+        await EnsureDoctorDownloadsAllowedAsync(ct);
         var design = await RequireOwnDesignAsync(designId, tracked: false, ct);
         var c = await db.DesignComments.AsNoTracking().FirstOrDefaultAsync(x => x.Id == commentId && x.CaseDesignId == design.Id, ct)
                 ?? throw new NotFoundException("DesignComment", commentId);
@@ -1198,6 +1197,7 @@ public sealed class DoctorPortalService(
 
     public async Task<DesignFile> DownloadMessageAttachmentAsync(Guid caseId, Guid messageId, CancellationToken ct = default)
     {
+        await EnsureDoctorDownloadsAllowedAsync(ct);
         await RequireOwnCaseAsync(caseId, ct);
         var msg = await db.CaseMessages.AsNoTracking()
                       .FirstOrDefaultAsync(m => m.Id == messageId && m.CaseId == caseId && !m.IsInternalLabNote, ct)
@@ -1278,11 +1278,20 @@ public sealed class DoctorPortalService(
                ?? throw new NotFoundException("DentalCase", caseId);
     }
 
+    private async Task EnsureDoctorDownloadsAllowedAsync(CancellationToken ct)
+    {
+        var (tenantId, doctorId, _) = await RequireDoctorIdentityAsync(ct);
+        if (!(await ResolveSettingsAsync(tenantId, doctorId, ct)).AllowFileDownloads)
+            throw new ForbiddenAccessException("تحميل الملفات غير متاح حسب إعدادات المعمل.", "downloads_disabled");
+    }
+
     private async Task<CaseDesign> RequireOwnDesignAsync(Guid designId, bool tracked, CancellationToken ct)
     {
         var (_, doctorId, _) = await RequireDoctorIdentityAsync(ct);
         var q = tracked ? db.CaseDesigns.Include(d => d.Comments) : db.CaseDesigns.AsNoTracking().Include(d => d.Comments);
-        return await q.FirstOrDefaultAsync(d => d.Id == designId && d.Case!.DoctorId == doctorId, ct)
+        // A lab draft stays invisible to the doctor until the lab sends it.
+        return await q.FirstOrDefaultAsync(d => d.Id == designId && d.Case!.DoctorId == doctorId
+                                                && (d.Direction == DesignDirection.DoctorToLab || d.IsSentToDoctor), ct)
                ?? throw new NotFoundException("CaseDesign", designId);
     }
 }

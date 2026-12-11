@@ -120,7 +120,7 @@ export function DoctorPortalAccess({
       authedJson<DoctorPortalLinkDto>(`/api/v1/doctors/${doctorId}/portal-link`, {
         method: 'POST',
         body: JSON.stringify({
-          expiresInDays: expiryDays === 'never' ? null : Number(expiryDays),
+          expiresInDays: Number(expiryDays),
         }),
       }),
     onSuccess: () => {
@@ -322,7 +322,7 @@ export function DoctorPortalAccess({
                       <option value="30">{pickLang(lang, '30 يوماً', '30 days', '30 jours')}</option>
                       <option value="90">{pickLang(lang, '90 يوماً (موصى به)', '90 days (Recommended)', '90 jours (Recommandé)')}</option>
                       <option value="365">{pickLang(lang, 'سنة كاملة', '1 year', '1 an')}</option>
-                      <option value="never">{pickLang(lang, 'مفتوح حتى الإلغاء', 'No expiry until revoked', 'Sans expiration')}</option>
+                      <option value="730">{pickLang(lang, 'سنتان (الحد الأقصى)', '2 years (maximum)', '2 ans (maximum)')}</option>
                     </select>
                   </div>
                   <button

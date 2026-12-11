@@ -4,6 +4,7 @@ using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Application.Outsourcing;
 using Denttag.Application.Platform;
+using Denttag.Application.Staff;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
 using Denttag.Domain.Exceptions;
@@ -22,8 +23,12 @@ public sealed class OutsourcingService(
     IAccountingEngine accounting,
     IFileStorageService storage,
     IDataProtectionProvider dataProtection,
-    INotificationService notifications) : IOutsourcingService
+    INotificationService notifications,
+    IUserAccessResolver accessResolver) : IOutsourcingService
 {
+    /// <summary>Files a supplier link may see; everything else (receipt/QC photos, internal docs) stays in the lab.</summary>
+    private static readonly HashSet<string> SupplierVisibleFileKinds = new(StringComparer.Ordinal) { "DesignFile", "ReferenceImage" };
+
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
     private readonly IDataProtector _protector = dataProtection.CreateProtector("Denttag.SupplierShareLinks.v1");
 
@@ -49,13 +54,44 @@ public sealed class OutsourcingService(
         if (status.HasValue) q = q.Where(r => r.Status == status.Value);
 
         var list = await q.OrderByDescending(r => r.CreatedAtUtc).Take(200).ToListAsync(ct);
-        return list.Select(Map).ToList();
+        var access = await ResolveAccessAsync(ct);
+        return list.Select(r => Redact(Map(r), access)).ToList();
     }
 
     public async Task<OutsourcingRequestDto> GetByIdAsync(Guid id, CancellationToken ct = default)
     {
         var entity = await LoadFullTrackedOrUntrackedAsync(id, tracked: false, ct);
-        return Map(entity);
+        return Redact(Map(entity), await ResolveAccessAsync(ct));
+    }
+
+    private readonly record struct CallerAccess(bool Finance, bool ShareLinks);
+
+    /// <summary>Costs and payments are finance data; live supplier tokens belong to whoever manages assignments.</summary>
+    private async Task<CallerAccess> ResolveAccessAsync(CancellationToken ct)
+    {
+        if (currentUser.Role is AppRoles.LabOwner or AppRoles.LabManager) return new CallerAccess(true, true);
+        var perms = currentUser.UserId is Guid uid ? (await accessResolver.GetAsync(uid, ct))?.Permissions : null;
+        return new CallerAccess(
+            currentUser.Role == AppRoles.Accountant || perms?.CanViewFinance == true,
+            perms?.CanAssignTechnicians == true);
+    }
+
+    private static OutsourcingRequestDto Redact(OutsourcingRequestDto d, CallerAccess access)
+    {
+        if (!access.ShareLinks) d = d with { ShareToken = null };
+        if (access.Finance) return d;
+        return d with
+        {
+            EstimatedCost = 0m,
+            AgreedCost = 0m,
+            ActualCost = 0m,
+            SupplierInvoiceNumber = null,
+            PaidAmount = 0m,
+            RemainingAmount = 0m,
+            Items = d.Items.Select(i => i with { UnitEstimatedCost = 0m, UnitActualCost = 0m }).ToList(),
+            Receipts = d.Receipts.Select(r => r with { ActualCost = 0m }).ToList(),
+            Payments = [],
+        };
     }
 
     public async Task<OutsourcingRequestDto> CreateAsync(CreateOutsourcingRequest request, CancellationToken ct = default)
@@ -219,6 +255,8 @@ public sealed class OutsourcingService(
 
         if (request.AgreedCost.HasValue && request.AgreedCost.Value >= 0m)
         {
+            if (entity.AccountingPosted && decimal.Round(request.AgreedCost.Value, 5, MidpointRounding.AwayFromZero) != entity.AgreedCost)
+                throw new DomainRuleException("تم ترحيل تكلفة هذا الطلب للحسابات، ولا يمكن تعديل السعر المتفق عليه بعد الترحيل.", "cost_already_posted");
             entity.AgreedCost = decimal.Round(request.AgreedCost.Value, 5, MidpointRounding.AwayFromZero);
             if (entity.ActualCost == 0m)
                 entity.RemainingAmount = Math.Max(0m, entity.AgreedCost - entity.PaidAmount);
@@ -298,6 +336,14 @@ public sealed class OutsourcingService(
         var entity = await LoadFullTrackedOrUntrackedAsync(id, tracked: true, ct);
         if (request.Items is null || request.Items.Count == 0)
             throw new DomainRuleException("حدد الكميات المستلمة لكل بند.", "receipt_items_required");
+
+        // Production staff record what arrived; only finance may put a cost (and so a ledger amount) on it.
+        if (!(await ResolveAccessAsync(ct)).Finance)
+            request = request with { ActualCost = 0m, SupplierInvoiceNumber = null };
+        if (request.ActualCost < 0m)
+            throw new DomainRuleException("التكلفة الفعلية لا يمكن أن تكون سالبة.", "invalid_amount");
+        if (request.ActualCost > 0m && entity.AccountingPosted)
+            throw new DomainRuleException("تم ترحيل تكلفة هذا الطلب للحسابات بالفعل، ولا يمكن إضافة تكلفة جديدة.", "cost_already_posted");
 
         var itemMap = entity.Items.ToDictionary(i => i.Id);
         var totalJustReceived = 0;
@@ -460,7 +506,11 @@ public sealed class OutsourcingService(
         }
         else if (request.Result == OutsourcingQcResult.ReworkRequested || request.RejectionAction == OutsourcingRejectionAction.ReturnToSupplier)
         {
-            foreach (var item in entity.Items) item.QuantityRejected = item.QuantityReceived - item.QuantityApproved;
+            foreach (var item in entity.Items)
+            {
+                item.QuantityRejected = item.QuantityReceived - item.QuantityApproved;
+                item.QuantityReceived = item.QuantityApproved; // rejected units are back with the supplier
+            }
             entity.Status = OutsourcingStatus.ReturnedForRework;
         }
         else
@@ -525,23 +575,8 @@ public sealed class OutsourcingService(
         if (amount > remaining)
             throw new DomainRuleException($"المبلغ المدفوع ({amount:0.##}) يتجاوز المتبقي للمورد ({remaining:0.##}).", "overpayment");
 
-        // Ensure accrual journal exists once if lab pays before final receipt
-        if (!entity.AccountingPosted)
-        {
-            var accrual = await accounting.PostJournalAsync(new PostJournalRequest(
-                SourceType: "ExternalManufacturing",
-                SourceId: entity.Id,
-                Description: $"External Manufacturing {entity.RequestNumber} ({entity.CaseNumberSnapshot}) — {entity.SupplierNameSnapshot}",
-                EntryDateUtc: DateTimeOffset.UtcNow,
-                Lines:
-                [
-                    new PostJournalLineInput(SystemAccountCodes.MaterialsExpense, effectiveTotal, 0m),
-                    new PostJournalLineInput(SystemAccountCodes.AccountsPayable, 0m, effectiveTotal),
-                ]), ct);
-            entity.AccountingPosted = true;
-            entity.JournalEntryId = accrual.Id;
-        }
-
+        // No accrual here: it is posted once, at full receipt, with the final cost. A payment made
+        // before that simply debits Accounts Payable ahead of the credit (a supplier advance).
         var seq = await sequences.NextReceiptAsync(entity.TenantId, ct);
         var receiptNum = $"OPAY-{DateTimeOffset.UtcNow.Year}-{seq:D5}";
         var cashOrBank = request.Method == PaymentMethod.Cash ? SystemAccountCodes.Cash : SystemAccountCodes.BankAndWallets;
@@ -623,7 +658,7 @@ public sealed class OutsourcingService(
     public async Task<(Stream Content, string ContentType, string FileName)> DownloadPublicFileAsync(string token, Guid fileId, CancellationToken ct = default)
     {
         var entity = await ResolvePublicOrderAsync(token, tracked: false, ct);
-        var file = entity.Files.FirstOrDefault(f => f.Id == fileId)
+        var file = entity.Files.FirstOrDefault(f => f.Id == fileId && SupplierVisibleFileKinds.Contains(f.FileKind))
                    ?? throw new NotFoundException(nameof(OutsourcingFile), fileId);
         return (await storage.OpenReadAsync(file.StorageKey, ct), file.ContentType, file.FileName);
     }
@@ -743,7 +778,7 @@ public sealed class OutsourcingService(
         r.TechnicalInstructions,
         r.ExpectedDeliveryDateUtc,
         r.Items.Select(i => new PublicSupplierOrderItemDto(i.ToothNumbersCsv, i.ServiceName, i.Material, i.Shade, i.QuantitySent, i.QuantityReceived)).ToList(),
-        r.Files.Where(f => f.FileKind is "DesignFile" or "ReferenceImage")
+        r.Files.Where(f => SupplierVisibleFileKinds.Contains(f.FileKind))
             .OrderByDescending(f => f.CreatedAtUtc)
             .Select(f => new OutsourcingFileDto(f.Id, f.FileKind, f.FileName, f.ContentType, f.SizeBytes, f.UploadedByName, f.CreatedAtUtc)).ToList());
 

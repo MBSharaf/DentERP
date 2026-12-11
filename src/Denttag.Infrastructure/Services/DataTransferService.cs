@@ -96,6 +96,13 @@ public sealed partial class DataTransferService(
             .Where(d => d.TenantId == tenantId && !d.IsDeleted)
             .ToListAsync(ct);
 
+        // Codes stay unique per tenant even for soft-deleted doctors (the unique index has no filter).
+        var usedCodes = (await db.Doctors.IgnoreQueryFilters().AsNoTracking()
+                .Where(d => d.TenantId == tenantId)
+                .Select(d => d.Code)
+                .ToListAsync(ct))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
         var lookup = existingDoctors
             .Select(d => new ExistingDoctorLookup(d.Id, d.FullNameAr, d.FullNameEn, d.Phone, d.Email))
             .ToList();
@@ -192,7 +199,7 @@ public sealed partial class DataTransferService(
 
             // Valid OR Duplicate with ImportAsNew
             var code = $"DR-{nextCodeNum:D4}";
-            while (existingDoctors.Any(d => d.Code.Equals(code, StringComparison.OrdinalIgnoreCase)))
+            while (!usedCodes.Add(code))
             {
                 nextCodeNum++;
                 code = $"DR-{nextCodeNum:D4}";
@@ -273,9 +280,16 @@ public sealed partial class DataTransferService(
         var isLeadership = role is AppRoles.LabOwner or AppRoles.LabManager;
         var canFinance = isLeadership || role == AppRoles.Accountant || perms.CanViewFinance;
         var canInventory = isLeadership || role is AppRoles.Supervisor or AppRoles.Accountant || perms.CanManageInventory;
-        var canPrices = isLeadership || role == AppRoles.Accountant || perms.CanViewPrices;
+        // Same rule as the case screens: technicians and couriers never see money.
+        var canPrices = (isLeadership || role == AppRoles.Accountant || perms.CanViewPrices)
+                        && role is not (AppRoles.Technician or AppRoles.Courier);
+        // Same scope as the case list: a user limited to assigned cases cannot export the whole lab.
+        var seesAllCases = isLeadership || role == AppRoles.Supervisor
+                           || (perms.CanViewAllCases && !perms.OnlyAssignedCases && role != AppRoles.Technician);
 
         var entityKey = (request.Entity ?? string.Empty).Trim();
+        if (!seesAllCases && entityKey.ToLowerInvariant() is "cases" or "remakes" or "productionhistory" or "doctors")
+            throw new ForbiddenAccessException("هذا التصدير متاح فقط لمن يرى كل حالات المعمل.", "export_scope_forbidden");
         var format = (request.Format ?? "csv").Trim().ToLowerInvariant();
         if (format is not ("csv" or "xlsx" or "json"))
             throw new DomainRuleException("Unsupported export format. Allowed: csv, xlsx, json.", "invalid_format");
@@ -1206,10 +1220,13 @@ public sealed partial class DataTransferService(
         _ => value.ToString() ?? string.Empty,
     };
 
+    /// <summary>Characters a spreadsheet treats as the start of a formula (tab and CR included: Excel strips them first).</summary>
+    private static bool IsFormulaLead(char c) => c is '=' or '+' or '-' or '@' or '\t' or '\r';
+
     private static string EscapeCsvCell(string s)
     {
         // Guard against spreadsheet formula injection
-        if (s.Length > 0 && (s[0] == '=' || s[0] == '+' || s[0] == '-' || s[0] == '@'))
+        if (s.Length > 0 && IsFormulaLead(s[0]))
         {
             if (!decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
                 s = "'" + s;
@@ -1256,7 +1273,7 @@ public sealed partial class DataTransferService(
 
     private static string EscapeFormulaForExcel(string s)
     {
-        if (s.Length > 0 && (s[0] == '=' || s[0] == '+' || s[0] == '-' || s[0] == '@'))
+        if (s.Length > 0 && IsFormulaLead(s[0]))
         {
             if (!decimal.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out _))
                 return "'" + s;

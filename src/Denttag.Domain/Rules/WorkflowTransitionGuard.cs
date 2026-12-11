@@ -40,6 +40,17 @@ public static class WorkflowTransitionGuard
             throw new DomainRuleException("هذه المرحلة تتطلب موافقة الطبيب على التصميم قبل الانتقال للمرحلة التالية.", "doctor_approval_required");
     }
 
+    /// <summary>A stage cannot be finished while a mandatory stage before it is still open.</summary>
+    public static void EnsureEarlierMandatoryStagesDone(IReadOnlyList<CaseStage> orderedStages, CaseStage stage)
+    {
+        var open = orderedStages.FirstOrDefault(s =>
+            s.SortOrder < stage.SortOrder && s.IsMandatory && s.Status is not (StageStatus.Completed or StageStatus.Skipped));
+        if (open is not null)
+            throw new DomainRuleException(
+                $"لا يمكن إنهاء هذه المرحلة قبل إكمال المرحلة الإلزامية '{open.StageNameAr}'.",
+                "mandatory_stage_cannot_be_skipped");
+    }
+
     public static void EnsureCanTransferForward(
         IReadOnlyList<CaseStage> orderedStages,
         CaseStage fromStage,
@@ -50,6 +61,7 @@ public static class WorkflowTransitionGuard
             throw new DomainRuleException("الانتقال للأمام يتطلب اختيار مرحلة لاحقة.", "invalid_forward_stage");
 
         EnsureCanComplete(fromStage, hasApprovedDoctorDesign);
+        EnsureEarlierMandatoryStagesDone(orderedStages, fromStage);
 
         var allowed = ParseAllowedNextCodes(fromStage.AllowedNextStageCodesJson);
         if (allowed.Count > 0 && !allowed.Contains(targetStage.StageCode, StringComparer.OrdinalIgnoreCase))

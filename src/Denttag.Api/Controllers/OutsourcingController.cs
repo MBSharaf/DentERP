@@ -130,6 +130,7 @@ public sealed class OutsourcingController(IOutsourcingService outsourcing) : Con
 
     [HttpGet("api/v1/public/outsourcing/{token}/files/{fileId:guid}")]
     [AllowAnonymous]
+    [EnableRateLimiting("auth-strict")]
     public async Task<IActionResult> DownloadPublicFile(string token, Guid fileId, CancellationToken ct)
     {
         var (stream, contentType, fileName) = await outsourcing.DownloadPublicFileAsync(token, fileId, ct);

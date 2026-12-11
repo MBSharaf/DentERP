@@ -160,8 +160,10 @@ public sealed class DoctorPortalAndDesignRevisionTests(WebApplicationFactory<Pro
         Assert.Equal(DesignReviewStatus.Approved, v2Appr.Status);
 
         var caseAfterApprove = (await owner.GetFromJsonAsync<CaseDetailDto>($"/api/v1/cases/{caseA.Id}"))!;
+        // The approval stage is still ahead of the case: the doctor's approval must not jump the
+        // workflow and complete it (the lab finishes it with its own stage action once it gets there).
         var approvalStage = caseAfterApprove.Stages.First(s => s.RequiresDoctorApproval);
-        Assert.Equal(StageStatus.Completed, approvalStage.Status);
+        Assert.NotEqual(StageStatus.Completed, approvalStage.Status);
 
         // 5. Portal Settings Privacy Masking
         var settingsUpdate = await owner.PutAsJsonAsync($"/api/v1/lab/portal-settings?doctorId={doctorA.Id}",

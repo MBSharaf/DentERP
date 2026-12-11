@@ -263,11 +263,17 @@ public sealed class NotificationService(
 
     public async Task MarkReadAsync(Guid id, CancellationToken ct = default)
     {
-        var item = await db.AppNotifications.FirstOrDefaultAsync(n => n.Id == id, ct);
-        if (item is null) return;
+        var uid = currentUser.UserId;
+        var role = currentUser.Role;
+        var isPlatform = AppRoles.IsPlatformRole(role);
+        UserAccessSnapshot? access = null;
+        if (!isPlatform && uid.HasValue && role != AppRoles.Doctor)
+            access = await accessResolver.GetAsync(uid.Value, ct);
 
-        var isPlatform = AppRoles.IsPlatformRole(currentUser.Role);
-        if (!isPlatform && item.TenantId != currentUser.TenantId) return;
+        // Only a notification addressed to the caller (user, role or permission) can be marked read by them.
+        var item = await BuildMyTargetQuery(uid, role, isPlatform, currentUser.TenantId, access?.Permissions ?? new UserPermissionsDto(), asNoTracking: false)
+            .FirstOrDefaultAsync(n => n.Id == id, ct);
+        if (item is null) return;
 
         if (!item.IsRead)
         {
@@ -502,6 +508,8 @@ public sealed class NotificationService(
                 && !c.IsDeleted
                 && c.Status != CaseStatus.Delivered
                 && c.Status != CaseStatus.Cancelled
+                && c.Status != CaseStatus.Completed
+                && c.Status != CaseStatus.ReadyForDelivery
                 && c.DueDateUtc < now)
             .ToListAsync(ct);
 
