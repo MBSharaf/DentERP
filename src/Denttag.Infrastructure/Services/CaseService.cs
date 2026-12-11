@@ -707,11 +707,18 @@ public sealed class CaseService(
             var target = ordered.FirstOrDefault(s => s.Stage == targetEnum);
             if (target is null)
             {
+                var (arName, enName, frName) = LegacyStageLabel(targetEnum);
                 target = new CaseStage
                 {
                     TenantId = entity.TenantId,
                     CaseId = entity.Id,
                     Stage = targetEnum,
+                    StageCode = targetEnum.ToString().ToLowerInvariant(),
+                    StageNameAr = arName,
+                    StageNameEn = enName,
+                    StageNameFr = frName,
+                    IsMandatory = true,
+                    AllowReturnToPrevious = true,
                     SortOrder = (int)targetEnum,
                     Status = StageStatus.InProgress,
                     StartedAtUtc = DateTimeOffset.UtcNow,
@@ -863,11 +870,24 @@ public sealed class CaseService(
             OriginalStageAttributionJson = JsonSerializer.Serialize(attributionList, JsonOpts),
             CreatedByUserId = currentUser.UserId ?? Guid.Empty,
             Items = remakeItems,
+            // The remake follows the original's route, rules and approval gates included.
             Stages = orderedOriginalStages.Select((s, idx) => new CaseStage
             {
                 TenantId = tenantId,
                 Stage = s.Stage,
+                StageCode = s.StageCode,
+                StageNameAr = s.StageNameAr,
+                StageNameEn = s.StageNameEn,
+                StageNameFr = s.StageNameFr,
+                DepartmentId = s.DepartmentId,
+                DepartmentName = s.DepartmentName,
                 SortOrder = s.SortOrder,
+                EstimatedHours = s.EstimatedHours,
+                IsMandatory = s.IsMandatory,
+                RequiresManagerApproval = s.RequiresManagerApproval,
+                RequiresDoctorApproval = s.RequiresDoctorApproval,
+                AllowReturnToPrevious = s.AllowReturnToPrevious,
+                AllowedNextStageCodesJson = s.AllowedNextStageCodesJson,
                 Status = idx == 0 && reassignTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
                 AssignedTechnicianId = idx == 0 ? reassignTech?.Id : null,
                 AssignedTechnicianName = idx == 0 ? reassignTech?.FullName : null,
