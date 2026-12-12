@@ -319,18 +319,23 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         }),
       })
 
-      for (const file of stagedFiles) {
-        const fd = new FormData()
-        fd.append('file', file)
-        const lower = file.name.toLowerCase()
-        const cat =
-          lower.endsWith('.stl') || lower.endsWith('.ply') || lower.endsWith('.obj') || lower.endsWith('.dcm')
-            ? AttachmentCategory.IntraoralScan
-            : lower.endsWith('.pdf')
-              ? AttachmentCategory.RxPrescription
-              : AttachmentCategory.ClinicalPhoto
-        fd.append('category', String(cat))
-        await authedFetch(`/api/v1/cases/${created.id}/attachments`, { method: 'POST', body: fd })
+      // Upload all staged clinical photos / STL / PDF attachments in parallel (eliminates sequential waterfall!)
+      if (stagedFiles.length > 0) {
+        await Promise.all(
+          stagedFiles.map((file) => {
+            const fd = new FormData()
+            fd.append('file', file)
+            const lower = file.name.toLowerCase()
+            const cat =
+              lower.endsWith('.stl') || lower.endsWith('.ply') || lower.endsWith('.obj') || lower.endsWith('.dcm')
+                ? AttachmentCategory.IntraoralScan
+                : lower.endsWith('.pdf')
+                  ? AttachmentCategory.RxPrescription
+                  : AttachmentCategory.ClinicalPhoto
+            fd.append('category', String(cat))
+            return authedFetch(`/api/v1/cases/${created.id}/attachments`, { method: 'POST', body: fd })
+          }),
+        )
       }
 
       const selectedDoc = doctors.find((d) => d.id === doctorId)

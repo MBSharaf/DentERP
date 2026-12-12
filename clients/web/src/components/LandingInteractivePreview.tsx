@@ -10,7 +10,7 @@ import {
   Sparkle,
   WhatsappLogo,
 } from '@phosphor-icons/react'
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
 import { BrandMark, BrandWordmark } from './BrandMark'
@@ -84,7 +84,42 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
     },
   ]
 
-  const show3d = typeof window !== 'undefined' && window.innerWidth >= 640
+  const preview3dRef = useRef<HTMLDivElement>(null)
+  const [inView, setInView] = useState(false)
+
+  // Skip heavy 142 KB Three.js WebGL on mobile/tablets (<1024px), Save-Data, Slow 2G/3G, or Reduced Motion
+  const canUse3d = (() => {
+    if (typeof window === 'undefined') return false
+    if (window.innerWidth < 1024) return false
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return false
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+    if (conn?.saveData || conn?.effectiveType === 'slow-2g' || conn?.effectiveType === '2g' || conn?.effectiveType === '3g') {
+      return false
+    }
+    return true
+  })()
+
+  useEffect(() => {
+    if (!canUse3d || inView) return
+    const el = preview3dRef.current
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setInView(true)
+      return
+    }
+    const obs = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true)
+          obs.disconnect()
+        }
+      },
+      { rootMargin: '120px' },
+    )
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [canUse3d, inView])
+
+  const show3d = canUse3d && inView
 
   return (
     <div className="relative mx-auto mt-10 max-w-[1160px] pb-2 sm:mt-14">
@@ -332,7 +367,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
               </div>
 
               {/* 3D Canvas */}
-              <div className="relative my-1 h-[195px] w-full sm:h-[215px]">
+              <div ref={preview3dRef} className="relative my-1 h-[195px] w-full sm:h-[215px]">
                 {show3d ? (
                   <Suspense
                     fallback={

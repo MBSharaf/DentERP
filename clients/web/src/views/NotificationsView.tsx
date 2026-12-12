@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson, type AppNotificationItem, type NotificationsFeed } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
+import { ListRowsSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
 
@@ -108,8 +109,33 @@ export function NotificationsView({
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3500) }
 
   const markReadMutation = useMutation({
-    mutationFn: (id: string) => authedJson(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }),
-    onSuccess: () => {
+    mutationFn: (id: string) => authedJson(`/api/v1/notifications/${id}/read`, { method: 'PATCH', keepalive: true }),
+    // Optimistic UI: instantly mark read in both Notification Center & Header Bell before server responds
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications-center'] })
+      await queryClient.cancelQueries({ queryKey: ['notifications-feed'] })
+      const centerKey = ['notifications-center', category, unreadOnly]
+      const prevCenter = queryClient.getQueryData<NotificationsFeed>(centerKey)
+      const prevBell = queryClient.getQueryData<NotificationsFeed>(['notifications-feed'])
+      const patchFeed = (feed: NotificationsFeed | undefined): NotificationsFeed | undefined => {
+        if (!feed) return feed
+        const target = feed.items.find((n) => n.id === id)
+        if (!target || target.isRead) return feed
+        return {
+          ...feed,
+          unreadCount: Math.max(0, feed.unreadCount - 1),
+          items: feed.items.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+        }
+      }
+      queryClient.setQueryData<NotificationsFeed>(centerKey, patchFeed)
+      queryClient.setQueryData<NotificationsFeed>(['notifications-feed'], patchFeed)
+      return { prevCenter, prevBell, centerKey }
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.prevCenter) queryClient.setQueryData(ctx.centerKey, ctx.prevCenter)
+      if (ctx?.prevBell) queryClient.setQueryData(['notifications-feed'], ctx.prevBell)
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications-center'] })
       void queryClient.invalidateQueries({ queryKey: ['notifications-feed'] })
     },
@@ -117,7 +143,27 @@ export function NotificationsView({
 
   const markAllMutation = useMutation({
     mutationFn: () => authedJson(`/api/v1/notifications/read-all${category !== 'All' ? `?category=${category}` : ''}`, { method: 'POST' }),
-    onSuccess: () => {
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications-center'] })
+      await queryClient.cancelQueries({ queryKey: ['notifications-feed'] })
+      const centerKey = ['notifications-center', category, unreadOnly]
+      const prevCenter = queryClient.getQueryData<NotificationsFeed>(centerKey)
+      const prevBell = queryClient.getQueryData<NotificationsFeed>(['notifications-feed'])
+      queryClient.setQueryData<NotificationsFeed>(centerKey, (feed) =>
+        feed ? { ...feed, unreadCount: category === 'All' ? 0 : feed.unreadCount, items: feed.items.map((n) => ({ ...n, isRead: true })) } : feed,
+      )
+      if (category === 'All') {
+        queryClient.setQueryData<NotificationsFeed>(['notifications-feed'], (feed) =>
+          feed ? { ...feed, unreadCount: 0, items: feed.items.map((n) => ({ ...n, isRead: true })) } : feed,
+        )
+      }
+      return { prevCenter, prevBell, centerKey }
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prevCenter) queryClient.setQueryData(ctx.centerKey, ctx.prevCenter)
+      if (ctx?.prevBell) queryClient.setQueryData(['notifications-feed'], ctx.prevBell)
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications-center'] })
       void queryClient.invalidateQueries({ queryKey: ['notifications-feed'] })
     },
@@ -216,7 +262,11 @@ export function NotificationsView({
           </div>
 
           <SpotlightCard interactive={false} className="divide-y p-0" style={{ borderColor: 'var(--border-hairline)' }}>
-            {items.length === 0 ? (
+            {feedQuery.isLoading ? (
+              <div className="p-4">
+                <ListRowsSkeleton rows={5} />
+              </div>
+            ) : items.length === 0 ? (
               <div className="py-12 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
                 <CheckCircle weight="duotone" size={34} className="mx-auto mb-2 opacity-50" />
                 {pickLang(lang, 'لا توجد إشعارات في هذا التصنيف.', 'No notifications in this category.', 'Aucune notification dans cette catégorie.')}

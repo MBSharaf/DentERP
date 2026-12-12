@@ -58,13 +58,47 @@ export function NotificationBell({ lang, onSelectNotification, onViewAll }: Noti
   })
 
   const markReadMutation = useMutation({
-    mutationFn: (id: string) => authedJson(`/api/v1/notifications/${id}/read`, { method: 'PATCH' }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications-feed'] }),
+    mutationFn: (id: string) => authedJson(`/api/v1/notifications/${id}/read`, { method: 'PATCH', keepalive: true }),
+    // Optimistic UI: decrement badge & mark item read at 0ms, rollback on network failure
+    onMutate: async (id) => {
+      await queryClient.cancelQueries({ queryKey: ['notifications-feed'] })
+      const prev = queryClient.getQueryData<NotificationsFeed>(['notifications-feed'])
+      if (prev) {
+        const target = prev.items.find((n) => n.id === id)
+        if (target && !target.isRead) {
+          queryClient.setQueryData<NotificationsFeed>(['notifications-feed'], {
+            ...prev,
+            unreadCount: Math.max(0, prev.unreadCount - 1),
+            items: prev.items.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+          })
+        }
+      }
+      return { prev }
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['notifications-feed'], ctx.prev)
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['notifications-feed'] }),
   })
 
   const markAllMutation = useMutation({
     mutationFn: () => authedJson('/api/v1/notifications/read-all', { method: 'POST' }),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['notifications-feed'] }),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ['notifications-feed'] })
+      const prev = queryClient.getQueryData<NotificationsFeed>(['notifications-feed'])
+      if (prev) {
+        queryClient.setQueryData<NotificationsFeed>(['notifications-feed'], {
+          ...prev,
+          unreadCount: 0,
+          items: prev.items.map((n) => ({ ...n, isRead: true })),
+        })
+      }
+      return { prev }
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['notifications-feed'], ctx.prev)
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['notifications-feed'] }),
   })
 
   const computePanelPos = useCallback(() => {

@@ -10,6 +10,7 @@ using Denttag.Application.DataTransfer;
 using Denttag.Application.Doctors;
 using Denttag.Application.Inventory;
 using Denttag.Application.Invoices;
+using Denttag.Application.Jobs;
 using Denttag.Application.LabProfile;
 using Denttag.Application.Milling;
 using Denttag.Application.Outsourcing;
@@ -23,8 +24,10 @@ using Denttag.Application.Tenants;
 using Denttag.Application.Workflows;
 using Denttag.Infrastructure.Email;
 using Denttag.Infrastructure.Accounting;
+using Denttag.Infrastructure.Caching;
 using Denttag.Infrastructure.Documents;
 using Denttag.Infrastructure.Identity;
+using Denttag.Infrastructure.Jobs;
 using Denttag.Infrastructure.Payments;
 using Denttag.Infrastructure.Persistence;
 using Denttag.Infrastructure.Persistence.Interceptors;
@@ -51,6 +54,28 @@ public static class DependencyInjection
 
         services.AddHttpContextAccessor();
         services.AddMemoryCache();
+
+        // Distributed caching: Redis when ConnectionStrings:Redis is configured (Docker/production),
+        // graceful in-memory distributed cache fallback for single-node dev & automated tests.
+        var redisConnection = configuration.GetConnectionString("Redis");
+        if (!string.IsNullOrWhiteSpace(redisConnection))
+        {
+            services.AddStackExchangeRedisCache(opts =>
+            {
+                opts.Configuration = redisConnection;
+                opts.InstanceName = "denttag:";
+            });
+        }
+        else
+        {
+            services.AddDistributedMemoryCache();
+        }
+        services.AddSingleton<ILabCacheService, DistributedLabCacheService>();
+
+        // Bounded asynchronous background job queue & worker (ZIP backups, heavy exports, reminder sweeps)
+        services.AddSingleton<BackgroundJobStore>();
+        services.AddScoped<IBackgroundJobQueue, ChannelBackgroundJobQueue>();
+        services.AddHostedService<BackgroundJobWorker>();
         // Persist the key ring to a durable volume in production (DataProtection:KeysPath), otherwise
         // every container restart would invalidate anything protected with the previous keys.
         var dataProtection = services.AddDataProtection().SetApplicationName("Denttag");

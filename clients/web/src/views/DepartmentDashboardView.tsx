@@ -18,7 +18,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
+import { CardGridSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
+import { useDebounce } from '../hooks/useDebounce'
 import { renderDeptIcon, type DepartmentDto } from './DepartmentsAndWorkflowsView'
 import type { Lang } from '../i18n/translations'
 
@@ -101,6 +103,7 @@ export function DepartmentDashboardView({
   const [bucket, setBucket] = useState<string>('all')
   const [priority, setPriority] = useState<string>('all')
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [toast, setToast] = useState<string | null>(null)
@@ -134,7 +137,7 @@ export function DepartmentDashboardView({
   }, [depts, selectedDeptId])
 
   const qs = new URLSearchParams()
-  if (search.trim()) qs.set('q', search.trim())
+  if (debouncedSearch.trim()) qs.set('q', debouncedSearch.trim())
   if (bucket !== 'all') qs.set('bucket', bucket)
   if (priority !== 'all') qs.set('priority', priority)
   if (fromDate) qs.set('fromDate', new Date(fromDate).toISOString())
@@ -287,7 +290,7 @@ export function DepartmentDashboardView({
 
           {/* Cases Grid */}
           {dashQuery.isLoading ? (
-            <p className="text-center text-xs" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'جاري تحميل حالات القسم...', 'Loading department cases...', 'Chargement...')}</p>
+            <CardGridSkeleton count={4} colsClass="grid-cols-1 lg:grid-cols-2" />
           ) : (dash?.cases.length ?? 0) === 0 ? (
             <SpotlightCard className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
               {pickLang(lang, 'لا توجد حالات مطابقة في هذا القسم حالياً.', 'No matching cases in this department.', 'Aucun dossier correspondant dans ce département.')}

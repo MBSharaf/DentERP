@@ -13,9 +13,11 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
+import { useEffect, useState } from 'react'
+import { authedFetch, authedJson, authedPagedList, downloadAuthedFile } from '../api/client'
 import { fmtDate, fmtMoney, OUTSOURCING_STATUS_META, PAYMENT_METHOD_LABELS, pickLang } from '../api/enums'
+import { PaginationBar } from '../components/PaginationBar'
+import { ListRowsSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
 import { appHref } from '../lib/publicRoutes'
@@ -60,6 +62,8 @@ const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(-
 export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean }) {
   const queryClient = useQueryClient()
   const [statusFilter, setStatusFilter] = useState<string>('')
+  const [page, setPage] = useState(1)
+  const OUTSOURCING_PAGE_SIZE = 20
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [modalMode, setModalMode] = useState<'none' | 'receive' | 'qc' | 'pay'>('none')
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -84,12 +88,22 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
   const [payRef, setPayRef] = useState('')
   const [payNotes, setPayNotes] = useState('')
 
+  useEffect(() => {
+    setPage(1)
+  }, [statusFilter])
+
   const listQuery = useQuery({
-    queryKey: ['outsourcing-list', statusFilter],
-    queryFn: () => authedJson<OutsourcingOrder[]>(`/api/v1/outsourcing${statusFilter ? `?status=${statusFilter}` : ''}`),
+    queryKey: ['outsourcing-list', page, statusFilter],
+    queryFn: () => {
+      const qs = new URLSearchParams({ page: String(page), pageSize: String(OUTSOURCING_PAGE_SIZE) })
+      if (statusFilter) qs.set('status', statusFilter)
+      return authedPagedList<OutsourcingOrder[]>(`/api/v1/outsourcing?${qs.toString()}`)
+    },
+    placeholderData: (prev) => prev,
   })
 
-  const orders = listQuery.data ?? []
+  const orders = listQuery.data?.items ?? []
+  const totalOrders = listQuery.data?.totalCount ?? orders.length
   const selected = orders.find((o) => o.id === selectedId) ?? orders[0] ?? null
 
   const refreshAll = (msg?: string) => {
@@ -251,7 +265,9 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
       {/* Split Master-Detail */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="space-y-2.5 lg:col-span-5">
-          {orders.length === 0 ? (
+          {listQuery.isLoading ? (
+            <ListRowsSkeleton rows={5} />
+          ) : orders.length === 0 ? (
             <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
               <Factory weight="duotone" size={32} className="mx-auto mb-2 opacity-50" />
               {pickLang(lang, 'لا توجد طلبات تصنيع خارجي. أنشئ طلباً من داخل أي حالة.', 'No outsourcing orders yet. Create one from inside any Case.', 'Aucune commande de sous-traitance.')}
@@ -281,6 +297,14 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
               )
             })
           )}
+          <PaginationBar
+            lang={lang}
+            page={page}
+            pageSize={OUTSOURCING_PAGE_SIZE}
+            totalCount={totalOrders}
+            onPageChange={setPage}
+            isFetching={listQuery.isFetching}
+          />
         </div>
 
         {/* Selected Order Full Detail */}

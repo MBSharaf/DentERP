@@ -11,19 +11,38 @@ namespace Denttag.Infrastructure.Services;
 
 public sealed class LabServiceCatalog(
     AppDbContext db,
-    ITenantContext tenantContext) : ILabServiceCatalog
+    ITenantContext tenantContext,
+    ILabCacheService cache) : ILabServiceCatalog
 {
-    public async Task<IReadOnlyList<LabServiceDto>> ListAsync(bool includeInactive = false, CancellationToken ct = default)
+    private static readonly string[] ServiceCacheSegments =
+    [
+        LabCacheKeys.ServicesActive,
+        LabCacheKeys.ServicesAll,
+        LabCacheKeys.WorkflowsActive,
+        LabCacheKeys.WorkflowsAll,
+    ];
+
+    public Task<IReadOnlyList<LabServiceDto>> ListAsync(bool includeInactive = false, CancellationToken ct = default)
     {
-        var q = db.LabServices.AsNoTracking().Include(s => s.WorkflowTemplate).AsQueryable();
-        if (!includeInactive) q = q.Where(s => s.IsActive);
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var segment = includeInactive ? LabCacheKeys.ServicesAll : LabCacheKeys.ServicesActive;
+        return cache.GetOrCreateAsync<IReadOnlyList<LabServiceDto>>(
+            tenantId,
+            segment,
+            TimeSpan.FromMinutes(5),
+            async innerCt =>
+            {
+                var q = db.LabServices.AsNoTracking().Include(s => s.WorkflowTemplate).AsQueryable();
+                if (!includeInactive) q = q.Where(s => s.IsActive);
 
-        var items = await q
-            .OrderBy(s => s.SortOrder)
-            .ThenBy(s => s.NameAr)
-            .ToListAsync(ct);
+                var items = await q
+                    .OrderBy(s => s.SortOrder)
+                    .ThenBy(s => s.NameAr)
+                    .ToListAsync(innerCt);
 
-        return items.Select(Map).ToList();
+                return items.Select(Map).ToList();
+            },
+            ct);
     }
 
     public async Task<LabServiceDto> CreateAsync(UpsertLabServiceRequest request, CancellationToken ct = default)
@@ -68,6 +87,7 @@ public sealed class LabServiceCatalog(
 
         db.LabServices.Add(entity);
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantId, ServiceCacheSegments, ct);
         entity.WorkflowTemplate = wf;
         return Map(entity);
     }
@@ -107,6 +127,7 @@ public sealed class LabServiceCatalog(
         entity.SortOrder = request.SortOrder;
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(entity.TenantId, ServiceCacheSegments, ct);
         entity.WorkflowTemplate = wf;
         return Map(entity);
     }
@@ -127,6 +148,7 @@ public sealed class LabServiceCatalog(
         }
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(entity.TenantId, ServiceCacheSegments, ct);
     }
 
     private static LabServiceDto Map(LabService s) => new(
@@ -156,15 +178,56 @@ public sealed class PriceResolver(AppDbContext db) : IPriceResolver
 {
     public async Task<ResolvedPrice> ResolveUnitPriceAsync(Guid doctorId, Guid labServiceId, CancellationToken ct = default)
     {
-        var service = await db.LabServices.AsNoTracking().FirstOrDefaultAsync(s => s.Id == labServiceId, ct)
-                      ?? throw new NotFoundException(nameof(LabService), labServiceId);
+        var defaultPrice = await db.LabServices.AsNoTracking()
+            .Where(s => s.Id == labServiceId)
+            .Select(s => (decimal?)s.DefaultPrice)
+            .FirstOrDefaultAsync(ct)
+            ?? throw new NotFoundException(nameof(LabService), labServiceId);
 
         var custom = await db.DoctorServicePrices.AsNoTracking()
-            .FirstOrDefaultAsync(p => p.DoctorId == doctorId && p.LabServiceId == labServiceId, ct);
+            .Where(p => p.DoctorId == doctorId && p.LabServiceId == labServiceId)
+            .Select(p => (decimal?)p.CustomPrice)
+            .FirstOrDefaultAsync(ct);
 
-        return custom is not null
-            ? new ResolvedPrice(custom.CustomPrice, nameof(PriceSource.DoctorCustom))
-            : new ResolvedPrice(service.DefaultPrice, nameof(PriceSource.LabDefault));
+        return custom.HasValue
+            ? new ResolvedPrice(custom.Value, nameof(PriceSource.DoctorCustom))
+            : new ResolvedPrice(defaultPrice, nameof(PriceSource.LabDefault));
+    }
+
+    public async Task<IReadOnlyDictionary<Guid, ResolvedPrice>> ResolveUnitPricesBatchAsync(
+        Guid doctorId,
+        IReadOnlyCollection<Guid> labServiceIds,
+        CancellationToken ct = default)
+    {
+        if (labServiceIds.Count == 0)
+            return new Dictionary<Guid, ResolvedPrice>();
+
+        var distinctIds = labServiceIds.Distinct().ToList();
+        var defaultPrices = await db.LabServices.AsNoTracking()
+            .Where(s => distinctIds.Contains(s.Id))
+            .Select(s => new { s.Id, s.DefaultPrice })
+            .ToDictionaryAsync(s => s.Id, s => s.DefaultPrice, ct);
+
+        foreach (var id in distinctIds)
+        {
+            if (!defaultPrices.ContainsKey(id))
+                throw new NotFoundException(nameof(LabService), id);
+        }
+
+        var customPrices = await db.DoctorServicePrices.AsNoTracking()
+            .Where(p => p.DoctorId == doctorId && distinctIds.Contains(p.LabServiceId))
+            .Select(p => new { p.LabServiceId, p.CustomPrice })
+            .ToDictionaryAsync(p => p.LabServiceId, p => p.CustomPrice, ct);
+
+        var result = new Dictionary<Guid, ResolvedPrice>(distinctIds.Count);
+        foreach (var id in distinctIds)
+        {
+            result[id] = customPrices.TryGetValue(id, out var customPrice)
+                ? new ResolvedPrice(customPrice, nameof(PriceSource.DoctorCustom))
+                : new ResolvedPrice(defaultPrices[id], nameof(PriceSource.LabDefault));
+        }
+
+        return result;
     }
 }
 
@@ -178,7 +241,7 @@ public sealed class DoctorService(
         bool includeArchived = false,
         CancellationToken ct = default)
     {
-        var q = db.Doctors.AsNoTracking().Include(d => d.Clinics).AsQueryable();
+        var q = db.Doctors.AsNoTracking().AsQueryable();
         if (!includeArchived) q = q.Where(d => !d.IsArchived);
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -193,41 +256,62 @@ public sealed class DoctorService(
         }
 
         var total = await q.CountAsync(ct);
+        if (total == 0)
+            return PagedResult<DoctorSummaryDto>.Create([], query.NormalizedPage, query.NormalizedPageSize, 0);
+
+        // Column-only SQL projection — skips Notes, SyndicateNumber, Email, RowVersion, etc.
         var doctors = await q
             .OrderBy(d => d.FullNameAr)
             .Skip(query.Skip)
             .Take(query.NormalizedPageSize)
+            .Select(d => new
+            {
+                d.Id,
+                d.Code,
+                d.FullNameAr,
+                d.FullNameEn,
+                d.Phone,
+                d.WhatsApp,
+                d.OpeningBalance,
+                d.DefaultDiscountPercent,
+                d.IsArchived,
+                Clinics = d.Clinics
+                    .OrderByDescending(c => c.IsDefault)
+                    .ThenBy(c => c.Name)
+                    .Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault))
+                    .ToList(),
+            })
+            .AsSplitQuery()
             .ToListAsync(ct);
 
         var ids = doctors.Select(d => d.Id).ToList();
-        var caseStats = await db.DentalCases.AsNoTracking()
-            .Where(c => ids.Contains(c.DoctorId) && c.Status != CaseStatus.Cancelled)
-            .GroupBy(c => c.DoctorId)
-            .Select(g => new
-            {
-                DoctorId = g.Key,
-                Total = g.Count(),
-                Active = g.Count(c => c.Status == CaseStatus.Received || c.Status == CaseStatus.InProduction || c.Status == CaseStatus.ReadyForDelivery),
-                Uninvoiced = g.Count(c => c.InvoiceId == null),
-            })
-            .ToDictionaryAsync(x => x.DoctorId, ct);
+        var caseStats = ids.Count == 0
+            ? new Dictionary<Guid, (int Total, int Active, int Uninvoiced)>()
+            : await db.DentalCases.AsNoTracking()
+                .Where(c => ids.Contains(c.DoctorId) && c.Status != CaseStatus.Cancelled)
+                .GroupBy(c => c.DoctorId)
+                .Select(g => new
+                {
+                    DoctorId = g.Key,
+                    Total = g.Count(),
+                    Active = g.Count(c => c.Status == CaseStatus.Received || c.Status == CaseStatus.InProduction || c.Status == CaseStatus.ReadyForDelivery),
+                    Uninvoiced = g.Count(c => c.InvoiceId == null),
+                })
+                .ToDictionaryAsync(x => x.DoctorId, x => (x.Total, x.Active, x.Uninvoiced), ct);
 
-        var invoiceBalances = await db.Invoices.AsNoTracking()
-            .Where(i => ids.Contains(i.DoctorId) && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
-            .GroupBy(i => i.DoctorId)
-            .Select(g => new { DoctorId = g.Key, Balance = g.Sum(i => i.BalanceDue) })
-            .ToDictionaryAsync(x => x.DoctorId, x => x.Balance, ct);
+        var invoiceBalances = ids.Count == 0
+            ? new Dictionary<Guid, decimal>()
+            : await db.Invoices.AsNoTracking()
+                .Where(i => ids.Contains(i.DoctorId) && i.Status != InvoiceStatus.Voided && i.Status != InvoiceStatus.Draft)
+                .GroupBy(i => i.DoctorId)
+                .Select(g => new { DoctorId = g.Key, Balance = g.Sum(i => i.BalanceDue) })
+                .ToDictionaryAsync(x => x.DoctorId, x => x.Balance, ct);
 
         var items = doctors.Select(d =>
         {
-            var clinic = d.Clinics.FirstOrDefault(c => c.IsDefault) ?? d.Clinics.FirstOrDefault();
-            caseStats.TryGetValue(d.Id, out var st);
+            var clinic = d.Clinics.FirstOrDefault();
+            var hasStats = caseStats.TryGetValue(d.Id, out var st);
             invoiceBalances.TryGetValue(d.Id, out var invBal);
-            var clinicDtos = d.Clinics
-                .OrderByDescending(c => c.IsDefault)
-                .ThenBy(c => c.Name)
-                .Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault))
-                .ToList();
 
             return new DoctorSummaryDto(
                 d.Id,
@@ -238,13 +322,13 @@ public sealed class DoctorService(
                 d.WhatsApp,
                 clinic?.Name,
                 clinic?.Address,
-                clinicDtos,
+                d.Clinics,
                 d.OpeningBalance,
                 d.DefaultDiscountPercent,
                 d.IsArchived,
-                st?.Total ?? 0,
-                st?.Active ?? 0,
-                st?.Uninvoiced ?? 0,
+                hasStats ? st.Total : 0,
+                hasStats ? st.Active : 0,
+                hasStats ? st.Uninvoiced : 0,
                 decimal.Round(d.OpeningBalance + invBal, 5, MidpointRounding.AwayFromZero));
         }).ToList();
 

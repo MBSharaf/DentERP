@@ -71,6 +71,7 @@ public sealed class DentalCaseConfig : IEntityTypeConfiguration<DentalCase>
         b.HasIndex(x => new { x.TenantId, x.ParentCaseId });
         b.HasIndex(x => new { x.TenantId, x.InvoiceId });
         b.HasIndex(x => new { x.TenantId, x.CurrentDepartmentId, x.Status });
+        b.HasIndex(x => new { x.TenantId, x.Status, x.CreatedAtUtc });
         b.Property(x => x.CaseNumber).HasMaxLength(32).IsRequired();
         b.Property(x => x.PatientName).HasMaxLength(160).IsRequired();
         b.Property(x => x.PickupAddress).HasMaxLength(300);
@@ -157,6 +158,8 @@ public sealed class InvoiceConfig : IEntityTypeConfiguration<Invoice>
     {
         b.HasIndex(x => new { x.TenantId, x.InvoiceNumber }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.DoctorId, x.IssueDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.Status, x.IssueDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.Status, x.BalanceDue });
         b.Property(x => x.InvoiceNumber).HasMaxLength(40).IsRequired();
         b.HasOne(x => x.Doctor).WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
     }
@@ -189,6 +192,7 @@ public sealed class AccountingConfigs :
     {
         b.HasIndex(x => new { x.TenantId, x.ReceiptNumber }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.DoctorId, x.PaymentDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.IsReversed, x.PaymentDateUtc });
         b.Property(x => x.ReceiptNumber).HasMaxLength(40).IsRequired();
         b.Property(x => x.ReferenceNumber).HasMaxLength(120);
         b.HasOne(x => x.Doctor).WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
@@ -256,6 +260,7 @@ public sealed class InventoryConfigs :
     {
         b.HasIndex(x => new { x.TenantId, x.Name });
         b.HasIndex(x => new { x.TenantId, x.Category });
+        b.HasIndex(x => new { x.TenantId, x.IsActive, x.QuantityOnHand });
         b.Property(x => x.Name).HasMaxLength(180).IsRequired();
         b.Property(x => x.Category).HasMaxLength(80);
         b.Property(x => x.Sku).HasMaxLength(64);
@@ -270,6 +275,8 @@ public sealed class InventoryConfigs :
     {
         b.HasIndex(x => new { x.TenantId, x.PurchaseNumber }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.SupplierId, x.PurchaseDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.PurchaseDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.BalanceDue });
         b.Property(x => x.PurchaseNumber).HasMaxLength(40).IsRequired();
         b.Property(x => x.SupplierNameSnapshot).HasMaxLength(160);
         b.Property(x => x.SupplierInvoiceRef).HasMaxLength(80);

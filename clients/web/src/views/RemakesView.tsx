@@ -1,8 +1,10 @@
 import { ArrowCounterClockwise, ChartBar, GearSix, Plus, Trash } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
-import { authedJson } from '../api/client'
+import { useEffect, useState } from 'react'
+import { authedJson, authedPagedList } from '../api/client'
 import { CASE_STATUS_META, fmtDate, fmtMoney, pickLang, REMAKE_FAULT_LABELS } from '../api/enums'
+import { PaginationBar } from '../components/PaginationBar'
+import { ListRowsSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
 
@@ -86,18 +88,25 @@ export function RemakesView({
   const [tab, setTab] = useState<'list' | 'reports' | 'reasons'>('list')
   const [faultFilter, setFaultFilter] = useState('')
   const [payFilter, setPayFilter] = useState('')
+  const [page, setPage] = useState(1)
+  const REMAKES_PAGE_SIZE = 25
   const [newNameAr, setNewNameAr] = useState('')
   const [newNameEn, setNewNameEn] = useState('')
   const [newNameFr, setNewNameFr] = useState('')
 
+  useEffect(() => {
+    setPage(1)
+  }, [faultFilter, payFilter])
+
   const listQuery = useQuery({
-    queryKey: ['remakes-list', faultFilter, payFilter],
+    queryKey: ['remakes-list', page, faultFilter, payFilter],
     queryFn: () => {
-      const qs = new URLSearchParams()
+      const qs = new URLSearchParams({ page: String(page), pageSize: String(REMAKES_PAGE_SIZE) })
       if (faultFilter) qs.set('faultParty', faultFilter)
       if (payFilter) qs.set('paymentType', payFilter)
-      return authedJson<RemakeItem[]>(`/api/v1/remakes?${qs.toString()}`)
+      return authedPagedList<RemakeItem[]>(`/api/v1/remakes?${qs.toString()}`)
     },
+    placeholderData: (prev) => prev,
   })
 
   const reportQuery = useQuery({
@@ -132,7 +141,8 @@ export function RemakesView({
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['remake-reasons-all'] }),
   })
 
-  const remakes = listQuery.data ?? []
+  const remakes = listQuery.data?.items ?? []
+  const totalRemakes = listQuery.data?.totalCount ?? remakes.length
   const report = reportQuery.data
 
   const payLabel = (pt: number) =>
@@ -197,7 +207,62 @@ export function RemakesView({
             </select>
           </div>
 
-          <SpotlightCard interactive={false} className="overflow-x-auto p-0">
+          {/* Mobile Native Remake Cards (<md) — zero horizontal overflow on 390px screens */}
+          <div className="space-y-2.5 md:hidden">
+            {listQuery.isLoading ? (
+              <ListRowsSkeleton rows={4} />
+            ) : remakes.length === 0 ? (
+              <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+                {pickLang(lang, 'لا توجد حالات إعادة تصنيع.', 'No remakes recorded.', 'Aucune reprise.')}
+              </SpotlightCard>
+            ) : (
+              remakes.map((r) => {
+                const fault = REMAKE_FAULT_LABELS[r.faultParty] ?? REMAKE_FAULT_LABELS[0]
+                const st = CASE_STATUS_META[r.status] ?? CASE_STATUS_META[0]
+                return (
+                  <SpotlightCard
+                    key={r.id}
+                    interactive={false}
+                    className="cursor-pointer space-y-2 p-3.5"
+                    onClick={() => onOpenCase?.(r.id)}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-num text-xs font-black" dir="ltr">{r.caseNumber}</span>
+                          <span className="rounded px-1.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: r.scope === 1 ? 'var(--bg-teal-tint)' : 'var(--bg-coral-tint)' }}>
+                            {r.scope === 1 ? pickLang(lang, 'جزئي', 'Partial', 'Partiel') : pickLang(lang, 'كلي', 'Full', 'Complet')}
+                          </span>
+                        </div>
+                        {r.parentCaseNumber && (
+                          <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }} dir="ltr">← {r.parentCaseNumber}</p>
+                        )}
+                      </div>
+                      <span className="shrink-0 rounded-lg px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
+                        {pickLang(lang, st.ar, st.en, st.fr)}
+                      </span>
+                    </div>
+                    <div className="text-xs font-bold">
+                      {pickLang(lang, r.doctorNameAr, r.doctorNameEn)} · <span style={{ color: 'var(--ink-muted)' }}>{r.patientName}</span>
+                    </div>
+                    <div className="text-[11px]" style={{ color: 'var(--ink-secondary)' }}>
+                      {r.reason} · {pickLang(lang, fault.ar, fault.en, fault.fr)}
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
+                      <span dir="ltr">{r.teethSummary} ({r.totalUnits})</span>
+                      <span className="font-num font-bold" style={{ color: 'var(--ink-primary)' }}>
+                        {payLabel(r.paymentType)} · {fmtMoney(r.remakeCost, lang)}
+                      </span>
+                      <span>{fmtDate(r.dueDateUtc, lang)}</span>
+                    </div>
+                  </SpotlightCard>
+                )
+              })
+            )}
+          </div>
+
+          {/* Desktop Remakes Table (md+) */}
+          <SpotlightCard interactive={false} className="hidden overflow-x-auto p-0 md:block">
             <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
@@ -211,7 +276,9 @@ export function RemakesView({
                 </tr>
               </thead>
               <tbody>
-                {remakes.length === 0 ? (
+                {listQuery.isLoading ? (
+                  <tr><td colSpan={7} className="p-4"><ListRowsSkeleton rows={5} /></td></tr>
+                ) : remakes.length === 0 ? (
                   <tr><td colSpan={7} className="p-8 text-center" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'لا توجد حالات إعادة تصنيع.', 'No remakes recorded.', 'Aucune reprise.')}</td></tr>
                 ) : (
                   remakes.map((r) => {
@@ -255,6 +322,14 @@ export function RemakesView({
               </tbody>
             </table>
           </SpotlightCard>
+          <PaginationBar
+            lang={lang}
+            page={page}
+            pageSize={REMAKES_PAGE_SIZE}
+            totalCount={totalRemakes}
+            onPageChange={setPage}
+            isFetching={listQuery.isFetching}
+          />
         </div>
       )}
 

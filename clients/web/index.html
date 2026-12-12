@@ -40,9 +40,48 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
     <title>دنت تاج (Denttag) — نظام ERP السحابي المتكامل لإدارة معامل الأسنان</title>
+    <style>
+      #boot-shell{min-height:100vh;padding:20px;box-sizing:border-box;background:#F4F7F9;color:#112B47;font-family:system-ui,-apple-system,sans-serif}
+      [data-theme="dark"] #boot-shell{background:#12171D;color:#E6F1FA}
+      .bs-wrap{max-width:1120px;margin:0 auto;display:grid;gap:16px}
+      .bs-card{border-radius:20px;padding:20px;background:#FFFFFF;border:1px solid rgba(17,43,71,.08)}
+      [data-theme="dark"] .bs-card{background:#1A222B;border-color:rgba(255,255,255,.08)}
+      .bs-bar{border-radius:10px;background:linear-gradient(90deg,rgba(118,171,174,.14) 25%,rgba(118,171,174,.28) 50%,rgba(118,171,174,.14) 75%);background-size:200% 100%;animation:bs-shimmer 1.3s ease-in-out infinite}
+      .bs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+      @keyframes bs-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+      @media(prefers-reduced-motion:reduce){.bs-bar{animation:none}}
+    </style>
+    <script>try{var t=localStorage.getItem('denttag_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t);var l=localStorage.getItem('denttag_lang');if(l==='en'||l==='fr'){document.documentElement.lang=l;document.documentElement.dir='ltr'}}catch(e){}</script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-shell" role="status" aria-busy="true" aria-label="Loading Denttag">
+        <div class="bs-wrap">
+          <div class="bs-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div class="bs-bar" style="width:42px;height:42px;border-radius:14px"></div>
+              <div style="display:grid;gap:8px">
+                <div class="bs-bar" style="width:140px;height:16px"></div>
+                <div class="bs-bar" style="width:200px;height:11px"></div>
+              </div>
+            </div>
+            <div class="bs-bar" style="width:92px;height:34px;border-radius:12px"></div>
+          </div>
+          <div class="bs-grid">
+            <div class="bs-card" style="display:grid;gap:10px"><div class="bs-bar" style="width:55%;height:11px"></div><div class="bs-bar" style="width:75%;height:26px"></div></div>
+            <div class="bs-card" style="display:grid;gap:10px"><div class="bs-bar" style="width:55%;height:11px"></div><div class="bs-bar" style="width:75%;height:26px"></div></div>
+            <div class="bs-card" style="display:grid;gap:10px"><div class="bs-bar" style="width:55%;height:11px"></div><div class="bs-bar" style="width:75%;height:26px"></div></div>
+            <div class="bs-card" style="display:grid;gap:10px"><div class="bs-bar" style="width:55%;height:11px"></div><div class="bs-bar" style="width:75%;height:26px"></div></div>
+          </div>
+          <div class="bs-card" style="display:grid;gap:12px">
+            <div class="bs-bar" style="width:180px;height:14px"></div>
+            <div class="bs-bar" style="width:100%;height:44px"></div>
+            <div class="bs-bar" style="width:100%;height:44px"></div>
+            <div class="bs-bar" style="width:100%;height:44px"></div>
+          </div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

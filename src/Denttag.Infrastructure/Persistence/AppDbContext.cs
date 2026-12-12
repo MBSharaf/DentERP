@@ -234,6 +234,7 @@ public sealed class AppDbContext(
             b.HasKey(x => x.Id);
             b.HasIndex(x => new { x.TenantId, x.TargetUserId, x.IsRead, x.CreatedAtUtc });
             b.HasIndex(x => new { x.TenantId, x.TargetRole, x.IsRead, x.CreatedAtUtc });
+            b.HasIndex(x => new { x.TenantId, x.Category, x.CreatedAtUtc });
             b.Property(x => x.TargetRole).HasMaxLength(40);
             b.Property(x => x.Category).HasMaxLength(32);
             b.Property(x => x.Severity).HasMaxLength(20);

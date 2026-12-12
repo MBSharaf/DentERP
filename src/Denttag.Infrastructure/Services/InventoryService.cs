@@ -23,28 +23,39 @@ public sealed class InventoryService(
         var now = DateTimeOffset.UtcNow;
         var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
 
-        var items = await db.InventoryItems.AsNoTracking().Where(i => i.IsActive).ToListAsync(ct);
-        var suppliers = await db.Suppliers.AsNoTracking().Where(s => s.IsActive).ToListAsync(ct);
-        var purchases = await db.MaterialPurchases.AsNoTracking().ToListAsync(ct);
-        var supplierPayments = await db.SupplierPayments.AsNoTracking().ToListAsync(ct);
+        // Pure SQL scalar aggregations (never materialize full InventoryItems / Purchases / SupplierPayments tables into RAM!)
+        var activeItemsQ = db.InventoryItems.AsNoTracking().Where(i => i.IsActive);
+        var totalProducts = await activeItemsQ.CountAsync(ct);
+        var lowStock = await activeItemsQ.CountAsync(i => i.QuantityOnHand <= i.ReorderLevel, ct);
+        var totalStockValue = await activeItemsQ
+            .Select(i => (decimal?)(i.QuantityOnHand * i.UnitCost))
+            .SumAsync(ct) ?? 0m;
 
-        var totalStockValue = items.Sum(i => i.QuantityOnHand * i.UnitCost);
-        var lowStock = items.Count(i => i.QuantityOnHand <= i.ReorderLevel);
-        var monthPurchased = purchases.Where(p => p.PurchaseDateUtc >= monthStart).Sum(p => p.TotalAmount);
+        var activeSuppliersQ = db.Suppliers.AsNoTracking().Where(s => s.IsActive);
+        var suppliersCount = await activeSuppliersQ.CountAsync(ct);
+        var totalOpening = await activeSuppliersQ
+            .Select(s => (decimal?)s.OpeningBalance)
+            .SumAsync(ct) ?? 0m;
 
-        var totalOpening = suppliers.Sum(s => s.OpeningBalance);
-        var totalDebt = totalOpening + purchases.Sum(p => p.BalanceDue);
+        var monthPurchased = await db.MaterialPurchases.AsNoTracking()
+            .Where(p => p.PurchaseDateUtc >= monthStart)
+            .Select(p => (decimal?)p.TotalAmount)
+            .SumAsync(ct) ?? 0m;
 
-        // Also factor unlinked supplier payments already applied in RecordSupplierPaymentAsync (purchases.BalanceDue already reduced, so check opening-only payments if any)
-        _ = supplierPayments;
+        var purchaseDebt = await db.MaterialPurchases.AsNoTracking()
+            .Where(p => p.BalanceDue > 0m)
+            .Select(p => (decimal?)p.BalanceDue)
+            .SumAsync(ct) ?? 0m;
+
+        var totalDebt = totalOpening + purchaseDebt;
 
         return new InventoryOverviewDto(
-            TotalProducts: items.Count,
+            TotalProducts: totalProducts,
             LowStockCount: lowStock,
             TotalStockValue: decimal.Round(totalStockValue, 2),
             TotalMaterialsPurchasedThisMonth: decimal.Round(monthPurchased, 2),
             TotalSupplierPayables: decimal.Round(Math.Max(0m, totalDebt), 2),
-            SuppliersCount: suppliers.Count);
+            SuppliersCount: suppliersCount);
     }
 
     public async Task<IReadOnlyList<SupplierDto>> ListSuppliersAsync(CancellationToken ct = default)

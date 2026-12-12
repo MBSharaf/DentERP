@@ -21,8 +21,18 @@ public sealed class OutsourcingController(IOutsourcingService outsourcing) : Con
         [FromQuery] Guid? caseId = null,
         [FromQuery] Guid? supplierId = null,
         [FromQuery] OutsourcingStatus? status = null,
-        CancellationToken ct = default) =>
-        Ok(await outsourcing.ListAsync(caseId, supplierId, status, ct));
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        CancellationToken ct = default)
+    {
+        var normPage = page.GetValueOrDefault(1);
+        var normSize = pageSize ?? (page.HasValue ? 20 : 200);
+        var paged = await outsourcing.ListPagedAsync(normPage, normSize, caseId, supplierId, status, ct);
+        Response.Headers["X-Total-Count"] = paged.TotalCount.ToString();
+        Response.Headers["X-Page"] = paged.Page.ToString();
+        Response.Headers["X-Page-Size"] = paged.PageSize.ToString();
+        return Ok(paged.Items);
+    }
 
     [HttpGet("api/v1/outsourcing/{id:guid}")]
     [Authorize(Policy = PermissionPolicies.ProductionAccess)]

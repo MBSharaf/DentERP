@@ -14,6 +14,25 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    const msg = error?.message ?? ''
+    const isChunkMismatch =
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('Loading chunk')
+
+    if (isChunkMismatch) {
+      try {
+        const key = 'denttag_chunk_reload_at'
+        const last = Number(sessionStorage.getItem(key) ?? '0')
+        if (Date.now() - last > 15_000) {
+          sessionStorage.setItem(key, String(Date.now()))
+          window.location.reload()
+          return
+        }
+      } catch {
+        // fall through to standard error screen
+      }
+    }
     reportError(error, { source: 'react-error-boundary', component: (info.componentStack ?? '').slice(0, 200) })
   }
 

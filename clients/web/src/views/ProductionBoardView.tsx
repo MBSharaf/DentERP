@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authedJson } from '../api/client'
 import { CaseStatus, ProductionStage, STAGE_META, StageStatus, fmtDate } from '../api/enums'
+import { CardGridSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
@@ -131,8 +132,27 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
         method: 'PATCH',
         body: JSON.stringify({ targetStage }),
       }),
+    // Optimistic UI: move the case card into the target Kanban column immediately at 0ms
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey: ['cases', 'kanban'] })
+      const prev = queryClient.getQueryData<{ items: CaseSummaryDto[] }>(['cases', 'kanban'])
+      if (prev) {
+        queryClient.setQueryData<{ items: CaseSummaryDto[] }>(['cases', 'kanban'], {
+          ...prev,
+          items: prev.items.map((c) =>
+            c.id === vars.caseId
+              ? {
+                  ...c,
+                  currentStage: vars.targetStage === 99 ? c.currentStage : vars.targetStage,
+                  status: vars.targetStage === 99 ? CaseStatus.ReadyForDelivery : CaseStatus.InProduction,
+                }
+              : c,
+          ),
+        })
+      }
+      return { prev }
+    },
     onSuccess: (_, vars) => {
-      invalidate()
       const col = STAGE_COLUMNS.find((c) => c.stage === vars.targetStage)
       showToast(
         lang === 'ar'
@@ -140,7 +160,11 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
           : `Moved case to ${col?.en ?? vars.targetStage} ✓`,
       )
     },
-    onError: (e) => showToast(e instanceof Error ? e.message : 'Move failed'),
+    onError: (e, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['cases', 'kanban'], ctx.prev)
+      showToast(e instanceof Error ? e.message : 'Move failed')
+    },
+    onSettled: () => invalidate(),
   })
 
   const assignTechMutation = useMutation({
@@ -149,8 +173,28 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
         method: 'PATCH',
         body: JSON.stringify({ technicianId }),
       }),
+    // Optimistic UI: reassign case to technician column at 0ms, rollback on failure
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey: ['cases', 'kanban'] })
+      const prev = queryClient.getQueryData<{ items: CaseSummaryDto[] }>(['cases', 'kanban'])
+      const tech = (techsQuery.data ?? []).find((t) => t.id === vars.technicianId)
+      if (prev) {
+        queryClient.setQueryData<{ items: CaseSummaryDto[] }>(['cases', 'kanban'], {
+          ...prev,
+          items: prev.items.map((c) =>
+            c.id === vars.caseId
+              ? {
+                  ...c,
+                  assignedTechnicianId: vars.technicianId,
+                  assignedTechnicianName: tech?.fullName ?? null,
+                }
+              : c,
+          ),
+        })
+      }
+      return { prev }
+    },
     onSuccess: (_, vars) => {
-      invalidate()
       const tech = (techsQuery.data ?? []).find((t) => t.id === vars.technicianId)
       showToast(
         lang === 'ar'
@@ -158,7 +202,11 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
           : `Assigned case to ${tech?.fullName ?? 'Unassigned'} ✓`,
       )
     },
-    onError: (e) => showToast(e instanceof Error ? e.message : 'Assignment failed'),
+    onError: (e, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['cases', 'kanban'], ctx.prev)
+      showToast(e instanceof Error ? e.message : 'Assignment failed')
+    },
+    onSettled: () => invalidate(),
   })
 
   const completeStageMutation = useMutation({
@@ -478,7 +526,9 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
       )}
 
       {/* MODE 1: Stage-to-Stage Drag & Drop Kanban */}
-      {mode === 'stages' ? (
+      {casesQuery.isLoading ? (
+        <CardGridSkeleton count={6} colsClass="grid-cols-1 md:grid-cols-2 xl:grid-cols-3" />
+      ) : mode === 'stages' ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
           {STAGE_COLUMNS.filter((col) => mobileFilterCol === 'all' || mobileFilterCol === col.key).map((col) => {
             const items = activeCases.filter((c) => {

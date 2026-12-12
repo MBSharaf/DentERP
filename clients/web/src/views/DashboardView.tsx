@@ -21,6 +21,7 @@ import { KpiSparkline } from '../components/KpiSparkline'
 import { RestorationMixChart, type RestorationMixInput } from '../components/RestorationMixChart'
 import { RevenueAnalyticsChart, type PeriodKey, type RevenuePoint } from '../components/RevenueAnalyticsChart'
 import { LabLogo } from '../components/LabLogo'
+import { DashboardSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
@@ -165,6 +166,10 @@ export function DashboardView({
 
   const revSpark = (d?.revenueSeries ?? []).map((p) => Math.max(1, p.invoiced))
   const colSpark = (d?.revenueSeries ?? []).map((p) => Math.max(1, p.collected))
+
+  if (dashboard.isLoading && !d) {
+    return <DashboardSkeleton />
+  }
 
   return (
     <div className="space-y-4 sm:space-y-5">

@@ -832,6 +832,8 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
                   <img
                     src={slipLogoSrc}
                     alt=""
+                    loading="lazy"
+                    decoding="async"
                     className="mb-1 h-10 w-10 object-contain grayscale contrast-125"
                   />
                   <div className="text-[11px] font-black leading-tight">{slipLabTitle}</div>
@@ -1048,7 +1050,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
 
                     {diagramSrc && (
                       <div className="rounded-xl border border-slate-200 p-1.5 text-center">
-                        <img src={diagramSrc} alt="Central Incisor Shade Map" className="mx-auto max-h-36 w-auto rounded" />
+                        <img src={diagramSrc} alt="Central Incisor Shade Map" loading="lazy" decoding="async" className="mx-auto max-h-36 w-auto rounded" />
                       </div>
                     )}
 

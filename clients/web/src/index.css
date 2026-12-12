@@ -369,3 +369,30 @@ html[lang='ar'] .font-display {
     linear-gradient(to bottom, var(--border-hairline) 1px, transparent 1px);
   background-size: 56px 56px;
 }
+
+/* Smooth theme-aware shimmer for Skeleton Loaders (replaces blank loading screens) */
+@keyframes denttag-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--bg-surface-2) 25%,
+    var(--border-hairline) 50%,
+    var(--bg-surface-2) 75%
+  );
+  background-size: 200% 100%;
+  animation: denttag-shimmer 1.35s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer {
+    animation: none;
+  }
+}

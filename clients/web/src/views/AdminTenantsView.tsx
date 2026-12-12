@@ -36,6 +36,7 @@ import { fmtDate, fmtMoney, ROLE_LABELS } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { TenantProfile360Drawer } from '../components/TenantProfile360Drawer'
 import { useAuth } from '../context/AuthContext'
+import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
 export type PlatformControlSection =
@@ -129,6 +130,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
 
   // Tenants filters
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
 
   // Grace state
   const [approvedDaysDraft, setApprovedDaysDraft] = useState<Record<string, number>>({})
@@ -163,6 +165,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
 
   // Audit log filters
   const [auditSearch, setAuditSearch] = useState('')
+  const debouncedAuditSearch = useDebounce(auditSearch, 280)
   const [auditAlertsOnly, setAuditAlertsOnly] = useState(false)
 
   const showToast = (msg: string) => {
@@ -178,10 +181,10 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
 
   // Queries — enabled only for the active section (or tenant lookup dropdown for broadcasts)
   const tenantsQuery = useQuery({
-    queryKey: ['admin-tenants', search],
+    queryKey: ['admin-tenants', debouncedSearch],
     queryFn: () =>
       authedJson<{ items: LabTenantSummaryDto[]; totalCount: number }>(
-        `/api/v1/admin/tenants?pageSize=100${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`,
+        `/api/v1/admin/tenants?pageSize=100${debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : ''}`,
       ),
     enabled: section === 'tenants' || section === 'broadcasts',
   })
@@ -211,10 +214,10 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
   })
 
   const auditQuery = useQuery({
-    queryKey: ['platform-audit', auditAlertsOnly, auditSearch],
+    queryKey: ['platform-audit', auditAlertsOnly, debouncedAuditSearch],
     queryFn: () =>
       authedJson<{ items: PlatformAuditLogItem[]; totalCount: number }>(
-        `/api/v1/platform/audit-logs?pageSize=60&alertsOnly=${auditAlertsOnly}${auditSearch.trim() ? `&search=${encodeURIComponent(auditSearch.trim())}` : ''}`,
+        `/api/v1/platform/audit-logs?pageSize=60&alertsOnly=${auditAlertsOnly}${debouncedAuditSearch.trim() ? `&search=${encodeURIComponent(debouncedAuditSearch.trim())}` : ''}`,
       ),
     enabled: section === 'audit',
   })

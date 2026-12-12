@@ -113,5 +113,16 @@ public interface IRemakeService
         RemakeFaultParty? faultParty = null,
         RemakePaymentType? paymentType = null,
         CancellationToken ct = default);
+    Task<Common.PagedResult<RemakeListItemDto>> ListRemakesPagedAsync(
+        int page,
+        int pageSize,
+        DateTimeOffset? fromUtc = null,
+        DateTimeOffset? toUtc = null,
+        Guid? technicianId = null,
+        Guid? departmentId = null,
+        Guid? doctorId = null,
+        RemakeFaultParty? faultParty = null,
+        RemakePaymentType? paymentType = null,
+        CancellationToken ct = default);
     Task<RemakeReportDto> GetReportAsync(DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, CancellationToken ct = default);
 }

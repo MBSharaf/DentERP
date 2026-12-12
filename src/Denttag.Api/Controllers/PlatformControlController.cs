@@ -270,7 +270,8 @@ public sealed class LabSupportTicketsController(IPlatformControlService platform
 [Produces("application/json")]
 public sealed class NotificationsController(
     INotificationService notifications,
-    Denttag.Application.Abstractions.ITenantContext tenantContext) : ControllerBase
+    Denttag.Application.Abstractions.ITenantContext tenantContext,
+    Denttag.Application.Jobs.IBackgroundJobQueue backgroundJobs) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(NotificationsFeedDto), StatusCodes.Status200OK)]
@@ -330,5 +331,14 @@ public sealed class NotificationsController(
     {
         var tenantId = tenantContext.GetRequiredTenantId();
         return Ok(await notifications.EvaluateSmartRemindersForTenantAsync(tenantId, ct));
+    }
+
+    [HttpPost("run-reminders/async")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [ProducesResponseType(typeof(Denttag.Application.Jobs.BackgroundJobDto), StatusCodes.Status202Accepted)]
+    public async Task<ActionResult<Denttag.Application.Jobs.BackgroundJobDto>> EnqueueRemindersSweep(CancellationToken ct)
+    {
+        var job = await backgroundJobs.EnqueueSmartRemindersSweepAsync(ct);
+        return Accepted($"/api/v1/jobs/{job.Id}", job);
     }
 }

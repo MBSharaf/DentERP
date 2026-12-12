@@ -53,7 +53,7 @@ export function LabLogo({ size = DEFAULT_LOGO_SIZE, fallback = null, className =
       className={`inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white p-1 shadow-xs ${className}`}
       style={{ width: size, height: size }}
     >
-      <img src={url} alt="" className="h-full w-full object-contain" />
+      <img src={url} alt="" loading="lazy" decoding="async" className="h-full w-full object-contain" />
     </span>
   )
 }

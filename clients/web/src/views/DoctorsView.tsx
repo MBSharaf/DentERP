@@ -19,7 +19,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useMemo } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import { DoctorPortalAccess } from '../components/DoctorPortalAccess'
+import { PaginationBar } from '../components/PaginationBar'
+import { ListRowsSkeleton } from '../components/Skeleton'
 import { useAuth } from '../context/AuthContext'
+import { useDebounce } from '../hooks/useDebounce'
 import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
@@ -126,6 +129,9 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   const { user } = useAuth()
   const isLabOwner = user?.role === 'LabOwner'
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
+  const [page, setPage] = useState(1)
+  const DOCTORS_PAGE_SIZE = 30
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(initialDoctorId ?? null)
   const [activeTab, setActiveTab] = useState<'cases' | 'invoices' | 'prices' | 'statement' | 'clinics'>('cases')
   const [selectedCaseIds, setSelectedCaseIds] = useState<string[]>([])
@@ -157,12 +163,17 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
     setTimeout(() => setToast(null), 3500)
   }
 
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch])
+
   const doctorsQuery = useQuery({
-    queryKey: ['doctors', search],
+    queryKey: ['doctors', page, debouncedSearch],
     queryFn: () =>
-      authedJson<{ items: DoctorSummaryDto[] }>(
-        `/api/v1/doctors?pageSize=100${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`,
+      authedJson<{ items: DoctorSummaryDto[]; totalCount: number }>(
+        `/api/v1/doctors?page=${page}&pageSize=${DOCTORS_PAGE_SIZE}${debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : ''}`,
       ),
+    placeholderData: (prev) => prev,
   })
 
   const doctors = useMemo(() => doctorsQuery.data?.items ?? [], [doctorsQuery.data])
@@ -439,7 +450,10 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
           </div>
 
           <div className="max-h-[620px] space-y-2 overflow-y-auto pe-0.5">
-            {doctors.map((d) => {
+            {doctorsQuery.isLoading ? (
+              <ListRowsSkeleton rows={5} />
+            ) : (
+            doctors.map((d) => {
               const active = d.id === selectedDoctorId
               return (
                 <div
@@ -482,8 +496,17 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                   </p>
                 </div>
               )
-            })}
+            })
+            )}
           </div>
+          <PaginationBar
+            lang={lang}
+            page={page}
+            pageSize={DOCTORS_PAGE_SIZE}
+            totalCount={doctorsQuery.data?.totalCount ?? doctors.length}
+            onPageChange={setPage}
+            isFetching={doctorsQuery.isFetching}
+          />
         </SpotlightCard>
 
         {/* Right Detail Workspace: Cases + Permanent Consolidated Invoice Re-Download + Prices + Statement + Branches */}

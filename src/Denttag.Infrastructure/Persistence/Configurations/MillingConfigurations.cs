@@ -45,6 +45,8 @@ public sealed class CaseDesignConfiguration : IEntityTypeConfiguration<CaseDesig
         b.HasKey(x => x.Id);
         b.HasIndex(x => new { x.TenantId, x.CaseId, x.CreatedAtUtc });
         b.HasIndex(x => new { x.TenantId, x.Status });
+        b.HasIndex(x => new { x.TenantId, x.CaseId, x.Direction, x.IsSentToDoctor, x.Status });
+        b.HasIndex(x => new { x.TenantId, x.Direction, x.Status, x.SentToDoctorAtUtc });
         b.Property(x => x.FileName).HasMaxLength(255).IsRequired();
         b.Property(x => x.StorageKey).HasMaxLength(400).IsRequired();
         b.Property(x => x.Message).HasMaxLength(1000);

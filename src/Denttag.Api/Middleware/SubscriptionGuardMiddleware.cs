@@ -55,17 +55,19 @@ public sealed class SubscriptionGuardMiddleware(RequestDelegate next)
             return;
         }
 
-        var lab = await db.Laboratories
-            .AsNoTracking()
-            .Where(l => l.Id == tenantId)
-            .Select(l => new
-            {
-                l.IsActive,
-                l.SubscriptionStatus,
-                l.SubscriptionEndsAtUtc,
-                l.MonthlySubscriptionPrice,
-            })
-            .FirstOrDefaultAsync(context.RequestAborted);
+        // Reuse the per-request LabGuardSnapshot loaded by LabApprovalGuardMiddleware (0 duplicate SQL queries!)
+        var lab = context.Items.TryGetValue(LabApprovalGuardMiddleware.SnapshotItemKey, out var cachedObj) && cachedObj is LabGuardSnapshot cached
+            ? cached
+            : await db.Laboratories
+                .AsNoTracking()
+                .Where(l => l.Id == tenantId)
+                .Select(l => new LabGuardSnapshot(
+                    l.ApprovalStatus,
+                    l.IsActive,
+                    l.SubscriptionStatus,
+                    l.SubscriptionEndsAtUtc,
+                    l.MonthlySubscriptionPrice))
+                .FirstOrDefaultAsync(context.RequestAborted);
 
         if (lab is not null &&
             (!lab.IsActive ||

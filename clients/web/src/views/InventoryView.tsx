@@ -22,6 +22,7 @@ import {
   fmtDate,
   fmtMoney,
 } from '../api/enums'
+import { PageSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
 
@@ -313,6 +314,10 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
     if (mode === 'full') setPaidNow('')
     if (mode === 'credit') setPaidNow('0')
     if (mode === 'partial') setPaidNow('')
+  }
+
+  if (overviewQuery.isLoading && !ov) {
+    return <PageSkeleton />
   }
 
   return (

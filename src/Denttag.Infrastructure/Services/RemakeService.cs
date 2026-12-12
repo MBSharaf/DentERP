@@ -18,9 +18,11 @@ public sealed class RemakeService(
     ICurrentUser currentUser,
     ITenantSequenceGenerator sequences,
     ICaseService caseService,
-    INotificationService notifications) : IRemakeService
+    INotificationService notifications,
+    ILabCacheService cache) : IRemakeService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+    private static readonly string[] ReasonCacheSegments = [LabCacheKeys.RemakeReasonsActive, LabCacheKeys.RemakeReasonsAll];
 
     private static readonly (string Code, string Ar, string En, string Fr)[] DefaultReasons =
     [
@@ -38,17 +40,26 @@ public sealed class RemakeService(
         ("OTHER", "سبب آخر (Other)", "Other", "Autre"),
     ];
 
-    public async Task<IReadOnlyList<RemakeReasonOptionDto>> ListReasonsAsync(bool includeInactive = false, CancellationToken ct = default)
+    public Task<IReadOnlyList<RemakeReasonOptionDto>> ListReasonsAsync(bool includeInactive = false, CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
-        await EnsureDefaultReasonsSeededAsync(tenantId, ct);
+        var segment = includeInactive ? LabCacheKeys.RemakeReasonsAll : LabCacheKeys.RemakeReasonsActive;
+        return cache.GetOrCreateAsync<IReadOnlyList<RemakeReasonOptionDto>>(
+            tenantId,
+            segment,
+            TimeSpan.FromMinutes(10),
+            async innerCt =>
+            {
+                await EnsureDefaultReasonsSeededAsync(tenantId, innerCt);
 
-        var q = db.RemakeReasonOptions.AsNoTracking();
-        if (!includeInactive) q = q.Where(r => r.IsActive);
+                var q = db.RemakeReasonOptions.AsNoTracking();
+                if (!includeInactive) q = q.Where(r => r.IsActive);
 
-        return await q.OrderBy(r => r.SortOrder).ThenBy(r => r.NameAr)
-            .Select(r => new RemakeReasonOptionDto(r.Id, r.Code, r.NameAr, r.NameEn, r.NameFr, r.IsDefault, r.IsActive, r.SortOrder))
-            .ToListAsync(ct);
+                return await q.OrderBy(r => r.SortOrder).ThenBy(r => r.NameAr)
+                    .Select(r => new RemakeReasonOptionDto(r.Id, r.Code, r.NameAr, r.NameEn, r.NameFr, r.IsDefault, r.IsActive, r.SortOrder))
+                    .ToListAsync(innerCt);
+            },
+            ct);
     }
 
     public async Task<RemakeReasonOptionDto> UpsertReasonAsync(Guid? id, UpsertRemakeReasonRequest request, CancellationToken ct = default)
@@ -85,6 +96,7 @@ public sealed class RemakeService(
         entity.IsActive = request.IsActive;
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantId, ReasonCacheSegments, ct);
         return new RemakeReasonOptionDto(entity.Id, entity.Code, entity.NameAr, entity.NameEn, entity.NameFr, entity.IsDefault, entity.IsActive, entity.SortOrder);
     }
 
@@ -101,6 +113,7 @@ public sealed class RemakeService(
             db.RemakeReasonOptions.Remove(entity);
         }
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(entity.TenantId, ReasonCacheSegments, ct);
     }
 
     public async Task<CaseDetailDto> CreateAdvancedRemakeAsync(Guid originalCaseId, AdvancedCreateRemakeRequest request, CancellationToken ct = default)
@@ -393,26 +406,45 @@ public sealed class RemakeService(
         RemakeFaultParty? faultParty = null,
         RemakePaymentType? paymentType = null,
         CancellationToken ct = default)
-        => QueryRemakesAsync(fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType, ListLimit, ct);
+        => QueryRemakesAsync(fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType, skip: null, limit: ListLimit, ct);
+
+    public async Task<Denttag.Application.Common.PagedResult<RemakeListItemDto>> ListRemakesPagedAsync(
+        int page,
+        int pageSize,
+        DateTimeOffset? fromUtc = null,
+        DateTimeOffset? toUtc = null,
+        Guid? technicianId = null,
+        Guid? departmentId = null,
+        Guid? doctorId = null,
+        RemakeFaultParty? faultParty = null,
+        RemakePaymentType? paymentType = null,
+        CancellationToken ct = default)
+    {
+        var normPage = page < 1 ? 1 : page;
+        var normSize = pageSize is < 1 or > 200 ? 25 : pageSize;
+        var baseQ = BuildRemakesFilter(fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType);
+        var total = await baseQ.CountAsync(ct);
+        if (total == 0)
+            return Denttag.Application.Common.PagedResult<RemakeListItemDto>.Create([], normPage, normSize, 0);
+
+        var items = await QueryRemakesAsync(
+            fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType,
+            skip: (normPage - 1) * normSize, limit: normSize, ct);
+        return Denttag.Application.Common.PagedResult<RemakeListItemDto>.Create(items, normPage, normSize, total);
+    }
 
     private const int ListLimit = 200;
 
-    private async Task<IReadOnlyList<RemakeListItemDto>> QueryRemakesAsync(
+    private IQueryable<DentalCase> BuildRemakesFilter(
         DateTimeOffset? fromUtc,
         DateTimeOffset? toUtc,
         Guid? technicianId,
         Guid? departmentId,
         Guid? doctorId,
         RemakeFaultParty? faultParty,
-        RemakePaymentType? paymentType,
-        int? limit,
-        CancellationToken ct)
+        RemakePaymentType? paymentType)
     {
         var q = db.DentalCases.AsNoTracking()
-            .Include(c => c.Doctor)
-            .Include(c => c.Items)
-            .Include(c => c.Stages)
-            .AsSplitQuery()
             .Where(c => c.ParentCaseId != null || c.Status == CaseStatus.Remake);
 
         if (fromUtc.HasValue) q = q.Where(c => c.CreatedAtUtc >= fromUtc.Value);
@@ -424,14 +456,65 @@ public sealed class RemakeService(
         if (doctorId.HasValue) q = q.Where(c => c.DoctorId == doctorId.Value);
         if (faultParty.HasValue) q = q.Where(c => c.RemakeFaultParty == faultParty.Value);
         if (paymentType.HasValue) q = q.Where(c => c.RemakePaymentType == paymentType.Value);
+        return q;
+    }
 
+    private async Task<IReadOnlyList<RemakeListItemDto>> QueryRemakesAsync(
+        DateTimeOffset? fromUtc,
+        DateTimeOffset? toUtc,
+        Guid? technicianId,
+        Guid? departmentId,
+        Guid? doctorId,
+        RemakeFaultParty? faultParty,
+        RemakePaymentType? paymentType,
+        int? skip,
+        int? limit,
+        CancellationToken ct)
+    {
+        var q = BuildRemakesFilter(fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType);
         var ordered = q.OrderByDescending(c => c.CreatedAtUtc);
-        var remakes = await (limit.HasValue ? ordered.Take(limit.Value) : ordered).ToListAsync(ct);
+        var skippedQ = skip.HasValue && skip.Value > 0 ? ordered.Skip(skip.Value) : ordered;
+        var pagedQ = limit.HasValue ? skippedQ.Take(limit.Value) : skippedQ;
+
+        // Column-only SQL projection — avoids loading ShadeDiagramImageBase64, WorkflowSnapshotJson, etc.
+        var remakes = await pagedQ
+            .Select(c => new
+            {
+                c.Id,
+                c.CaseNumber,
+                c.ParentCaseId,
+                c.DoctorId,
+                DoctorNameAr = c.Doctor != null ? c.Doctor.FullNameAr : string.Empty,
+                DoctorNameEn = c.Doctor != null ? c.Doctor.FullNameEn : string.Empty,
+                c.PatientName,
+                c.RemakeScope,
+                c.RemakeReason,
+                c.RemakeFaultParty,
+                c.RemakePaymentType,
+                c.RemakeCost,
+                c.TotalAmount,
+                c.RemakeDepartmentName,
+                c.CurrentDepartmentName,
+                c.OriginalResponsibleTechnicianId,
+                c.OriginalResponsibleTechnicianName,
+                c.RemakeSupplierName,
+                c.Status,
+                c.CreatedAtUtc,
+                c.DueDateUtc,
+                c.CompletedAtUtc,
+                Items = c.Items.Select(i => new { i.ToothNumbersCsv, i.UnitCount }).ToList(),
+                Stages = c.Stages.Select(s => new { s.SortOrder, s.AssignedTechnicianId, s.AssignedTechnicianName }).ToList(),
+            })
+            .AsSplitQuery()
+            .ToListAsync(ct);
 
         var parentIds = remakes.Where(r => r.ParentCaseId.HasValue).Select(r => r.ParentCaseId!.Value).Distinct().ToList();
         var parentNumbers = parentIds.Count == 0
             ? new Dictionary<Guid, string>()
-            : await db.DentalCases.AsNoTracking().Where(c => parentIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, c => c.CaseNumber, ct);
+            : await db.DentalCases.AsNoTracking()
+                .Where(c => parentIds.Contains(c.Id))
+                .Select(c => new { c.Id, c.CaseNumber })
+                .ToDictionaryAsync(c => c.Id, c => c.CaseNumber, ct);
 
         return remakes.Select(r =>
         {
@@ -443,8 +526,8 @@ public sealed class RemakeService(
                 r.ParentCaseId,
                 r.ParentCaseId.HasValue && parentNumbers.TryGetValue(r.ParentCaseId.Value, out var pn) ? pn : null,
                 r.DoctorId,
-                r.Doctor?.FullNameAr ?? string.Empty,
-                r.Doctor?.FullNameEn ?? string.Empty,
+                r.DoctorNameAr,
+                r.DoctorNameEn,
                 r.PatientName,
                 r.RemakeScope,
                 string.Join(" | ", r.Items.Select(i => i.ToothNumbersCsv).Where(x => !string.IsNullOrEmpty(x))),
@@ -478,7 +561,7 @@ public sealed class RemakeService(
             .CountAsync(c => c.ParentCaseId == null && c.Status != CaseStatus.Cancelled && c.CreatedAtUtc >= from && c.CreatedAtUtc <= to, ct);
 
         // The report counts every remake in the range, not just the first page of the list.
-        var remakes = await QueryRemakesAsync(from, to, null, null, null, null, null, limit: null, ct);
+        var remakes = await QueryRemakesAsync(from, to, null, null, null, null, null, skip: null, limit: null, ct);
 
         var fullCount = remakes.Count(r => r.Scope == RemakeScope.FullCase);
         var partialCount = remakes.Count(r => r.Scope == RemakeScope.PartialItems);

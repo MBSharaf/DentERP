@@ -1,12 +1,17 @@
+import logoDarkAvif from '../assets/logo-mark-dark.avif'
 import logoDarkUrl from '../assets/logo-mark-dark.png'
+import logoDarkWebp from '../assets/logo-mark-dark.webp'
+import logoLightAvif from '../assets/logo-mark.avif'
 import logoLightUrl from '../assets/logo-mark.png'
+import logoLightWebp from '../assets/logo-mark.webp'
 import type { Lang } from '../i18n/translations'
 
 /*
  * Denttag brand identity: the split Navy (#112B47) & Emerald-Teal (#03AB96) crowned molar mark
  * with subtle digital CAD/CAM crosshair nodes.
- * - Light mode uses the authentic Deep Navy + Emerald-Teal artwork (src/assets/logo-mark.png).
- * - Dark mode automatically swaps to the luminous Pearl-Ice + Emerald-Teal variant (src/assets/logo-mark-dark.png)
+ * - Delivered via <picture> in AVIF (~14 KB, -66%) -> WebP (~20 KB, -51%) -> PNG fallback.
+ * - Light mode uses the authentic Deep Navy + Emerald-Teal artwork (src/assets/logo-mark.*).
+ * - Dark mode automatically swaps to the luminous Pearl-Ice + Emerald-Teal variant (src/assets/logo-mark-dark.*)
  *   so the mark stays razor-sharp against dark canvases and hero gradients.
  * Keep public/icon.svg, public/icons/*, and scripts/brand-icons.py in sync via `python clients/web/scripts/brand-icons.py`.
  */
@@ -20,10 +25,54 @@ interface BrandMarkProps {
   size?: number
   variant?: BrandMarkVariant
   className?: string
+  priority?: boolean
 }
 
-/** Official Denttag crowned-molar mark with automatic Light/Dark adaptation. */
-export function BrandMark({ size = DEFAULT_MARK_SIZE, variant = 'auto', className = '' }: BrandMarkProps) {
+function ModernLogoPicture({
+  theme,
+  alt,
+  ariaHidden,
+  width,
+  height,
+  className,
+  style,
+  priority,
+}: {
+  theme: 'light' | 'dark'
+  alt: string
+  ariaHidden?: boolean
+  width: number
+  height: number
+  className: string
+  style?: React.CSSProperties
+  priority?: boolean
+}) {
+  const avif = theme === 'dark' ? logoDarkAvif : logoLightAvif
+  const webp = theme === 'dark' ? logoDarkWebp : logoLightWebp
+  const png = theme === 'dark' ? logoDarkUrl : logoLightUrl
+
+  return (
+    <picture className={className} style={style}>
+      <source srcSet={avif} type="image/avif" />
+      <source srcSet={webp} type="image/webp" />
+      <img
+        src={png}
+        alt={alt}
+        aria-hidden={ariaHidden}
+        width={width}
+        height={height}
+        loading={priority ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchPriority={priority ? 'high' : 'auto'}
+        className="h-full w-full object-contain select-none"
+        draggable={false}
+      />
+    </picture>
+  )
+}
+
+/** Official Denttag crowned-molar mark with AVIF/WebP delivery & automatic Light/Dark adaptation. */
+export function BrandMark({ size = DEFAULT_MARK_SIZE, variant = 'auto', className = '', priority = true }: BrandMarkProps) {
   if (variant === 'tile') {
     const innerSize = Math.round(size * 0.8)
     return (
@@ -31,13 +80,14 @@ export function BrandMark({ size = DEFAULT_MARK_SIZE, variant = 'auto', classNam
         className={`inline-flex shrink-0 items-center justify-center rounded-2xl bg-white shadow-xs ring-1 ring-[#112B47]/10 ${className}`}
         style={{ width: size, height: size }}
       >
-        <img
-          src={logoLightUrl}
+        <ModernLogoPicture
+          theme="light"
           alt="Denttag"
           width={innerSize}
           height={innerSize}
-          className="object-contain select-none"
-          draggable={false}
+          style={{ width: innerSize, height: innerSize }}
+          className="inline-block shrink-0"
+          priority={priority}
         />
       </span>
     )
@@ -45,14 +95,14 @@ export function BrandMark({ size = DEFAULT_MARK_SIZE, variant = 'auto', classNam
 
   if (variant === 'light' || variant === 'dark') {
     return (
-      <img
-        src={variant === 'dark' ? logoDarkUrl : logoLightUrl}
+      <ModernLogoPicture
+        theme={variant}
         alt="Denttag"
         width={size}
         height={size}
         style={{ width: size, height: size }}
-        className={`shrink-0 object-contain select-none ${className}`}
-        draggable={false}
+        className={`inline-block shrink-0 ${className}`}
+        priority={priority}
       />
     )
   }
@@ -63,22 +113,22 @@ export function BrandMark({ size = DEFAULT_MARK_SIZE, variant = 'auto', classNam
       className={`relative inline-flex shrink-0 items-center justify-center ${className}`}
       style={{ width: size, height: size }}
     >
-      <img
-        src={logoLightUrl}
+      <ModernLogoPicture
+        theme="light"
         alt="Denttag"
         width={size}
         height={size}
-        className="brand-logo-light h-full w-full object-contain select-none"
-        draggable={false}
+        className="brand-logo-light h-full w-full"
+        priority={priority}
       />
-      <img
-        src={logoDarkUrl}
+      <ModernLogoPicture
+        theme="dark"
         alt=""
-        aria-hidden="true"
+        ariaHidden
         width={size}
         height={size}
-        className="brand-logo-dark h-full w-full object-contain select-none"
-        draggable={false}
+        className="brand-logo-dark h-full w-full"
+        priority={false}
       />
     </span>
   )

@@ -42,6 +42,19 @@ services:
         -v DbName=DenttagProdDb AppLogin=denttag_app AppPassword="$$APP_PASSWORD"
         -i /init/sql-init.sql
 
+  redis:
+    image: redis:7-alpine
+    container_name: denttag-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - denttag_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+
   denttag-api:
     build:
       context: ..
@@ -51,9 +64,12 @@ services:
     depends_on:
       sql-init:
         condition: service_completed_successfully
+      redis:
+        condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: "Production"
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=DenttagProdDb;User Id=denttag_app;Password=${SQL_APP_PASSWORD};Encrypt=True;TrustServerCertificate=True;MultipleActiveResultSets=True;Max Pool Size=200;"
+      ConnectionStrings__Redis: "redis:6379,abortConnect=false"
       Jwt__Issuer: "Denttag"
       Jwt__Audience: "Denttag.Clients"
       Jwt__SigningKey: "${JWT_SIGNING_KEY:?Set >= 48-char random JWT_SIGNING_KEY in .env}"
@@ -124,6 +140,7 @@ services:
 
 volumes:
   denttag_sql_data:
+  denttag_redis_data:
   denttag_storage:
   denttag_dataprotection:
   denttag_logs:

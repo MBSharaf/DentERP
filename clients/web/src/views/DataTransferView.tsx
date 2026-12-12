@@ -10,10 +10,21 @@ import {
 } from '@phosphor-icons/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { authedFetch, downloadAuthedFile } from '../api/client'
+import { authedFetch, authedJson, downloadAuthedFile, IS_DEMO_PREVIEW } from '../api/client'
 import { pickLang } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import type { Lang } from '../i18n/translations'
+
+interface BackgroundJobDto {
+  id: string
+  kind: string
+  title: string
+  status: number // 0 Queued, 1 Running, 2 Completed, 3 Failed
+  progressPercent: number
+  resultFileName?: string | null
+  summary?: string | null
+  errorMessage?: string | null
+}
 
 interface CsvPreviewResponse {
   headers: string[]
@@ -110,6 +121,7 @@ export function DataTransferView({
   const [toDate, setToDate] = useState('')
   const [exportStatus, setExportStatus] = useState('')
   const [exportBusy, setExportBusy] = useState<string | null>(null)
+  const [activeJob, setActiveJob] = useState<BackgroundJobDto | null>(null)
 
   const downloadSampleCsv = () => {
     const sample =
@@ -210,15 +222,43 @@ export function DataTransferView({
     setTimeout(() => URL.revokeObjectURL(url), 4000)
   }
 
+  const pollAndDownloadJob = async (initialJob: BackgroundJobDto, fallbackFileName: string) => {
+    setActiveJob(initialJob)
+    let current = initialJob
+    for (let i = 0; i < 90 && (current.status === 0 || current.status === 1); i++) {
+      await new Promise((r) => window.setTimeout(r, 450))
+      current = await authedJson<BackgroundJobDto>(`/api/v1/jobs/${initialJob.id}`)
+      setActiveJob(current)
+    }
+    if (current.status === 3) {
+      throw new Error(current.errorMessage ?? 'Background export failed')
+    }
+    if (current.status === 2) {
+      await downloadAuthedFile(`/api/v1/jobs/${current.id}/download`, current.resultFileName ?? fallbackFileName)
+    }
+  }
+
   const runExport = async (entity: string, format: 'csv' | 'xlsx' | 'json') => {
     setExportBusy(`${entity}-${format}`)
     setError(null)
     try {
-      const qs = new URLSearchParams({ entity, format })
-      if (fromDate) qs.set('fromDate', new Date(`${fromDate}T00:00:00`).toISOString())
-      if (toDate) qs.set('toDate', new Date(`${toDate}T23:59:59.999`).toISOString())
-      if (exportStatus.trim()) qs.set('status', exportStatus.trim())
-      await downloadAuthedFile(`/api/v1/data-transfer/export?${qs.toString()}`, `denttag-${entity.toLowerCase()}.${format}`)
+      const fromIso = fromDate ? new Date(`${fromDate}T00:00:00`).toISOString() : null
+      const toIso = toDate ? new Date(`${toDate}T23:59:59.999`).toISOString() : null
+      const statusVal = exportStatus.trim() || null
+
+      if (!IS_DEMO_PREVIEW) {
+        const queued = await authedJson<BackgroundJobDto>('/api/v1/data-transfer/export/jobs', {
+          method: 'POST',
+          body: JSON.stringify({ entity, format, fromDate: fromIso, toDate: toIso, status: statusVal }),
+        })
+        await pollAndDownloadJob(queued, `denttag-${entity.toLowerCase()}.${format}`)
+      } else {
+        const qs = new URLSearchParams({ entity, format })
+        if (fromIso) qs.set('fromDate', fromIso)
+        if (toIso) qs.set('toDate', toIso)
+        if (statusVal) qs.set('status', statusVal)
+        await downloadAuthedFile(`/api/v1/data-transfer/export?${qs.toString()}`, `denttag-${entity.toLowerCase()}.${format}`)
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Export failed')
     } finally {
@@ -230,7 +270,14 @@ export function DataTransferView({
     setExportBusy('full-zip')
     setError(null)
     try {
-      await downloadAuthedFile('/api/v1/data-transfer/full-tenant-zip', 'denttag-full-tenant-backup.zip')
+      if (!IS_DEMO_PREVIEW) {
+        const queued = await authedJson<BackgroundJobDto>('/api/v1/data-transfer/full-tenant-zip/jobs', {
+          method: 'POST',
+        })
+        await pollAndDownloadJob(queued, 'denttag-full-tenant-backup.zip')
+      } else {
+        await downloadAuthedFile('/api/v1/data-transfer/full-tenant-zip', 'denttag-full-tenant-backup.zip')
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Backup failed')
     } finally {
@@ -418,6 +465,36 @@ export function DataTransferView({
               </div>
             </div>
           )}
+        </SpotlightCard>
+      )}
+
+      {/* Live Background Job Queue Progress Banner */}
+      {activeJob && (
+        <SpotlightCard interactive={false} className="space-y-2 p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-black">
+              {pickLang(lang, 'طابور المهام الخلفية (Background Job):', 'Background Job Queue:', 'File d’attente arrière-plan :')}{' '}
+              {activeJob.title}
+            </span>
+            <span className="font-num font-bold" style={{ color: activeJob.status === 3 ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }}>
+              {activeJob.status === 0
+                ? pickLang(lang, 'في الانتظار...', 'Queued...', 'En file...')
+                : activeJob.status === 1
+                  ? pickLang(lang, `جاري التجهيز (${activeJob.progressPercent}%)`, `Processing (${activeJob.progressPercent}%)`, `En cours (${activeJob.progressPercent}%)`)
+                  : activeJob.status === 2
+                    ? pickLang(lang, `اكتمل ✓ ${activeJob.summary ?? ''}`, `Completed ✓ ${activeJob.summary ?? ''}`, `Terminé ✓ ${activeJob.summary ?? ''}`)
+                    : pickLang(lang, 'فشل', 'Failed', 'Échec')}
+            </span>
+          </div>
+          <div className="h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
+            <div
+              className="h-full rounded-full transition-all duration-300"
+              style={{
+                width: `${Math.max(8, activeJob.progressPercent)}%`,
+                backgroundColor: activeJob.status === 3 ? 'var(--accent-coral)' : 'var(--brand-teal)',
+              }}
+            />
+          </div>
         </SpotlightCard>
       )}
 

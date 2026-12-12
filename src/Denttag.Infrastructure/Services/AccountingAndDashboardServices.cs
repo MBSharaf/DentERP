@@ -16,25 +16,44 @@ public sealed class PaymentService(
     ICurrentUser currentUser,
     IAccountingEngine accounting,
     ITenantSequenceGenerator sequences,
-    INotificationService notifications) : IPaymentService
+    INotificationService notifications,
+    ILabCacheService cache) : IPaymentService
 {
     public async Task<PagedResult<PaymentDto>> ListAsync(PagedQuery query, Guid? doctorId, CancellationToken ct = default)
     {
-        var q = db.Payments.AsNoTracking()
-            .Include(p => p.Doctor)
-            .Include(p => p.Allocations).ThenInclude(a => a.Invoice)
-            .AsQueryable();
+        var q = db.Payments.AsNoTracking().AsQueryable();
 
         if (doctorId.HasValue) q = q.Where(p => p.DoctorId == doctorId.Value);
 
         var total = await q.CountAsync(ct);
-        var items = await q
+        if (total == 0)
+            return PagedResult<PaymentDto>.Create([], query.NormalizedPage, query.NormalizedPageSize, 0);
+
+        // Column-only SQL projection — skips Doctor entity & full Invoice JSON snapshots
+        var dtos = await q
             .OrderByDescending(p => p.PaymentDateUtc)
             .Skip(query.Skip)
             .Take(query.NormalizedPageSize)
+            .Select(p => new PaymentDto(
+                p.Id,
+                p.ReceiptNumber,
+                p.DoctorId,
+                p.Doctor != null ? p.Doctor.FullNameAr : string.Empty,
+                p.Doctor != null ? p.Doctor.FullNameEn : string.Empty,
+                p.PaymentDateUtc,
+                p.Method,
+                p.Amount,
+                p.UnallocatedAmount,
+                p.ReferenceNumber,
+                p.Notes,
+                p.IsReversed,
+                p.Allocations.Select(a => new PaymentAllocationDto(
+                    a.InvoiceId,
+                    a.Invoice != null ? a.Invoice.InvoiceNumber : string.Empty,
+                    a.AllocatedAmount)).ToList()))
+            .AsSplitQuery()
             .ToListAsync(ct);
 
-        var dtos = items.Select(Map).ToList();
         return PagedResult<PaymentDto>.Create(dtos, query.NormalizedPage, query.NormalizedPageSize, total);
     }
 
@@ -129,6 +148,7 @@ public sealed class PaymentService(
             ]), ct);
 
         await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(tenantId, ct);
 
         await notifications.NotifyEventAsync(
             tenantId, null, "LabFinance", "Financial", "Success", "PaymentRecorded",
@@ -188,6 +208,7 @@ public sealed class PaymentService(
             ]), ct);
 
         await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(payment.TenantId, ct);
         return Map(payment);
     }
 
@@ -229,7 +250,8 @@ public sealed class ExpenseService(
     AppDbContext db,
     ITenantContext tenantContext,
     ICurrentUser currentUser,
-    IAccountingEngine accounting) : IExpenseService
+    IAccountingEngine accounting,
+    ILabCacheService cache) : IExpenseService
 {
     public async Task<PagedResult<ExpenseDto>> ListAsync(
         PagedQuery query,
@@ -318,6 +340,7 @@ public sealed class ExpenseService(
             ]), ct);
 
         await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(tenantId, ct);
 
         return new ExpenseDto(
             expense.Id, expense.Category, accountCode, expense.VendorName,
@@ -508,12 +531,26 @@ public sealed class FinancialReportService(AppDbContext db) : IFinancialReportSe
     }
 }
 
-public sealed class DashboardService(AppDbContext db) : IDashboardService
+public sealed class DashboardService(
+    AppDbContext db,
+    ITenantContext tenantContext,
+    ILabCacheService cache) : IDashboardService
 {
     private static readonly string[] ArMonths = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
     private static readonly string[] EnMonths = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-    public async Task<ExecutiveDashboardDto> GetExecutiveDashboardAsync(string period = "monthly", CancellationToken ct = default)
+    public Task<ExecutiveDashboardDto> GetExecutiveDashboardAsync(string period = "monthly", CancellationToken ct = default)
+    {
+        var tenantId = tenantContext.GetRequiredTenantId();
+        return cache.GetOrCreateAsync(
+            tenantId,
+            LabCacheKeys.ExecutiveDashboard(period),
+            TimeSpan.FromSeconds(45),
+            innerCt => ComputeExecutiveDashboardAsync(innerCt),
+            ct);
+    }
+
+    private async Task<ExecutiveDashboardDto> ComputeExecutiveDashboardAsync(CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
         var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);

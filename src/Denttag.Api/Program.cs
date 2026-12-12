@@ -144,7 +144,7 @@ builder.Services.AddCors(options =>
             policy.WithOrigins(allowedOrigins)
                 .WithHeaders("Authorization", "Content-Type", "X-Correlation-Id", "X-Requested-With")
                 .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                .WithExposedHeaders("Content-Disposition", "X-Correlation-Id")
+                .WithExposedHeaders("Content-Disposition", "X-Correlation-Id", "X-Total-Count", "X-Page", "X-Page-Size")
                 .AllowCredentials();
         }
     });

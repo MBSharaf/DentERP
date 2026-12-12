@@ -38,7 +38,31 @@ public sealed class OutsourcingService(
         OutsourcingStatus? status = null,
         CancellationToken ct = default)
     {
-        var q = db.OutsourcingRequests.AsNoTracking()
+        var paged = await ListPagedAsync(1, 200, caseId, supplierId, status, ct);
+        return paged.Items;
+    }
+
+    public async Task<Denttag.Application.Common.PagedResult<OutsourcingRequestDto>> ListPagedAsync(
+        int page,
+        int pageSize,
+        Guid? caseId = null,
+        Guid? supplierId = null,
+        OutsourcingStatus? status = null,
+        CancellationToken ct = default)
+    {
+        var normPage = page < 1 ? 1 : page;
+        var normSize = pageSize is < 1 or > 200 ? 25 : pageSize;
+
+        var baseQ = db.OutsourcingRequests.AsNoTracking().AsQueryable();
+        if (caseId.HasValue) baseQ = baseQ.Where(r => r.CaseId == caseId.Value);
+        if (supplierId.HasValue) baseQ = baseQ.Where(r => r.SupplierId == supplierId.Value);
+        if (status.HasValue) baseQ = baseQ.Where(r => r.Status == status.Value);
+
+        var total = await baseQ.CountAsync(ct);
+        if (total == 0)
+            return Denttag.Application.Common.PagedResult<OutsourcingRequestDto>.Create([], normPage, normSize, 0);
+
+        var list = await baseQ
             .Include(r => r.Supplier)
             .Include(r => r.Items)
             .Include(r => r.Files)
@@ -47,15 +71,14 @@ public sealed class OutsourcingService(
             .Include(r => r.History)
             .Include(r => r.Payments)
             .AsSplitQuery()
-            .AsQueryable();
+            .OrderByDescending(r => r.CreatedAtUtc)
+            .Skip((normPage - 1) * normSize)
+            .Take(normSize)
+            .ToListAsync(ct);
 
-        if (caseId.HasValue) q = q.Where(r => r.CaseId == caseId.Value);
-        if (supplierId.HasValue) q = q.Where(r => r.SupplierId == supplierId.Value);
-        if (status.HasValue) q = q.Where(r => r.Status == status.Value);
-
-        var list = await q.OrderByDescending(r => r.CreatedAtUtc).Take(200).ToListAsync(ct);
         var access = await ResolveAccessAsync(ct);
-        return list.Select(r => Redact(Map(r), access)).ToList();
+        var items = list.Select(r => Redact(Map(r), access)).ToList();
+        return Denttag.Application.Common.PagedResult<OutsourcingRequestDto>.Create(items, normPage, normSize, total);
     }
 
     public async Task<OutsourcingRequestDto> GetByIdAsync(Guid id, CancellationToken ct = default)

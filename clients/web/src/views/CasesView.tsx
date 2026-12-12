@@ -39,9 +39,12 @@ import { CaseDesignsPanel } from '../components/CaseDesignsPanel'
 import { CaseMessagesPanel } from '../components/CaseMessagesPanel'
 import { CaseOutsourcingPanel } from '../components/CaseOutsourcingPanel'
 import { DynamicCaseStagesPanel, type DynamicCaseStage } from '../components/DynamicCaseStagesPanel'
+import { PaginationBar } from '../components/PaginationBar'
+import { ListRowsSkeleton, PageSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
+import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
 const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
@@ -199,6 +202,9 @@ export function CasesView({
   const queryClient = useQueryClient()
   const { user } = useAuth()
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 25
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [billingFilter, setBillingFilter] = useState<string>('all')
   const [urgentOnly, setUrgentOnly] = useState(false)
@@ -238,15 +244,20 @@ export function CasesView({
     setTimeout(() => setToast(null), 3500)
   }
 
-  const queryParams = new URLSearchParams({ pageSize: '50' })
-  if (search.trim()) queryParams.set('q', search.trim())
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch, statusFilter, billingFilter, urgentOnly])
+
+  const queryParams = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
+  if (debouncedSearch.trim()) queryParams.set('q', debouncedSearch.trim())
   if (statusFilter !== '') queryParams.set('status', statusFilter)
   if (billingFilter !== 'all') queryParams.set('billingState', billingFilter)
   if (urgentOnly) queryParams.set('urgentOnly', 'true')
 
   const casesQuery = useQuery({
-    queryKey: ['cases', search, statusFilter, billingFilter, urgentOnly],
+    queryKey: ['cases', page, debouncedSearch, statusFilter, billingFilter, urgentOnly],
     queryFn: () => authedJson<{ items: CaseSummaryDto[]; totalCount: number }>(`/api/v1/cases?${queryParams.toString()}`),
+    placeholderData: (prev) => prev,
   })
 
   const detailQuery = useQuery({
@@ -514,9 +525,7 @@ export function CasesView({
       {/* Mobile Native Case Cards (<md) — Zero horizontal table squish! */}
       <div className="space-y-3 md:hidden">
         {casesQuery.isLoading ? (
-          <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-            {lang === 'ar' ? 'جاري تحميل الحالات...' : 'Loading cases...'}
-          </SpotlightCard>
+          <ListRowsSkeleton rows={5} />
         ) : cases.length === 0 ? (
           <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
             {isScopedTech
@@ -636,8 +645,8 @@ export function CasesView({
             <tbody>
               {casesQuery.isLoading ? (
                 <tr>
-                  <td colSpan={canSeePrices ? 7 : 6} className="px-4 py-10 text-center" style={{ color: 'var(--ink-muted)' }}>
-                    {lang === 'ar' ? 'جاري تحميل الحالات...' : 'Loading cases...'}
+                  <td colSpan={canSeePrices ? 7 : 6} className="p-4">
+                    <ListRowsSkeleton rows={6} />
                   </td>
                 </tr>
               ) : cases.length === 0 ? (
@@ -765,6 +774,15 @@ export function CasesView({
         </div>
       </SpotlightCard>
 
+      <PaginationBar
+        lang={lang}
+        page={page}
+        pageSize={PAGE_SIZE}
+        totalCount={casesQuery.data?.totalCount ?? cases.length}
+        onPageChange={setPage}
+        isFetching={casesQuery.isFetching}
+      />
+
       {/* Case Detail Slide-Over Drawer */}
       {selectedCaseId && (
         <div
@@ -779,8 +797,8 @@ export function CasesView({
             onClick={(e) => e.stopPropagation()}
           >
             {detailQuery.isLoading || !detail ? (
-              <div className="py-20 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {lang === 'ar' ? 'جاري تحميل تفاصيل الحالة...' : 'Loading case details...'}
+              <div className="py-4">
+                <PageSkeleton />
               </div>
             ) : (
               <div className="space-y-5">
@@ -1063,6 +1081,8 @@ export function CasesView({
                                 : `data:image/png;base64,${detail.shadeDiagramImageBase64}`
                             }
                             alt="Central Incisor Shade Diagram"
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-56 w-auto rounded-xl border bg-white p-2 shadow-sm"
                             style={{ borderColor: 'var(--border-hairline)' }}
                           />

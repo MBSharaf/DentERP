@@ -589,7 +589,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex items-center justify-between rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                 <div className="flex items-center gap-2.5">
-                  {logoUrl ? <img src={logoUrl} alt="Logo" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <ImageSquare weight="duotone" size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
+                  {logoUrl ? <img src={logoUrl} alt="Logo" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <ImageSquare weight="duotone" size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
                   <div className="text-xs">
                     <p className="font-bold">{lang === 'ar' ? 'لوجو المعمل' : 'Lab Logo'}</p>
                     <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>PNG / JPG</p>
@@ -610,7 +610,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
 
               <div className="flex items-center justify-between rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                 <div className="flex items-center gap-2.5">
-                  {stampUrl ? <img src={stampUrl} alt="Stamp" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <Stamp weight="duotone" size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
+                  {stampUrl ? <img src={stampUrl} alt="Stamp" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <Stamp weight="duotone" size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
                   <div className="text-xs">
                     <p className="font-bold">{lang === 'ar' ? 'ختم المعمل' : 'Lab Stamp'}</p>
                     <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>PNG</p>
@@ -743,7 +743,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
             <div className="rounded-2xl border bg-white p-5 text-[#222831] shadow-lg space-y-4">
               <div className="flex items-start justify-between border-b-2 border-[#76ABAE] pb-3">
                 <div className="flex items-center gap-3">
-                  {logoUrl && <img src={logoUrl} alt="Logo" className="h-12 w-12 object-contain" />}
+                  {logoUrl && <img src={logoUrl} alt="Logo" loading="lazy" decoding="async" className="h-12 w-12 object-contain" />}
                   <div>
                     <h3 className="text-base font-bold text-[#303841]">{lang === 'ar' ? draft.nameAr : draft.nameEn}</h3>
                     <p className="text-[11px] text-[#5B6470]">{draft.address}</p>
@@ -803,7 +803,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
 
               {draft.displayOptions.showStamp && stampUrl && (
                 <div className="flex justify-end">
-                  <img src={stampUrl} alt="Stamp" className="h-14 object-contain opacity-85" />
+                  <img src={stampUrl} alt="Stamp" loading="lazy" decoding="async" className="h-14 object-contain opacity-85" />
                 </div>
               )}
 

@@ -43,24 +43,51 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
   })
 
   const sendMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (vars: { text: string; attachment: File | null }) => {
       const fd = new FormData()
-      fd.append('body', body.trim())
+      fd.append('body', vars.text)
       fd.append('isInternalLabNote', String(isInternal))
-      if (file) fd.append('attachment', file)
+      if (vars.attachment) fd.append('attachment', vars.attachment)
       const res = await authedFetch(`/api/v1/cases/${caseId}/messages`, { method: 'POST', body: fd })
       if (!res.ok) {
         const b = (await res.json().catch(() => null)) as { detail?: string } | null
         throw new Error(b?.detail ?? 'Failed to send message')
       }
     },
-    onSuccess: () => {
+    // Optimistic UI: show the lab message immediately before the API responds, rollback if it fails
+    onMutate: async (vars) => {
+      await queryClient.cancelQueries({ queryKey })
+      const prev = queryClient.getQueryData<CaseMessageItem[]>(queryKey)
       setBody('')
       setFile(null)
       setError(null)
+      queryClient.setQueryData<CaseMessageItem[]>(queryKey, (old = []) => [
+        ...old,
+        {
+          id: `optimistic-${Date.now()}`,
+          caseId,
+          senderType: 0,
+          senderName: pickLang(lang, 'المعمل', 'Lab', 'Labo'),
+          body: vars.text,
+          isInternalLabNote: isInternal,
+          hasAttachment: Boolean(vars.attachment),
+          attachmentFileName: vars.attachment?.name ?? null,
+          createdAtUtc: new Date().toISOString(),
+        },
+      ])
+      return { prev, text: vars.text, attachment: vars.attachment }
+    },
+    onError: (e, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(queryKey, ctx.prev)
+      if (ctx) {
+        setBody(ctx.text)
+        setFile(ctx.attachment)
+      }
+      setError(e instanceof Error ? e.message : 'Error')
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey })
     },
-    onError: (e) => setError(e instanceof Error ? e.message : 'Error'),
   })
 
   const msgs = messagesQuery.data ?? []
@@ -150,7 +177,7 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
             // isComposing: Enter that confirms an Arabic/IME candidate must not send; isPending: no double send.
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !sendMutation.isPending && (body.trim() || file)) {
               e.preventDefault()
-              sendMutation.mutate()
+              sendMutation.mutate({ text: body.trim(), attachment: file })
             }
           }}
           placeholder={
@@ -169,7 +196,7 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
         <button
           type="button"
           disabled={(!body.trim() && !file) || sendMutation.isPending}
-          onClick={() => sendMutation.mutate()}
+          onClick={() => sendMutation.mutate({ text: body.trim(), attachment: file })}
           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
         >
           <PaperPlaneTilt weight="fill" size={14} />

@@ -15,16 +15,14 @@ public sealed class InvoiceService(
     ITenantContext tenantContext,
     ICurrentUser currentUser,
     IAccountingEngine accounting,
-    ITenantSequenceGenerator sequences) : IInvoiceService
+    ITenantSequenceGenerator sequences,
+    ILabCacheService cache) : IInvoiceService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
     public async Task<PagedResult<InvoiceSummaryDto>> ListAsync(InvoiceFilterQuery query, CancellationToken ct = default)
     {
-        var q = db.Invoices.AsNoTracking()
-            .Include(i => i.Doctor)
-            .Include(i => i.Lines)
-            .AsQueryable();
+        var q = db.Invoices.AsNoTracking().AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(query.Q))
         {
@@ -40,27 +38,30 @@ public sealed class InvoiceService(
         if (query.ToDate.HasValue) q = q.Where(i => i.IssueDateUtc <= query.ToDate.Value);
 
         var total = await q.CountAsync(ct);
-        var list = await q
+        if (total == 0)
+            return PagedResult<InvoiceSummaryDto>.Create([], query.NormalizedPage, query.NormalizedPageSize, 0);
+
+        // Column-only SQL projection — never pulls LabProfileSnapshotJson, DoctorSnapshotJson, or full InvoiceLines!
+        var items = await q
             .OrderByDescending(i => i.IssueDateUtc)
             .Skip(query.Skip)
             .Take(query.NormalizedPageSize)
+            .Select(i => new InvoiceSummaryDto(
+                i.Id,
+                i.InvoiceNumber,
+                i.InvoiceMode,
+                i.DocumentType,
+                i.DoctorId,
+                i.Doctor != null ? i.Doctor.FullNameAr : string.Empty,
+                i.Doctor != null ? i.Doctor.FullNameEn : string.Empty,
+                i.IssueDateUtc,
+                i.DueDateUtc,
+                i.Status,
+                i.TotalAmount,
+                i.PaidAmount,
+                i.BalanceDue,
+                i.Lines.Count))
             .ToListAsync(ct);
-
-        var items = list.Select(i => new InvoiceSummaryDto(
-            i.Id,
-            i.InvoiceNumber,
-            i.InvoiceMode,
-            i.DocumentType,
-            i.DoctorId,
-            i.Doctor?.FullNameAr ?? string.Empty,
-            i.Doctor?.FullNameEn ?? string.Empty,
-            i.IssueDateUtc,
-            i.DueDateUtc,
-            i.Status,
-            i.TotalAmount,
-            i.PaidAmount,
-            i.BalanceDue,
-            i.Lines.Count)).ToList();
 
         return PagedResult<InvoiceSummaryDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
     }
@@ -288,6 +289,7 @@ public sealed class InvoiceService(
             }
         });
 
+        await cache.InvalidateDashboardAsync(tenantId, ct);
         return await GetByIdAsync(createdInvoiceId, ct);
     }
 
@@ -333,6 +335,7 @@ public sealed class InvoiceService(
         }
 
         await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(invoice.TenantId, ct);
         return await GetByIdAsync(id, ct);
     }
 

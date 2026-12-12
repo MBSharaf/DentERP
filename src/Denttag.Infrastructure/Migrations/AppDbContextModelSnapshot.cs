@@ -105,6 +105,8 @@ namespace Denttag.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "DedupeKey");
 
+                    b.HasIndex("TenantId", "Category", "CreatedAtUtc");
+
                     b.HasIndex("TenantId", "TargetRole", "IsRead", "CreatedAtUtc");
 
                     b.HasIndex("TenantId", "TargetUserId", "IsRead", "CreatedAtUtc");
@@ -404,6 +406,10 @@ namespace Denttag.Infrastructure.Migrations
                     b.HasIndex("TenantId", "Status");
 
                     b.HasIndex("TenantId", "CaseId", "CreatedAtUtc");
+
+                    b.HasIndex("TenantId", "Direction", "Status", "SentToDoctorAtUtc");
+
+                    b.HasIndex("TenantId", "CaseId", "Direction", "IsSentToDoctor", "Status");
 
                     b.ToTable("CaseDesigns");
                 });
@@ -1095,6 +1101,8 @@ namespace Denttag.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "IsDeleted", "CreatedAtUtc");
 
+                    b.HasIndex("TenantId", "Status", "CreatedAtUtc");
+
                     b.HasIndex("TenantId", "IsDeleted", "Status", "DueDateUtc");
 
                     b.ToTable("DentalCases");
@@ -1671,6 +1679,8 @@ namespace Denttag.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "Name");
 
+                    b.HasIndex("TenantId", "IsActive", "QuantityOnHand");
+
                     b.ToTable("InventoryItems");
                 });
 
@@ -1769,6 +1779,10 @@ namespace Denttag.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "DoctorId", "IssueDateUtc");
+
+                    b.HasIndex("TenantId", "Status", "BalanceDue");
+
+                    b.HasIndex("TenantId", "Status", "IssueDateUtc");
 
                     b.ToTable("Invoices");
                 });
@@ -2475,6 +2489,10 @@ namespace Denttag.Infrastructure.Migrations
 
                     b.HasIndex("SupplierId");
 
+                    b.HasIndex("TenantId", "BalanceDue");
+
+                    b.HasIndex("TenantId", "PurchaseDateUtc");
+
                     b.HasIndex("TenantId", "PurchaseNumber")
                         .IsUnique();
 
@@ -3090,8 +3108,12 @@ namespace Denttag.Infrastructure.Migrations
 
                     b.HasIndex("TenantId", "CaseId");
 
+                    b.HasIndex("TenantId", "CreatedAtUtc");
+
                     b.HasIndex("TenantId", "RequestNumber")
                         .IsUnique();
+
+                    b.HasIndex("TenantId", "Status", "ExpectedDeliveryDateUtc");
 
                     b.HasIndex("TenantId", "SupplierId", "Status");
 
@@ -3281,6 +3303,8 @@ namespace Denttag.Infrastructure.Migrations
                         .IsUnique();
 
                     b.HasIndex("TenantId", "DoctorId", "PaymentDateUtc");
+
+                    b.HasIndex("TenantId", "IsReversed", "PaymentDateUtc");
 
                     b.ToTable("Payments");
                 });

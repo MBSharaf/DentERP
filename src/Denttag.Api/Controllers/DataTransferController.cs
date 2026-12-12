@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Denttag.Api.Authorization;
 using Denttag.Application.DataTransfer;
+using Denttag.Application.Jobs;
 using Denttag.Domain.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +11,9 @@ namespace Denttag.Api.Controllers;
 [ApiController]
 [Route("api/v1/data-transfer")]
 [Authorize]
-public sealed class DataTransferController(IDataTransferService dataTransfer) : ControllerBase
+public sealed class DataTransferController(
+    IDataTransferService dataTransfer,
+    IBackgroundJobQueue backgroundJobs) : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -77,6 +80,28 @@ public sealed class DataTransferController(IDataTransferService dataTransfer) : 
     {
         var result = await dataTransfer.ExportFullTenantZipAsync(ct);
         return File(result.Bytes, result.ContentType, result.FileName);
+    }
+
+    /// <summary>Offload full laboratory ZIP archive generation to the asynchronous background job queue.</summary>
+    [HttpPost("full-tenant-zip/jobs")]
+    [Authorize(Policy = PermissionPolicies.LabOwnerOnly)]
+    [ProducesResponseType(typeof(BackgroundJobDto), StatusCodes.Status202Accepted)]
+    public async Task<ActionResult<BackgroundJobDto>> EnqueueFullTenantZip(CancellationToken ct)
+    {
+        var job = await backgroundJobs.EnqueueFullTenantZipAsync(ct);
+        return Accepted($"/api/v1/jobs/{job.Id}", job);
+    }
+
+    /// <summary>Offload a large entity data export (CSV/XLSX) to the asynchronous background job queue.</summary>
+    [HttpPost("export/jobs")]
+    [Authorize(Roles = "LabOwner,LabManager,Supervisor,Accountant,Receptionist,Technician,DataEntry,Milling,Courier")]
+    [ProducesResponseType(typeof(BackgroundJobDto), StatusCodes.Status202Accepted)]
+    public async Task<ActionResult<BackgroundJobDto>> EnqueueExportEntity(
+        [FromBody] DataExportRequest request,
+        CancellationToken ct = default)
+    {
+        var job = await backgroundJobs.EnqueueEntityExportAsync(request, ct);
+        return Accepted($"/api/v1/jobs/{job.Id}", job);
     }
 
     private static void ValidateCsvUpload(IFormFile? file)

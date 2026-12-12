@@ -27,13 +27,16 @@ import {
 import { CASE_STATUS_META, fmtDate, pickLang, STAGE_STATUS_META } from '../api/enums'
 import { BrandMark } from '../components/BrandMark'
 import { CaseDesignsPanel, DesignStatus } from '../components/CaseDesignsPanel'
+import { PaginationBar } from '../components/PaginationBar'
+import { CardGridSkeleton } from '../components/Skeleton'
 import { useAuth } from '../context/AuthContext'
+import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
 const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
 
 const MIN_PASSWORD_LENGTH = 8
-const PAGE_SIZE = 50
+const PAGE_SIZE = 20
 
 interface PortalSettingsDto {
   showProductionTimeline: boolean
@@ -189,8 +192,11 @@ export default function DoctorPortalView({
 
   const [bucket, setBucket] = useState<string>('all')
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
   const [serviceFilter, setServiceFilter] = useState('')
+  const debouncedService = useDebounce(serviceFilter, 280)
   const [fromDate, setFromDate] = useState('')
+  const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null)
@@ -258,17 +264,22 @@ export default function DoctorPortalView({
     }
   }, [dashQuery.data?.hasLabLogo])
 
+  useEffect(() => {
+    setPage(1)
+  }, [bucket, debouncedSearch, debouncedService, fromDate])
+
   const casesQuery = useQuery({
-    queryKey: ['portal-cases', bucket, search, serviceFilter, fromDate, linkToken ?? user?.userId],
+    queryKey: ['portal-cases', page, bucket, debouncedSearch, debouncedService, fromDate, linkToken ?? user?.userId],
     queryFn: () => {
-      const qs = new URLSearchParams({ page: '1', pageSize: String(PAGE_SIZE) })
+      const qs = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
       if (bucket !== 'all') qs.set('bucket', bucket)
-      if (search.trim()) qs.set('q', search.trim())
-      if (serviceFilter.trim()) qs.set('service', serviceFilter.trim())
+      if (debouncedSearch.trim()) qs.set('q', debouncedSearch.trim())
+      if (debouncedService.trim()) qs.set('service', debouncedService.trim())
       if (fromDate) qs.set('fromDate', new Date(fromDate).toISOString())
       return authedJson<PagedPortalCases>(`/api/v1/portal/cases?${qs.toString()}`)
     },
     enabled,
+    placeholderData: (prev) => prev,
   })
 
   const detailQuery = useQuery({
@@ -278,19 +289,50 @@ export default function DoctorPortalView({
   })
 
   const sendMsgMutation = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (vars: { text: string; attachment: File | null }) => {
       const fd = new FormData()
-      fd.append('body', msgBody.trim())
-      if (msgFile) fd.append('attachment', msgFile)
+      fd.append('body', vars.text)
+      if (vars.attachment) fd.append('attachment', vars.attachment)
       const res = await authedFetch(`/api/v1/portal/cases/${selectedCaseId}/messages`, { method: 'POST', body: fd })
       if (!res.ok) {
         const b = (await res.json().catch(() => null)) as { detail?: string } | null
         throw new Error(b?.detail ?? 'Failed to send')
       }
     },
-    onSuccess: () => {
+    // Optimistic UI: render the doctor's message immediately before the server responds, rollback if it fails.
+    onMutate: async (vars) => {
+      const key = ['portal-case-detail', selectedCaseId]
+      await queryClient.cancelQueries({ queryKey: key })
+      const prev = queryClient.getQueryData<PortalCaseDetailDto>(key)
       setMsgBody('')
       setMsgFile(null)
+      if (prev) {
+        queryClient.setQueryData<PortalCaseDetailDto>(key, {
+          ...prev,
+          messages: [
+            ...prev.messages,
+            {
+              id: `optimistic-${Date.now()}`,
+              senderType: 1,
+              senderName: dashQuery.data?.doctorNameAr ?? user?.fullName ?? 'Doctor',
+              body: vars.text,
+              hasAttachment: Boolean(vars.attachment),
+              attachmentFileName: vars.attachment?.name ?? null,
+              createdAtUtc: new Date().toISOString(),
+            },
+          ],
+        })
+      }
+      return { prev, text: vars.text, attachment: vars.attachment }
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(['portal-case-detail', selectedCaseId], ctx.prev)
+      if (ctx) {
+        setMsgBody(ctx.text)
+        setMsgFile(ctx.attachment)
+      }
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['portal-case-detail', selectedCaseId] })
       void queryClient.invalidateQueries({ queryKey: ['portal-dashboard'] })
     },
@@ -331,7 +373,7 @@ export default function DoctorPortalView({
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             {logoUrl ? (
-              <img src={logoUrl} alt="Lab logo" className="h-10 w-10 rounded-xl border object-contain p-0.5" style={{ borderColor: 'var(--border-hairline)' }} />
+              <img src={logoUrl} alt="Lab logo" decoding="async" fetchPriority="high" className="h-10 w-10 rounded-xl border object-contain p-0.5" style={{ borderColor: 'var(--border-hairline)' }} />
             ) : (
               <BrandMark size={38} />
             )}
@@ -463,9 +505,7 @@ export default function DoctorPortalView({
 
             {/* My Cases (Cards or Table) */}
             {casesQuery.isLoading ? (
-              <div className="card-surface rounded-2xl p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {pickLang(lang, 'جاري تحميل حالاتك...', 'Loading your cases...', 'Chargement de vos cas...')}
-              </div>
+              <CardGridSkeleton count={4} colsClass="grid-cols-1 md:grid-cols-2" />
             ) : cases.length === 0 ? (
               <div className="card-surface rounded-2xl p-10 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
                 {pickLang(lang, 'لا توجد حالات مطابقة للفلتر الحالي.', 'No cases match your current filter.', 'Aucun cas correspondant.')}
@@ -582,6 +622,14 @@ export default function DoctorPortalView({
                 </table>
               </div>
             )}
+            <PaginationBar
+              lang={lang}
+              page={page}
+              pageSize={PAGE_SIZE}
+              totalCount={casesQuery.data?.totalCount ?? cases.length}
+              onPageChange={setPage}
+              isFetching={casesQuery.isFetching}
+            />
           </>
         )}
       </main>
@@ -794,6 +842,12 @@ export default function DoctorPortalView({
                         <input
                           value={msgBody}
                           onChange={(e) => setMsgBody(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && !sendMsgMutation.isPending && (msgBody.trim() || msgFile)) {
+                              e.preventDefault()
+                              sendMsgMutation.mutate({ text: msgBody.trim(), attachment: msgFile })
+                            }
+                          }}
                           placeholder={pickLang(lang, 'اكتب رسالة أو تعليقاً للمعمل...', 'Write a message to the lab...', 'Écrire un message au laboratoire...')}
                           className="min-w-[180px] flex-1 rounded-xl border px-3 py-2 text-xs outline-none"
                           style={inputStyle}
@@ -806,7 +860,7 @@ export default function DoctorPortalView({
                         <button
                           type="button"
                           disabled={(!msgBody.trim() && !msgFile) || sendMsgMutation.isPending}
-                          onClick={() => sendMsgMutation.mutate()}
+                          onClick={() => sendMsgMutation.mutate({ text: msgBody.trim(), attachment: msgFile })}
                           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
                         >
                           <PaperPlaneTilt weight="fill" size={14} /> {pickLang(lang, 'إرسال', 'Send', 'Envoyer')}

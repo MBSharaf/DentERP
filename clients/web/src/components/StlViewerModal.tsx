@@ -471,7 +471,7 @@ export function StlViewerModal({
           )}
           {is3d && <div ref={containerRef} className="h-full w-full cursor-grab active:cursor-grabbing" />}
           {isImage && blobUrl && (
-            <img src={blobUrl} alt={attachment.originalFileName} className="h-full w-full object-contain p-3" />
+            <img src={blobUrl} alt={attachment.originalFileName} loading="lazy" decoding="async" className="h-full w-full object-contain p-3" />
           )}
           {isPdf && blobUrl && <iframe title={attachment.originalFileName} src={blobUrl} className="h-full w-full" />}
           {!is3d && !isImage && !isPdf && !loading && !error && (

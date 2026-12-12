@@ -174,6 +174,7 @@ public sealed record PublicSupplierOrderItemDto(
 public interface IOutsourcingService
 {
     Task<IReadOnlyList<OutsourcingRequestDto>> ListAsync(Guid? caseId = null, Guid? supplierId = null, OutsourcingStatus? status = null, CancellationToken ct = default);
+    Task<Common.PagedResult<OutsourcingRequestDto>> ListPagedAsync(int page, int pageSize, Guid? caseId = null, Guid? supplierId = null, OutsourcingStatus? status = null, CancellationToken ct = default);
     Task<OutsourcingRequestDto> GetByIdAsync(Guid id, CancellationToken ct = default);
     Task<OutsourcingRequestDto> CreateAsync(CreateOutsourcingRequest request, CancellationToken ct = default);
     Task<OutsourcingRequestDto> UpdateStatusAsync(Guid id, UpdateOutsourcingStatusRequest request, CancellationToken ct = default);

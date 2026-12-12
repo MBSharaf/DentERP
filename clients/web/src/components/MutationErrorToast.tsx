@@ -31,7 +31,7 @@ export function MutationErrorToast() {
     <div role="alert" aria-live="assertive" className="pointer-events-none fixed inset-x-0 bottom-4 z-[1000] flex justify-center px-4">
       {message && (
         <div className="pointer-events-auto flex max-w-md items-start gap-3 rounded-xl border px-4 py-3 text-sm font-semibold shadow-lg"
-          style={{ background: 'var(--surface)', borderColor: 'var(--danger, #b42318)', color: 'var(--ink)' }}>
+          style={{ background: 'var(--bg-surface-solid)', borderColor: 'var(--semantic-danger, #b42318)', color: 'var(--ink-primary)' }}>
           <span className="min-w-0 flex-1">{message}</span>
           <button type="button" onClick={() => setMessage(null)} aria-label={CLOSE_LABEL[document.documentElement.lang] ?? 'Close'}
             className="shrink-0 rounded px-1 text-base leading-none opacity-70 hover:opacity-100">×</button>

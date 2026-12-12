@@ -141,17 +141,44 @@ export function DynamicCaseStagesPanel({
         method: 'POST',
         body: JSON.stringify(payload),
       }),
+    // Optimistic UI: instantly reflect stage status change (Start / Pause / Hold / Complete) before server replies
+    onMutate: async ({ stageId, payload }) => {
+      const detailKey = ['case-detail', caseId]
+      await queryClient.cancelQueries({ queryKey: detailKey })
+      const prev = queryClient.getQueryData<{ stages: DynamicCaseStage[] } & Record<string, unknown>>(detailKey)
+      const actionType = Number(payload.actionType)
+      if (prev && Array.isArray(prev.stages)) {
+        const nextStages = prev.stages.map((st) => {
+          if (st.id !== stageId) return st
+          if (actionType === StageAction.StartWork || actionType === StageAction.ResumeWork)
+            return { ...st, status: 1, isPaused: false, isOnHold: false }
+          if (actionType === StageAction.PauseWork) return { ...st, status: 5, isPaused: true }
+          if (actionType === StageAction.PutOnHold) return { ...st, status: 6, isOnHold: true }
+          if (actionType === StageAction.ReleaseHold) return { ...st, status: 1, isOnHold: false }
+          if (actionType === StageAction.CompleteStage || actionType === StageAction.TransferToNextStage)
+            return { ...st, status: 2, isPaused: false, isOnHold: false }
+          return st
+        })
+        queryClient.setQueryData(detailKey, { ...prev, stages: nextStages })
+      }
+      return { prev, detailKey }
+    },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['case-detail', caseId] })
-      void queryClient.invalidateQueries({ queryKey: ['cases'] })
-      void queryClient.invalidateQueries({ queryKey: ['case-stage-logs', caseId] })
-      void queryClient.invalidateQueries({ queryKey: ['dept-dashboard'] })
       setModal(null)
       setReason('')
       setNotes('')
       onNotify(pickLang(lang, 'تم تنفيذ إجراء المرحلة بنجاح ✓', 'Stage action completed ✓', 'Action enregistrée ✓'))
     },
-    onError: (e) => onNotify(e instanceof Error ? e.message : 'Error'),
+    onError: (e, _vars, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(ctx.detailKey, ctx.prev)
+      onNotify(e instanceof Error ? e.message : 'Error')
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['case-detail', caseId] })
+      void queryClient.invalidateQueries({ queryKey: ['cases'] })
+      void queryClient.invalidateQueries({ queryKey: ['case-stage-logs', caseId] })
+      void queryClient.invalidateQueries({ queryKey: ['dept-dashboard'] })
+    },
   })
 
   return (

@@ -23,8 +23,19 @@ public sealed class RemakesController(IRemakeService remakes) : ControllerBase
         [FromQuery] Guid? doctorId = null,
         [FromQuery] RemakeFaultParty? faultParty = null,
         [FromQuery] RemakePaymentType? paymentType = null,
-        CancellationToken ct = default) =>
-        Ok(await remakes.ListRemakesAsync(fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType, ct));
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        CancellationToken ct = default)
+    {
+        var normPage = page.GetValueOrDefault(1);
+        var normSize = pageSize ?? (page.HasValue ? 25 : 200);
+        var paged = await remakes.ListRemakesPagedAsync(
+            normPage, normSize, fromUtc, toUtc, technicianId, departmentId, doctorId, faultParty, paymentType, ct);
+        Response.Headers["X-Total-Count"] = paged.TotalCount.ToString();
+        Response.Headers["X-Page"] = paged.Page.ToString();
+        Response.Headers["X-Page-Size"] = paged.PageSize.ToString();
+        return Ok(paged.Items);
+    }
 
     [HttpPost("/api/v1/cases/{caseId:guid}/advanced-remake")]
     [Authorize(Policy = PermissionPolicies.CaseIntake)]

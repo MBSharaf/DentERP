@@ -15,27 +15,39 @@ namespace Denttag.Infrastructure.Services;
 
 public sealed class DepartmentService(
     AppDbContext db,
-    ITenantContext tenantContext) : IDepartmentService
+    ITenantContext tenantContext,
+    ILabCacheService cache) : IDepartmentService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+    private static readonly string[] DeptCacheSegments = [LabCacheKeys.DepartmentsActive, LabCacheKeys.DepartmentsAll];
 
-    public async Task<IReadOnlyList<DepartmentDto>> ListAsync(bool includeInactive = true, CancellationToken ct = default)
+    public Task<IReadOnlyList<DepartmentDto>> ListAsync(bool includeInactive = true, CancellationToken ct = default)
     {
-        var q = db.LabDepartments.AsNoTracking().Include(d => d.Members).AsQueryable();
-        if (!includeInactive) q = q.Where(d => d.IsActive);
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var segment = includeInactive ? LabCacheKeys.DepartmentsAll : LabCacheKeys.DepartmentsActive;
+        return cache.GetOrCreateAsync<IReadOnlyList<DepartmentDto>>(
+            tenantId,
+            segment,
+            TimeSpan.FromMinutes(2),
+            async innerCt =>
+            {
+                var q = db.LabDepartments.AsNoTracking().Include(d => d.Members).AsQueryable();
+                if (!includeInactive) q = q.Where(d => d.IsActive);
 
-        var depts = await q.OrderBy(d => d.SortOrder).ThenBy(d => d.NameAr).ToListAsync(ct);
+                var depts = await q.OrderBy(d => d.SortOrder).ThenBy(d => d.NameAr).ToListAsync(innerCt);
 
-        var activeCounts = await db.DentalCases.AsNoTracking()
-            .Where(c => c.CurrentDepartmentId != null
-                        && c.Status != CaseStatus.Delivered
-                        && c.Status != CaseStatus.Completed
-                        && c.Status != CaseStatus.Cancelled)
-            .GroupBy(c => c.CurrentDepartmentId!.Value)
-            .Select(g => new { DeptId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.DeptId, x => x.Count, ct);
+                var activeCounts = await db.DentalCases.AsNoTracking()
+                    .Where(c => c.CurrentDepartmentId != null
+                                && c.Status != CaseStatus.Delivered
+                                && c.Status != CaseStatus.Completed
+                                && c.Status != CaseStatus.Cancelled)
+                    .GroupBy(c => c.CurrentDepartmentId!.Value)
+                    .Select(g => new { DeptId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.DeptId, x => x.Count, innerCt);
 
-        return depts.Select(d => Map(d, activeCounts.GetValueOrDefault(d.Id))).ToList();
+                return depts.Select(d => Map(d, activeCounts.GetValueOrDefault(d.Id))).ToList();
+            },
+            ct);
     }
 
     public async Task<DepartmentDto> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -79,6 +91,7 @@ public sealed class DepartmentService(
 
         db.LabDepartments.Add(entity);
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantId, DeptCacheSegments, ct);
         return await GetByIdAsync(entity.Id, ct);
     }
 
@@ -109,6 +122,7 @@ public sealed class DepartmentService(
         if (request.SortOrder > 0) entity.SortOrder = request.SortOrder;
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantId, DeptCacheSegments, ct);
         return await GetByIdAsync(id, ct);
     }
 
@@ -121,6 +135,7 @@ public sealed class DepartmentService(
         entity.IsActive = false;
         entity.DeletedAtUtc = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(entity.TenantId, DeptCacheSegments, ct);
     }
 
     public async Task ReorderAsync(ReorderItemsRequest request, CancellationToken ct = default)
@@ -135,6 +150,7 @@ public sealed class DepartmentService(
                 d.SortOrder = order++;
         }
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantContext.GetRequiredTenantId(), DeptCacheSegments, ct);
     }
 
     public async Task<DepartmentDto> SetMembersAsync(Guid departmentId, SetDepartmentMembersRequest request, CancellationToken ct = default)
@@ -166,6 +182,7 @@ public sealed class DepartmentService(
         }
         db.DepartmentMembers.AddRange(newMembers);
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantId, DeptCacheSegments, ct);
         return await GetByIdAsync(departmentId, ct);
     }
 
@@ -177,12 +194,8 @@ public sealed class DepartmentService(
         var deptDto = await GetByIdAsync(departmentId, ct);
         var now = DateTimeOffset.UtcNow;
 
-        // Cases that have at least one stage belonging to this department
+        // Cases that have at least one stage belonging to this department (column-only projection — zero blobs!)
         var q = db.DentalCases.AsNoTracking()
-            .Include(c => c.Doctor)
-            .Include(c => c.Items)
-            .Include(c => c.Stages)
-            .AsSplitQuery()
             .Where(c => c.Status != CaseStatus.Cancelled && c.Stages.Any(s => s.DepartmentId == departmentId));
 
         if (!string.IsNullOrWhiteSpace(filter.Q))
@@ -201,7 +214,52 @@ public sealed class DepartmentService(
         if (filter.TechnicianId.HasValue)
             q = q.Where(c => c.Stages.Any(s => s.DepartmentId == departmentId && s.AssignedTechnicianId == filter.TechnicianId.Value));
 
-        var cases = await q.OrderBy(c => c.DueDateUtc).Take(200).ToListAsync(ct);
+        var cases = await q
+            .OrderBy(c => c.DueDateUtc)
+            .Take(200)
+            .Select(c => new
+            {
+                c.Id,
+                c.CaseNumber,
+                c.DoctorId,
+                DoctorNameAr = c.Doctor != null ? c.Doctor.FullNameAr : string.Empty,
+                DoctorNameEn = c.Doctor != null ? c.Doctor.FullNameEn : string.Empty,
+                c.PatientName,
+                c.Status,
+                c.DueDateUtc,
+                c.IsUrgent,
+                c.IsOnHold,
+                Items = c.Items.Select(i => new
+                {
+                    i.ServiceNameSnapshotAr,
+                    i.ServiceNameSnapshotEn,
+                    i.ToothNumbersCsv,
+                    i.UnitCount,
+                    i.Shade,
+                }).ToList(),
+                Stages = c.Stages.Select(s => new
+                {
+                    s.Id,
+                    s.SortOrder,
+                    s.DepartmentId,
+                    s.Stage,
+                    s.StageCode,
+                    s.StageNameAr,
+                    s.StageNameEn,
+                    s.Status,
+                    s.AssignedTechnicianId,
+                    s.AssignedTechnicianName,
+                    s.IsOnHold,
+                    s.IsPaused,
+                    s.RequiresManagerApproval,
+                    s.ApprovedByManagerId,
+                    s.RequiresDoctorApproval,
+                    s.ProblemReported,
+                    s.ProblemDescription,
+                }).ToList(),
+            })
+            .AsSplitQuery()
+            .ToListAsync(ct);
 
         var cards = new List<DepartmentCaseCardDto>();
         int pending = 0, inProgress = 0, overdue = 0, urgent = 0, waitingApproval = 0, completed = 0;
@@ -254,8 +312,8 @@ public sealed class DepartmentService(
                 c.Id,
                 c.CaseNumber,
                 c.DoctorId,
-                c.Doctor?.FullNameAr ?? string.Empty,
-                c.Doctor?.FullNameEn ?? string.Empty,
+                c.DoctorNameAr,
+                c.DoctorNameEn,
                 c.PatientName,
                 primary?.ServiceNameSnapshotAr ?? string.Empty,
                 primary?.ServiceNameSnapshotEn ?? string.Empty,
@@ -325,23 +383,35 @@ public sealed class DepartmentService(
 
 public sealed class WorkflowTemplateService(
     AppDbContext db,
-    ITenantContext tenantContext) : IWorkflowTemplateService
+    ITenantContext tenantContext,
+    ILabCacheService cache) : IWorkflowTemplateService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
+    private static readonly string[] WorkflowCacheSegments = [LabCacheKeys.WorkflowsActive, LabCacheKeys.WorkflowsAll];
 
-    public async Task<IReadOnlyList<WorkflowTemplateDto>> ListAsync(bool includeInactive = true, CancellationToken ct = default)
+    public Task<IReadOnlyList<WorkflowTemplateDto>> ListAsync(bool includeInactive = true, CancellationToken ct = default)
     {
-        var q = db.WorkflowTemplates.AsNoTracking().Include(w => w.Stages).AsQueryable();
-        if (!includeInactive) q = q.Where(w => w.IsActive);
+        var tenantId = tenantContext.GetRequiredTenantId();
+        var segment = includeInactive ? LabCacheKeys.WorkflowsAll : LabCacheKeys.WorkflowsActive;
+        return cache.GetOrCreateAsync<IReadOnlyList<WorkflowTemplateDto>>(
+            tenantId,
+            segment,
+            TimeSpan.FromMinutes(5),
+            async innerCt =>
+            {
+                var q = db.WorkflowTemplates.AsNoTracking().Include(w => w.Stages).AsQueryable();
+                if (!includeInactive) q = q.Where(w => w.IsActive);
 
-        var list = await q.OrderByDescending(w => w.IsDefault).ThenBy(w => w.NameAr).ToListAsync(ct);
-        var linkedCounts = await db.LabServices.AsNoTracking()
-            .Where(s => s.WorkflowTemplateId != null && s.IsActive)
-            .GroupBy(s => s.WorkflowTemplateId!.Value)
-            .Select(g => new { WfId = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.WfId, x => x.Count, ct);
+                var list = await q.OrderByDescending(w => w.IsDefault).ThenBy(w => w.NameAr).ToListAsync(innerCt);
+                var linkedCounts = await db.LabServices.AsNoTracking()
+                    .Where(s => s.WorkflowTemplateId != null && s.IsActive)
+                    .GroupBy(s => s.WorkflowTemplateId!.Value)
+                    .Select(g => new { WfId = g.Key, Count = g.Count() })
+                    .ToDictionaryAsync(x => x.WfId, x => x.Count, innerCt);
 
-        return list.Select(w => Map(w, linkedCounts.GetValueOrDefault(w.Id))).ToList();
+                return list.Select(w => Map(w, linkedCounts.GetValueOrDefault(w.Id))).ToList();
+            },
+            ct);
     }
 
     public async Task<WorkflowTemplateDto> GetByIdAsync(Guid id, CancellationToken ct = default)
@@ -382,6 +452,7 @@ public sealed class WorkflowTemplateService(
 
         db.WorkflowTemplates.Add(entity);
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantId, WorkflowCacheSegments, ct);
         return await GetByIdAsync(entity.Id, ct);
     }
 
@@ -421,6 +492,7 @@ public sealed class WorkflowTemplateService(
         }
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(tenantId, WorkflowCacheSegments, ct);
         return await GetByIdAsync(entity.Id, ct);
     }
 
@@ -434,6 +506,7 @@ public sealed class WorkflowTemplateService(
         entity.IsDefault = false;
         entity.DeletedAtUtc = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync(ct);
+        await cache.RemoveManyAsync(entity.TenantId, WorkflowCacheSegments, ct);
     }
 
     public async Task<IReadOnlyList<WorkflowTemplateDto>> SeedStarterTemplatesAsync(CancellationToken ct = default)
@@ -441,6 +514,7 @@ public sealed class WorkflowTemplateService(
         var tenantId = tenantContext.GetRequiredTenantId();
         var seeder = new DefaultWorkflowSeeder(db);
         await seeder.SeedAsync(tenantId, ct);
+        await cache.RemoveManyAsync(tenantId, [LabCacheKeys.WorkflowsActive, LabCacheKeys.WorkflowsAll, LabCacheKeys.DepartmentsActive, LabCacheKeys.DepartmentsAll], ct);
         return await ListAsync(true, ct);
     }
 

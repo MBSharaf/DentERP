@@ -19,6 +19,7 @@ import {
 import { fmtDate } from '../api/enums'
 import { SpotlightCard } from '../components/SpotlightCard'
 import { useAuth } from '../context/AuthContext'
+import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
 interface SupportTicketsViewProps {
@@ -47,6 +48,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
 
   const [statusFilter, setStatusFilter] = useState('')
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [replyText, setReplyText] = useState('')
   const [replyStatus, setReplyStatus] = useState<number | ''>('')
@@ -65,12 +67,12 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
   const basePath = mode === 'platform' ? '/api/v1/platform/tickets' : '/api/v1/lab/support-tickets'
 
   const ticketsQuery = useQuery({
-    queryKey: ['support-tickets', mode, statusFilter, search],
+    queryKey: ['support-tickets', mode, statusFilter, debouncedSearch],
     queryFn: () => {
       if (mode === 'platform') {
         const qs = new URLSearchParams()
         if (statusFilter) qs.set('status', statusFilter)
-        if (search.trim()) qs.set('search', search.trim())
+        if (debouncedSearch.trim()) qs.set('search', debouncedSearch.trim())
         return authedJson<SupportTicketSummary[]>(`${basePath}${qs.toString() ? `?${qs}` : ''}`)
       }
       return authedJson<SupportTicketSummary[]>(basePath)
@@ -451,7 +453,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
                 <X size={15} />
               </button>
             </div>
-            <img src={previewImg.url} alt={previewImg.name} className="max-h-[72vh] w-full rounded-xl object-contain" />
+            <img src={previewImg.url} alt={previewImg.name} loading="lazy" decoding="async" className="max-h-[72vh] w-full rounded-xl object-contain" />
           </div>
         </div>
       )}

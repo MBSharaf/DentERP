@@ -542,7 +542,36 @@ export function setPortalLinkAccessToken(token: string | null): void {
   activePortalLinkToken = token
 }
 
-/** Authenticated fetch wrapper supporting automatic token refresh for JSON, FormData, and Blob streams. */
+/**
+ * In-flight GET request deduplication map: if two components or double-invoked effects
+ * request the exact same GET endpoint concurrently, they share ONE network round-trip and
+ * each caller receives an independent cloned Response.
+ */
+const inFlightGets = new Map<string, Promise<Response>>()
+
+async function executeAuthedFetch(url: string, init: RequestInit, headers: Headers): Promise<Response> {
+  let res = await fetch(url, { ...init, headers })
+  if (res.status === 401 && !activePortalLinkToken && !url.includes('/api/v1/auth/')) {
+    const newToken = await refreshAccessToken()
+    if (newToken) {
+      headers.set('Authorization', `Bearer ${newToken}`)
+      res = await fetch(url, { ...init, headers })
+    }
+  }
+  if (res.status === 402 && !url.includes('/api/v1/auth/') && !url.includes('/api/v1/lab/subscription')) {
+    let detail: string | undefined
+    try {
+      const cloned = (await res.clone().json()) as Record<string, unknown>
+      if (typeof cloned.detail === 'string') detail = cloned.detail
+    } catch {
+      // ignore
+    }
+    onSubscriptionExpiredCallback?.(detail)
+  }
+  return res
+}
+
+/** Authenticated fetch wrapper supporting automatic token refresh + in-flight GET deduplication. */
 export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
   if (import.meta.env.VITE_DEMO_PREVIEW === 'true') {
     const { handleDemoPreviewFetch } = await import('./demoPreviewServer')
@@ -563,25 +592,58 @@ export async function authedFetch(path: string, init: RequestInit = {}): Promise
     headers.set('Authorization', `Bearer ${token}`)
   }
 
-  let res = await fetch(url, { ...init, headers })
-  if (res.status === 401 && !activePortalLinkToken && !url.includes('/api/v1/auth/')) {
-    const newToken = await refreshAccessToken()
-    if (newToken) {
-      headers.set('Authorization', `Bearer ${newToken}`)
-      res = await fetch(url, { ...init, headers })
-    }
+  const method = (init.method ?? 'GET').toUpperCase()
+  const canDedupe = method === 'GET' && !init.signal
+  if (!canDedupe) {
+    return executeAuthedFetch(url, init, headers)
   }
-  if (res.status === 402 && !url.includes('/api/v1/auth/') && !url.includes('/api/v1/lab/subscription')) {
-    let detail: string | undefined
+
+  const authFingerprint = token ? token.slice(-16) : 'anon'
+  const dedupeKey = `${authFingerprint}:${url}`
+  const existing = inFlightGets.get(dedupeKey)
+  if (existing) {
+    const shared = await existing
+    return shared.clone()
+  }
+
+  const promise = executeAuthedFetch(url, init, headers).finally(() => {
+    inFlightGets.delete(dedupeKey)
+  })
+  inFlightGets.set(dedupeKey, promise)
+  const result = await promise
+  return result.clone()
+}
+
+export interface PagedHeaderResult<T> {
+  items: T
+  totalCount: number | null
+  page: number
+  pageSize: number
+}
+
+/** Fetches a JSON array endpoint that exposes X-Total-Count / X-Page / X-Page-Size pagination headers. */
+export async function authedPagedList<T>(path: string): Promise<PagedHeaderResult<T>> {
+  const res = await authedFetch(path, { method: 'GET' })
+  if (!res.ok) {
+    let message = `HTTP ${res.status}`
     try {
-      const cloned = (await res.clone().json()) as Record<string, unknown>
-      if (typeof cloned.detail === 'string') detail = cloned.detail
+      const err = (await res.json()) as Record<string, unknown>
+      message = extractApiError(err, message)
     } catch {
-      // ignore
+      // keep status message
     }
-    onSubscriptionExpiredCallback?.(detail)
+    throw new Error(message)
   }
-  return res
+  const totalHeader = res.headers.get('X-Total-Count')
+  const pageHeader = res.headers.get('X-Page')
+  const sizeHeader = res.headers.get('X-Page-Size')
+  const items = (await res.json()) as T
+  return {
+    items,
+    totalCount: totalHeader ? Number.parseInt(totalHeader, 10) : null,
+    page: pageHeader ? Number.parseInt(pageHeader, 10) : 1,
+    pageSize: sizeHeader ? Number.parseInt(sizeHeader, 10) : 25,
+  }
 }
 
 export async function authedJson<T>(path: string, init: RequestInit = {}): Promise<T> {

@@ -20,7 +20,8 @@ public sealed class CaseService(
     ICurrentUser currentUser,
     IPriceResolver priceResolver,
     INotificationService notifications,
-    ITenantSequenceGenerator sequences) : ICaseService
+    ITenantSequenceGenerator sequences,
+    ILabCacheService cache) : ICaseService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -72,24 +73,114 @@ public sealed class CaseService(
         else if (string.Equals(query.BillingState, "invoiced", StringComparison.OrdinalIgnoreCase))
             q = q.Where(c => c.InvoiceId != null);
 
-        // Execute Count and Skip/Take strictly inside SQL Server with AsSplitQuery (prevents OOM & Cartesian explosion at 5,000-lab scale!)
+        // Execute Count and Skip/Take strictly inside SQL Server with column-only projection
+        // (avoids hydrating huge ShadeDiagramImageBase64, WorkflowSnapshotJson, and full Attachment rows!)
         var total = await q.CountAsync(ct);
-        var pageEntities = total == 0
-            ? []
-            : await q
-                .Include(c => c.Doctor)
-                .Include(c => c.Clinic)
-                .Include(c => c.Invoice)
-                .Include(c => c.Items)
-                .Include(c => c.Stages)
-                .Include(c => c.Attachments)
-                .AsSplitQuery()
-                .OrderByDescending(c => c.CreatedAtUtc)
-                .Skip(query.Skip)
-                .Take(query.NormalizedPageSize)
-                .ToListAsync(ct);
+        if (total == 0)
+            return PagedResult<CaseSummaryDto>.Create([], query.NormalizedPage, query.NormalizedPageSize, 0);
 
-        var pageItems = pageEntities.Select(MapSummary).ToList();
+        var showMoney = ShowMoney;
+        var pageRows = await q
+            .OrderByDescending(c => c.CreatedAtUtc)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .Select(c => new
+            {
+                c.Id,
+                c.CaseNumber,
+                c.DoctorId,
+                DoctorNameAr = c.Doctor != null ? c.Doctor.FullNameAr : string.Empty,
+                DoctorNameEn = c.Doctor != null ? c.Doctor.FullNameEn : string.Empty,
+                ClinicName = c.Clinic != null ? c.Clinic.Name : null,
+                c.PatientName,
+                c.Status,
+                c.IsUrgent,
+                c.IsMockup,
+                c.ParentCaseId,
+                c.OriginalResponsibleTechnicianName,
+                c.DueDateUtc,
+                c.CreatedAtUtc,
+                c.TotalAmount,
+                c.InvoiceId,
+                InvoiceNumber = c.Invoice != null ? c.Invoice.InvoiceNumber : null,
+                AttachmentCount = c.Attachments.Count,
+                c.CurrentDepartmentId,
+                c.CurrentDepartmentName,
+                c.CurrentStageNameAr,
+                c.CurrentStageNameEn,
+                c.IsOnHold,
+                Items = c.Items.Select(i => new
+                {
+                    i.CategorySnapshot,
+                    i.ServiceNameSnapshotAr,
+                    i.ServiceNameSnapshotEn,
+                    i.ToothNumbersCsv,
+                    i.UnitCount,
+                    i.Shade,
+                }).ToList(),
+                Stages = c.Stages.Select(s => new
+                {
+                    s.Id,
+                    s.Stage,
+                    s.SortOrder,
+                    s.Status,
+                    s.AssignedTechnicianId,
+                    s.AssignedTechnicianName,
+                    s.DepartmentId,
+                    s.DepartmentName,
+                    s.StageNameAr,
+                    s.StageNameEn,
+                }).ToList(),
+            })
+            .AsSplitQuery()
+            .ToListAsync(ct);
+
+        var pageItems = pageRows.Select(c =>
+        {
+            var primary = c.Items.FirstOrDefault();
+            var activeStage = c.Stages.OrderBy(s => s.SortOrder)
+                .FirstOrDefault(s => s.Status is StageStatus.InProgress or StageStatus.RevisionRequired or StageStatus.NotStarted)
+                ?? c.Stages.OrderByDescending(s => s.SortOrder).FirstOrDefault();
+            var doneCount = c.Stages.Count(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
+            var progress = c.Stages.Count == 0 ? 0 : (int)Math.Round(doneCount * 100.0 / c.Stages.Count);
+
+            return new CaseSummaryDto(
+                c.Id,
+                c.CaseNumber,
+                c.DoctorId,
+                c.DoctorNameAr,
+                c.DoctorNameEn,
+                c.ClinicName,
+                c.PatientName,
+                primary?.CategorySnapshot ?? string.Empty,
+                primary?.ServiceNameSnapshotAr ?? string.Empty,
+                primary?.ServiceNameSnapshotEn ?? string.Empty,
+                string.Join(" | ", c.Items.Select(i => i.ToothNumbersCsv).Where(s => !string.IsNullOrEmpty(s))),
+                c.Items.Sum(i => i.UnitCount),
+                primary?.Shade ?? "A2",
+                c.Status,
+                activeStage?.Stage,
+                activeStage?.Id,
+                activeStage?.AssignedTechnicianId,
+                activeStage?.AssignedTechnicianName,
+                progress,
+                c.IsUrgent,
+                c.IsMockup,
+                c.ParentCaseId.HasValue || c.Status == CaseStatus.Remake,
+                c.OriginalResponsibleTechnicianName,
+                c.DueDateUtc,
+                c.CreatedAtUtc,
+                showMoney ? c.TotalAmount : null,
+                c.InvoiceId,
+                c.InvoiceNumber,
+                c.AttachmentCount,
+                c.CurrentDepartmentId ?? activeStage?.DepartmentId,
+                c.CurrentDepartmentName ?? activeStage?.DepartmentName,
+                c.CurrentStageNameAr ?? (string.IsNullOrWhiteSpace(activeStage?.StageNameAr) ? null : activeStage.StageNameAr),
+                c.CurrentStageNameEn ?? (string.IsNullOrWhiteSpace(activeStage?.StageNameEn) ? null : activeStage.StageNameEn),
+                c.IsOnHold);
+        }).ToList();
+
         return PagedResult<CaseSummaryDto>.Create(pageItems, query.NormalizedPage, query.NormalizedPageSize, total);
     }
 
@@ -200,17 +291,34 @@ public sealed class CaseService(
         var priceOverridden = false;
         LabService? primaryService = null;
 
+        // Batch-load all distinct services & doctor-specific prices BEFORE the loop (eliminates 3N+1 queries!)
+        var distinctServiceIds = request.Items
+            .Select(i => request.IsMockup && mockupService is not null ? mockupService.Id : i.LabServiceId)
+            .Distinct()
+            .ToList();
+
+        var servicesById = await db.LabServices.AsNoTracking()
+            .Where(s => distinctServiceIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, ct);
+
+        foreach (var sid in distinctServiceIds)
+        {
+            if (!servicesById.ContainsKey(sid))
+                throw new NotFoundException(nameof(LabService), sid);
+        }
+
+        var resolvedPrices = await priceResolver.ResolveUnitPricesBatchAsync(doctor.Id, distinctServiceIds, ct);
+
         foreach (var input in request.Items)
         {
             var serviceId = request.IsMockup && mockupService is not null ? mockupService.Id : input.LabServiceId;
-            var service = await db.LabServices.AsNoTracking().FirstOrDefaultAsync(s => s.Id == serviceId, ct)
-                          ?? throw new NotFoundException(nameof(LabService), serviceId);
+            var service = servicesById[serviceId];
             primaryService ??= service;
 
             var validTeeth = FdiToothValidator.ParseAndValidate(input.ToothNumbersCsv, service.UnitType);
             var units = CasePricingCalculator.ComputeUnitCount(service.UnitType, validTeeth, input.ExplicitUnits);
 
-            var resolved = await priceResolver.ResolveUnitPriceAsync(doctor.Id, service.Id, ct);
+            var resolved = resolvedPrices[service.Id];
             decimal unitPrice;
             PriceSource source;
 
@@ -419,6 +527,8 @@ public sealed class CaseService(
 
         db.DentalCases.Add(entity);
         await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(tenantId, ct);
+        await cache.RemoveManyAsync(tenantId, [LabCacheKeys.DepartmentsActive, LabCacheKeys.DepartmentsAll], ct);
 
         if (initialTech is not null)
         {
@@ -1134,52 +1244,6 @@ public sealed class CaseService(
             .ToList();
 
         return new UserScopeInfo(user.Id, true, stages, categories);
-    }
-
-    private CaseSummaryDto MapSummary(DentalCase c)
-    {
-        var primary = c.Items.FirstOrDefault();
-        var activeStage = c.Stages.OrderBy(s => s.SortOrder)
-            .FirstOrDefault(s => s.Status is StageStatus.InProgress or StageStatus.RevisionRequired or StageStatus.NotStarted)
-            ?? c.Stages.OrderByDescending(s => s.SortOrder).FirstOrDefault();
-        var doneCount = c.Stages.Count(s => s.Status is StageStatus.Completed or StageStatus.Skipped);
-        var progress = c.Stages.Count == 0 ? 0 : (int)Math.Round(doneCount * 100.0 / c.Stages.Count);
-
-        return new CaseSummaryDto(
-            c.Id,
-            c.CaseNumber,
-            c.DoctorId,
-            c.Doctor?.FullNameAr ?? string.Empty,
-            c.Doctor?.FullNameEn ?? string.Empty,
-            c.Clinic?.Name,
-            c.PatientName,
-            primary?.CategorySnapshot ?? string.Empty,
-            primary?.ServiceNameSnapshotAr ?? string.Empty,
-            primary?.ServiceNameSnapshotEn ?? string.Empty,
-            string.Join(" | ", c.Items.Select(i => i.ToothNumbersCsv).Where(s => !string.IsNullOrEmpty(s))),
-            c.Items.Sum(i => i.UnitCount),
-            primary?.Shade ?? "A2",
-            c.Status,
-            activeStage?.Stage,
-            activeStage?.Id,
-            activeStage?.AssignedTechnicianId,
-            activeStage?.AssignedTechnicianName,
-            progress,
-            c.IsUrgent,
-            c.IsMockup,
-            c.ParentCaseId.HasValue || c.Status == CaseStatus.Remake,
-            c.OriginalResponsibleTechnicianName,
-            c.DueDateUtc,
-            c.CreatedAtUtc,
-            ShowMoney ? c.TotalAmount : null,
-            c.InvoiceId,
-            c.Invoice?.InvoiceNumber,
-            c.Attachments.Count,
-            c.CurrentDepartmentId ?? activeStage?.DepartmentId,
-            c.CurrentDepartmentName ?? activeStage?.DepartmentName,
-            c.CurrentStageNameAr ?? (string.IsNullOrWhiteSpace(activeStage?.StageNameAr) ? null : activeStage.StageNameAr),
-            c.CurrentStageNameEn ?? (string.IsNullOrWhiteSpace(activeStage?.StageNameEn) ? null : activeStage.StageNameEn),
-            c.IsOnHold);
     }
 
     private CaseDetailDto MapDetail(DentalCase c, string? parentCaseNumber = null)

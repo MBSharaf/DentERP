@@ -246,6 +246,15 @@ def write_og_card(dark_mark: Image.Image, out_path: Path) -> None:
     draw.text((116, 511), "Start 30-Day Free Trial  ->", fill=(255, 255, 255, 255), font=f_badge)
 
     card.convert("RGB").save(out_path, format="PNG", optimize=True)
+    card.convert("RGB").save(out_path.with_suffix(".webp"), format="WEBP", quality=86, method=6)
+    card.convert("RGB").save(out_path.with_suffix(".avif"), format="AVIF", quality=78)
+
+
+def save_modern_formats(img: Image.Image, png_path: Path, *, webp_quality: int = 88, avif_quality: int = 80) -> None:
+    """Save PNG fallback alongside next-gen WebP and AVIF variants for <picture> delivery."""
+    img.save(png_path, format="PNG", optimize=True)
+    img.save(png_path.with_suffix(".webp"), format="WEBP", quality=webp_quality, method=6)
+    img.save(png_path.with_suffix(".avif"), format="AVIF", quality=avif_quality)
 
 
 def main() -> None:
@@ -260,15 +269,17 @@ def main() -> None:
         light_tight, dark_tight = extract_rgba_from_white_bg(args.source)
         light_512 = fit_square(light_tight, 512, pad_ratio=0.05)
         dark_512 = fit_square(dark_tight, 512, pad_ratio=0.05)
-        light_512.save(PUBLIC_DIR / "logo-mark.png", optimize=True)
-        dark_512.save(PUBLIC_DIR / "logo-mark-dark.png", optimize=True)
+        save_modern_formats(light_512, PUBLIC_DIR / "logo-mark.png")
+        save_modern_formats(dark_512, PUBLIC_DIR / "logo-mark-dark.png")
     else:
         light_512 = Image.open(PUBLIC_DIR / "logo-mark.png").convert("RGBA")
         dark_512 = Image.open(PUBLIC_DIR / "logo-mark-dark.png").convert("RGBA")
+        save_modern_formats(light_512, PUBLIC_DIR / "logo-mark.png")
+        save_modern_formats(dark_512, PUBLIC_DIR / "logo-mark-dark.png")
 
     # Compact high-DPI assets imported directly into React (Vite hashed + works under any base path)
-    light_512.resize((256, 256), Image.LANCZOS).save(SRC_ASSETS_DIR / "logo-mark.png", optimize=True)
-    dark_512.resize((256, 256), Image.LANCZOS).save(SRC_ASSETS_DIR / "logo-mark-dark.png", optimize=True)
+    save_modern_formats(light_512.resize((256, 256), Image.LANCZOS), SRC_ASSETS_DIR / "logo-mark.png")
+    save_modern_formats(dark_512.resize((256, 256), Image.LANCZOS), SRC_ASSETS_DIR / "logo-mark-dark.png")
 
     # PWA & browser icons
     render_tile(light_512, 192, rounded=True, scale=0.84).save(ICONS_DIR / "icon-192.png", optimize=True)

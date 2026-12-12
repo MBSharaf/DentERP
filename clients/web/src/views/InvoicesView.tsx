@@ -9,7 +9,7 @@ import {
   X,
 } from '@phosphor-icons/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import {
   INVOICE_STATUS_META,
@@ -20,7 +20,10 @@ import {
   fmtDate,
   fmtMoney,
 } from '../api/enums'
+import { PaginationBar } from '../components/PaginationBar'
+import { ListRowsSkeleton } from '../components/Skeleton'
 import { SpotlightCard } from '../components/SpotlightCard'
+import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
 interface InvoiceSummaryDto {
@@ -48,7 +51,14 @@ interface InvoicesViewProps {
 export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
   const queryClient = useQueryClient()
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
+  const [page, setPage] = useState(1)
+  const INVOICES_PAGE_SIZE = 25
   const [modeFilter, setModeFilter] = useState<'all' | 'consolidated' | 'single'>('all')
+
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch])
   const [payTarget, setPayTarget] = useState<InvoiceSummaryDto | null>(null)
   const [payAmount, setPayAmount] = useState('')
   const [payMethod, setPayMethod] = useState<number>(PaymentMethod.InstaPay)
@@ -63,11 +73,12 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
   }
 
   const invoicesQuery = useQuery({
-    queryKey: ['invoices', search],
+    queryKey: ['invoices', page, debouncedSearch],
     queryFn: () =>
-      authedJson<{ items: InvoiceSummaryDto[] }>(
-        `/api/v1/invoices?pageSize=100${search.trim() ? `&q=${encodeURIComponent(search.trim())}` : ''}`,
+      authedJson<{ items: InvoiceSummaryDto[]; totalCount: number }>(
+        `/api/v1/invoices?page=${page}&pageSize=${INVOICES_PAGE_SIZE}${debouncedSearch.trim() ? `&q=${encodeURIComponent(debouncedSearch.trim())}` : ''}`,
       ),
+    placeholderData: (prev) => prev,
   })
 
   const invalidate = () => {
@@ -193,7 +204,9 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
 
       {/* Mobile Native Invoices Cards (<md) */}
       <div className="space-y-3 md:hidden">
-        {invoices.length === 0 ? (
+        {invoicesQuery.isLoading ? (
+          <ListRowsSkeleton rows={5} />
+        ) : invoices.length === 0 ? (
           <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
             {lang === 'ar' ? 'لا توجد فواتير صادرة بعد.' : 'No invoices issued yet.'}
           </SpotlightCard>
@@ -288,7 +301,13 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
               </tr>
             </thead>
             <tbody>
-              {invoices.length === 0 ? (
+              {invoicesQuery.isLoading ? (
+                <tr>
+                  <td colSpan={7} className="p-4">
+                    <ListRowsSkeleton rows={5} />
+                  </td>
+                </tr>
+              ) : invoices.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center" style={{ color: 'var(--ink-muted)' }}>
                     {lang === 'ar' ? 'لا توجد فواتير صادرة بعد — أصدر فاتورة من شاشة الحالات أو الدكاترة.' : 'No invoices issued yet.'}
@@ -385,6 +404,15 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
           </table>
         </div>
       </SpotlightCard>
+
+      <PaginationBar
+        lang={lang}
+        page={page}
+        pageSize={INVOICES_PAGE_SIZE}
+        totalCount={invoicesQuery.data?.totalCount ?? invoices.length}
+        onPageChange={setPage}
+        isFetching={invoicesQuery.isFetching}
+      />
 
       {/* Payment Modal */}
       {payTarget && (

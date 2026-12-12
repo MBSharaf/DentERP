@@ -11,16 +11,25 @@ namespace Denttag.Infrastructure.Services;
 public sealed class LabProfileService(
     AppDbContext db,
     ITenantContext tenantContext,
-    IFileStorageService storage) : ILabProfileService
+    IFileStorageService storage,
+    ILabCacheService cache) : ILabProfileService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
-    public async Task<LabProfileDto> GetProfileAsync(CancellationToken ct = default)
+    public Task<LabProfileDto> GetProfileAsync(CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
-        var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, ct)
-                  ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-        return Map(lab);
+        return cache.GetOrCreateAsync(
+            tenantId,
+            LabCacheKeys.LabProfile,
+            TimeSpan.FromMinutes(5),
+            async innerCt =>
+            {
+                var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, innerCt)
+                          ?? throw new NotFoundException(nameof(Laboratory), tenantId);
+                return Map(lab);
+            },
+            ct);
     }
 
     public async Task<LabProfileDto> UpdateProfileAsync(UpdateLabProfileRequest request, CancellationToken ct = default)
@@ -54,6 +63,7 @@ public sealed class LabProfileService(
         lab.InvoiceDisplayOptionsJson = JsonSerializer.Serialize(request.DisplayOptions ?? new InvoiceDisplayOptions(), JsonOpts);
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveAsync(tenantId, LabCacheKeys.LabProfile, ct);
         return Map(lab);
     }
 
@@ -94,6 +104,7 @@ public sealed class LabProfileService(
         }
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveAsync(tenantId, LabCacheKeys.LabProfile, ct);
         return Map(lab);
     }
 
@@ -115,6 +126,7 @@ public sealed class LabProfileService(
         }
 
         await db.SaveChangesAsync(ct);
+        await cache.RemoveAsync(tenantId, LabCacheKeys.LabProfile, ct);
         return Map(lab);
     }
 

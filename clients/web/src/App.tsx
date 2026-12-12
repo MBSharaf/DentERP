@@ -61,8 +61,10 @@ import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { SiteFooter } from './components/SiteFooter'
 import { PaymobReturnNotice } from './components/PaymobReturnNotice'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
+import { PageSkeleton } from './components/Skeleton'
 import { canRoleViewSubscription, SubscriptionCountdownBanner, subscriptionNeedsAttention } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
+import { useDebounce } from './hooks/useDebounce'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
 import { navigatePublic, usePublicRoute } from './lib/publicRoutes'
 
@@ -111,16 +113,7 @@ const LAB_REJECTED = LAB_APPROVAL_STATES.indexOf('Rejected')
 const FinanceUnlockModal = lazy(() => import('./components/FinanceUnlockModal').then((m) => ({ default: m.FinanceUnlockModal })))
 
 function ViewLoadingFallback() {
-  return (
-    <div className="bento-card flex min-h-[260px] items-center justify-center p-8">
-      <div className="flex flex-col items-center gap-3">
-        <div className="h-8 w-8 animate-spin rounded-full border-3 border-[#76ABAE]/25 border-t-[#76ABAE]" />
-        <p className="text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
-          جاري التحميل...
-        </p>
-      </div>
-    </div>
-  )
+  return <PageSkeleton />
 }
 
 interface SearchHit {
@@ -319,16 +312,18 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [isAuthenticated])
 
+  const debouncedSearchQuery = useDebounce(searchQuery, 260)
+
   const labSearchQuery = useQuery({
-    queryKey: ['global-search-lab', searchQuery],
-    queryFn: () => authedJson<LabGlobalSearchResult>(`/api/v1/cases/search?q=${encodeURIComponent(searchQuery.trim())}`),
-    enabled: isAuthenticated && !isPlatformTeam && searchOpen && searchQuery.trim().length >= 1,
+    queryKey: ['global-search-lab', debouncedSearchQuery],
+    queryFn: () => authedJson<LabGlobalSearchResult>(`/api/v1/cases/search?q=${encodeURIComponent(debouncedSearchQuery.trim())}`),
+    enabled: isAuthenticated && !isPlatformTeam && searchOpen && debouncedSearchQuery.trim().length >= 1,
   })
 
   const platformSearchQuery = useQuery({
-    queryKey: ['global-search-platform', searchQuery],
-    queryFn: () => authedJson<PlatformGlobalSearchResult>(`/api/v1/platform/search?q=${encodeURIComponent(searchQuery.trim())}`),
-    enabled: isAuthenticated && isPlatformTeam && searchOpen && searchQuery.trim().length >= 1,
+    queryKey: ['global-search-platform', debouncedSearchQuery],
+    queryFn: () => authedJson<PlatformGlobalSearchResult>(`/api/v1/platform/search?q=${encodeURIComponent(debouncedSearchQuery.trim())}`),
+    enabled: isAuthenticated && isPlatformTeam && searchOpen && debouncedSearchQuery.trim().length >= 1,
   })
 
   const labBroadcastsQuery = useQuery({

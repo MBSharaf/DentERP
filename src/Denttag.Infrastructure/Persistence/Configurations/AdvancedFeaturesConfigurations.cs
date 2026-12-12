@@ -62,6 +62,8 @@ public sealed class AdvancedFeaturesConfigurations :
         b.HasIndex(x => new { x.TenantId, x.RequestNumber }).IsUnique();
         b.HasIndex(x => new { x.TenantId, x.CaseId });
         b.HasIndex(x => new { x.TenantId, x.SupplierId, x.Status });
+        b.HasIndex(x => new { x.TenantId, x.Status, x.ExpectedDeliveryDateUtc });
+        b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
         b.HasIndex(x => x.ShareTokenHash)
             .IsUnique()
             .HasFilter("[ShareTokenHash] IS NOT NULL AND [ShareTokenHash] <> ''");

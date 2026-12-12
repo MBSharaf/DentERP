@@ -6,12 +6,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Denttag.Api.Middleware;
 
+internal sealed record LabGuardSnapshot(
+    LabApprovalStatus ApprovalStatus,
+    bool IsActive,
+    SubscriptionStatus SubscriptionStatus,
+    DateTimeOffset SubscriptionEndsAtUtc,
+    decimal MonthlySubscriptionPrice);
+
 /// <summary>
 /// A self-registered lab can sign in but cannot use the system until the platform approves it.
 /// Lab users get 403 lab_pending_approval / lab_rejected everywhere except sign-in and their own profile.
+/// Fetches the minimal guard columns once per HTTP request and shares them with SubscriptionGuardMiddleware
+/// via HttpContext.Items, eliminating a duplicate Laboratories SQL round-trip on every API request.
 /// </summary>
 public sealed class LabApprovalGuardMiddleware(RequestDelegate next)
 {
+    internal const string SnapshotItemKey = "Denttag.LabGuardSnapshot";
+
     private static readonly string[] ExemptPrefixes =
     [
         "/health",
@@ -40,18 +51,26 @@ public sealed class LabApprovalGuardMiddleware(RequestDelegate next)
             return;
         }
 
-        var status = await db.Laboratories.AsNoTracking()
+        var snapshot = await db.Laboratories.AsNoTracking()
             .Where(l => l.Id == tenantId)
-            .Select(l => (LabApprovalStatus?)l.ApprovalStatus)
+            .Select(l => new LabGuardSnapshot(
+                l.ApprovalStatus,
+                l.IsActive,
+                l.SubscriptionStatus,
+                l.SubscriptionEndsAtUtc,
+                l.MonthlySubscriptionPrice))
             .FirstOrDefaultAsync(context.RequestAborted);
 
-        if (status is null or LabApprovalStatus.Approved)
+        if (snapshot is not null)
+            context.Items[SnapshotItemKey] = snapshot;
+
+        if (snapshot is null || snapshot.ApprovalStatus == LabApprovalStatus.Approved)
         {
             await next(context);
             return;
         }
 
-        var rejected = status == LabApprovalStatus.Rejected;
+        var rejected = snapshot.ApprovalStatus == LabApprovalStatus.Rejected;
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         context.Response.ContentType = "application/problem+json";
         await context.Response.WriteAsJsonAsync(new ProblemDetails

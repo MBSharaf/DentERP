@@ -88,6 +88,7 @@ public sealed record ResolvedPrice(decimal UnitPrice, string Source);
 public interface IPriceResolver
 {
     Task<ResolvedPrice> ResolveUnitPriceAsync(Guid doctorId, Guid labServiceId, CancellationToken ct = default);
+    Task<IReadOnlyDictionary<Guid, ResolvedPrice>> ResolveUnitPricesBatchAsync(Guid doctorId, IReadOnlyCollection<Guid> labServiceIds, CancellationToken ct = default);
 }
 
 public interface IDoctorService

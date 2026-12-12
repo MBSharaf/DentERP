@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
 import { SpotlightCard } from '../components/SpotlightCard'
+import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
 // Matches Denttag.Domain.Entities.BlockTranslucency
@@ -90,6 +91,7 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
   const queryClient = useQueryClient()
   const [toast, setToast] = useState<string | null>(null)
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 280)
   const [form, setForm] = useState({ blockName: '', translucency: Translucency.Multilayer as number, scaleFactor: '1.2500', vitaShade: 'A2', lotNumber: '', notes: '' })
   const [linkBlock, setLinkBlock] = useState<MillingBlockDto | null>(null)
   const [openBlockId, setOpenBlockId] = useState<string | null>(null)
@@ -100,9 +102,9 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
   }
 
   const blocksQuery = useQuery({
-    queryKey: ['milling-blocks', search],
+    queryKey: ['milling-blocks', debouncedSearch],
     queryFn: () =>
-      authedJson<{ items: MillingBlockDto[] }>(`/api/v1/milling/blocks?pageSize=100${search ? `&search=${encodeURIComponent(search)}` : ''}`),
+      authedJson<{ items: MillingBlockDto[] }>(`/api/v1/milling/blocks?pageSize=100${debouncedSearch.trim() ? `&search=${encodeURIComponent(debouncedSearch.trim())}` : ''}`),
   })
 
   const createMutation = useMutation({

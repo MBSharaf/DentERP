@@ -745,9 +745,6 @@ public sealed class DoctorPortalService(
         var now = DateTimeOffset.UtcNow;
 
         var q = db.DentalCases.AsNoTracking()
-            .Include(c => c.Items)
-            .Include(c => c.Stages)
-            .AsSplitQuery()
             .Where(c => c.DoctorId == doctorId && c.Status != CaseStatus.Cancelled);
 
         if (!settings.ShowDeliveredCases)
@@ -780,10 +777,44 @@ public sealed class DoctorPortalService(
         else if (bucket == "delivered") q = q.Where(c => c.Status == CaseStatus.Delivered || c.Status == CaseStatus.Completed);
 
         var total = await q.CountAsync(ct);
+        if (total == 0)
+            return PagedResult<PortalCaseDto>.Create([], query.NormalizedPage, query.NormalizedPageSize, 0);
+
+        // Column-only SQL projection — excludes ShadeDiagramImageBase64 & WorkflowSnapshotJson blobs!
         var entities = await q
             .OrderByDescending(c => c.CreatedAtUtc)
             .Skip(query.Skip)
             .Take(query.NormalizedPageSize)
+            .Select(c => new
+            {
+                c.Id,
+                c.CaseNumber,
+                c.PatientName,
+                c.Status,
+                c.CreatedAtUtc,
+                c.DueDateUtc,
+                c.CurrentStageNameAr,
+                c.CurrentStageNameEn,
+                c.IsUrgent,
+                Items = c.Items.Select(i => new
+                {
+                    i.ServiceNameSnapshotAr,
+                    i.ServiceNameSnapshotEn,
+                    i.ToothNumbersCsv,
+                    i.Shade,
+                    i.MaterialSnapshot,
+                    i.CategorySnapshot,
+                }).ToList(),
+                Stages = c.Stages.Select(s => new
+                {
+                    s.SortOrder,
+                    s.Status,
+                    s.Stage,
+                    s.StageNameAr,
+                    s.StageNameEn,
+                }).ToList(),
+            })
+            .AsSplitQuery()
             .ToListAsync(ct);
 
         var caseIds = entities.Select(c => c.Id).ToList();
