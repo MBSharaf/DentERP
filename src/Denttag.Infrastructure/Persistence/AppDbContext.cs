@@ -1,4 +1,4 @@
-﻿using System.Reflection;
+using System.Reflection;
 using Denttag.Application.Abstractions;
 using Denttag.Domain.Common;
 using Denttag.Domain.Entities;
@@ -37,6 +37,7 @@ public sealed class AppDbContext(
     public DbSet<JournalEntry> JournalEntries => Set<JournalEntry>();
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<Expense> Expenses => Set<Expense>();
+    public DbSet<CashClose> CashCloses => Set<CashClose>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<MaterialPurchase> MaterialPurchases => Set<MaterialPurchase>();

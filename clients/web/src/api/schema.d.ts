@@ -8503,6 +8503,291 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/treasury": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TreasuryOverviewDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treasury/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    account?: components["schemas"]["TreasuryAccount"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfTreasuryMovementDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treasury/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["TreasuryTransferRequest"];
+                    "text/json": components["schemas"]["TreasuryTransferRequest"];
+                    "application/*+json": components["schemas"]["TreasuryTransferRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TreasuryMovementDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treasury/opening-balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OpeningBalancesDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["OpeningBalancesRequest"];
+                    "text/json": components["schemas"]["OpeningBalancesRequest"];
+                    "application/*+json": components["schemas"]["OpeningBalancesRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OpeningBalancesDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treasury/cash-day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    date?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashDayPreviewDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/treasury/cash-closes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfCashCloseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CloseCashDayRequest"];
+                    "text/json": components["schemas"]["CloseCashDayRequest"];
+                    "application/*+json": components["schemas"]["CloseCashDayRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CashCloseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/departments": {
         parameters: {
             query?: never;
@@ -9504,6 +9789,42 @@ export interface components {
             /** @default false */
             isOnHold: boolean;
         };
+        CashCloseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            cashIn: number | string;
+            /** Format: double */
+            cashOut: number | string;
+            /** Format: double */
+            expectedBalance: number | string;
+            /** Format: double */
+            countedBalance: number | string;
+            /** Format: double */
+            difference: number | string;
+            notes: null | string;
+            closedByName: string;
+            /** Format: date-time */
+            closedAtUtc: string;
+        };
+        CashDayPreviewDto: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            cashIn: number | string;
+            /** Format: double */
+            cashOut: number | string;
+            /** Format: double */
+            expectedBalance: number | string;
+            movements: components["schemas"]["TreasuryMovementDto"][];
+            close: null | components["schemas"]["CashCloseDto"];
+        };
         CeoDashboardDto: {
             /** Format: double */
             mrrEgp: number | string;
@@ -9583,6 +9904,13 @@ export interface components {
             paidAtUtc: null | string;
             /** Format: date-time */
             subscriptionEndsAtUtc: null | string;
+        };
+        CloseCashDayRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: double */
+            countedBalance: number | string;
+            notes?: null | string;
         };
         ContactMessageDto: {
             /** Format: uuid */
@@ -9930,6 +10258,12 @@ export interface components {
             isArchived: boolean;
             clinics: components["schemas"]["DoctorClinicDto"][];
             priceList: components["schemas"]["DoctorServicePriceDto"][];
+        };
+        DoctorOpeningBalanceInput: {
+            /** Format: uuid */
+            doctorId: string;
+            /** Format: double */
+            balance: number | string;
         };
         DoctorPortalAccessDto: {
             enabled: boolean;
@@ -10571,6 +10905,29 @@ export interface components {
                 [key: string]: number | string;
             };
         };
+        OpeningBalancesDto: {
+            /** Format: double */
+            cash: number | string;
+            /** Format: double */
+            wallets: number | string;
+            /** Format: double */
+            bank: number | string;
+            /** Format: date */
+            startDate: null | string;
+            /** Format: date */
+            suggestedStartDate: string;
+        };
+        OpeningBalancesRequest: {
+            /** Format: double */
+            cash: number | string;
+            /** Format: double */
+            wallets: number | string;
+            /** Format: double */
+            bank: number | string;
+            /** Format: date */
+            startDate?: null | string;
+            doctors?: null | components["schemas"]["DoctorOpeningBalanceInput"][];
+        };
         OutsourcingFileDto: {
             /** Format: uuid */
             id: string;
@@ -10744,6 +11101,19 @@ export interface components {
         };
         PagedResultOfCaseSummaryDto: {
             items: components["schemas"]["CaseSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfCashCloseDto: {
+            items: components["schemas"]["CashCloseDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -10939,6 +11309,19 @@ export interface components {
         };
         PagedResultOfSupplierPaymentDto: {
             items: components["schemas"]["SupplierPaymentDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfTreasuryMovementDto: {
+            items: components["schemas"]["TreasuryMovementDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -12231,6 +12614,48 @@ export interface components {
             uninvoicedCases: number | string;
             /** Format: double */
             balanceDue: number | string;
+        };
+        TreasuryAccount: number;
+        TreasuryBalanceDto: {
+            account: components["schemas"]["TreasuryAccount"];
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            /** Format: double */
+            balance: number | string;
+        };
+        TreasuryMovementDto: {
+            /** Format: uuid */
+            journalEntryId: string;
+            entryNumber: string;
+            /** Format: date-time */
+            dateUtc: string;
+            sourceType: string;
+            description: string;
+            account: components["schemas"]["TreasuryAccount"];
+            /** Format: double */
+            in: number | string;
+            /** Format: double */
+            out: number | string;
+        };
+        TreasuryOverviewDto: {
+            accounts: components["schemas"]["TreasuryBalanceDto"][];
+            /** Format: double */
+            total: number | string;
+            /** Format: date */
+            today: string;
+            todayClosed: boolean;
+            /** Format: date */
+            lastClosedDate: null | string;
+        };
+        TreasuryTransferRequest: {
+            from: components["schemas"]["TreasuryAccount"];
+            to: components["schemas"]["TreasuryAccount"];
+            /** Format: double */
+            amount: number | string;
+            /** Format: date-time */
+            dateUtc?: null | string;
+            notes?: null | string;
         };
         TrialBalanceDto: {
             /** Format: date-time */

@@ -1,3 +1,4 @@
+using Denttag.Application.Common;
 using System.Globalization;
 using QRCoder;
 using QuestPDF.Fluent;
@@ -26,10 +27,10 @@ internal sealed record PdfLang(string Code)
         "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر",
     ];
 
-    /// <summary>Dates print in Cairo time (UTC+2), the labs' local day.</summary>
+    /// <summary>Dates print on the lab's local (Cairo) calendar day, summer time included.</summary>
     public string Date(DateTimeOffset utc)
     {
-        var d = utc.ToOffset(TimeSpan.FromHours(2));
+        var d = TimeZoneInfo.ConvertTime(utc, LabClock.Zone);
         return IsAr
             ? $"{d.Day} {ArabicMonths[d.Month - 1]} {d.Year}"
             : d.ToString("dd MMM yyyy", CultureInfo.InvariantCulture);
@@ -38,7 +39,7 @@ internal sealed record PdfLang(string Code)
     /// <summary>Day and month only, for dense rows where the year is obvious.</summary>
     public string ShortDate(DateTimeOffset utc)
     {
-        var d = utc.ToOffset(TimeSpan.FromHours(2));
+        var d = TimeZoneInfo.ConvertTime(utc, LabClock.Zone);
         return IsAr ? $"{d.Day} {ArabicMonths[d.Month - 1]}" : d.ToString("dd MMM", CultureInfo.InvariantCulture);
     }
 

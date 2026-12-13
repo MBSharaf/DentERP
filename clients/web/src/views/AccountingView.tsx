@@ -1,5 +1,6 @@
 import {
   ArrowCounterClockwise,
+  Bank,
   ChartBar,
   CheckCircle,
   ClockCountdown,
@@ -20,7 +21,9 @@ import {
   PaymentMethod,
   fmtDate,
   fmtMoney,
+  pickLang,
 } from '../api/enums'
+import { TreasuryPanel } from '../components/accounting/TreasuryPanel'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
@@ -92,11 +95,13 @@ interface TrialBalanceDto {
 interface AccountingViewProps {
   lang: Lang
   financeLocked: boolean
+  /** The lab owner also sets the opening balances brought over from before Denttag. */
+  isOwner?: boolean
 }
 
-export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
+export function AccountingView({ lang, financeLocked, isOwner = false }: AccountingViewProps) {
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'pnl' | 'payments' | 'expenses' | 'aging' | 'trial'>('pnl')
+  const [tab, setTab] = useState<'pnl' | 'treasury' | 'payments' | 'expenses' | 'aging' | 'trial'>('pnl')
   const [toast, setToast] = useState<string | null>(null)
 
   // New Payment state
@@ -235,6 +240,7 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
         {(
           [
             ['pnl', ChartBar, lang === 'ar' ? 'الأرباح والخسائر (P&L)' : 'Profit & Loss (P&L)'],
+            ['treasury', Bank, pickLang(lang, 'الخزنة والبنك', 'Cash & bank', 'Caisse et banque')],
             ['payments', CurrencyDollar, lang === 'ar' ? 'التحصيلات والمدفوعات' : 'Payments (FIFO)'],
             ['expenses', Wallet, lang === 'ar' ? 'مصروفات المعمل' : 'Lab Expenses'],
             ['aging', ClockCountdown, lang === 'ar' ? 'أعمار الديون' : 'Aging Receivables'],
@@ -266,6 +272,8 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
           {lang === 'ar' ? 'تصدير المحاسبة والأرباح Excel' : 'Export Accounting Excel'}
         </button>
       </div>
+
+      {tab === 'treasury' && <TreasuryPanel lang={lang} isOwner={isOwner} onToast={showToast} />}
 
       {/* Tab 1: Profit & Loss */}
       {tab === 'pnl' && pnl && (

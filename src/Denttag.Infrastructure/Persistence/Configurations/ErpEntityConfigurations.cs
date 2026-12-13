@@ -1,4 +1,4 @@
-﻿using Denttag.Domain.Entities;
+using Denttag.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -308,5 +308,15 @@ public sealed class InventoryConfigs :
         b.Property(x => x.Reference).HasMaxLength(100);
         b.Property(x => x.ActorName).HasMaxLength(160);
         b.HasOne(x => x.InventoryItem).WithMany(i => i.Movements).HasForeignKey(x => x.InventoryItemId).OnDelete(DeleteBehavior.Cascade);
+    }
+}
+
+public sealed class CashCloseConfig : IEntityTypeConfiguration<CashClose>
+{
+    public void Configure(EntityTypeBuilder<CashClose> b)
+    {
+        b.HasIndex(x => new { x.TenantId, x.BusinessDate }).IsUnique();
+        b.Property(x => x.Notes).HasMaxLength(500);
+        b.Property(x => x.ClosedByName).HasMaxLength(200).IsRequired();
     }
 }

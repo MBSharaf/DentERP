@@ -1,3 +1,4 @@
+using Denttag.Application.Common;
 using ClosedXML.Excel;
 
 namespace Denttag.Infrastructure.Exports;
@@ -174,7 +175,11 @@ public static class ExcelReport
                 cell.Value = Blank.Value;
                 return;
             case DateTimeOffset dto:
-                cell.Value = dto.UtcDateTime.Date;
+                // The lab's calendar day, so entries made after midnight Cairo time do not show as the day before.
+                cell.Value = LabClock.ToLocalDate(dto).ToDateTime(TimeOnly.MinValue);
+                return;
+            case DateOnly day:
+                cell.Value = day.ToDateTime(TimeOnly.MinValue);
                 return;
             case DateTime dt:
                 cell.Value = dt;

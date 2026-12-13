@@ -1,4 +1,4 @@
-﻿using Denttag.Application.Abstractions;
+using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Domain.Entities;
 using Denttag.Infrastructure.Persistence;
@@ -12,8 +12,9 @@ public sealed class DefaultChartOfAccountsSeeder(AppDbContext db) : ITenantDataS
 
     public static readonly (string Code, string Ar, string En, AccountType Type)[] StandardAccounts =
     [
-        (SystemAccountCodes.Cash, "الخزينة النقدية", "Cash Treasury", AccountType.Asset),
-        (SystemAccountCodes.BankAndWallets, "البنك / إنستا باي / المحافظ", "Bank / InstaPay / Wallets", AccountType.Asset),
+        (SystemAccountCodes.Cash, "الخزنة (كاش)", "Cash drawer", AccountType.Asset),
+        (SystemAccountCodes.Wallets, "إنستا باي والمحافظ", "InstaPay & wallets", AccountType.Asset),
+        (SystemAccountCodes.Bank, "البنك", "Bank", AccountType.Asset),
         (SystemAccountCodes.AccountsReceivable, "ذمم الدكاترة (العملاء)", "Accounts Receivable — Doctors", AccountType.Asset),
         (SystemAccountCodes.DoctorAdvances, "دفعات مقدمة من الدكاترة", "Doctor Advance Deposits", AccountType.Liability),
         (SystemAccountCodes.AccountsPayable, "دائنون — مستحقات شركات الخامات", "Accounts Payable — Material Suppliers", AccountType.Liability),
@@ -22,6 +23,8 @@ public sealed class DefaultChartOfAccountsSeeder(AppDbContext db) : ITenantDataS
         (SystemAccountCodes.MaterialsExpense, "خامات ومستهلكات المعمل", "Dental Materials & Consumables", AccountType.Expense),
         (SystemAccountCodes.TechnicianWages, "أجور وعمولات الفنيين", "Technician Wages & Commissions", AccountType.Expense),
         (SystemAccountCodes.OperatingExpenses, "مصروفات تشغيلية وإدارية", "Operating & Overhead Expenses", AccountType.Expense),
+        (SystemAccountCodes.OpeningBalanceEquity, "أرصدة أول المدة (رأس المال)", "Opening balance equity", AccountType.Equity),
+        (SystemAccountCodes.CashOverShort, "عجز وزيادة الخزنة", "Cash over / short", AccountType.Expense),
     ];
 
     public async Task SeedAsync(Guid tenantId, CancellationToken ct = default)

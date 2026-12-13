@@ -1093,7 +1093,7 @@ export function App() {
                 )}
                 {activeNav === 'milling' && canSeeMilling && <MillingView lang={lang} canManageBlocks={canManageBlocks} />}
                 {activeNav === 'accounting' && canSeeAccounting && (
-                  <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} />
+                  <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} isOwner={isLabOwnerOnly} />
                 )}
                 {activeNav === 'commissions' && canSeeAccounting && (
                   <TechniciansPayrollView lang={lang} financeLocked={effectiveFinanceLocked} />

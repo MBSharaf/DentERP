@@ -1,12 +1,13 @@
-﻿using Denttag.Application.Common;
+using Denttag.Application.Common;
 using Denttag.Domain.Entities;
 
 namespace Denttag.Application.Accounting;
 
 public static class SystemAccountCodes
 {
-    public const string Cash = "1100";
-    public const string BankAndWallets = "1110";
+    public const string Cash = "1101";
+    public const string Wallets = "1102";
+    public const string Bank = "1103";
     public const string AccountsReceivable = "1200";
     public const string DoctorAdvances = "2200";
     public const string AccountsPayable = "2300";
@@ -15,6 +16,29 @@ public static class SystemAccountCodes
     public const string MaterialsExpense = "5100";
     public const string TechnicianWages = "5200";
     public const string OperatingExpenses = "5300";
+    public const string OpeningBalanceEquity = "3100";
+    public const string CashOverShort = "5400";
+
+    /// <summary>The treasury account a payment method moves money in or out of.</summary>
+    public static string ForMethod(PaymentMethod method) => ForTreasury(TreasuryFor(method));
+
+    public static TreasuryAccount TreasuryFor(PaymentMethod method) => method switch
+    {
+        PaymentMethod.Cash => TreasuryAccount.Cash,
+        PaymentMethod.InstaPay or PaymentMethod.VodafoneCash => TreasuryAccount.Wallets,
+        _ => TreasuryAccount.Bank,
+    };
+
+    public static string ForTreasury(TreasuryAccount account) => account switch
+    {
+        TreasuryAccount.Cash => Cash,
+        TreasuryAccount.Wallets => Wallets,
+        TreasuryAccount.Bank => Bank,
+        _ => throw new ArgumentOutOfRangeException(nameof(account)),
+    };
+
+    public static readonly IReadOnlyList<TreasuryAccount> TreasuryAccounts =
+        [TreasuryAccount.Cash, TreasuryAccount.Wallets, TreasuryAccount.Bank];
 }
 
 public sealed record PostJournalLineInput(string AccountCode, decimal Debit, decimal Credit, Guid? DoctorId = null);

@@ -374,13 +374,11 @@ public sealed class InventoryService(
 
         // Post balanced double-entry journal:
         // Dr 5100 MaterialsExpense (TotalAmount)
-        //   Cr 1100/1110 Cash/Bank (PaidAmount)
+        //   Cr 1101/1102/1103 Cash/Wallets/Bank (PaidAmount)
         //   Cr 2300 AccountsPayable - Suppliers (BalanceDue)
         if (totalAmount > 0m)
         {
-            var cashOrBank = request.PaymentMethod == PaymentMethod.Cash
-                ? SystemAccountCodes.Cash
-                : SystemAccountCodes.BankAndWallets;
+            var cashOrBank = SystemAccountCodes.ForMethod(request.PaymentMethod);
 
             var journalLines = new List<PostJournalLineInput>
             {
@@ -513,10 +511,8 @@ public sealed class InventoryService(
 
         // Post balanced double-entry journal:
         // Dr 2300 AccountsPayable (reduces debt owed to supplier)
-        //   Cr 1100/1110 Cash/Bank
-        var cashOrBank = request.Method == PaymentMethod.Cash
-            ? SystemAccountCodes.Cash
-            : SystemAccountCodes.BankAndWallets;
+        //   Cr 1101/1102/1103 Cash/Wallets/Bank
+        var cashOrBank = SystemAccountCodes.ForMethod(request.Method);
 
         await accounting.PostJournalAsync(new PostJournalRequest(
             SourceType: "SupplierPayment",

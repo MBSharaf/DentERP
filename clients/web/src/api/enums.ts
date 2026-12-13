@@ -282,12 +282,16 @@ export function fmtPrice(n: number, lang: Lang): string {
   return `${n.toLocaleString(locale, { maximumFractionDigits: 2 })} ${lang === 'ar' ? 'ج.م' : 'EGP'}`
 }
 
+/** Labs work on Cairo time; dates show the lab's calendar day, not the UTC one (the server's LabClock agrees). */
+const LAB_TIME_ZONE = 'Africa/Cairo'
+
 export function fmtDate(iso: string | null | undefined, lang?: Lang): string {
   if (!iso) return '—'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
-  if (lang === 'fr') return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-  return d.toISOString().slice(0, 10)
+  if (lang === 'fr') return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: LAB_TIME_ZONE })
+  // en-CA formats as YYYY-MM-DD.
+  return d.toLocaleDateString('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: LAB_TIME_ZONE })
 }
 
 export function fmtBytes(bytes: number): string {

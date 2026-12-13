@@ -470,6 +470,24 @@ interface PreviewDb {
   portalLinks?: PreviewPortalLink[]
   portalSettings?: Record<string, PreviewPortalSettings>
   portalMessages?: PreviewPortalMessage[]
+  /** Treasury state; optional so previews saved before treasury existed keep loading. */
+  treasury?: PreviewTreasury[]
+}
+
+interface PreviewTreasuryEntry {
+  id: string
+  dateUtc: string
+  sourceType: string
+  description: string
+  /** Signed amount per treasury account (0 cash, 1 wallets, 2 bank). */
+  amounts: Partial<Record<number, number>>
+}
+
+interface PreviewTreasury {
+  tenantId: string
+  entries: PreviewTreasuryEntry[]
+  opening: { cash: number; wallets: number; bank: number; startDate: string | null }
+  closes: { id: string; date: string; openingBalance: number; cashIn: number; cashOut: number; expectedBalance: number; countedBalance: number; difference: number; notes: string | null; closedByName: string; closedAtUtc: string }[]
 }
 
 interface PreviewPortalLink {
@@ -2212,6 +2230,65 @@ function jsonRes(body: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json; charset=utf-8' },
   })
+}
+
+/** Treasury account a payment method lands in: cash, wallets (InstaPay, Vodafone Cash) or bank. */
+function treasuryOfMethod(method: number): number {
+  if (method === 0) return 0
+  if (method === 1 || method === 3) return 1
+  return 2
+}
+
+function previewTreasury(db: PreviewDb, tenantId: string): PreviewTreasury {
+  db.treasury ??= []
+  let t = db.treasury.find((x) => x.tenantId === tenantId)
+  if (!t) {
+    t = { tenantId, entries: [], opening: { cash: 0, wallets: 0, bank: 0, startDate: null }, closes: [] }
+    db.treasury.push(t)
+  }
+  return t
+}
+
+/** Every treasury movement: payments and expenses from the preview data plus transfers, opening balances and count differences. */
+function treasuryMovements(db: PreviewDb, tenantId: string) {
+  const t = previewTreasury(db, tenantId)
+  const rows: { journalEntryId: string; entryNumber: string; dateUtc: string; sourceType: string; description: string; account: number; in: number; out: number }[] = []
+  for (const p of db.payments.filter((x) => x.tenantId === tenantId && !x.isReversed))
+    rows.push({ journalEntryId: p.id, entryNumber: p.receiptNumber, dateUtc: p.paymentDateUtc, sourceType: 'Payment', description: p.receiptNumber, account: treasuryOfMethod(p.method), in: p.amount, out: 0 })
+  for (const e of db.expenses.filter((x) => x.tenantId === tenantId))
+    rows.push({ journalEntryId: e.id, entryNumber: e.id.slice(-6).toUpperCase(), dateUtc: e.expenseDateUtc, sourceType: 'Expense', description: e.description, account: treasuryOfMethod(e.paymentMethod), in: 0, out: e.amount })
+  for (const e of t.entries)
+    for (const [acc, amt] of Object.entries(e.amounts))
+      if (amt) rows.push({ journalEntryId: e.id, entryNumber: e.id.slice(-6).toUpperCase(), dateUtc: e.dateUtc, sourceType: e.sourceType, description: e.description, account: Number(acc), in: amt > 0 ? amt : 0, out: amt < 0 ? -amt : 0 })
+  return rows.sort((a, b) => b.dateUtc.localeCompare(a.dateUtc))
+}
+
+function treasuryBalance(db: PreviewDb, tenantId: string, account: number, beforeUtc?: string): number {
+  return treasuryMovements(db, tenantId)
+    .filter((m) => m.account === account && (!beforeUtc || m.dateUtc < beforeUtc))
+    .reduce((sum, m) => sum + m.in - m.out, 0)
+}
+
+/** UTC bounds of a lab-local (Cairo, approximated as UTC+2) calendar day. */
+function cairoDayBounds(day: string): [string, string] {
+  const start = new Date(`${day}T00:00:00+02:00`)
+  return [start.toISOString(), new Date(start.getTime() + 86_400_000).toISOString()]
+}
+
+function cairoToday(): string {
+  return new Date(Date.now() + 2 * 3_600_000).toISOString().slice(0, 10)
+}
+
+function cashDay(db: PreviewDb, tenantId: string, day: string) {
+  const [start, end] = cairoDayBounds(day)
+  const movements = treasuryMovements(db, tenantId)
+    .filter((m) => m.account === 0 && m.dateUtc >= start && m.dateUtc < end && m.sourceType !== 'CashOverShort')
+    .reverse()
+  const openingBalance = treasuryBalance(db, tenantId, 0, start)
+  const cashIn = movements.reduce((s, m) => s + m.in, 0)
+  const cashOut = movements.reduce((s, m) => s + m.out, 0)
+  const close = previewTreasury(db, tenantId).closes.find((c) => c.date === day) ?? null
+  return { date: day, openingBalance, cashIn, cashOut, expectedBalance: openingBalance + cashIn - cashOut, movements, close }
 }
 
 function errRes(detail: string, status = 400): Response {
@@ -4073,6 +4150,70 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       `Paid Amount: ${inv?.paidAmount ?? 0} EGP`,
       `Balance Due: ${Math.max(0, (inv?.totalAmount ?? 0) - (inv?.paidAmount ?? 0))} EGP`,
     ])
+  }
+
+  if (pathname.startsWith('/api/v1/treasury')) {
+    const t = previewTreasury(db, tenantId)
+    const names = [['الخزنة (كاش)', 'Cash drawer', '1101'], ['إنستا باي والمحافظ', 'InstaPay & wallets', '1102'], ['البنك', 'Bank', '1103']]
+    if (pathname === '/api/v1/treasury' && method === 'GET') {
+      const accounts = names.map(([ar, en, code], i) => ({ account: i, code, nameAr: ar, nameEn: en, balance: treasuryBalance(db, tenantId, i) }))
+      const last = [...t.closes].sort((a, b) => b.date.localeCompare(a.date))[0]
+      return jsonRes({ accounts, total: accounts.reduce((s, a) => s + a.balance, 0), today: cairoToday(), todayClosed: last?.date === cairoToday(), lastClosedDate: last?.date ?? null })
+    }
+    if (pathname === '/api/v1/treasury/movements' && method === 'GET') {
+      const account = qs.get('account')
+      const all = treasuryMovements(db, tenantId).filter((m) => account === null || m.account === Number(account))
+      const page = Math.max(1, Number(qs.get('page') ?? 1))
+      const pageSize = Math.min(100, Math.max(1, Number(qs.get('pageSize') ?? 20)))
+      return jsonRes({ items: all.slice((page - 1) * pageSize, page * pageSize), page, pageSize, totalCount: all.length, totalPages: Math.ceil(all.length / pageSize) })
+    }
+    if (pathname === '/api/v1/treasury/transfers' && method === 'POST') {
+      const body = getJsonBody<{ from: number; to: number; amount: number; notes?: string | null }>(init)
+      if (body.from === body.to) return errRes('Choose two different accounts to transfer between.')
+      if (!(body.amount > 0)) return errRes('The transfer amount must be more than zero.')
+      if (treasuryBalance(db, tenantId, body.from) < body.amount) return errRes('The source account does not hold enough money.')
+      const entry = { id: uid('tr'), dateUtc: new Date().toISOString(), sourceType: 'TreasuryTransfer', description: body.notes ?? 'Transfer', amounts: { [body.from]: -body.amount, [body.to]: body.amount } }
+      t.entries.push(entry)
+      saveDb(db)
+      return jsonRes({ journalEntryId: entry.id, entryNumber: entry.id, dateUtc: entry.dateUtc, sourceType: entry.sourceType, description: entry.description, account: body.to, in: body.amount, out: 0 }, 201)
+    }
+    if (pathname === '/api/v1/treasury/opening-balances') {
+      if (method === 'PUT') {
+        const body = getJsonBody<{ cash: number; wallets: number; bank: number; startDate?: string | null; doctors?: { doctorId: string; balance: number }[] }>(init)
+        const amounts = { 0: body.cash - t.opening.cash, 1: body.wallets - t.opening.wallets, 2: body.bank - t.opening.bank }
+        const startDate = body.startDate ?? cairoToday()
+        t.entries.push({ id: uid('ob'), dateUtc: cairoDayBounds(startDate)[0], sourceType: 'OpeningBalance', description: 'Opening balances', amounts })
+        t.opening = { cash: body.cash, wallets: body.wallets, bank: body.bank, startDate }
+        for (const d of body.doctors ?? []) {
+          const doc = db.doctors.find((x) => x.id === d.doctorId) as (PreviewDoctor & { openingBalance?: number }) | undefined
+          if (doc) doc.openingBalance = d.balance
+        }
+        saveDb(db)
+      }
+      const first = treasuryMovements(db, tenantId).filter((m) => m.sourceType !== 'OpeningBalance').at(-1)
+      return jsonRes({ ...t.opening, suggestedStartDate: first ? first.dateUtc.slice(0, 10) : cairoToday() })
+    }
+    if (pathname === '/api/v1/treasury/cash-day' && method === 'GET') {
+      return jsonRes(cashDay(db, tenantId, qs.get('date') ?? cairoToday()))
+    }
+    if (pathname === '/api/v1/treasury/cash-closes') {
+      if (method === 'POST') {
+        const body = getJsonBody<{ date: string; countedBalance: number; notes?: string | null }>(init)
+        if (body.date > cairoToday()) return errRes('A day can only be closed once it has started.')
+        if (t.closes.some((c) => c.date === body.date)) return errRes('This day is already closed.', 409)
+        const day = cashDay(db, tenantId, body.date)
+        const difference = Math.round((body.countedBalance - day.expectedBalance) * 100) / 100
+        const [, end] = cairoDayBounds(body.date)
+        if (difference !== 0)
+          t.entries.push({ id: uid('cos'), dateUtc: new Date(Math.min(Date.now(), new Date(end).getTime() - 1000)).toISOString(), sourceType: 'CashOverShort', description: 'Cash count difference', amounts: { 0: difference } })
+        const close = { id: uid('cc'), date: body.date, openingBalance: day.openingBalance, cashIn: day.cashIn, cashOut: day.cashOut, expectedBalance: day.expectedBalance, countedBalance: body.countedBalance, difference, notes: body.notes ?? null, closedByName: me?.fullName ?? 'Demo', closedAtUtc: new Date().toISOString() }
+        t.closes.push(close)
+        saveDb(db)
+        return jsonRes(close, 201)
+      }
+      const items = [...t.closes].sort((a, b) => b.date.localeCompare(a.date))
+      return jsonRes({ items: items.slice(0, 20), page: 1, pageSize: 20, totalCount: items.length, totalPages: 1 })
+    }
   }
 
   if (pathname === '/api/v1/payments') {

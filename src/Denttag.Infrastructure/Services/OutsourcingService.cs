@@ -602,7 +602,7 @@ public sealed class OutsourcingService(
         // before that simply debits Accounts Payable ahead of the credit (a supplier advance).
         var seq = await sequences.NextReceiptAsync(entity.TenantId, ct);
         var receiptNum = $"OPAY-{DateTimeOffset.UtcNow.Year}-{seq:D5}";
-        var cashOrBank = request.Method == PaymentMethod.Cash ? SystemAccountCodes.Cash : SystemAccountCodes.BankAndWallets;
+        var cashOrBank = SystemAccountCodes.ForMethod(request.Method);
 
         var payJe = await accounting.PostJournalAsync(new PostJournalRequest(
             SourceType: "OutsourcingPayment",

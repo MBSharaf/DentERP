@@ -132,9 +132,7 @@ public sealed class PaymentService(
         payment.UnallocatedAmount = decimal.Round(remaining, 5, MidpointRounding.AwayFromZero);
         db.Payments.Add(payment);
 
-        var cashOrBankCode = request.Method == PaymentMethod.Cash
-            ? SystemAccountCodes.Cash
-            : SystemAccountCodes.BankAndWallets;
+        var cashOrBankCode = SystemAccountCodes.ForMethod(request.Method);
 
         await accounting.PostJournalAsync(new PostJournalRequest(
             SourceType: "Payment",
@@ -192,9 +190,7 @@ public sealed class PaymentService(
             alloc.Invoice.Status = alloc.Invoice.PaidAmount <= 0m ? InvoiceStatus.Issued : InvoiceStatus.PartiallyPaid;
         }
 
-        var cashOrBankCode = payment.Method == PaymentMethod.Cash
-            ? SystemAccountCodes.Cash
-            : SystemAccountCodes.BankAndWallets;
+        var cashOrBankCode = SystemAccountCodes.ForMethod(payment.Method);
 
         await accounting.PostJournalAsync(new PostJournalRequest(
             SourceType: "PaymentReversal",
@@ -324,9 +320,7 @@ public sealed class ExpenseService(
 
         db.Expenses.Add(expense);
 
-        var cashOrBank = request.PaymentMethod == PaymentMethod.Cash
-            ? SystemAccountCodes.Cash
-            : SystemAccountCodes.BankAndWallets;
+        var cashOrBank = SystemAccountCodes.ForMethod(request.PaymentMethod);
 
         await accounting.PostJournalAsync(new PostJournalRequest(
             SourceType: "Expense",
@@ -356,9 +350,7 @@ public sealed class ExpenseService(
         expense.IsDeleted = true;
         expense.DeletedAtUtc = DateTimeOffset.UtcNow;
 
-        var cashOrBank = expense.PaymentMethod == PaymentMethod.Cash
-            ? SystemAccountCodes.Cash
-            : SystemAccountCodes.BankAndWallets;
+        var cashOrBank = SystemAccountCodes.ForMethod(expense.PaymentMethod);
 
         await accounting.PostJournalAsync(new PostJournalRequest(
             SourceType: "ExpenseReversal",

@@ -113,3 +113,32 @@ public sealed class Expense : BaseEntity, ITenantEntity, ISoftDeletable
     public bool IsDeleted { get; set; }
     public DateTimeOffset? DeletedAtUtc { get; set; }
 }
+
+/// <summary>Where the lab's money sits. Each maps to one ledger account (1101, 1102, 1103).</summary>
+public enum TreasuryAccount
+{
+    Cash = 0,
+    Wallets = 1,
+    Bank = 2,
+}
+
+/// <summary>
+/// The end-of-day count of the cash drawer. The system balance at close is compared with the counted
+/// amount; any difference is posted to the cash over/short account so the ledger matches the drawer.
+/// </summary>
+public sealed class CashClose : BaseEntity, ITenantEntity
+{
+    public Guid TenantId { get; set; }
+    /// <summary>The lab's local (Cairo) calendar day that was closed.</summary>
+    public DateOnly BusinessDate { get; set; }
+    public decimal OpeningBalance { get; set; }
+    public decimal CashIn { get; set; }
+    public decimal CashOut { get; set; }
+    public decimal ExpectedBalance { get; set; }
+    public decimal CountedBalance { get; set; }
+    public decimal Difference { get; set; }
+    public string? Notes { get; set; }
+    public Guid ClosedByUserId { get; set; }
+    public string ClosedByName { get; set; } = string.Empty;
+    public Guid? AdjustmentJournalEntryId { get; set; }
+}
