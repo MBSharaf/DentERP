@@ -8,7 +8,7 @@ import {
   Headset,
   Receipt,
   WarningCircle,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -154,9 +154,9 @@ export function NotificationBell({ lang, onSelectNotification, onViewAll }: Noti
         className="btn-surface relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl"
       >
         {unread > 0 ? (
-          <BellRinging weight="duotone" size={18} style={{ color: 'var(--accent-coral)' }} />
+          <BellRinging size={18} style={{ color: 'var(--accent-coral)' }} />
         ) : (
-          <Bell weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+          <Bell size={18} style={{ color: 'var(--brand-teal-ink)' }} />
         )}
         {unread > 0 && (
           <span
@@ -195,7 +195,7 @@ export function NotificationBell({ lang, onSelectNotification, onViewAll }: Noti
                   style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}
                 >
                   <div className="flex items-center gap-2">
-                    <BellRinging weight="duotone" size={17} style={{ color: 'var(--brand-teal-ink)' }} />
+                    <BellRinging size={17} style={{ color: 'var(--brand-teal-ink)' }} />
                     <span className="font-display text-xs font-bold">
                       {pickLang(lang, `الإشعارات (${unread} غير مقروء)`, `Notifications (${unread} unread)`, `Notifications (${unread} non lues)`)}
                     </span>
@@ -216,7 +216,7 @@ export function NotificationBell({ lang, onSelectNotification, onViewAll }: Noti
                 <div className="max-h-[380px] divide-y overflow-y-auto" style={{ borderColor: 'var(--border-hairline)' }}>
                   {items.length === 0 ? (
                     <div className="py-10 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-                      <CheckCircle weight="duotone" size={28} className="mx-auto mb-1.5 opacity-50" />
+                      <CheckCircle size={28} className="mx-auto mb-1.5 opacity-50" />
                       {pickLang(lang, 'لا توجد إشعارات جديدة — كل شيء محدّث!', 'You are all caught up!', 'Tout est à jour !')}
                     </div>
                   ) : (
@@ -251,7 +251,7 @@ export function NotificationBell({ lang, onSelectNotification, onViewAll }: Noti
                             {isUrgent && n.category === 'Grace' ? (
                               <WarningCircle size={16} />
                             ) : (
-                              <Icon weight="duotone" size={16} />
+                              <Icon size={16} />
                             )}
                           </span>
                           <div className="min-w-0 flex-1 space-y-0.5">

@@ -13,7 +13,7 @@ import {
   Sun,
   Tooth,
   WhatsappLogo,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { authedFetch } from '../api/client'
 import type { components } from '../api/schema'
@@ -69,14 +69,14 @@ export function PublicPageView({ route, lang, theme, onToggleLang, onToggleTheme
               aria-label={isAr ? 'تبديل المظهر' : 'Toggle theme'}
               className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
             >
-              {theme === 'light' ? <Moon size={15} weight="bold" /> : <Sun size={15} weight="bold" />}
+              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
             <button
               type="button"
               onClick={() => navigatePublic('/')}
               className="btn-coral flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
             >
-              <BackIcon size={14} weight="bold" />
+              <BackIcon size={14} />
               {lang === 'ar' ? 'الرئيسية' : lang === 'fr' ? 'Accueil' : 'Home'}
             </button>
           </div>
@@ -117,28 +117,28 @@ function AboutPage({ lang }: { lang: Lang }) {
   const isAr = lang === 'ar'
   const pillars = [
     {
-      icon: <Tooth size={22} weight="duotone" />,
+      icon: <Tooth size={22} />,
       title: isAr ? 'مصمم لمعامل الأسنان' : 'Built for dental labs',
       text: isAr
         ? 'استلام الحالات على مخطط الأسنان الكامل (32 سن)، مراحل الإنتاج، وتوزيع الشغل على الفنيين.'
         : 'Case intake on a full 32-tooth chart, production stages, and work assignment to technicians.',
     },
     {
-      icon: <ChartLineUp size={22} weight="duotone" />,
+      icon: <ChartLineUp size={22} />,
       title: isAr ? 'فواتير وحسابات تلقائية' : 'Automatic invoicing & accounting',
       text: isAr
         ? 'فواتير مفردة أو مجمعة بهوية معملك، وقيود محاسبية مزدوجة تتسجل لوحدها، وكشوف حساب الأطباء.'
         : 'Single or consolidated lab-branded invoices, automatic double-entry journals, and doctor statements.',
     },
     {
-      icon: <Factory size={22} weight="duotone" />,
+      icon: <Factory size={22} />,
       title: isAr ? 'مخزن وبلوكات وعمولات' : 'Inventory, blocks & commissions',
       text: isAr
         ? 'متابعة الخامات والبلوكات المستهلكة لكل حالة، وحساب عمولات ومرتبات الفنيين.'
         : 'Track materials and milling blocks per case, and compute technician commissions and payroll.',
     },
     {
-      icon: <ShieldCheck size={22} weight="duotone" />,
+      icon: <ShieldCheck size={22} />,
       title: isAr ? 'بياناتك ملكك وفي أمان' : 'Your data, safe and yours',
       text: isAr
         ? 'عزل تام بين المعامل، صلاحيات دقيقة لكل موظف، سجل رقابة، ونسخ احتياطية يومية.'
@@ -322,25 +322,25 @@ function ContactPage({ lang }: { lang: Lang }) {
 
   const contactCards = [
     {
-      icon: <EnvelopeSimple size={22} weight="duotone" />,
+      icon: <EnvelopeSimple size={22} />,
       label: isAr ? 'البريد الإلكتروني' : 'Email',
       value: SUPPORT_EMAIL,
       href: `mailto:${SUPPORT_EMAIL}`,
     },
     {
-      icon: <Phone size={22} weight="duotone" />,
+      icon: <Phone size={22} />,
       label: isAr ? 'التليفون' : 'Phone',
       value: SUPPORT_PHONE,
       href: `tel:${SUPPORT_PHONE_INTL}`,
     },
     {
-      icon: <WhatsappLogo size={22} weight="duotone" />,
+      icon: <WhatsappLogo size={22} />,
       label: isAr ? 'واتساب' : 'WhatsApp',
       value: SUPPORT_PHONE,
       href: `https://wa.me/${SUPPORT_PHONE_INTL.replace('+', '')}`,
     },
     {
-      icon: <MapPin size={22} weight="duotone" />,
+      icon: <MapPin size={22} />,
       label: isAr ? 'العنوان' : 'Address',
       value: OFFICE_ADDRESS[lang],
       href: OFFICE_MAP_URL,
@@ -348,7 +348,7 @@ function ContactPage({ lang }: { lang: Lang }) {
     },
   ]
 
-  const inputClass = 'w-full rounded-xl border px-3 py-2 text-sm outline-none focus:ring-2'
+  const inputClass = 'w-full rounded-xl border px-3 py-2 text-sm focus:ring-2'
   const inputStyle = { borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-solid)', color: 'var(--ink-primary)' }
 
   return (
@@ -393,7 +393,7 @@ function ContactPage({ lang }: { lang: Lang }) {
         <Card>
           {status === 'sent' ? (
             <div className="flex flex-col items-center gap-3 py-10 text-center">
-              <CheckCircle size={48} weight="duotone" style={{ color: 'var(--brand-teal-ink)' }} />
+              <CheckCircle size={48} style={{ color: 'var(--brand-teal-ink)' }} />
               <h2 className="text-lg font-extrabold">{isAr ? 'وصلتنا رسالتك' : 'Message received'}</h2>
               <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
                 {isAr ? 'شكراً لتواصلك، هنرد عليك في أقرب وقت.' : 'Thanks for reaching out, we will reply soon.'}
@@ -459,7 +459,7 @@ function ContactPage({ lang }: { lang: Lang }) {
                 disabled={status === 'sending'}
                 className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-bold disabled:opacity-60"
               >
-                <PaperPlaneTilt size={16} weight="bold" />
+                <PaperPlaneTilt size={16} />
                 {SUBMIT_LABELS[status === 'sending' ? 'sending' : 'idle'][lang]}
               </button>
             </form>

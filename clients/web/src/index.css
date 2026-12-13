@@ -3,28 +3,20 @@
 
 @layer base {
   html {
-    background: var(--bg-canvas-glow);
-    background-attachment: fixed;
+    background: var(--bg-canvas);
     color: var(--ink-primary);
     overflow-x: clip;
     -webkit-tap-highlight-color: transparent;
-    /* Apple SF Pro + SF Arabic first (native on macOS/iOS), paired with self-hosted Inter + Noto Sans Arabic + Dubai on Windows */
+    /* One family for Arabic and Latin so mixed-language rows share a baseline and weight. */
     font-family:
+      'IBM Plex Sans Arabic',
       -apple-system,
       BlinkMacSystemFont,
-      'SF Pro Text',
-      'SF Pro Display',
-      'SF Arabic',
-      'Inter Variable',
-      'Noto Sans Arabic Variable',
-      'Dubai',
       'Segoe UI',
       system-ui,
       sans-serif;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
   }
 
   h1,
@@ -46,10 +38,25 @@
     margin: 0;
     min-height: 100vh;
     overflow-x: clip;
-    background: var(--bg-canvas-glow);
-    background-attachment: fixed;
+    background: var(--bg-canvas);
     color: var(--ink-primary);
-    transition: color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+/* Keyboard focus is always visible. Unlayered on purpose: it beats `outline-none` utilities. */
+:where(a, button, input, select, textarea, summary, [tabindex], [role='button'], [role='tab']):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -62,54 +69,17 @@
   scrollbar-width: none;
 }
 
-@media (max-width: 1023px), (pointer: coarse) {
-  html,
-  body {
-    background-attachment: scroll;
-  }
-
-  .bento-card {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: var(--bg-surface-solid);
-  }
-}
-
-@media (max-width: 639px) {
-  .bento-card,
-  .bento-hero {
-    border-radius: 18px;
-  }
-}
-
 .font-display {
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    'SF Pro Display',
-    'SF Arabic',
-    'Inter Variable',
-    'Noto Sans Arabic Variable',
-    'Dubai',
-    system-ui,
-    sans-serif;
-  letter-spacing: -0.022em;
+  letter-spacing: -0.018em;
 }
 
 html[lang='ar'] .font-display {
-  letter-spacing: -0.005em;
+  letter-spacing: 0;
 }
 
 .font-num {
-  font-family:
-    -apple-system,
-    BlinkMacSystemFont,
-    'SF Pro Display',
-    'Inter Variable',
-    system-ui,
-    sans-serif;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
 }
 
 .font-mono-code {
@@ -118,110 +88,111 @@ html[lang='ar'] .font-display {
 }
 
 @layer components {
-  /* Luxury Bento Glass Card with tactile hover elevation & pointer spotlight */
+  /* Card: flat solid surface with a hairline border. */
   .bento-card {
     position: relative;
-    background: var(--bg-surface-1);
-    backdrop-filter: blur(18px);
-    -webkit-backdrop-filter: blur(18px);
+    background: var(--bg-surface-solid);
     border: 1px solid var(--border-hairline);
-    border-radius: 24px;
+    border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
+  }
+
+  .bento-card-interactive {
     transition:
-      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 220ms ease,
-      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 220ms ease;
+      border-color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease;
   }
 
   .bento-card-interactive:hover {
-    transform: translateY(-2.5px);
     border-color: var(--border-hover);
     box-shadow: var(--shadow-card-hover);
   }
 
+  /* Inverted panel for the one figure a screen is about. */
   .bento-hero {
     position: relative;
     background: var(--hero-card-bg);
     color: var(--hero-card-fg);
     border: 1px solid var(--hero-border);
-    border-radius: 24px;
-    box-shadow: var(--shadow-float), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-    transition:
-      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1),
-      border-color 220ms ease;
+    border-radius: var(--radius-card);
   }
 
-  .bento-hero:hover {
-    transform: translateY(-3px);
-    border-color: rgba(118, 171, 174, 0.5);
-    box-shadow:
-      0 26px 56px -14px rgba(14, 20, 26, 0.45),
-      0 0 0 1px rgba(118, 171, 174, 0.25),
-      inset 0 1px 0 rgba(255, 255, 255, 0.22);
-  }
-
-  /* Satin Coral Primary CTA */
+  /* Primary action. Coral fill darkened to pass AA with white text. */
   .btn-coral {
-    background: var(--accent-coral-gradient);
-    color: #ffffff;
-    box-shadow: var(--accent-coral-shadow);
+    background: var(--accent-coral-solid);
+    color: var(--ink-on-fill);
+    border: 1px solid transparent;
     transition:
-      transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
-      box-shadow 220ms ease,
-      filter 180ms ease;
+      background-color var(--duration-fast) ease,
+      transform var(--duration-fast) var(--ease-out);
   }
 
   .btn-coral:hover {
-    transform: translateY(-1.5px);
-    filter: brightness(1.05);
-    box-shadow:
-      0 16px 32px -8px rgba(255, 87, 34, 0.62),
-      inset 0 1px 0 rgba(255, 255, 255, 0.42);
+    background: var(--accent-coral-solid-hover);
   }
 
   .btn-coral:active {
-    transform: translateY(0) scale(0.985);
+    transform: translateY(1px);
   }
 
-  /* Tactile Surface Pill Button */
+  /* Secondary action. */
   .btn-surface {
-    background: var(--bg-surface-2);
-    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface-solid);
+    border: 1px solid var(--border-strong);
     color: var(--ink-primary);
     transition:
-      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-      background-color 180ms ease,
-      border-color 180ms ease,
-      box-shadow 180ms ease;
+      background-color var(--duration-fast) ease,
+      border-color var(--duration-fast) ease;
   }
 
   .btn-surface:hover {
-    transform: translateY(-1px);
     background: var(--bg-surface-hover);
-    border-color: var(--border-hover);
-    box-shadow: 0 6px 16px -6px rgba(48, 56, 65, 0.16);
   }
 
   .btn-surface:active {
-    transform: scale(0.98);
+    transform: translateY(1px);
   }
 
-  /* Sculpted Duotone Icon Container */
+  .btn-coral:disabled,
+  .btn-surface:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+    transform: none;
+  }
+
+  /* Small square that holds an icon next to a heading. Used sparingly. */
   .icon-badge {
-    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 14px;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
-    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms ease;
+    border-radius: var(--radius-control);
   }
-}
 
-.group:hover .icon-badge {
-  transform: scale(1.07);
+  /* Text inputs, selects and textareas share one look. */
+  .field {
+    width: 100%;
+    min-height: 2.5rem;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-control);
+    background: var(--bg-surface-solid);
+    color: var(--ink-primary);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    transition: border-color var(--duration-fast) ease;
+  }
+
+  .field:hover {
+    border-color: var(--ink-subtle);
+  }
+
+  .field:focus-visible {
+    border-color: var(--focus-ring);
+    outline-offset: 0;
+  }
+
+  .field[aria-invalid='true'] {
+    border-color: var(--semantic-danger);
+  }
 }
 
 /* Interactive FDI Odontogram — Studio Tactile Glow */
@@ -249,7 +220,7 @@ html[lang='ar'] .font-display {
 
 .tooth-node .tooth-label {
   fill: var(--ink-primary);
-  font-family: -apple-system, 'Inter Variable', sans-serif;
+  font-family: 'IBM Plex Sans Arabic', sans-serif;
   font-size: 10.5px;
   font-weight: 600;
   user-select: none;
@@ -257,8 +228,7 @@ html[lang='ar'] .font-display {
 
 .tooth-node:hover .tooth-inner,
 .tooth-node:focus-visible .tooth-inner {
-  transform: scale(1.1);
-  filter: drop-shadow(0 4px 10px rgba(118, 171, 174, 0.38));
+  transform: scale(1.08);
 }
 
 .tooth-node:hover .tooth-shape,
@@ -266,10 +236,6 @@ html[lang='ar'] .font-display {
   stroke: var(--brand-teal);
   stroke-width: 2.3;
   fill: var(--bg-teal-tint);
-}
-
-.tooth-node.is-selected .tooth-inner {
-  filter: drop-shadow(0 5px 12px rgba(118, 171, 174, 0.48));
 }
 
 .tooth-node.is-selected .tooth-shape {

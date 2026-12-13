@@ -7,7 +7,7 @@ import {
   UserCircle,
   WarningCircle,
   X,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { authedJson } from '../api/client'
@@ -246,12 +246,12 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <div className="flex items-center gap-2.5">
-            <Barcode weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Barcode size={22} style={{ color: 'var(--brand-teal-ink)' }} />
             <div>
               <h3 className="text-sm font-extrabold">
                 {isAr ? 'المسح السريع لباركود علبة الحالة (Quick Scan)' : 'Quick Case Barcode / QR Scan'}
               </h3>
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {isAr
                   ? 'امسح بجهاز الـ USB Scanner أو بكاميرا الموبايل لفتح الحالة وإنهاء المرحلة في ثانية'
                   : 'Scan with USB handheld scanner or mobile camera'}
@@ -263,7 +263,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
             onClick={onClose}
             className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
           >
-            <X weight="bold" size={15} />
+            <X size={15} />
           </button>
         </div>
 
@@ -280,7 +280,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
               <MagnifyingGlass
                 size={16}
                 className="pointer-events-none absolute top-1/2 start-3 -translate-y-1/2"
-                style={{ color: 'var(--text-muted)' }}
+                style={{ color: 'var(--ink-muted)' }}
               />
               <input
                 ref={inputRef}
@@ -288,8 +288,8 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
                 onChange={(e) => setCodeInput(e.target.value)}
                 dir="ltr"
                 placeholder="NL-2026-00001 / Scan USB Barcode..."
-                className="w-full rounded-xl border py-2.5 pe-3 ps-9 font-mono-code text-xs font-bold outline-none focus:border-[var(--brand-teal)]"
-                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                className="w-full rounded-xl border py-2.5 pe-3 ps-9 font-mono-code text-xs font-bold focus:border-[var(--brand-teal)]"
+                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
               />
             </div>
             <button
@@ -304,7 +304,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
               onClick={() => setCameraOn((c) => !c)}
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-bold"
             >
-              <Camera weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+              <Camera size={16} style={{ color: 'var(--brand-teal-ink)' }} />
               {cameraOn ? (isAr ? 'إغلاق الكاميرا' : 'Stop Camera') : isAr ? 'كاميرا الموبايل' : 'Camera'}
             </button>
           </form>
@@ -329,14 +329,14 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
 
           {lookupError && (
             <div className="flex items-center gap-2 rounded-xl bg-rose-500/10 px-3.5 py-2.5 text-xs font-bold text-rose-600">
-              <WarningCircle weight="bold" size={16} />
+              <WarningCircle size={16} />
               {lookupError}
             </div>
           )}
 
           {actionToast && (
             <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3.5 py-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-              <CheckCircle weight="bold" size={16} />
+              <CheckCircle size={16} />
               {actionToast}
             </div>
           )}
@@ -345,7 +345,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
           {scannedCase && (
             <div
               className="space-y-3 rounded-2xl border p-4"
-              style={{ borderColor: 'var(--brand-teal)', background: 'var(--bg-subtle)' }}
+              style={{ borderColor: 'var(--brand-teal)', background: 'var(--bg-surface-subtle)' }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -359,23 +359,23 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
                     {CASE_STATUS_META[scannedCase.status]?.[lang] ?? scannedCase.status}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>
+                <span className="text-[11px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
                   {isAr ? 'التسليم:' : 'Due:'} {fmtDate(scannedCase.dueDateUtc)}
                 </span>
               </div>
 
               <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
                 <div>
-                  <span style={{ color: 'var(--text-muted)' }}>{isAr ? 'المريض:' : 'Patient:'}</span>{' '}
+                  <span style={{ color: 'var(--ink-muted)' }}>{isAr ? 'المريض:' : 'Patient:'}</span>{' '}
                   <strong>{scannedCase.patientName}</strong>
                 </div>
                 <div>
-                  <span style={{ color: 'var(--text-muted)' }}>{isAr ? 'الدكتور:' : 'Doctor:'}</span>{' '}
+                  <span style={{ color: 'var(--ink-muted)' }}>{isAr ? 'الدكتور:' : 'Doctor:'}</span>{' '}
                   <strong>{scannedCase.doctorNameAr}</strong>
                   {scannedCase.clinicName ? ` (${scannedCase.clinicName})` : ''}
                 </div>
                 <div className="sm:col-span-2">
-                  <span style={{ color: 'var(--text-muted)' }}>{isAr ? 'التركيبات:' : 'Restorations:'}</span>{' '}
+                  <span style={{ color: 'var(--ink-muted)' }}>{isAr ? 'التركيبات:' : 'Restorations:'}</span>{' '}
                   <strong>
                     {scannedCase.items.map((i) => `${i.serviceNameAr} (${i.unitCount} · ${i.shade})`).join(' + ')}
                   </strong>
@@ -385,7 +385,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
               {activeStage && (
                 <div
                   className="rounded-xl border p-3"
-                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface)' }}
+                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-solid)' }}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span>
@@ -394,8 +394,8 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
                         {STAGE_META[activeStage.stage]?.[lang] ?? activeStage.stage}
                       </strong>
                     </span>
-                    <span className="inline-flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
-                      <UserCircle weight="duotone" size={14} />
+                    <span className="inline-flex items-center gap-1" style={{ color: 'var(--ink-muted)' }}>
+                      <UserCircle size={14} />
                       {activeStage.assignedTechnicianName || (isAr ? 'غير معين لفني' : 'Unassigned')}
                     </span>
                   </div>
@@ -408,7 +408,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
                         onClick={() => completeStageMutation.mutate()}
                         className="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                       >
-                        <CheckCircle weight="bold" size={15} />
+                        <CheckCircle size={15} />
                         {isAr ? 'إنهاء المرحلة والانتقال للتالية' : 'Complete Stage'}
                       </button>
                     )}
@@ -418,8 +418,8 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
                         <select
                           value={selectedTechId}
                           onChange={(e) => setSelectedTechId(e.target.value)}
-                          className="rounded-xl border px-2.5 py-2 text-xs font-semibold outline-none"
-                          style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                          className="rounded-xl border px-2.5 py-2 text-xs font-semibold"
+                          style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                         >
                           <option value="">{isAr ? 'تعيين فني...' : 'Assign tech...'}</option>
                           {(techsQuery.data ?? []).map((t) => (
@@ -447,7 +447,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
                       }}
                       className="btn-surface ms-auto inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
                     >
-                      <ArrowSquareOut weight="bold" size={14} />
+                      <ArrowSquareOut size={14} />
                       {isAr ? 'فتح التفاصيل' : 'Open Case'}
                     </button>
                   </div>

@@ -7,7 +7,7 @@ import {
   Prohibit,
   Receipt,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
@@ -22,7 +22,7 @@ import {
 } from '../api/enums'
 import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
@@ -145,10 +145,10 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
       )}
 
       {/* Search & Mode Filter Header */}
-      <SpotlightCard interactive={false} className="p-4">
+      <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Receipt weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Receipt size={20} style={{ color: 'var(--brand-teal-ink)' }} />
             <h2 className="font-display text-base font-bold">
               {lang === 'ar' ? `سجل الفواتير الصادرة (${invoices.length})` : `Issued Invoices Registry (${invoices.length})`}
             </h2>
@@ -159,12 +159,12 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
               className="flex min-w-[200px] items-center gap-2 rounded-xl border px-3 py-1.5"
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             >
-              <MagnifyingGlass weight="duotone" size={14} style={{ color: 'var(--ink-muted)' }} />
+              <MagnifyingGlass size={14} style={{ color: 'var(--ink-muted)' }} />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={lang === 'ar' ? 'بحث برقم الفاتورة أو الدكتور...' : 'Search invoice # or doctor...'}
-                className="w-full bg-transparent text-xs outline-none"
+                className="w-full bg-transparent text-xs"
               />
             </div>
 
@@ -195,26 +195,26 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold"
               style={{ color: 'var(--semantic-success)' }}
             >
-              <FileXls weight="duotone" size={16} />
+              <FileXls size={16} />
               {lang === 'ar' ? 'تصدير Excel' : 'Export Excel'}
             </button>
           </div>
         </div>
-      </SpotlightCard>
+      </Card>
 
       {/* Mobile Native Invoices Cards (<md) */}
       <div className="space-y-3 md:hidden">
         {invoicesQuery.isLoading ? (
           <ListRowsSkeleton rows={5} />
         ) : invoices.length === 0 ? (
-          <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+          <Card className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
             {lang === 'ar' ? 'لا توجد فواتير صادرة بعد.' : 'No invoices issued yet.'}
-          </SpotlightCard>
+          </Card>
         ) : (
           invoices.map((inv) => {
             const st = INVOICE_STATUS_META[inv.status] ?? INVOICE_STATUS_META[1]
             return (
-              <SpotlightCard key={inv.id} interactive={false} className="p-3.5 space-y-2.5">
+              <Card key={inv.id} className="p-3.5 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <bdi dir="ltr" className="font-mono-code text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
@@ -256,14 +256,14 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                     onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
                     className="btn-coral inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                   >
-                    <Printer weight="duotone" size={14} /> {lang === 'ar' ? 'إيصال 80mm' : '80mm Slip'}
+                    <Printer size={14} /> {lang === 'ar' ? 'إيصال 80mm' : '80mm Slip'}
                   </button>
                   <button
                     type="button"
                     onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
                     className="btn-surface inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                   >
-                    <FilePdf weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} /> A4 PDF
+                    <FilePdf size={14} style={{ color: 'var(--accent-coral)' }} /> A4 PDF
                   </button>
                   {inv.status !== InvoiceStatus.Voided && inv.balanceDue > 0 && (
                     <button
@@ -275,18 +275,18 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                       className="inline-flex flex-1 justify-center cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-[11px] font-bold text-white"
                       style={{ backgroundColor: 'var(--brand-teal-solid)' }}
                     >
-                      <CurrencyDollar weight="bold" size={13} /> {lang === 'ar' ? 'تحصيل' : 'Pay'}
+                      <CurrencyDollar size={13} /> {lang === 'ar' ? 'تحصيل' : 'Pay'}
                     </button>
                   )}
                 </div>
-              </SpotlightCard>
+              </Card>
             )
           })
         )}
       </div>
 
       {/* Desktop / Tablet Invoices Table (md+) */}
-      <SpotlightCard interactive={false} className="hidden overflow-hidden md:block">
+      <Card className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-xs">
             <thead>
@@ -357,7 +357,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                             onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
                             className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
                           >
-                            <Printer weight="duotone" size={13} />
+                            <Printer size={13} />
                             {lang === 'ar' ? '80mm للدكتور' : '80mm Slip'}
                           </button>
                           <button
@@ -366,7 +366,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                             onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
                             className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
                           >
-                            <FilePdf weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
+                            <FilePdf size={14} style={{ color: 'var(--accent-coral)' }} />
                             A4
                           </button>
                           {inv.status !== InvoiceStatus.Voided && inv.balanceDue > 0 && (
@@ -379,7 +379,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white"
                               style={{ backgroundColor: 'var(--brand-teal-solid)' }}
                             >
-                              <CurrencyDollar weight="bold" size={12} />
+                              <CurrencyDollar size={12} />
                               {lang === 'ar' ? 'تحصيل' : 'Pay'}
                             </button>
                           )}
@@ -391,7 +391,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                               className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                               style={{ color: 'var(--accent-coral-ink)' }}
                             >
-                              <Prohibit weight="duotone" size={14} />
+                              <Prohibit size={14} />
                             </button>
                           )}
                         </div>
@@ -403,7 +403,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
             </tbody>
           </table>
         </div>
-      </SpotlightCard>
+      </Card>
 
       <PaginationBar
         lang={lang}
@@ -423,7 +423,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                 {lang === 'ar' ? `تحصيل دفعة — ${payTarget.invoiceNumber}` : `Record Payment — ${payTarget.invoiceNumber}`}
               </h3>
               <button type="button" onClick={() => setPayTarget(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-                <X weight="bold" size={14} />
+                <X size={14} />
               </button>
             </div>
             <input

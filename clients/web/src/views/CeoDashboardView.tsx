@@ -10,7 +10,7 @@ import {
   ShieldWarning,
   TrendUp,
   WarningCircle,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
@@ -24,7 +24,7 @@ import {
 } from 'recharts'
 import { authedJson, downloadAuthedFile, type CeoDashboardData } from '../api/client'
 import { fmtBytes, fmtDate, fmtMoney } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { TenantProfile360Drawer } from '../components/TenantProfile360Drawer'
 import { useAuth } from '../context/AuthContext'
 import type { Lang, NavKey } from '../i18n/translations'
@@ -73,11 +73,11 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
 
   if (dashQuery.isError || !d) {
     return (
-      <SpotlightCard interactive={false} className="p-6 text-center text-xs" >
+      <Card className="p-6 text-center text-xs" >
         <p style={{ color: 'var(--accent-coral-ink)' }}>
           {lang === 'ar' ? 'تعذر تحميل لوحة الـ CEO — تأكد من صلاحية الوصول.' : 'Unable to load CEO Dashboard.'}
         </p>
-      </SpotlightCard>
+      </Card>
     )
   }
 
@@ -111,7 +111,7 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
               style={{ color: 'var(--semantic-warning)' }}
             >
-              <Headset weight="duotone" size={15} />
+              <Headset size={15} />
               {lang === 'ar' ? `${d.pendingGraceRequestsCount} طلب مهلة` : `${d.pendingGraceRequestsCount} Grace`}
             </button>
           )}
@@ -123,7 +123,7 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
               style={{ color: 'var(--semantic-success)' }}
             >
-              <FileXls weight="duotone" size={16} />
+              <FileXls size={16} />
               {exporting
                 ? lang === 'ar'
                   ? 'جاري التصدير...'
@@ -139,10 +139,10 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
       {/* 6 Executive KPI Bento Cards */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {/* 1. MRR Hero */}
-        <SpotlightCard variant="hero" className="p-5">
+        <Card variant="hero" className="p-5">
           <div className="flex items-center justify-between text-white/75 text-xs">
             <span>{lang === 'ar' ? 'الإيراد الشهري المتكرر (MRR)' : 'Monthly Recurring Revenue (MRR)'}</span>
-            <ChartLineUp weight="duotone" size={20} className="text-[#9FD0D3]" />
+            <ChartLineUp size={20} className="text-[#9FD0D3]" />
           </div>
           <p className="font-num mt-2 text-2xl sm:text-3xl font-bold text-white">{fmtMoney(d.mrrEgp, lang)}</p>
           <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-white/80">
@@ -151,13 +151,13 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
             </span>
             <span>· {d.activeTrialLabsCount} {lang === 'ar' ? 'تجريبي' : 'Trial'}</span>
           </div>
-        </SpotlightCard>
+        </Card>
 
         {/* 2. Cash Collected This Month */}
-        <SpotlightCard className="p-5">
+        <Card className="p-5">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'التحصيل النقدي هذا الشهر' : 'Cash Collected (This Month)'}</span>
-            <Coins weight="duotone" size={20} style={{ color: 'var(--semantic-success)' }} />
+            <Coins size={20} style={{ color: 'var(--semantic-success)' }} />
           </div>
           <p className="font-num mt-2 text-2xl sm:text-3xl font-bold" style={{ color: 'var(--semantic-success)' }}>
             {fmtMoney(d.cashCollectedThisMonthEgp, lang)}
@@ -166,16 +166,16 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
             {lang === 'ar' ? 'الإجمالي منذ الإطلاق:' : 'All-Time Collected:'}{' '}
             <strong className="font-num" style={{ color: 'var(--ink-primary)' }}>{fmtMoney(d.cashCollectedTotalEgp, lang)}</strong>
           </p>
-        </SpotlightCard>
+        </Card>
 
         {/* 3. Grace-period requests waiting for a decision (payments themselves are automatic through Paymob) */}
-        <SpotlightCard
+        <Card
           className="cursor-pointer p-5"
           onClick={() => onNavigate('platform-grace')}
         >
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'طلبات مهلة بانتظار القرار' : 'Grace Requests Awaiting Decision'}</span>
-            <HourglassHigh weight="duotone" size={20} style={{ color: d.pendingGraceRequestsCount > 0 ? 'var(--accent-coral)' : 'var(--brand-teal-ink)' }} />
+            <HourglassHigh size={20} style={{ color: d.pendingGraceRequestsCount > 0 ? 'var(--accent-coral)' : 'var(--brand-teal-ink)' }} />
           </div>
           <p className="font-num mt-2 text-2xl sm:text-3xl font-bold" style={{ color: d.pendingGraceRequestsCount > 0 ? 'var(--accent-coral)' : 'var(--ink-primary)' }}>
             {d.pendingGraceRequestsCount}
@@ -184,13 +184,13 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
             {lang === 'ar' ? 'الدفع أونلاين بيتفعّل تلقائياً — اضغط لمراجعة المهلات' : 'Online payments activate automatically — review grace requests'}
             <ArrowUpRight size={13} />
           </p>
-        </SpotlightCard>
+        </Card>
 
         {/* 4. Conversion & Churn */}
-        <SpotlightCard className="p-5">
+        <Card className="p-5">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'التحويل (Trial→Paid) والتسرب' : 'Conversion & Churn'}</span>
-            <TrendUp weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            <TrendUp size={20} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <div className="mt-2 flex items-baseline gap-4">
             <div>
@@ -206,13 +206,13 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'تسرب / إيقاف' : 'Churn Rate'}</p>
             </div>
           </div>
-        </SpotlightCard>
+        </Card>
 
         {/* 5. Labs Breakdown */}
-        <SpotlightCard className="cursor-pointer p-5" onClick={() => onNavigate('admin-tenants')}>
+        <Card className="cursor-pointer p-5" onClick={() => onNavigate('admin-tenants')}>
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'إجمالي المعامل المسجّلة' : 'Total Registered Labs'}</span>
-            <Buildings weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Buildings size={20} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <p className="font-num mt-2 text-2xl sm:text-3xl font-bold">{d.totalLabsCount}</p>
           <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-bold">
@@ -233,13 +233,13 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               </span>
             )}
           </div>
-        </SpotlightCard>
+        </Card>
 
         {/* 6. Platform Health, Cases & Storage */}
-        <SpotlightCard className="p-5">
+        <Card className="p-5">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'التشغيل ومساحة التخزين' : 'Platform Activity & Storage'}</span>
-            <Database weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Database size={20} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <p className="font-num mt-2 text-2xl sm:text-3xl font-bold">
             <bdi dir="ltr">{fmtBytes(d.totalStorageBytes)}</bdi>
@@ -251,12 +251,12 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
             {' · '}
             <strong className="font-num" style={{ color: 'var(--ink-primary)' }}>{d.platformStaffCount}</strong> {lang === 'ar' ? 'فريق الإدارة' : 'staff'}
           </p>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Charts + Package Breakdown Row */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-8">
+        <Card className="p-4 sm:p-5 lg:col-span-8">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-sm font-bold">
@@ -303,10 +303,10 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </SpotlightCard>
+        </Card>
 
         {/* Plan Distribution Card */}
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-4 space-y-3">
+        <Card className="p-4 sm:p-5 lg:col-span-4 space-y-3">
           <div>
             <h3 className="font-display text-sm font-bold">
               {lang === 'ar' ? 'توزيع الباقات النشطة' : 'Active Plan Distribution'}
@@ -343,16 +343,16 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               )
             })}
           </div>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Bottom Row: At-Risk Labs Radar + High-Severity Security/Audit Alerts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* At-Risk Labs Radar */}
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-6 space-y-3">
+        <Card className="p-4 sm:p-5 lg:col-span-6 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <WarningCircle weight="duotone" size={20} style={{ color: 'var(--accent-coral)' }} />
+              <WarningCircle size={20} style={{ color: 'var(--accent-coral)' }} />
               <div>
                 <h3 className="font-display text-sm font-bold">
                   {lang === 'ar' ? 'رادار المعامل التي تحتاج متابعة' : 'At-Risk Labs Radar'}
@@ -398,13 +398,13 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               ))}
             </div>
           )}
-        </SpotlightCard>
+        </Card>
 
         {/* CEO Security & Audit Alerts */}
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-6 space-y-3">
+        <Card className="p-4 sm:p-5 lg:col-span-6 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <ShieldWarning weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+              <ShieldWarning size={20} style={{ color: 'var(--brand-teal-ink)' }} />
               <div>
                 <h3 className="font-display text-sm font-bold">
                   {lang === 'ar' ? 'تنبيهات الرقابة والأمان الحساسة (Audit)' : 'CEO Security & Audit Alerts'}
@@ -451,7 +451,7 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
               ))}
             </div>
           )}
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Reusable Tenant 360° Slide-Over Drawer */}

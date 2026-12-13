@@ -14,7 +14,7 @@ import {
   Stethoscope,
   UsersThree,
   X,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useState } from 'react'
@@ -121,7 +121,7 @@ export function TenantProfile360Drawer({
                   className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
                   style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
                 >
-                  <Buildings weight="duotone" size={22} />
+                  <Buildings size={22} />
                 </div>
                 <div className="min-w-0">
                   <h2 className="font-display truncate text-base font-bold">
@@ -137,7 +137,7 @@ export function TenantProfile360Drawer({
                 onClick={onClose}
                 className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl"
               >
-                <X weight="bold" size={15} />
+                <X size={15} />
               </button>
             </div>
 
@@ -148,7 +148,7 @@ export function TenantProfile360Drawer({
                   className="rounded-xl border px-3 py-2 text-xs font-semibold"
                   style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
                 >
-                  <CheckCircle weight="fill" size={14} className="inline me-1" />
+                  <CheckCircle size={14} className="inline me-1" />
                   {notice}
                 </div>
               )}
@@ -191,7 +191,7 @@ export function TenantProfile360Drawer({
                       <div>
                         <p className="text-[10px] text-white/70">{lang === 'ar' ? 'المتبقي على الانتهاء' : 'Remaining'}</p>
                         <p className="font-num text-2xl font-bold inline-flex items-center gap-1.5">
-                          <ClockCountdown weight="duotone" size={20} className="text-[#9FD0D3]" />
+                          <ClockCountdown size={20} className="text-[#9FD0D3]" />
                           {p.daysRemaining} {lang === 'ar' ? 'يوم' : 'days'}
                         </p>
                       </div>
@@ -216,7 +216,7 @@ export function TenantProfile360Drawer({
                   <div className="grid grid-cols-1 gap-2 rounded-2xl border p-3 text-xs sm:grid-cols-2" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                     <div className="sm:col-span-2 flex items-center justify-between gap-2 border-b pb-2" style={{ borderColor: 'var(--border-hairline)' }}>
                       <div className="flex items-center gap-2 min-w-0">
-                        <UsersThree weight="duotone" size={16} style={{ color: 'var(--accent-coral)' }} className="shrink-0" />
+                        <UsersThree size={16} style={{ color: 'var(--accent-coral)' }} className="shrink-0" />
                         <div className="min-w-0">
                           <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                             {lang === 'ar' ? 'صاحب المعمل' : 'Laboratory Owner'}
@@ -231,11 +231,11 @@ export function TenantProfile360Drawer({
                       )}
                     </div>
                     <div className="flex items-center gap-2">
-                      <Phone weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <Phone size={15} style={{ color: 'var(--brand-teal-ink)' }} />
                       <span dir="ltr" className="font-mono-code font-semibold">{p.phonePrimary}</span>
                     </div>
                     <div className="flex items-center gap-2 min-w-0">
-                      <MapPin weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
+                      <MapPin size={15} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
                       <span className="truncate">{p.governorate} — {p.city}</span>
                     </div>
                     {(p.ownerEmail || p.email) && (
@@ -300,7 +300,7 @@ export function TenantProfile360Drawer({
                         style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                       >
                         <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
-                          <stat.icon weight="duotone" size={14} style={{ color: 'var(--brand-teal-ink)' }} />
+                          <stat.icon size={14} style={{ color: 'var(--brand-teal-ink)' }} />
                           <span className="truncate">{stat.lbl}</span>
                         </div>
                         <p className="font-num mt-1 text-base font-bold">

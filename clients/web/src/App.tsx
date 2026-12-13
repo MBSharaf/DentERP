@@ -14,10 +14,10 @@ import {
   Eye,
   EyeSlash,
   Factory,
+  FilePlus,
   FileText,
   FlowArrow,
   Headset,
-  UserPlus,
   Heartbeat,
   Kanban,
   List,
@@ -31,17 +31,17 @@ import {
   ShieldCheck,
   ShieldWarning,
   SignOut,
-  Sparkle,
   SquaresFour,
   Stethoscope,
   SunHorizon,
   Tag,
   Ticket,
   Translate,
+  UserPlus,
   UsersThree,
   X,
-  type Icon as PhosphorIcon,
-} from '@phosphor-icons/react'
+  type IconComponent,
+} from './components/icons'
 import { useQuery } from '@tanstack/react-query'
 import { AnimatePresence, motion } from 'framer-motion'
 import { lazy, Suspense, useEffect, useState } from 'react'
@@ -521,60 +521,60 @@ export function App() {
   const roleMeta = user?.role ? ROLE_LABELS[user.role] : null
   const roleLabel = roleMeta ? pickLang(lang, roleMeta.ar, roleMeta.en, roleMeta.fr) : user?.role
 
-  const renderNavGroups = (collapsed: boolean, idSuffix: string) => (
+  const renderNavGroups = (collapsed: boolean) => (
     <>
       {isPlatformTeam ? (
         <>
           <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
             {!collapsed && (
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+              <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
                 {lang === 'ar' ? 'إدارة المنصة والمالية' : 'Platform & Finance'}
               </p>
             )}
             {canSeeCeoDash && (
-              <SidebarButton active={activeNav === 'ceo-dashboard'} collapsed={collapsed} icon={ChartLineUp} label={t.navCeoDashboard} layoutGroup={idSuffix} onClick={() => navigateTo('ceo-dashboard')} />
+              <SidebarButton active={activeNav === 'ceo-dashboard'} collapsed={collapsed} icon={ChartLineUp} label={t.navCeoDashboard} onClick={() => navigateTo('ceo-dashboard')} />
             )}
             {canSeePlatformFinance && (
-              <SidebarButton active={activeNav === 'platform-finance'} collapsed={collapsed} icon={Coins} label={t.navPlatformFinance} layoutGroup={idSuffix} onClick={() => navigateTo('platform-finance')} />
+              <SidebarButton active={activeNav === 'platform-finance'} collapsed={collapsed} icon={Coins} label={t.navPlatformFinance} onClick={() => navigateTo('platform-finance')} />
             )}
             {canSeeTenants && (
-              <SidebarButton active={activeNav === 'admin-tenants'} collapsed={collapsed} icon={ShieldCheck} label={t.navAdminTenants} layoutGroup={idSuffix} onClick={() => navigateTo('admin-tenants')} />
+              <SidebarButton active={activeNav === 'admin-tenants'} collapsed={collapsed} icon={ShieldCheck} label={t.navAdminTenants} onClick={() => navigateTo('admin-tenants')} />
             )}
             {canSeePlatformTickets && (
-              <SidebarButton active={activeNav === 'platform-tickets'} collapsed={collapsed} icon={Ticket} label={t.navPlatformTickets} layoutGroup={idSuffix} onClick={() => navigateTo('platform-tickets')} />
+              <SidebarButton active={activeNav === 'platform-tickets'} collapsed={collapsed} icon={Ticket} label={t.navPlatformTickets} onClick={() => navigateTo('platform-tickets')} />
             )}
             {canSeePlatformTickets && (
-              <SidebarButton active={activeNav === 'platform-messages'} collapsed={collapsed} icon={EnvelopeSimple} label={t.navPlatformMessages} layoutGroup={idSuffix} onClick={() => navigateTo('platform-messages')} />
+              <SidebarButton active={activeNav === 'platform-messages'} collapsed={collapsed} icon={EnvelopeSimple} label={t.navPlatformMessages} onClick={() => navigateTo('platform-messages')} />
             )}
             {canSeeGrace && (
-              <SidebarButton active={activeNav === 'platform-grace'} collapsed={collapsed} icon={Headset} label={t.navPlatformGrace} layoutGroup={idSuffix} onClick={() => navigateTo('platform-grace')} />
+              <SidebarButton active={activeNav === 'platform-grace'} collapsed={collapsed} icon={Headset} label={t.navPlatformGrace} onClick={() => navigateTo('platform-grace')} />
             )}
             {canApproveLabs && (
-              <SidebarButton active={activeNav === 'lab-approvals'} collapsed={collapsed} icon={UserPlus} label={t.navLabApprovals} layoutGroup={idSuffix} onClick={() => navigateTo('lab-approvals')} />
+              <SidebarButton active={activeNav === 'lab-approvals'} collapsed={collapsed} icon={UserPlus} label={t.navLabApprovals} onClick={() => navigateTo('lab-approvals')} />
             )}
           </nav>
 
           {(canSeePromos || canSeeBroadcasts || canSeePlatformStaff || canSeePlatformAudit) && (
             <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
               {!collapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
                   {lang === 'ar' ? 'العروض والرقابة والفريق' : 'Governance & Team'}
                 </p>
               )}
               {canSeePromos && (
-                <SidebarButton active={activeNav === 'platform-promos'} collapsed={collapsed} icon={Tag} label={t.navPlatformPromos} layoutGroup={idSuffix} onClick={() => navigateTo('platform-promos')} />
+                <SidebarButton active={activeNav === 'platform-promos'} collapsed={collapsed} icon={Tag} label={t.navPlatformPromos} onClick={() => navigateTo('platform-promos')} />
               )}
               {canSeeBroadcasts && (
-                <SidebarButton active={activeNav === 'platform-broadcasts'} collapsed={collapsed} icon={Megaphone} label={t.navPlatformBroadcasts} layoutGroup={idSuffix} onClick={() => navigateTo('platform-broadcasts')} />
+                <SidebarButton active={activeNav === 'platform-broadcasts'} collapsed={collapsed} icon={Megaphone} label={t.navPlatformBroadcasts} onClick={() => navigateTo('platform-broadcasts')} />
               )}
               {canSeePlatformStaff && (
-                <SidebarButton active={activeNav === 'platform-staff'} collapsed={collapsed} icon={UsersThree} label={t.navPlatformStaff} layoutGroup={idSuffix} onClick={() => navigateTo('platform-staff')} />
+                <SidebarButton active={activeNav === 'platform-staff'} collapsed={collapsed} icon={UsersThree} label={t.navPlatformStaff} onClick={() => navigateTo('platform-staff')} />
               )}
               {canSeePlatformAudit && (
-                <SidebarButton active={activeNav === 'platform-audit'} collapsed={collapsed} icon={ShieldWarning} label={t.navPlatformAudit} layoutGroup={idSuffix} onClick={() => navigateTo('platform-audit')} />
+                <SidebarButton active={activeNav === 'platform-audit'} collapsed={collapsed} icon={ShieldWarning} label={t.navPlatformAudit} onClick={() => navigateTo('platform-audit')} />
               )}
               {isCeo && (
-                <SidebarButton active={activeNav === 'platform-health'} collapsed={collapsed} icon={Heartbeat} label={t.navPlatformHealth} layoutGroup={idSuffix} onClick={() => navigateTo('platform-health')} />
+                <SidebarButton active={activeNav === 'platform-health'} collapsed={collapsed} icon={Heartbeat} label={t.navPlatformHealth} onClick={() => navigateTo('platform-health')} />
               )}
             </nav>
           )}
@@ -583,74 +583,74 @@ export function App() {
         <>
           <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
             {!collapsed && (
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+              <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
                 {t.navOperations}
               </p>
             )}
             {canSeeDashboard && (
-              <SidebarButton active={activeNav === 'dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDashboard} layoutGroup={idSuffix} onClick={() => navigateTo('dashboard')} />
+              <SidebarButton active={activeNav === 'dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => navigateTo('dashboard')} />
             )}
             {canCreateCase && (
-              <SidebarButton active={activeNav === 'new-case'} collapsed={collapsed} icon={Sparkle} label={t.navNewCase} layoutGroup={idSuffix} onClick={() => navigateTo('new-case')} />
+              <SidebarButton active={activeNav === 'new-case'} collapsed={collapsed} icon={FilePlus} label={t.navNewCase} onClick={() => navigateTo('new-case')} />
             )}
-            <SidebarButton active={activeNav === 'cases'} collapsed={collapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} layoutGroup={idSuffix} onClick={() => navigateTo('cases')} />
-            <SidebarButton active={activeNav === 'dept-dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDeptDashboard} layoutGroup={idSuffix} onClick={() => navigateTo('dept-dashboard')} />
-            <SidebarButton active={activeNav === 'production'} collapsed={collapsed} icon={Kanban} label={t.navProduction} layoutGroup={idSuffix} onClick={() => navigateTo('production')} />
+            <SidebarButton active={activeNav === 'cases'} collapsed={collapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} onClick={() => navigateTo('cases')} />
+            <SidebarButton active={activeNav === 'dept-dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDeptDashboard} onClick={() => navigateTo('dept-dashboard')} />
+            <SidebarButton active={activeNav === 'production'} collapsed={collapsed} icon={Kanban} label={t.navProduction} onClick={() => navigateTo('production')} />
             {canAssignTech && (
-              <SidebarButton active={activeNav === 'dispatch'} collapsed={collapsed} icon={UsersThree} label={t.navDispatch} layoutGroup={idSuffix} onClick={() => navigateTo('dispatch')} />
+              <SidebarButton active={activeNav === 'dispatch'} collapsed={collapsed} icon={UsersThree} label={t.navDispatch} onClick={() => navigateTo('dispatch')} />
             )}
-            <SidebarButton active={activeNav === 'outsourcing'} collapsed={collapsed} icon={Factory} label={t.navOutsourcing} layoutGroup={idSuffix} onClick={() => navigateTo('outsourcing')} />
-            <SidebarButton active={activeNav === 'remakes'} collapsed={collapsed} icon={ArrowCounterClockwise} label={t.navRemakes} layoutGroup={idSuffix} onClick={() => navigateTo('remakes')} />
+            <SidebarButton active={activeNav === 'outsourcing'} collapsed={collapsed} icon={Factory} label={t.navOutsourcing} onClick={() => navigateTo('outsourcing')} />
+            <SidebarButton active={activeNav === 'remakes'} collapsed={collapsed} icon={ArrowCounterClockwise} label={t.navRemakes} onClick={() => navigateTo('remakes')} />
             {canSeeMilling && (
-              <SidebarButton active={activeNav === 'milling'} collapsed={collapsed} icon={Cube} label={t.navMilling} layoutGroup={idSuffix} onClick={() => navigateTo('milling')} />
+              <SidebarButton active={activeNav === 'milling'} collapsed={collapsed} icon={Cube} label={t.navMilling} onClick={() => navigateTo('milling')} />
             )}
             {canSeeDoctors && (
-              <SidebarButton active={activeNav === 'doctors'} collapsed={collapsed} icon={Stethoscope} label={t.navDoctors} layoutGroup={idSuffix} onClick={() => navigateTo('doctors')} />
+              <SidebarButton active={activeNav === 'doctors'} collapsed={collapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => navigateTo('doctors')} />
             )}
           </nav>
 
           {(canSeeInvoices || canSeeInventory || canSeeAccounting) && (
             <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
               {!collapsed && (
-                <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
                   {t.navFinance}
                 </p>
               )}
               {canSeeInvoices && (
-                <SidebarButton active={activeNav === 'invoices'} collapsed={collapsed} icon={Receipt} label={t.navInvoices} layoutGroup={idSuffix} onClick={() => navigateTo('invoices')} />
+                <SidebarButton active={activeNav === 'invoices'} collapsed={collapsed} icon={Receipt} label={t.navInvoices} onClick={() => navigateTo('invoices')} />
               )}
               {canSeeInventory && (
-                <SidebarButton active={activeNav === 'inventory'} collapsed={collapsed} icon={Package} label={t.navInventory} layoutGroup={idSuffix} onClick={() => navigateTo('inventory')} />
+                <SidebarButton active={activeNav === 'inventory'} collapsed={collapsed} icon={Package} label={t.navInventory} onClick={() => navigateTo('inventory')} />
               )}
               {canSeeAccounting && (
-                <SidebarButton active={activeNav === 'accounting'} collapsed={collapsed} icon={ChartBar} label={t.navAccounting} layoutGroup={idSuffix} onClick={() => navigateTo('accounting')} />
+                <SidebarButton active={activeNav === 'accounting'} collapsed={collapsed} icon={ChartBar} label={t.navAccounting} onClick={() => navigateTo('accounting')} />
               )}
               {canSeeAccounting && (
-                <SidebarButton active={activeNav === 'commissions'} collapsed={collapsed} icon={Medal} label={t.navCommissions} layoutGroup={idSuffix} onClick={() => navigateTo('commissions')} />
+                <SidebarButton active={activeNav === 'commissions'} collapsed={collapsed} icon={Medal} label={t.navCommissions} onClick={() => navigateTo('commissions')} />
               )}
             </nav>
           )}
 
           <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
             {!collapsed && (
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+              <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
                 {t.navSetup}
               </p>
             )}
             {canSeeLabSetup && (
-              <SidebarButton active={activeNav === 'departments'} collapsed={collapsed} icon={FlowArrow} label={t.navDepartments} layoutGroup={idSuffix} onClick={() => navigateTo('departments')} />
+              <SidebarButton active={activeNav === 'departments'} collapsed={collapsed} icon={FlowArrow} label={t.navDepartments} onClick={() => navigateTo('departments')} />
             )}
-            <SidebarButton active={activeNav === 'notifications'} collapsed={collapsed} icon={BellRinging} label={t.navNotifications} layoutGroup={idSuffix} onClick={() => navigateTo('notifications')} />
-            <SidebarButton active={activeNav === 'data-transfer'} collapsed={collapsed} icon={Archive} label={t.navDataTransfer} layoutGroup={idSuffix} onClick={() => navigateTo('data-transfer')} />
+            <SidebarButton active={activeNav === 'notifications'} collapsed={collapsed} icon={BellRinging} label={t.navNotifications} onClick={() => navigateTo('notifications')} />
+            <SidebarButton active={activeNav === 'data-transfer'} collapsed={collapsed} icon={Archive} label={t.navDataTransfer} onClick={() => navigateTo('data-transfer')} />
             {isLabOwnerOnly && (
-              <SidebarButton active={activeNav === 'lab-billing'} collapsed={collapsed} icon={Crown} label={t.navLabBilling} layoutGroup={idSuffix} onClick={() => navigateTo('lab-billing')} />
+              <SidebarButton active={activeNav === 'lab-billing'} collapsed={collapsed} icon={Crown} label={t.navLabBilling} onClick={() => navigateTo('lab-billing')} />
             )}
             <SidebarButton
               active={activeNav === 'lab-support'}
               collapsed={collapsed}
               icon={Headset}
               label={t.navLabSupport}
-              layoutGroup={idSuffix}
+             
               onClick={() => {
                 setPrefillTicketSubject('')
                 setPrefillTicketCategory('Technical')
@@ -658,7 +658,7 @@ export function App() {
               }}
             />
             {canSeeLabSetup && (
-              <SidebarButton active={activeNav === 'lab-profile'} collapsed={collapsed} icon={Buildings} label={t.navLabProfile} layoutGroup={idSuffix} onClick={() => navigateTo('lab-profile')} />
+              <SidebarButton active={activeNav === 'lab-profile'} collapsed={collapsed} icon={Buildings} label={t.navLabProfile} onClick={() => navigateTo('lab-profile')} />
             )}
           </nav>
         </>
@@ -667,12 +667,12 @@ export function App() {
   )
 
   return (
-    <div className="min-h-screen p-2.5 pb-24 sm:p-4 sm:pb-6 lg:p-5">
-      <div className="mx-auto flex max-w-[1560px] gap-4">
-        {/* Desktop Floating Glass Bento Sidebar */}
+    <div className="min-h-screen pb-24 lg:pb-0">
+      <div className="flex">
+        {/* Desktop sidebar: full height, flush to the edge */}
         <aside
-          className={`bento-card sticky top-5 hidden h-[calc(100vh-2.5rem)] shrink-0 flex-col justify-between transition-[width,padding] duration-300 lg:flex ${
-            railCollapsed ? 'w-[78px] px-2 py-4 items-center' : 'w-[264px] p-4'
+          className={`sticky top-0 hidden h-screen shrink-0 flex-col justify-between border-e border-hairline bg-surface transition-[width] duration-200 lg:flex ${
+            railCollapsed ? 'w-[72px] items-center px-2 py-4' : 'w-[256px] px-3 py-4'
           }`}
         >
           <div className={`w-full flex-1 overflow-y-auto no-scrollbar ${railCollapsed ? 'flex flex-col items-center space-y-3' : 'space-y-5 pe-0.5'}`}>
@@ -703,7 +703,6 @@ export function App() {
                 style={{ color: 'var(--ink-muted)' }}
               >
                 <CaretLeft
-                  weight="bold"
                   size={14}
                   className={`transition-transform duration-200 ${
                     railCollapsed ? 'rotate-180 rtl:rotate-0' : 'rtl:rotate-180'
@@ -722,12 +721,12 @@ export function App() {
                   railCollapsed ? 'h-11 w-11 p-0' : 'w-full gap-2 px-3.5 py-2.5'
                 }`}
               >
-                <Plus weight="bold" size={18} className="shrink-0" />
+                <Plus size={18} className="shrink-0" />
                 {!railCollapsed && <span>{t.navNewCase}</span>}
               </button>
             )}
 
-            {renderNavGroups(railCollapsed, 'desktop')}
+            {renderNavGroups(railCollapsed)}
           </div>
 
           {railCollapsed ? (
@@ -740,7 +739,7 @@ export function App() {
                 className="btn-surface flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl"
                 style={{ color: 'var(--accent-coral-ink)' }}
               >
-                <SignOut weight="duotone" size={18} />
+                <SignOut size={18} />
               </button>
             </div>
           ) : (
@@ -768,17 +767,17 @@ export function App() {
                 className="btn-surface flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-1.5 text-[11px] font-bold"
                 style={{ color: 'var(--accent-coral-ink)' }}
               >
-                <SignOut weight="duotone" size={15} />
+                <SignOut size={15} />
                 <span>{t.logout}</span>
               </button>
             </div>
           )}
         </aside>
 
-        {/* Main Content Workspace */}
-        <div className="min-w-0 flex-1 space-y-3.5 sm:space-y-4">
-          {/* Responsive Top Utility Header with Universal Search + Live Notification Bell */}
-          <header className="bento-card relative z-20 flex items-center justify-between gap-2 px-3 py-2.5 sm:px-5 sm:py-3">
+        {/* Main column */}
+        <div className="min-w-0 flex-1">
+          {/* Top bar: page title, search, notifications, preferences */}
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-hairline bg-surface/95 px-3 py-2.5 backdrop-blur-sm sm:px-6 sm:py-3">
             <div className="flex min-w-0 items-center gap-2.5">
               <button
                 type="button"
@@ -786,7 +785,7 @@ export function App() {
                 aria-label="Open menu"
                 className="btn-surface flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl lg:hidden"
               >
-                <List weight="bold" size={20} />
+                <List size={20} />
               </button>
               <LabLogo
                 size={40}
@@ -821,7 +820,7 @@ export function App() {
               style={{ color: 'var(--ink-muted)' }}
             >
               <span className="inline-flex items-center gap-2 truncate">
-                <MagnifyingGlass weight="duotone" size={17} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
+                <MagnifyingGlass size={17} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
                 <span className="truncate">
                   {isPlatformTeam
                     ? lang === 'ar' ? 'ابحث باسم المعمل، صاحب المعمل، رقم عملية دفع، أو تذكرة...' : 'Search labs, owners, payments, tickets...'
@@ -846,7 +845,7 @@ export function App() {
                   title={pickLang(lang, 'مسح باركود / QR علبة الحالة', 'Quick Barcode / QR Scan', 'Scanner code-barres / QR')}
                   className="btn-surface hidden lg:inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-2xl px-3 text-xs font-bold"
                 >
-                  <Barcode weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+                  <Barcode size={18} style={{ color: 'var(--brand-teal-ink)' }} />
                   <span className="hidden xl:inline">{pickLang(lang, 'مسح باركود', 'Quick Scan', 'Scanner QR')}</span>
                 </button>
               )}
@@ -876,13 +875,13 @@ export function App() {
                     color: financeLocked ? 'var(--accent-coral-ink)' : undefined,
                   }}
                 >
-                  {financeLocked ? <EyeSlash weight="duotone" size={17} /> : <Eye weight="duotone" size={17} />}
+                  {financeLocked ? <EyeSlash size={17} /> : <Eye size={17} />}
                   <span className="hidden xl:inline">{financeLocked ? t.financeLockOn : t.financeLockOff}</span>
                 </button>
               )}
 
               <div className="hidden lg:inline-flex h-9 items-center overflow-hidden rounded-2xl border" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
-                <span className="px-2" style={{ color: 'var(--brand-teal-ink)' }}><Translate weight="duotone" size={15} /></span>
+                <span className="px-2" style={{ color: 'var(--brand-teal-ink)' }}><Translate size={15} /></span>
                 {(['ar', 'en', 'fr'] as Lang[]).map((code) => (
                   <button
                     key={code}
@@ -907,18 +906,19 @@ export function App() {
               >
                 {theme === 'light' ? (
                   <>
-                    <MoonStars weight="duotone" size={17} />
+                    <MoonStars size={17} />
                     <span>{t.themeDark}</span>
                   </>
                 ) : (
                   <>
-                    <SunHorizon weight="duotone" size={17} className="text-[#FF7043]" />
+                    <SunHorizon size={17} className="text-[#FF7043]" />
                     <span>{t.themeLight}</span>
                   </>
                 )}
               </button>
             </div>
           </header>
+          <div className="mx-auto max-w-[1440px] space-y-4 px-3 py-4 sm:px-6 sm:py-6">
 
           {/* Interactive GitHub Pages Preview Notice — ONLY compiled when VITE_DEMO_PREVIEW=true */}
           {IS_DEMO_PREVIEW && (
@@ -984,7 +984,6 @@ export function App() {
                 >
                   <div className="flex items-start gap-2.5 min-w-0">
                     <Megaphone
-                      weight="duotone"
                       size={18}
                       className="mt-0.5 shrink-0"
                       style={{
@@ -1026,7 +1025,6 @@ export function App() {
           <EmailVerifyLinkNotice lang={lang} />
           {!isPlatformTeam && <EmailUnverifiedBanner lang={lang} />}
 
-          {/* Fast Zero-Lag Page Container */}
           <main className="min-w-0">
             <Suspense fallback={<ViewLoadingFallback />}>
               <div key={activeNav}>
@@ -1161,6 +1159,7 @@ export function App() {
 
             <SiteFooter lang={lang} variant="compact" />
           </main>
+          </div>
         </div>
       </div>
 
@@ -1198,7 +1197,7 @@ export function App() {
                     onClick={() => setMobileDrawerOpen(false)}
                     className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
                   >
-                    <X weight="bold" size={15} />
+                    <X size={15} />
                   </button>
                 </div>
 
@@ -1208,16 +1207,16 @@ export function App() {
                     onClick={() => navigateTo('new-case')}
                     className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-bold"
                   >
-                    <Plus weight="bold" size={16} />
+                    <Plus size={16} />
                     <span>{t.navNewCase}</span>
                   </button>
                 )}
 
-                {renderNavGroups(false, 'mobile-drawer')}
+                {renderNavGroups(false)}
 
                 {/* Quick Tools & App Settings inside Mobile Sidebar Drawer */}
                 <div className="space-y-2 border-t pt-3" style={{ borderColor: 'var(--border-hairline)' }}>
-                  <p className="px-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--ink-subtle)' }}>
+                  <p className="px-2 text-xs font-medium text-ink-muted">
                     {pickLang(lang, 'الأدوات السريعة والإعدادات', 'Quick Tools & Preferences', 'Outils rapides et préférences')}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
@@ -1229,7 +1228,7 @@ export function App() {
                       }}
                       className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                     >
-                      <MagnifyingGlass weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <MagnifyingGlass size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                       <span>{pickLang(lang, 'بحث شامل', 'Search', 'Rechercher')}</span>
                     </button>
 
@@ -1242,7 +1241,7 @@ export function App() {
                         }}
                         className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                       >
-                        <Barcode weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                        <Barcode size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                         <span>{pickLang(lang, 'مسح باركود', 'Scan QR', 'Scanner QR')}</span>
                       </button>
                     )}
@@ -1252,7 +1251,7 @@ export function App() {
                       onClick={cycleLang}
                       className="btn-surface flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold"
                     >
-                      <Translate weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <Translate size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                       <span>{lang === 'ar' ? 'EN / FR' : lang === 'en' ? 'Français (FR)' : 'العربية'}</span>
                     </button>
 
@@ -1263,12 +1262,12 @@ export function App() {
                     >
                       {theme === 'light' ? (
                         <>
-                          <MoonStars weight="duotone" size={16} />
+                          <MoonStars size={16} />
                           <span>{t.themeDark}</span>
                         </>
                       ) : (
                         <>
-                          <SunHorizon weight="duotone" size={16} className="text-[#FF7043]" />
+                          <SunHorizon size={16} className="text-[#FF7043]" />
                           <span>{t.themeLight}</span>
                         </>
                       )}
@@ -1293,7 +1292,7 @@ export function App() {
                         color: financeLocked ? 'var(--accent-coral-ink)' : undefined,
                       }}
                     >
-                      {financeLocked ? <EyeSlash weight="duotone" size={17} /> : <Eye weight="duotone" size={17} />}
+                      {financeLocked ? <EyeSlash size={17} /> : <Eye size={17} />}
                       <span>{financeLocked ? t.financeLockOn : t.financeLockOff}</span>
                     </button>
                   )}
@@ -1314,7 +1313,7 @@ export function App() {
                   className="btn-surface mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold"
                   style={{ color: 'var(--accent-coral-ink)' }}
                 >
-                  <SignOut weight="duotone" size={16} />
+                  <SignOut size={16} />
                   <span>{t.logout}</span>
                 </button>
               </div>
@@ -1363,7 +1362,7 @@ export function App() {
                   aria-label={t.navNewCase}
                   className="btn-coral -mt-5 flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl shadow-lg"
                 >
-                  <Plus weight="bold" size={22} />
+                  <Plus size={22} />
                 </button>
               )}
               <BottomTab
@@ -1397,7 +1396,7 @@ export function App() {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2.5 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-                <MagnifyingGlass weight="duotone" size={18} style={{ color: 'var(--brand-teal)' }} />
+                <MagnifyingGlass size={18} style={{ color: 'var(--brand-teal)' }} />
                 <input
                   autoFocus
                   value={searchQuery}
@@ -1407,7 +1406,7 @@ export function App() {
                       ? lang === 'ar' ? 'ابحث باسم المعمل، صاحب المعمل، رقم إيصال، أو تذكرة دعم...' : 'Search lab, owner, receipt ref, ticket...'
                       : t.searchPlaceholder
                   }
-                  className="w-full bg-transparent text-sm outline-none"
+                  className="w-full bg-transparent text-sm"
                 />
                 <button
                   type="button"
@@ -1634,14 +1633,12 @@ function SidebarButton({
   collapsed,
   icon: Icon,
   label,
-  layoutGroup,
   onClick,
 }: {
   active: boolean
   collapsed: boolean
-  icon: PhosphorIcon
+  icon: IconComponent
   label: string
-  layoutGroup: string
   onClick: () => void
 }) {
   return (
@@ -1649,26 +1646,18 @@ function SidebarButton({
       type="button"
       onClick={onClick}
       title={collapsed ? label : undefined}
-      aria-label={label}
-      className={`group relative flex cursor-pointer items-center rounded-2xl text-xs font-semibold transition-colors ${
-        collapsed ? 'h-11 w-11 justify-center p-0' : 'w-full gap-2.5 px-3 py-2.5'
-      } ${!active ? 'hover:bg-[var(--bg-surface-hover)]' : ''}`}
-      style={{ color: active ? 'var(--nav-active-fg)' : 'var(--ink-secondary)' }}
+      aria-label={collapsed ? label : undefined}
+      aria-current={active ? 'page' : undefined}
+      className={`flex cursor-pointer items-center rounded-lg text-[13px] font-medium transition-colors ${
+        collapsed ? 'size-11 justify-center' : 'w-full gap-3 px-3 py-2'
+      } ${active ? '' : 'hover:bg-surface-hover hover:text-ink'}`}
+      style={{
+        color: active ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
+        background: active ? 'var(--nav-active-bg)' : undefined,
+      }}
     >
-      {active && (
-        <motion.span
-          layoutId={`activeNavPill-${layoutGroup}`}
-          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-          className="absolute inset-0 rounded-2xl"
-          style={{ background: 'var(--nav-active-bg)', boxShadow: 'var(--nav-active-shadow)' }}
-        />
-      )}
-      <Icon
-        weight={active ? 'fill' : 'duotone'}
-        size={collapsed ? 20 : 19}
-        className="relative z-10 shrink-0 transition-transform duration-150 group-hover:scale-110"
-      />
-      {!collapsed && <span className="relative z-10 truncate">{label}</span>}
+      <Icon size={collapsed ? 18 : 16} className="shrink-0" />
+      {!collapsed && <span className="truncate">{label}</span>}
     </button>
   )
 }
@@ -1680,7 +1669,7 @@ function BottomTab({
   onClick,
 }: {
   active: boolean
-  icon: PhosphorIcon
+  icon: IconComponent
   label: string
   onClick: () => void
 }) {
@@ -1691,7 +1680,7 @@ function BottomTab({
       className="flex min-w-[54px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 transition"
       style={{ color: active ? 'var(--brand-teal-ink)' : 'var(--ink-muted)' }}
     >
-      <Icon weight={active ? 'fill' : 'duotone'} size={21} />
+      <Icon size={21} />
       <span className="text-[10px] font-bold leading-tight">{label}</span>
     </button>
   )

@@ -2,14 +2,14 @@ import {
   Buildings,
   CheckCircle,
   CloudArrowUp,
+  Eye,
   Lightning,
   Plus,
   Printer,
-  Sparkle,
   UserCircle,
   UserPlus,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent, useMemo } from 'react'
 import { authedFetch, authedJson } from '../api/client'
@@ -24,7 +24,7 @@ import {
 } from '../api/enums'
 import type { StickerCaseInfo } from '../components/CaseStickerPrintModal'
 import { FdiOdontogram } from '../components/FdiOdontogram'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
@@ -449,7 +449,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   }
 
   const fieldCls =
-    'w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20'
+    'w-full rounded-xl border px-3.5 py-2.5 text-sm transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20'
 
   return (
     <div className="space-y-4">
@@ -458,7 +458,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--border-hover)', color: 'var(--brand-teal-ink)' }}
       >
         <span className="inline-flex items-center gap-2 font-semibold">
-          <Sparkle weight="duotone" size={16} />
+          <Eye size={16} />
           {t.casePreviewNote}
         </span>
         <span className="font-mono-code rounded-lg bg-black/10 px-2.5 py-0.5 font-bold">
@@ -468,7 +468,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
 
       <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-start">
         {/* Card 1 (Top-Start / 1st on Mobile): Patient, Doctor, Clinic Branch & Due Date */}
-        <SpotlightCard interactive={false} className="p-4 sm:p-6 lg:col-span-7">
+        <Card className="p-4 sm:p-6 lg:col-span-7">
           <div className="space-y-4">
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
               <h2 className="font-display text-lg font-bold">{t.caseTitle}</h2>
@@ -504,7 +504,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                     className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold transition hover:opacity-80"
                     style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
                   >
-                    <UserPlus weight="bold" size={13} />
+                    <UserPlus size={13} />
                     {lang === 'ar' ? '+ إضافة دكتور جديد' : '+ Add Doctor'}
                   </button>
                 </div>
@@ -543,7 +543,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-bold"
                         style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--brand-teal-ink)' }}
                       >
-                        <Buildings weight="duotone" size={12} />
+                        <Buildings size={12} />
                         {lang === 'ar' ? '+ فرع جديد' : '+ Branch'}
                       </button>
                     )}
@@ -606,7 +606,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                   style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}
                 >
                   <label className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                    <UserCircle weight="duotone" size={16} />
+                    <UserCircle size={16} />
                     {lang === 'ar'
                       ? 'تعيين فني مباشر على الحالة الآن (اختياري — لمسئول توزيع الحالات)'
                       : 'Assign Technician Directly (Optional — Dispatch Supervisor)'}
@@ -638,15 +638,15 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 }}
               >
                 <input type="checkbox" checked={isUrgent} onChange={(e) => setIsUrgent(e.target.checked)} className="h-4 w-4 accent-[#FF5722]" />
-                <Lightning weight="duotone" size={16} style={{ color: 'var(--accent-coral)' }} />
+                <Lightning size={16} style={{ color: 'var(--accent-coral)' }} />
                 <span>{t.urgentLabel}</span>
               </label>
             </div>
           </div>
-        </SpotlightCard>
+        </Card>
 
         {/* Card 2 (End Column on Desktop / 2nd on Mobile — DIRECTLY ABOVE Price Calculation & Production Stages!) */}
-        <SpotlightCard interactive={false} className="p-4 sm:p-6 lg:col-span-5 lg:row-span-2">
+        <Card className="p-4 sm:p-6 lg:col-span-5 lg:row-span-2">
           <div className="space-y-4">
             <div className="border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
               <h2 className="font-display text-lg font-bold">{t.teethSectionTitle}</h2>
@@ -663,7 +663,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                   className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-bold"
                   style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
                 >
-                  <Plus weight="bold" size={12} />
+                  <Plus size={12} />
                   {lang === 'ar' ? 'إضافة نوع تركيبة' : 'Add Restoration'}
                 </button>
               </div>
@@ -750,10 +750,10 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               </div>
             </div>
           </div>
-        </SpotlightCard>
+        </Card>
 
         {/* Card 3 (Directly BELOW Teeth Chart on Mobile & Below Box 1 on Desktop): Tooth Price Calc -> Stages -> Shade Diagram & Notes -> Submit */}
-        <SpotlightCard interactive={false} className="p-4 sm:p-6 lg:col-span-7">
+        <Card className="p-4 sm:p-6 lg:col-span-7">
           <div className="space-y-4">
             {/* Live Tooth & Price Calculation Summary */}
             <div aria-live="polite" className="rounded-2xl border p-4" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
@@ -784,7 +784,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                     max={totalAmount}
                     value={deposit}
                     onChange={(e) => setDeposit(Math.max(0, Number(e.target.value) || 0))}
-                    className="font-num mt-1 w-full rounded-lg border px-2.5 py-1 text-sm font-semibold outline-none focus:border-[var(--brand-teal)]"
+                    className="font-num mt-1 w-full rounded-lg border px-2.5 py-1 text-sm font-semibold focus:border-[var(--brand-teal)]"
                     style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                   />
                 </div>
@@ -806,7 +806,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                     min={0}
                     value={discount}
                     onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))}
-                    className="font-num w-24 rounded-lg border px-2 py-1 text-xs font-semibold outline-none"
+                    className="font-num w-24 rounded-lg border px-2 py-1 text-xs font-semibold"
                     style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                   />
                 </label>
@@ -837,7 +837,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                         color: active ? '#ffffff' : 'var(--ink-muted)',
                       }}
                     >
-                      {active && <CheckCircle weight="fill" size={14} />}
+                      {active && <CheckCircle size={14} />}
                       {st.label}
                     </button>
                   )
@@ -865,7 +865,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
 
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <label className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold">
-                  <CloudArrowUp weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+                  <CloudArrowUp size={18} style={{ color: 'var(--brand-teal-ink)' }} />
                   {t.attachBtn}
                   <input
                     type="file"
@@ -899,7 +899,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                         onClick={() => setStagedFiles((prev) => prev.filter((_, i) => i !== idx))}
                         className="cursor-pointer rounded-full p-0.5 opacity-70 hover:bg-black/10 hover:opacity-100"
                       >
-                        <X weight="bold" size={12} />
+                        <X size={12} />
                       </button>
                     </span>
                   ))}
@@ -918,7 +918,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 onClick={() => createCaseMutation.mutate(true)}
                 className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold disabled:opacity-60"
               >
-                <Printer weight="duotone" size={18} />
+                <Printer size={18} />
                 {t.submitPrintBtn}
               </button>
             </div>
@@ -935,7 +935,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               </div>
             )}
           </div>
-        </SpotlightCard>
+        </Card>
       </form>
 
       {/* Unified A5 QR Ticket Modal opened immediately on "Save & Print A5 QR Ticket" */}
@@ -959,14 +959,14 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة دكتور وعيادة جديدة' : 'Add New Doctor & Clinic'}</h3>
-              <button type="button" onClick={() => setQuickDocOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X weight="bold" size={14} /></button>
+              <button type="button" onClick={() => setQuickDocOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
             </div>
             <input placeholder={lang === 'ar' ? 'اسم الدكتور * (مثال: د. محمد علي)' : 'Doctor Name *'} value={qdNameAr} onChange={(e) => setQdNameAr(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
             <input placeholder={lang === 'ar' ? 'اسم العيادة (مثال: عيادة سمايل — مدينة نصر)' : 'Clinic Name'} value={qdClinicName} onChange={(e) => setQdClinicName(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
             <input dir="ltr" placeholder={lang === 'ar' ? 'رقم الهاتف * (010...)' : 'Phone *'} value={qdPhone} onChange={(e) => setQdPhone(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
             <input placeholder={lang === 'ar' ? 'عنوان العيادة' : 'Clinic Address'} value={qdAddress} onChange={(e) => setQdAddress(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
             <button type="button" disabled={!qdNameAr.trim() || !qdPhone.trim() || createDoctorMutation.isPending} onClick={() => createDoctorMutation.mutate()} className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
-              <Plus weight="bold" size={14} />
+              <Plus size={14} />
               {lang === 'ar' ? 'حفظ واختيار الدكتور' : 'Save & Select Doctor'}
             </button>
           </div>
@@ -979,7 +979,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة فرع عيادة جديد للدكتور' : 'Add Clinic Branch'}</h3>
-              <button type="button" onClick={() => setQuickBranchOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X weight="bold" size={14} /></button>
+              <button type="button" onClick={() => setQuickBranchOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
             </div>
             <input placeholder={lang === 'ar' ? 'اسم الفرع * (مثال: فرع الشيخ زايد)' : 'Branch Name *'} value={qbName} onChange={(e) => setQbName(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
             <input placeholder={lang === 'ar' ? 'المنطقة / المدينة' : 'City / Area'} value={qbCity} onChange={(e) => setQbCity(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
@@ -997,7 +997,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة نوع تركيبة جديد لمعملك' : 'Add Custom Restoration Type'}</h3>
-              <button type="button" onClick={() => setQuickSvcOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X weight="bold" size={14} /></button>
+              <button type="button" onClick={() => setQuickSvcOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
             </div>
             <input placeholder={lang === 'ar' ? 'اسم التركيبة * (مثال: زيركون ألماني متعدد الطبقات)' : 'Restoration Name *'} value={qsName} onChange={(e) => setQsName(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
             <input placeholder={lang === 'ar' ? 'التصنيف (مثال: بورسلين، زيركون، إيماكس، متحرك)' : 'Category'} value={qsCategory} onChange={(e) => setQsCategory(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />

@@ -5,7 +5,7 @@ import {
   CreditCard,
   FileXls,
   Tag,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
@@ -15,7 +15,7 @@ import {
   type PlatformFinanceSummary,
 } from '../api/client'
 import { fmtDate, fmtMoney } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 const PAYMOB_METHOD = 'Paymob'
@@ -81,7 +81,7 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
           onClick={() => void handleExport()}
           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold"
         >
-          <FileXls weight="bold" size={16} />
+          <FileXls size={16} />
           {exporting
             ? lang === 'ar' ? 'جاري التصدير...' : 'Exporting...'
             : lang === 'ar' ? 'تصدير التقرير المالي Excel' : 'Export Finance Excel'}
@@ -90,21 +90,21 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
 
       {/* 4 Financial KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <SpotlightCard variant="hero" className="p-4">
+        <Card variant="hero" className="p-4">
           <div className="flex items-center justify-between text-xs text-white/75">
             <span>{lang === 'ar' ? 'إجمالي الداخل للمنصة (كلي)' : 'Total Platform Revenue'}</span>
-            <Coins weight="duotone" size={19} className="text-[#9FD0D3]" />
+            <Coins size={19} className="text-[#9FD0D3]" />
           </div>
           <p className="font-num mt-2 text-2xl font-bold text-white">{fmtMoney(f?.cashCollectedAllTimeEgp ?? 0, lang)}</p>
           <p className="mt-1 text-[11px] text-white/75">
             {lang === 'ar' ? `عدد العمليات المؤكدة: ${f?.confirmedPaymentsCount ?? 0}` : `${f?.confirmedPaymentsCount ?? 0} confirmed payments`}
           </p>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
+        <Card className="p-4">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'تحصيل هذا الشهر / ربع سنوي' : 'This Month / Quarter'}</span>
-            <ChartLineUp weight="duotone" size={19} style={{ color: 'var(--semantic-success)' }} />
+            <ChartLineUp size={19} style={{ color: 'var(--semantic-success)' }} />
           </div>
           <p className="font-num mt-2 text-2xl font-bold" style={{ color: 'var(--semantic-success)' }}>
             {fmtMoney(f?.cashCollectedThisMonthEgp ?? 0, lang)}
@@ -113,12 +113,12 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
             {lang === 'ar' ? 'آخر 3 شهور:' : 'Quarter:'}{' '}
             <strong className="font-num">{fmtMoney(f?.cashCollectedQuarterEgp ?? 0, lang)}</strong>
           </p>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
+        <Card className="p-4">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'المحصّل أونلاين عن طريق Paymob' : 'Collected online via Paymob'}</span>
-            <CreditCard weight="duotone" size={19} style={{ color: 'var(--brand-teal-ink)' }} />
+            <CreditCard size={19} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <p className="font-num mt-2 text-2xl font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
             {fmtMoney(paymobBreakdown?.totalEgp ?? 0, lang)}
@@ -128,12 +128,12 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
               ? `${paymobBreakdown?.count ?? 0} عملية · التفعيل تلقائي بدون مراجعة يدوية`
               : `${paymobBreakdown?.count ?? 0} payments · activated automatically`}
           </p>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
+        <Card className="p-4">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'MRR + إجمالي خصومات الكوبونات' : 'MRR & Promo Discounts'}</span>
-            <Tag weight="duotone" size={19} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Tag size={19} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <p className="font-num mt-2 text-2xl font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
             {fmtMoney(f?.mrrEgp ?? 0, lang)}
@@ -142,12 +142,12 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
             {lang === 'ar' ? 'إجمالي خصومات الكوبونات:' : 'Discounts:'}{' '}
             <strong className="font-num">{fmtMoney(f?.totalPromoDiscountsGivenEgp ?? 0, lang)}</strong>
           </p>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Chart + Payment Methods Breakdown */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-8">
+        <Card className="p-4 sm:p-5 lg:col-span-8">
           <h3 className="font-display mb-3 text-sm font-bold">
             {lang === 'ar' ? 'تطور التحصيلات الشهرية للمنصة (ج.م)' : 'Monthly Platform Revenue Trend (EGP)'}
           </h3>
@@ -178,11 +178,11 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
               </AreaChart>
             </ResponsiveContainer>
           </div>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-4 space-y-3">
+        <Card className="p-4 sm:p-5 lg:col-span-4 space-y-3">
           <h3 className="font-display flex items-center gap-1.5 text-sm font-bold">
-            <CreditCard weight="duotone" size={17} style={{ color: 'var(--brand-teal-ink)' }} />
+            <CreditCard size={17} style={{ color: 'var(--brand-teal-ink)' }} />
             {lang === 'ar' ? 'التحصيل حسب وسيلة الدفع' : 'Revenue by Payment Method'}
           </h3>
           {(f?.methodBreakdown ?? []).length === 0 ? (
@@ -210,21 +210,21 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
               ))}
             </div>
           )}
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Full Payments Ledger Table */}
-      <SpotlightCard interactive={false} className="overflow-hidden">
+      <Card className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b p-4" style={{ borderColor: 'var(--border-hairline)' }}>
           <h3 className="font-display flex items-center gap-1.5 text-sm font-bold">
-            <Bank weight="duotone" size={17} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Bank size={17} style={{ color: 'var(--brand-teal-ink)' }} />
             {lang === 'ar' ? `دفتر التحصيلات والمدفوعات المؤكدة (${filteredLedger.length})` : `Confirmed Collections Ledger (${filteredLedger.length})`}
           </h3>
           <div className="flex flex-wrap items-center gap-2">
             <select
               value={methodFilter}
               onChange={(e) => setMethodFilter(e.target.value)}
-              className="rounded-xl border px-3 py-1.5 text-xs font-semibold outline-none"
+              className="rounded-xl border px-3 py-1.5 text-xs font-semibold"
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             >
               <option value="">{lang === 'ar' ? 'كل وسائل الدفع' : 'All Methods'}</option>
@@ -235,7 +235,7 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={lang === 'ar' ? 'بحث بالمعمل أو المرجع...' : 'Filter lab or ref...'}
-              className="rounded-xl border px-3 py-1.5 text-xs outline-none"
+              className="rounded-xl border px-3 py-1.5 text-xs"
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             />
           </div>
@@ -274,7 +274,7 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
             </tbody>
           </table>
         </div>
-      </SpotlightCard>
+      </Card>
     </div>
   )
 }

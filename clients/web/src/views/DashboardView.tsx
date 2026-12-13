@@ -12,7 +12,7 @@ import {
   UsersThree,
   Wallet,
   WarningCircle,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { API_BASE_URL, authedJson, downloadAuthedFile } from '../api/client'
@@ -22,7 +22,7 @@ import { RestorationMixChart, type RestorationMixInput } from '../components/Res
 import { RevenueAnalyticsChart, type PeriodKey, type RevenuePoint } from '../components/RevenueAnalyticsChart'
 import { LabLogo } from '../components/LabLogo'
 import { DashboardSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
 
@@ -175,7 +175,7 @@ export function DashboardView({
     <div className="space-y-4 sm:space-y-5">
       {/* Clean Executive Hero Banner (Zero decorative stage steps / Zero heavy WebGL lag) */}
       <div>
-        <SpotlightCard variant="hero" className="p-4 sm:p-6">
+        <Card variant="hero" className="p-4 sm:p-6">
           <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center gap-2 text-[11px] sm:text-xs">
@@ -193,7 +193,7 @@ export function DashboardView({
                   {systemInfo.isLoading ? t.apiChecking : systemInfo.isSuccess ? t.apiConnected : t.apiOffline}
                 </span>
                 <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-white/8 px-3 py-1 text-white/80">
-                  <Database weight="duotone" size={14} className="text-[#8FC3C6]" />
+                  <Database size={14} className="text-[#8FC3C6]" />
                   SQL Server: <strong className="text-white">{systemInfo.data?.databaseStatus ?? '—'}</strong>
                 </span>
               </div>
@@ -223,7 +223,7 @@ export function DashboardView({
                 onClick={onOpenNewCase}
                 className="btn-coral inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-xs font-bold"
               >
-                <Plus weight="bold" size={14} />
+                <Plus size={14} />
                 <span>{t.navNewCase}</span>
               </button>
               <button
@@ -231,7 +231,7 @@ export function DashboardView({
                 onClick={onOpenInventory}
                 className="inline-flex flex-1 sm:flex-none justify-center cursor-pointer items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:border-[#76ABAE] hover:bg-white/14"
               >
-                <Package weight="duotone" size={15} className="text-[#8FC3C6]" />
+                <Package size={15} className="text-[#8FC3C6]" />
                 <span>{t.navInventory}</span>
               </button>
               {import.meta.env.DEV && (
@@ -242,21 +242,21 @@ export function DashboardView({
                   className="hidden sm:inline-flex items-center gap-1.5 rounded-2xl border border-white/15 bg-white/8 px-4 py-2.5 text-xs font-semibold text-white transition-colors duration-150 hover:border-[#76ABAE] hover:bg-white/14"
                 >
                   <span>{t.openScalar}</span>
-                  <ArrowUpRight weight="bold" size={14} className="rtl:-scale-x-100" />
+                  <ArrowUpRight size={14} className="rtl:-scale-x-100" />
                 </a>
               )}
             </div>
           </div>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Row 1: 4 Live Bento KPI Stat Cards (Crisp 2x2 Mobile Bento Grid -> 4-col Desktop!) */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <div>
-          <SpotlightCard variant="hero" tilt3d className="h-full p-3.5 sm:p-5">
+          <Card variant="hero" className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11 bg-white/12 text-[#8FC3C6]">
-                <Wallet weight="duotone" size={20} />
+                <Wallet size={20} />
               </span>
               <span className="font-num rounded-full bg-[#4ADE80]/18 px-2 py-0.5 text-[10px] sm:text-xs font-semibold text-[#4ADE80]">
                 <bdi dir="ltr">{revDeltaPct >= 0 ? `+${revDeltaPct}%` : `${revDeltaPct}%`}</bdi>
@@ -281,14 +281,14 @@ export function DashboardView({
                 <KpiSparkline id="rev" color="#76ABAE" data={revSpark.length >= 2 ? revSpark : [10, 14, 18, 22]} />
               </div>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
 
         <div>
-          <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
+          <Card className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                <Stack weight="duotone" size={20} />
+                <Stack size={20} />
               </span>
               <span className="font-num rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
                 {d?.completedThisMonthCount ?? 0} {lang === 'ar' ? 'منتهية' : 'done'}
@@ -306,14 +306,14 @@ export function DashboardView({
                 <KpiSparkline id="cases" color="#3A7578" data={[3, 5, 4, 6, Math.max(2, d?.activeCasesCount ?? 4)]} />
               </div>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
 
         <div>
-          <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
+          <Card className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
-                <ClockCountdown weight="duotone" size={20} />
+                <ClockCountdown size={20} />
               </span>
               <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
                 {d?.urgentCasesCount ?? 0} {lang === 'ar' ? 'مستعجلة' : 'urgent'}
@@ -331,14 +331,14 @@ export function DashboardView({
                 <KpiSparkline id="due" color="#FF5722" data={[2, 3, 2, 4, Math.max(1, d?.dueTodayOrOverdueCount ?? 2)]} />
               </div>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
 
         <div>
-          <SpotlightCard tilt3d className="h-full p-3.5 sm:p-5">
+          <Card className="h-full p-3.5 sm:p-5">
             <div className="flex items-start justify-between gap-1">
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--ink-primary)' }}>
-                <TrendUp weight="duotone" size={20} />
+                <TrendUp size={20} />
               </span>
               <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}>
                 {`${collectionRate}%`}
@@ -358,16 +358,16 @@ export function DashboardView({
                 <KpiSparkline id="rec" color="#76ABAE" data={colSpark.length >= 2 ? colSpark : [8, 12, 10, 14]} />
               </div>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
       </div>
 
       {/* Warehouse Materials Spend & Supplier Debts Bento Card — Clean Header + Symmetrical 2+1 / 3-Col Grid */}
-      <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3.5">
+      <Card className="p-4 sm:p-5 space-y-3.5">
         <div className="flex items-center justify-between gap-2 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
           <div className="flex items-center gap-2 min-w-0">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-              <Package weight="duotone" size={18} />
+              <Package size={18} />
             </span>
             <div className="min-w-0">
               <h3 className="font-display truncate text-xs sm:text-sm font-bold">
@@ -382,7 +382,7 @@ export function DashboardView({
             style={{ color: 'var(--brand-teal-ink)' }}
           >
             <span>{lang === 'ar' ? 'إدارة المخزن' : 'Open Warehouse'}</span>
-            <ArrowUpRight weight="bold" size={13} className="rtl:-scale-x-100" />
+            <ArrowUpRight size={13} className="rtl:-scale-x-100" />
           </button>
         </div>
 
@@ -393,7 +393,7 @@ export function DashboardView({
                 {lang === 'ar' ? 'مشتريات الخامات (الشهر)' : 'Materials Spend'}
               </p>
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                <Package weight="duotone" size={17} />
+                <Package size={17} />
               </span>
             </div>
             <p className={`font-num text-base sm:text-lg font-extrabold ${financeLocked ? 'finance-blur' : ''}`}>
@@ -407,7 +407,7 @@ export function DashboardView({
                 {t.kpiPayablesTitle}
               </p>
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
-                <Wallet weight="duotone" size={17} />
+                <Wallet size={17} />
               </span>
             </div>
             <p
@@ -433,7 +433,7 @@ export function DashboardView({
                   color: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)',
                 }}
               >
-                <WarningCircle weight="duotone" size={17} />
+                <WarningCircle size={17} />
               </span>
               <p className="text-[11px] font-semibold" style={{ color: (d?.lowStockItemsCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--ink-muted)' }}>
                 {lang === 'ar' ? 'تنبيهات نقص المخزون' : 'Low Stock Alerts'}
@@ -447,12 +447,12 @@ export function DashboardView({
             </p>
           </div>
         </div>
-      </SpotlightCard>
+      </Card>
 
       {/* Row 2: Live Recharts Analytics Bento */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div className="xl:col-span-8">
-          <SpotlightCard className="h-full">
+          <Card className="h-full">
             <RevenueAnalyticsChart
               lang={lang}
               financeLocked={financeLocked}
@@ -469,11 +469,11 @@ export function DashboardView({
                 currency: t.currency,
               }}
             />
-          </SpotlightCard>
+          </Card>
         </div>
 
         <div className="xl:col-span-4">
-          <SpotlightCard className="h-full">
+          <Card className="h-full">
             <RestorationMixChart
               lang={lang}
               title={t.chartMixTitle}
@@ -481,14 +481,14 @@ export function DashboardView({
               unitsWord={t.unitsWord}
               items={d?.restorationMix ?? []}
             />
-          </SpotlightCard>
+          </Card>
         </div>
       </div>
 
       {/* Row 3: Live Top Doctors (with 1-Click Excel!) + Live Upcoming / Urgent Cases */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
         <div className="xl:col-span-5">
-          <SpotlightCard className="h-full p-5 sm:p-6">
+          <Card className="h-full p-5 sm:p-6">
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="font-display text-base font-bold">{t.doctorsStripTitle}</h2>
@@ -496,7 +496,7 @@ export function DashboardView({
                   {t.doctorsStripSub}
                 </p>
               </div>
-              <ArrowUpRight weight="bold" size={18} className="rtl:-scale-x-100" style={{ color: 'var(--ink-muted)' }} />
+              <ArrowUpRight size={18} className="rtl:-scale-x-100" style={{ color: 'var(--ink-muted)' }} />
             </div>
 
             <div className="mt-4 space-y-2.5">
@@ -557,7 +557,7 @@ export function DashboardView({
                         className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-semibold transition-all duration-150 hover:bg-[var(--bg-teal-tint-strong)] hover:text-[var(--brand-teal-ink)]"
                         style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--ink-secondary)' }}
                       >
-                        <FileXls weight="duotone" size={13} />
+                        <FileXls size={13} />
                         {t.exportExcelShort}
                       </button>
                     </div>
@@ -565,11 +565,11 @@ export function DashboardView({
                 ))
               )}
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
 
         <div className="xl:col-span-7">
-          <SpotlightCard className="h-full p-5 sm:p-6">
+          <Card className="h-full p-5 sm:p-6">
             <div className="flex items-start justify-between">
               <div>
                 <h2 className="font-display text-base font-bold">{t.dueFeedTitle}</h2>
@@ -577,7 +577,7 @@ export function DashboardView({
                   {t.dueFeedSub}
                 </p>
               </div>
-              <Pulse weight="duotone" size={20} style={{ color: 'var(--brand-teal)' }} />
+              <Pulse size={20} style={{ color: 'var(--brand-teal)' }} />
             </div>
 
             {(d?.urgentFeed ?? []).length === 0 ? (
@@ -650,17 +650,17 @@ export function DashboardView({
                 ))}
               </div>
             )}
-          </SpotlightCard>
+          </Card>
         </div>
       </div>
 
       {/* Live Technicians Workload & Assigned Cases Board (Visible to Supervisor, LabOwner & LabManager!) */}
       {canSeeTechWorkload && (liveTechsQuery.data?.length ?? 0) > 0 && (
         <div>
-          <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
+          <Card className="p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <UsersThree weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+                <UsersThree size={20} style={{ color: 'var(--brand-teal-ink)' }} />
                 <div>
                   <h3 className="font-display text-sm font-bold">
                     {lang === 'ar' ? 'الفنيين الشغالين وحالاتهم الجارية الآن' : 'Active Technicians & Live Assigned Cases'}
@@ -678,7 +678,7 @@ export function DashboardView({
                   onClick={onOpenDispatch}
                   className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                 >
-                  <UsersThree weight="bold" size={14} />
+                  <UsersThree size={14} />
                   {lang === 'ar' ? 'توزيع الحالات على الفنيين (Drag & Drop)' : 'Open Dispatch (Drag & Drop)'}
                 </button>
               )}
@@ -697,7 +697,7 @@ export function DashboardView({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <UserCircle weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
+                        <UserCircle size={22} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
                         <div className="min-w-0">
                           <p className="font-bold truncate">{tech.fullName}</p>
                           <p className="text-[10px] truncate" style={{ color: 'var(--ink-muted)' }}>
@@ -752,7 +752,7 @@ export function DashboardView({
                 )
               })}
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
     </div>

@@ -1,4 +1,4 @@
-import { ArrowClockwise, HourglassMedium, SignOut, XCircle } from '@phosphor-icons/react'
+import { ArrowClockwise, HourglassMedium, SignOut, XCircle } from '../components/icons'
 import { useState } from 'react'
 import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { useAuth } from '../context/AuthContext'
@@ -45,7 +45,7 @@ export default function LabPendingApprovalView({ lang, rejected }: { lang: Lang;
         </div>
         <EmailVerifyLinkNotice lang={lang} />
         <EmailUnverifiedBanner lang={lang} />
-        <Icon weight="duotone" size={56} className="mx-auto" style={{ color: rejected ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }} />
+        <Icon size={56} className="mx-auto" style={{ color: rejected ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }} />
         <h1 className="font-display text-2xl font-bold">{copy.title[lang]}</h1>
         <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
           {copy.body[lang]}

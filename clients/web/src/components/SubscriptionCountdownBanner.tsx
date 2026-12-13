@@ -11,11 +11,10 @@ import {
   PaperPlaneTilt,
   ShieldCheck,
   SignOut,
-  Sparkle,
   Tag,
   WarningCircle,
   X,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -271,7 +270,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
           className="rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
           style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
         >
-          <CheckCircle weight="fill" size={15} className="inline me-1.5" />
+          <CheckCircle size={15} className="inline me-1.5" />
           {toast}
         </div>
       )}
@@ -281,7 +280,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
           className="rounded-xl border px-3.5 py-2.5 text-xs font-semibold"
           style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}
         >
-          <WarningCircle weight="fill" size={15} className="inline me-1.5" />
+          <WarningCircle size={15} className="inline me-1.5" />
           {errorMsg}
         </div>
       )}
@@ -307,7 +306,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               color: modalTab === k ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
             }}
           >
-            <Icon weight="duotone" size={15} />
+            <Icon size={15} />
             {lbl}
           </button>
         ))}
@@ -322,7 +321,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               className="rounded-xl border px-3.5 py-2.5 text-[11px] font-semibold"
               style={{ backgroundColor: 'var(--semantic-success-bg)', borderColor: 'var(--semantic-success)', color: 'var(--semantic-success)' }}
             >
-              <Sparkle weight="fill" size={14} className="inline me-1" />
+              <CalendarCheck size={14} className="inline me-1" />
               {lang === 'ar'
                 ? `دفع مبكر ذكي: عند الدفع الآن، ستبدأ مدة الباقة الجديدة تلقائياً بعد انتهاء المدة الحالية (${fmtDate(subscription.endsAtUtc)}) دون خسارة أي يوم ودون أن يقفل النظام!`
                 : `Smart Early Renewal: paying now stacks the new package starting ${fmtDate(subscription.endsAtUtc)} with zero downtime or lost days!`}
@@ -392,13 +391,13 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
 
           {/* Promo Code Strip */}
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-            <Tag weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
+            <Tag size={16} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
             <input
               dir="ltr"
               value={promoInput}
               onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
               placeholder={lang === 'ar' ? 'لديك كود خصم؟ مثال: WELCOME500' : 'Promo code? e.g. WELCOME500'}
-              className="min-w-[140px] flex-1 rounded-xl border px-3 py-1.5 text-xs font-mono-code outline-none focus:border-[var(--brand-teal)]"
+              className="min-w-[140px] flex-1 rounded-xl border px-3 py-1.5 text-xs font-mono-code focus:border-[var(--brand-teal)]"
               style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
             />
             <button
@@ -422,7 +421,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
           {/* Online payment through Paymob: cards and mobile wallets, activated automatically */}
           <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}>
             <p className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-              <ShieldCheck weight="duotone" size={16} />
+              <ShieldCheck size={16} />
               {lang === 'ar'
                 ? 'ادفع أونلاين بأمان عن طريق Paymob: كارت (فيزا / ماستركارد / ميزة) أو محفظة موبايل.'
                 : 'Pay securely online through Paymob: card (Visa / Mastercard / Meeza) or mobile wallet.'}
@@ -441,7 +440,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               }}
               className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold disabled:opacity-50"
             >
-              <CreditCard weight="bold" size={16} />
+              <CreditCard size={16} />
               {checkoutMutation.isPending || checkoutMutation.isSuccess
                 ? lang === 'ar' ? 'جاري التحويل لصفحة الدفع...' : 'Opening the payment page...'
                 : lang === 'ar'
@@ -455,7 +454,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                 className="rounded-xl border px-3.5 py-2.5 text-xs font-semibold leading-6"
                 style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}
               >
-                <WarningCircle weight="fill" size={15} className="inline me-1.5" />
+                <WarningCircle size={15} className="inline me-1.5" />
                 {checkoutMutation.error instanceof Error
                   ? checkoutMutation.error.message
                   : lang === 'ar' ? 'تعذّر فتح صفحة الدفع' : 'Could not open the payment page'}
@@ -510,7 +509,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               className="rounded-2xl border p-4 text-center space-y-2"
               style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)' }}
             >
-              <LockSimple weight="duotone" size={28} className="mx-auto" style={{ color: 'var(--accent-coral)' }} />
+              <LockSimple size={28} className="mx-auto" style={{ color: 'var(--accent-coral)' }} />
               <p className="text-xs font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
                 {lang === 'ar'
                   ? 'تم استهلاك المهلة الاستثنائية بالفعل (مرة واحدة فقط)'
@@ -577,7 +576,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                   value={graceReason}
                   onChange={(e) => setGraceReason(e.target.value)}
                   placeholder={lang === 'ar' ? 'مثال: بانتظار تحصيل شيكات العيادات وسأقوم بالتحويل خلال 3 أيام...' : 'Briefly explain when you plan to settle the payment...'}
-                  className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]"
+                  className="w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]"
                   style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                 />
               </div>
@@ -588,7 +587,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                 onClick={() => graceRequestMutation.mutate()}
                 className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
               >
-                <PaperPlaneTilt weight="bold" size={15} />
+                <PaperPlaneTilt size={15} />
                 {lang === 'ar' ? `إرسال طلب مهلة (${graceDays} أيام) للدعم الفني` : `Submit ${graceDays}-Day Grace Request`}
               </button>
             </div>
@@ -612,13 +611,13 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             style={{ backgroundColor: isExpired || isInLast7Days ? 'var(--accent-coral)' : 'var(--brand-teal-solid)' }}
           >
             {isExpired ? (
-              <WarningCircle weight="fill" size={14} />
+              <WarningCircle size={14} />
             ) : subscription.isInGracePeriod ? (
-              <Headset weight="fill" size={14} />
+              <Headset size={14} />
             ) : subscription.isTrial ? (
-              <HourglassHigh weight="fill" size={14} />
+              <HourglassHigh size={14} />
             ) : (
-              <Crown weight="fill" size={14} />
+              <Crown size={14} />
             )}
             {activePlanLabel}
           </span>
@@ -631,14 +630,14 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
               className="inline-flex animate-pulse cursor-pointer items-center gap-1 rounded-full bg-[#FF5722]/15 px-2.5 py-1 text-[11px] font-bold"
               style={{ color: 'var(--accent-coral-ink)' }}
             >
-              <BellRinging weight="fill" size={14} />
+              <BellRinging size={14} />
               {lang === 'ar' ? `تنبيه: متبقي ${countdown.days} يوم قبل الإيقاف!` : `Alert: ${countdown.days}d left!`}
             </button>
           )}
 
           {/* Live Ticking Clock */}
           <div className="flex items-center gap-1.5">
-            <ClockCountdown weight="duotone" size={16} style={{ color: accentText }} className="hidden sm:inline" />
+            <ClockCountdown size={16} style={{ color: accentText }} className="hidden sm:inline" />
             <bdi
               dir="ltr"
               className="font-mono-code inline-flex items-center gap-1 rounded-xl bg-white/90 px-2.5 py-1 text-[11px] sm:text-xs font-bold text-[#303841] shadow-xs"
@@ -686,7 +685,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             className={`${isExpired || isInLast7Days ? 'btn-coral' : 'btn-surface'} inline-flex flex-1 sm:flex-none justify-center items-center cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold`}
             style={!(isExpired || isInLast7Days) ? { color: accentText } : undefined}
           >
-            <CreditCard weight="duotone" size={14} className="inline me-1" />
+            <CreditCard size={14} className="inline me-1" />
             {lang === 'ar' ? 'الباقات وتجديد الاشتراك' : 'Plans & Renew'}
           </button>
         </div>
@@ -697,7 +696,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
           <div className="bento-card w-full max-w-md space-y-4 p-5 sm:p-6 text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
-              <BellRinging weight="duotone" size={32} className="animate-bounce" />
+              <BellRinging size={32} className="animate-bounce" />
             </div>
             <div className="space-y-1.5">
               <h3 className="font-display text-lg font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
@@ -726,7 +725,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                 }}
                 className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold"
               >
-                <CreditCard weight="bold" size={15} />
+                <CreditCard size={15} />
                 {lang === 'ar' ? 'اختيار باقة والدفع الآن' : 'Choose Plan & Pay Now'}
               </button>
               <button
@@ -748,7 +747,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3.5" style={{ borderColor: 'var(--border-hairline)' }}>
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
-                  <LockSimple weight="duotone" size={28} />
+                  <LockSimple size={28} />
                 </div>
                 <div>
                   <h2 className="font-display text-lg sm:text-xl font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
@@ -767,7 +766,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                 className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                 style={{ color: 'var(--accent-coral-ink)' }}
               >
-                <SignOut weight="bold" size={14} />
+                <SignOut size={14} />
                 {lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}
               </button>
             </div>
@@ -790,7 +789,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             <div className="flex items-start justify-between gap-2 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
               <div>
                 <h3 className="font-display flex items-center gap-2 text-lg font-bold">
-                  <Crown weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
+                  <Crown size={22} style={{ color: 'var(--brand-teal-ink)' }} />
                   {lang === 'ar' ? 'باقات دنت تاج والعد التنازلي' : 'Denttag Packages & Countdown'}
                 </h3>
                 <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -804,7 +803,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
                 onClick={() => setModalOpen(false)}
                 className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
               >
-                <X weight="bold" size={15} />
+                <X size={15} />
               </button>
             </div>
 

@@ -7,24 +7,24 @@ import {
   FloppyDisk,
   Gear,
   GitBranch,
+  Lightning,
   ListBullets,
   Package,
   PencilSimple,
   Plus,
   ShieldCheck,
-  Sparkle,
   Stack,
   Trash,
   Tray,
   UsersThree,
   Wrench,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
 import { fmtMoney, pickLang } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
@@ -150,7 +150,7 @@ const ICON_OPTIONS = [
   { key: 'Cube', Icon: Cube },
   { key: 'Tray', Icon: Tray },
   { key: 'Gear', Icon: Gear },
-  { key: 'Sparkle', Icon: Sparkle },
+  { key: 'Sparkle', Icon: Lightning },
   { key: 'ShieldCheck', Icon: ShieldCheck },
   { key: 'Wrench', Icon: Wrench },
   { key: 'Package', Icon: Package },
@@ -160,10 +160,10 @@ const ICON_OPTIONS = [
 export function renderDeptIcon(name: string, size = 18) {
   const found = ICON_OPTIONS.find((x) => x.key === name)
   const Comp = found?.Icon ?? Cube
-  return <Comp weight="duotone" size={size} />
+  return <Comp size={size} />
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = {
   backgroundColor: 'var(--bg-surface-2)',
   borderColor: 'var(--border-hairline)',
@@ -584,7 +584,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
       )}
 
       {/* Header & Tabs */}
-      <SpotlightCard className="p-5">
+      <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-lg font-black">
@@ -606,7 +606,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
               onClick={() => seedStartersMutation.mutate()}
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
             >
-              <Sparkle weight="duotone" size={16} />
+              <Stack size={16} />
               {pickLang(lang, 'تحميل أقسام ومسارات مقترحة', 'Load Starter Templates', 'Charger modèles de base')}
             </button>
           )}
@@ -628,12 +628,12 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                 tab === key ? 'btn-coral' : 'btn-surface'
               }`}
             >
-              <Icon weight="duotone" size={16} />
+              <Icon size={16} />
               {label}
             </button>
           ))}
         </div>
-      </SpotlightCard>
+      </Card>
 
       {/* TAB 1: DEPARTMENTS */}
       {tab === 'departments' && (
@@ -648,7 +648,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                 onClick={openNewDept}
                 className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
               >
-                <Plus weight="bold" size={14} />
+                <Plus size={14} />
                 {pickLang(lang, 'إضافة قسم جديد', 'Add Department', 'Nouveau Département')}
               </button>
             )}
@@ -656,7 +656,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {depts.map((d, idx) => (
-              <SpotlightCard key={d.id} className="flex flex-col justify-between p-4">
+              <Card key={d.id} className="flex flex-col justify-between p-4">
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2.5">
@@ -739,7 +739,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                     </div>
                   </div>
                 )}
-              </SpotlightCard>
+              </Card>
             ))}
           </div>
         </div>
@@ -747,14 +747,14 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
 
       {/* TAB 2: SERVICES */}
       {tab === 'services' && (
-        <SpotlightCard className="p-4">
+        <Card className="p-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-display text-sm font-bold">
               {pickLang(lang, 'كتالوج الخدمات وربط مسارات الإنتاج', 'Services Catalog & Workflow Linking', 'Catalogue des Services et Flux')}
             </h3>
             {canManage && (
               <button type="button" onClick={openNewSvc} className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold">
-                <Plus weight="bold" size={14} />
+                <Plus size={14} />
                 {pickLang(lang, 'خدمة جديدة', 'New Service', 'Nouveau Service')}
               </button>
             )}
@@ -818,7 +818,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
               </tbody>
             </table>
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* TAB 3: WORKFLOW BUILDER */}
@@ -830,7 +830,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
             </h3>
             {canManage && (
               <button type="button" onClick={openNewWf} className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold">
-                <Plus weight="bold" size={14} />
+                <Plus size={14} />
                 {pickLang(lang, 'إنشاء مسار إنتاج جديد', 'Create Workflow', 'Créer un Flux')}
               </button>
             )}
@@ -838,7 +838,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
 
           <div className="space-y-4">
             {workflows.map((w) => (
-              <SpotlightCard key={w.id} className="p-4">
+              <Card key={w.id} className="p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -890,7 +890,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                     </div>
                   ))}
                 </div>
-              </SpotlightCard>
+              </Card>
             ))}
           </div>
         </div>
@@ -974,7 +974,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                     className={`cursor-pointer rounded-lg border p-2 ${dIcon === key ? 'border-[#FF5722] bg-[#FFF1EC]' : ''}`}
                     style={{ borderColor: dIcon === key ? 'var(--accent-coral)' : 'var(--border-hairline)' }}
                   >
-                    <Icon weight="duotone" size={16} />
+                    <Icon size={16} />
                   </button>
                 ))}
               </div>
@@ -1321,7 +1321,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                 onClick={() => saveWfMutation.mutate()}
                 className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
-                <CheckCircle weight="fill" size={14} /> {pickLang(lang, 'حفظ المسار', 'Save Workflow', 'Enregistrer le flux')}
+                <CheckCircle size={14} /> {pickLang(lang, 'حفظ المسار', 'Save Workflow', 'Enregistrer le flux')}
               </button>
             </div>
           </div>

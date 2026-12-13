@@ -1,4 +1,4 @@
-import { EnvelopeSimple, MapPin, Phone } from '@phosphor-icons/react'
+import { EnvelopeSimple, MapPin, Phone } from './icons'
 import type { MouseEvent, ReactNode } from 'react'
 import { LEGAL_DOCS, OFFICE_ADDRESS, OFFICE_MAP_URL, pickLegal, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
 import { pickLang } from '../api/enums'
@@ -143,19 +143,19 @@ export function SiteFooter({ lang, variant = 'full' }: SiteFooterProps) {
           </h2>
           <ul className="space-y-1.5">
             <li className="flex items-center gap-1.5">
-              <EnvelopeSimple size={14} weight="duotone" />
+              <EnvelopeSimple size={14} />
               <a href={`mailto:${SUPPORT_EMAIL}`} className="hover:underline" dir="ltr">
                 {SUPPORT_EMAIL}
               </a>
             </li>
             <li className="flex items-center gap-1.5">
-              <Phone size={14} weight="duotone" />
+              <Phone size={14} />
               <a href={`tel:${SUPPORT_PHONE_INTL}`} className="hover:underline" dir="ltr">
                 {SUPPORT_PHONE}
               </a>
             </li>
             <li className="flex items-start gap-1.5">
-              <MapPin size={14} weight="duotone" className="mt-0.5 shrink-0" />
+              <MapPin size={14} className="mt-0.5 shrink-0" />
               <a href={OFFICE_MAP_URL} target="_blank" rel="noopener" className="hover:underline">
                 {OFFICE_ADDRESS[lang]}
               </a>

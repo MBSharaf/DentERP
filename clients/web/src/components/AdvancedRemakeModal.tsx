@@ -1,4 +1,7 @@
-import { ArrowCounterClockwise, X } from '@phosphor-icons/react'
+import {
+  ArrowCounterClockwise,
+  X,
+} from './icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
@@ -39,7 +42,7 @@ interface SupplierOption {
   name: string
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
 
 export function AdvancedRemakeModal({
@@ -150,7 +153,7 @@ export function AdvancedRemakeModal({
       <div className="bento-card max-h-[92vh] w-full max-w-2xl space-y-3.5 overflow-y-auto rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-surface-solid)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <ArrowCounterClockwise weight="duotone" size={20} style={{ color: 'var(--accent-coral)' }} />
+            <ArrowCounterClockwise size={20} style={{ color: 'var(--accent-coral)' }} />
             <h3 className="text-base font-black">
               {pickLang(lang, `إعادة تصنيع (Remake) — ${caseNumber}`, `Create Remake — ${caseNumber}`, `Créer une reprise — ${caseNumber}`)}
             </h3>

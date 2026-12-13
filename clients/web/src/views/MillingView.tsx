@@ -1,8 +1,14 @@
-import { Cube, LinkSimple, MagnifyingGlass, Plus, X } from '@phosphor-icons/react'
+import {
+  Cube,
+  LinkSimple,
+  MagnifyingGlass,
+  Plus,
+  X,
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
@@ -79,7 +85,7 @@ interface CaseSummaryLite {
   doctorNameAr: string
 }
 
-const fieldCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]'
+const fieldCls = 'w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
 const fieldStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
 
 function fmtDateTime(iso: string, lang: Lang) {
@@ -147,9 +153,9 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
       )}
 
       {canManageBlocks && (
-        <SpotlightCard interactive={false} className="space-y-3 p-5">
+        <Card className="space-y-3 p-5">
           <div className="flex items-center gap-2">
-            <Cube weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Cube size={20} style={{ color: 'var(--brand-teal-ink)' }} />
             <h2 className="text-sm font-bold">{ar ? 'إضافة بلوك للمخزن' : 'Add block to stock'}</h2>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-6">
@@ -192,14 +198,14 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
               onClick={() => createMutation.mutate()}
               className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold disabled:opacity-50"
             >
-              <Plus weight="bold" size={14} />
+              <Plus size={14} />
               {ar ? 'حفظ البلوك' : 'Save block'}
             </button>
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
-      <SpotlightCard interactive={false} className="p-0">
+      <Card className="p-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4" style={{ borderColor: 'var(--border-hairline)' }}>
           <h2 className="text-sm font-bold">{ar ? 'مخزون البلوكات' : 'Block stock'}</h2>
           <div className="relative w-64">
@@ -250,7 +256,7 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
             </tbody>
           </table>
         </div>
-      </SpotlightCard>
+      </Card>
 
       {linkBlock && (
         <LinkCaseModal
@@ -333,7 +339,7 @@ function BlockRow({
         <td className="px-4 py-2.5 text-end">
           {block.status !== BlockStatus.Finished && (
             <button type="button" onClick={onLink} className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold">
-              <LinkSimple weight="bold" size={13} />
+              <LinkSimple size={13} />
               {ar ? 'ربط حالة' : 'Link case'}
             </button>
           )}

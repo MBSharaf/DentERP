@@ -1,11 +1,17 @@
-import { ArrowCounterClockwise, ChartBar, GearSix, Plus, Trash } from '@phosphor-icons/react'
+import {
+  ArrowCounterClockwise,
+  ChartBar,
+  GearSix,
+  Plus,
+  Trash,
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson, authedPagedList } from '../api/client'
 import { CASE_STATUS_META, fmtDate, fmtMoney, pickLang, REMAKE_FAULT_LABELS } from '../api/enums'
 import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 interface RemakeItem {
@@ -72,7 +78,7 @@ interface ReasonOption {
   isActive: boolean
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
 
 export function RemakesView({
@@ -153,7 +159,7 @@ export function RemakesView({
         : pickLang(lang, 'مدفوع جزئياً', 'Partially Paid', 'Partiellement payant')
 
   const BreakdownCard = ({ title, rows }: { title: string; rows: BreakdownRow[] }) => (
-    <SpotlightCard interactive={false} className="space-y-2 p-4">
+    <Card className="space-y-2 p-4">
       <h4 className="text-xs font-black">{title}</h4>
       {rows.length === 0 ? (
         <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>—</p>
@@ -169,7 +175,7 @@ export function RemakesView({
           ))}
         </div>
       )}
-    </SpotlightCard>
+    </Card>
   )
 
   return (
@@ -212,17 +218,16 @@ export function RemakesView({
             {listQuery.isLoading ? (
               <ListRowsSkeleton rows={4} />
             ) : remakes.length === 0 ? (
-              <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+              <Card className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
                 {pickLang(lang, 'لا توجد حالات إعادة تصنيع.', 'No remakes recorded.', 'Aucune reprise.')}
-              </SpotlightCard>
+              </Card>
             ) : (
               remakes.map((r) => {
                 const fault = REMAKE_FAULT_LABELS[r.faultParty] ?? REMAKE_FAULT_LABELS[0]
                 const st = CASE_STATUS_META[r.status] ?? CASE_STATUS_META[0]
                 return (
-                  <SpotlightCard
+                  <Card
                     key={r.id}
-                    interactive={false}
                     className="cursor-pointer space-y-2 p-3.5"
                     onClick={() => onOpenCase?.(r.id)}
                   >
@@ -255,14 +260,14 @@ export function RemakesView({
                       </span>
                       <span>{fmtDate(r.dueDateUtc, lang)}</span>
                     </div>
-                  </SpotlightCard>
+                  </Card>
                 )
               })
             )}
           </div>
 
           {/* Desktop Remakes Table (md+) */}
-          <SpotlightCard interactive={false} className="hidden overflow-x-auto p-0 md:block">
+          <Card className="hidden overflow-x-auto p-0 md:block">
             <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b text-[11px]" style={{ borderColor: 'var(--border-hairline)', color: 'var(--ink-muted)' }}>
@@ -321,7 +326,7 @@ export function RemakesView({
                 )}
               </tbody>
             </table>
-          </SpotlightCard>
+          </Card>
           <PaginationBar
             lang={lang}
             page={page}
@@ -336,28 +341,28 @@ export function RemakesView({
       {tab === 'reports' && report && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            <SpotlightCard interactive={false} className="p-4">
+            <Card className="p-4">
               <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'إجمالي Remakes', 'Total Remakes', 'Total reprises')}</div>
               <div className="font-num mt-1 text-2xl font-black">{report.totalRemakes}</div>
               <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, `جزئي ${report.partialItemRemakes} · كلي ${report.fullCaseRemakes}`, `${report.partialItemRemakes} partial · ${report.fullCaseRemakes} full`)}</div>
-            </SpotlightCard>
-            <SpotlightCard interactive={false} className="p-4">
+            </Card>
+            <Card className="p-4">
               <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'نسبة الإعادة', 'Remake %', 'Taux de reprise')}</div>
               <div className="font-num mt-1 text-2xl font-black" style={{ color: 'var(--accent-coral)' }}>{report.remakePercentage}%</div>
-            </SpotlightCard>
-            <SpotlightCard interactive={false} className="p-4">
+            </Card>
+            <Card className="p-4">
               <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'متوسط مدة التنفيذ', 'Avg Turnaround', 'Délai moyen')}</div>
               <div className="font-num mt-1 text-2xl font-black">{report.averageTurnaroundHours}h</div>
-            </SpotlightCard>
-            <SpotlightCard interactive={false} className="p-4">
+            </Card>
+            <Card className="p-4">
               <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'مجاني vs مدفوع', 'Free vs Paid', 'Gratuit / Payant')}</div>
               <div className="font-num mt-1 text-lg font-black">{report.freeCount} / {report.paidCount + report.partiallyPaidCount}</div>
-            </SpotlightCard>
-            <SpotlightCard interactive={false} className="p-4">
+            </Card>
+            <Card className="p-4">
               <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'التكلفة / المحصّل', 'Cost / Charged', 'Coût / Facturé')}</div>
               <div className="font-num mt-1 text-sm font-black">{fmtMoney(report.totalRemakeCost, lang)}</div>
               <div className="font-num text-[10px] text-emerald-600">{fmtMoney(report.totalChargedToDoctors, lang)}</div>
-            </SpotlightCard>
+            </Card>
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -372,14 +377,14 @@ export function RemakesView({
       )}
 
       {tab === 'reasons' && canManageSettings && (
-        <SpotlightCard interactive={false} className="space-y-4 p-5">
+        <Card className="space-y-4 p-5">
           <h3 className="text-sm font-black">{pickLang(lang, 'إضافة سبب إعادة تصنيع مخصص', 'Add Custom Remake Reason', 'Ajouter un motif personnalisé')}</h3>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
             <input value={newNameAr} onChange={(e) => setNewNameAr(e.target.value)} placeholder={pickLang(lang, 'الاسم بالعربية *', 'Arabic Name *', 'Nom AR *')} className={inputCls} style={inputStyle} />
             <input value={newNameEn} onChange={(e) => setNewNameEn(e.target.value)} placeholder={pickLang(lang, 'الاسم بالإنجليزية', 'English Name', 'Nom EN')} className={inputCls} style={inputStyle} />
             <input value={newNameFr} onChange={(e) => setNewNameFr(e.target.value)} placeholder={pickLang(lang, 'الاسم بالفرنسية', 'French Name', 'Nom FR')} className={inputCls} style={inputStyle} />
             <button type="button" disabled={!newNameAr.trim() || addReasonMutation.isPending} onClick={() => addReasonMutation.mutate()} className="btn-coral inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50">
-              <Plus weight="bold" size={14} /> {pickLang(lang, 'إضافة سبب', 'Add Reason', 'Ajouter')}
+              <Plus size={14} /> {pickLang(lang, 'إضافة سبب', 'Add Reason', 'Ajouter')}
             </button>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -395,7 +400,7 @@ export function RemakesView({
               </div>
             ))}
           </div>
-        </SpotlightCard>
+        </Card>
       )}
     </div>
   )

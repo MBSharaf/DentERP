@@ -3,7 +3,7 @@
 Usage:
     python clients/web/scripts/brand-icons.py [--source path/to/raw-logo.jpg]
 
-When --source is omitted, reads clients/web/public/logo-mark.png directly.
+When --source is omitted, recolours clients/web/brand/logo-master.png to the design-system palette.
 Needs Pillow + numpy only.
 """
 
@@ -21,6 +21,15 @@ WEB_ROOT = Path(__file__).resolve().parent.parent
 PUBLIC_DIR = WEB_ROOT / "public"
 ICONS_DIR = PUBLIC_DIR / "icons"
 SRC_ASSETS_DIR = WEB_ROOT / "src" / "assets"
+# Untouched two-ink master. Every run recolours from it, so the script is safe to re-run.
+MASTER_MARK = WEB_ROOT / "brand" / "logo-master.png"
+
+# Design-system palette (DESIGN.md palette_core). The mark is recoloured to these exact values.
+SLATE = (48, 56, 65)  # #303841
+TEAL = (118, 171, 174)  # #76ABAE
+TEAL_INK = (39, 93, 96)  # #275D60
+CANVAS = (245, 245, 245)  # #F5F5F5
+CORAL = (255, 87, 34)  # #FF5722
 
 TILE_RADIUS_RATIO = 28 / 120
 MASKABLE_SCALE = 0.78
@@ -95,6 +104,22 @@ def extract_rgba_from_white_bg(src_path: Path) -> tuple[Image.Image, Image.Image
     )
 
 
+def recolor_to_palette(mark: Image.Image, base: tuple[int, int, int], accent: tuple[int, int, int]) -> Image.Image:
+    """Map the mark's two inks onto design-system colours, keeping its alpha (anti-aliasing) intact.
+
+    The source has a dark half (low green-minus-red) and a teal half (high green-minus-red); every pixel is
+    blended between `base` and `accent` by that weight so edges stay smooth.
+    """
+    arr = np.asarray(mark.convert("RGBA"), dtype=np.float32)
+    r, g, a = arr[:, :, 0], arr[:, :, 1], arr[:, :, 3]
+    accent_w = np.clip((g - r - 45.0) / 90.0, 0.0, 1.0)
+    out = np.empty_like(arr)
+    for i in range(3):
+        out[:, :, i] = base[i] * (1.0 - accent_w) + accent[i] * accent_w
+    out[:, :, 3] = a
+    return Image.fromarray(out.astype(np.uint8), "RGBA")
+
+
 def fit_square(img: Image.Image, size: int, pad_ratio: float = 0.05) -> Image.Image:
     canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
     usable = int(round(size * (1.0 - 2 * pad_ratio)))
@@ -134,7 +159,7 @@ def write_favicon_svg(mark: Image.Image, out_path: Path) -> None:
         '  <defs>\n'
         '    <linearGradient id="tileBg" x1="0" y1="0" x2="1" y2="1">\n'
         '      <stop offset="0%" stop-color="#FFFFFF"/>\n'
-        '      <stop offset="100%" stop-color="#F2F8F9"/>\n'
+        '      <stop offset="100%" stop-color="#F5F5F5"/>\n'
         '    </linearGradient>\n'
         '  </defs>\n'
         '  <rect width="120" height="120" rx="28" fill="url(#tileBg)" stroke="#D9E6EA" stroke-width="2"/>\n'
@@ -157,12 +182,12 @@ def write_og_card(dark_mark: Image.Image, out_path: Path) -> None:
     g = 26.0 + 18.0 * (1.0 - ny)
     b = 33.0 + 22.0 * (1.0 - ny)
 
-    # Top-right clinical teal aura (#03AB96 / #76ABAE)
+    # Top-right clinical teal aura (#76ABAE)
     d1 = np.sqrt(((nx - 0.85) * 1.4) ** 2 + ((ny - 0.12) * 1.2) ** 2)
     g1 = np.clip(1.0 - d1 / 0.85, 0.0, 1.0) ** 2
-    r += 3.0 * g1 * 0.45
-    g += 171.0 * g1 * 0.34
-    b += 150.0 * g1 * 0.34
+    r += TEAL[0] * g1 * 0.30
+    g += TEAL[1] * g1 * 0.30
+    b += TEAL[2] * g1 * 0.30
 
     # Bottom-left subtle warm coral rim (#FF5722)
     d2 = np.sqrt(((nx - 0.10) * 1.5) ** 2 + ((ny - 0.92) * 1.4) ** 2)
@@ -211,18 +236,18 @@ def write_og_card(dark_mark: Image.Image, out_path: Path) -> None:
     odraw.rounded_rectangle(
         (84, 94, int(84 + bt_w + 48), 144),
         radius=25,
-        fill=(3, 171, 150, 44),
-        outline=(8, 196, 180, 140),
+        fill=(*TEAL, 44),
+        outline=(*TEAL, 140),
         width=2,
     )
     card.alpha_composite(overlay)
     draw = ImageDraw.Draw(card)
-    draw.text((108, 106), badge_text, fill=(140, 234, 224, 255), font=f_badge)
+    draw.text((108, 106), badge_text, fill=(*TEAL, 255), font=f_badge)
 
     # Brand lockup
     draw.text((84, 172), "Dent", fill=(245, 248, 250, 255), font=f_title)
     dent_w = draw.textlength("Dent", font=f_title)
-    draw.text((84 + dent_w, 172), "tag", fill=(8, 196, 180, 255), font=f_title)
+    draw.text((84 + dent_w, 172), "tag", fill=(*TEAL, 255), font=f_title)
 
     # Value proposition
     draw.text((84, 276), "All-in-One Operating System", fill=(235, 242, 247, 255), font=f_sub)
@@ -242,8 +267,10 @@ def write_og_card(dark_mark: Image.Image, out_path: Path) -> None:
     )
 
     # CTA pill accent
-    draw.rounded_rectangle((84, 496, 412, 554), radius=16, fill=(255, 87, 34, 255))
-    draw.text((116, 511), "Start 30-Day Free Trial  ->", fill=(255, 255, 255, 255), font=f_badge)
+    cta = "Up to 3 months free on yearly plans"
+    cta_w = draw.textlength(cta, font=f_badge)
+    draw.rounded_rectangle((84, 496, int(84 + cta_w + 64), 554), radius=16, fill=(*CORAL, 255))
+    draw.text((116, 511), cta, fill=(255, 255, 255, 255), font=f_badge)
 
     card.convert("RGB").save(out_path, format="PNG", optimize=True)
     card.convert("RGB").save(out_path.with_suffix(".webp"), format="WEBP", quality=86, method=6)
@@ -266,16 +293,14 @@ def main() -> None:
     SRC_ASSETS_DIR.mkdir(parents=True, exist_ok=True)
 
     if args.source is not None:
-        light_tight, dark_tight = extract_rgba_from_white_bg(args.source)
-        light_512 = fit_square(light_tight, 512, pad_ratio=0.05)
-        dark_512 = fit_square(dark_tight, 512, pad_ratio=0.05)
-        save_modern_formats(light_512, PUBLIC_DIR / "logo-mark.png")
-        save_modern_formats(dark_512, PUBLIC_DIR / "logo-mark-dark.png")
-    else:
-        light_512 = Image.open(PUBLIC_DIR / "logo-mark.png").convert("RGBA")
-        dark_512 = Image.open(PUBLIC_DIR / "logo-mark-dark.png").convert("RGBA")
-        save_modern_formats(light_512, PUBLIC_DIR / "logo-mark.png")
-        save_modern_formats(dark_512, PUBLIC_DIR / "logo-mark-dark.png")
+        light_tight, _ = extract_rgba_from_white_bg(args.source)
+        fit_square(light_tight, 512, pad_ratio=0.05).save(MASTER_MARK, format="PNG", optimize=True)
+
+    master = Image.open(MASTER_MARK).convert("RGBA")
+    light_512 = recolor_to_palette(master, SLATE, TEAL)
+    dark_512 = recolor_to_palette(master, CANVAS, TEAL)
+    save_modern_formats(light_512, PUBLIC_DIR / "logo-mark.png")
+    save_modern_formats(dark_512, PUBLIC_DIR / "logo-mark-dark.png")
 
     # Compact high-DPI assets imported directly into React (Vite hashed + works under any base path)
     save_modern_formats(light_512.resize((256, 256), Image.LANCZOS), SRC_ASSETS_DIR / "logo-mark.png")

@@ -4,12 +4,12 @@ import {
   ClockCountdown,
   Cube,
   DeviceMobile,
+  Eye,
   FlowArrow,
   Kanban,
   Receipt,
-  Sparkle,
   WhatsappLogo,
-} from '@phosphor-icons/react'
+} from './icons'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
@@ -159,13 +159,13 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                 color: 'var(--ink-muted)',
               }}
             >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#03AB96]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-teal" />
               app.denttag.com/workspace
             </div>
           </div>
 
           <div className="flex items-center gap-2 text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-            <Sparkle weight="fill" size={13} />
+            <Eye size={13} />
             <span>{t('معاينة تفاعلية حية — جرّب تغيير مراحل الـ 3D واللون', 'Live interactive preview — switch 3D CAD stages & shade', 'Aperçu interactif — testez les étapes 3D et teintes')}</span>
           </div>
         </div>
@@ -210,7 +210,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                           : { color: 'var(--ink-secondary)' }
                       }
                     >
-                      <Icon weight={item.active ? 'fill' : 'duotone'} size={15} />
+                      <Icon size={15} />
                       <span className="truncate">{item.label}</span>
                     </div>
                   )
@@ -224,10 +224,10 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
             >
               <div className="flex items-center justify-between font-bold">
                 <span>{t('الالتزام بالمواعيد', 'On-Time Rate', 'Ponctualité')}</span>
-                <span className="font-num text-[var(--brand-emerald-ink)]">97.4%</span>
+                <span className="font-num text-[var(--brand-teal-ink)]">97.4%</span>
               </div>
               <div className="mt-1.5 h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--bg-surface-subtle)' }}>
-                <div className="h-full w-[94%] rounded-full bg-gradient-to-r from-[#03AB96] to-[#76ABAE]" />
+                <div className="h-full w-[94%] rounded-full bg-gradient-to-r from-teal to-[#76ABAE]" />
               </div>
             </div>
           </aside>
@@ -239,7 +239,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
               {/* 4 KPI Micro-cards */}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {[
-                  { label: t('حالات نشطة', 'Active Cases', 'Cas actifs'), val: '148', delta: '+12%', color: '#027A6C' },
+                  { label: t('حالات نشطة', 'Active Cases', 'Cas actifs'), val: '148', delta: '+12%', color: 'var(--brand-teal-solid)' },
                   { label: t('بانتظار الطبيب', 'Awaiting Doc', 'Attente Dr'), val: doctorApproved ? '5' : '6', delta: t('رابط واتساب', 'WhatsApp', 'WhatsApp'), color: '#B45309' },
                   { label: t('جاهز للتسليم', 'Ready Today', 'Prêts'), val: '24', delta: '97.4%', color: '#0369A1' },
                   { label: t('إيراد الشهر', 'Monthly Rev.', 'Revenu'), val: '284K', delta: t('ج.م', 'EGP', 'EGP'), color: '#C2410C' },
@@ -269,7 +269,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
               >
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Kanban weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                    <Kanban size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                     <span className="text-xs font-extrabold">
                       {t('قائمة الإنتاج المباشرة — الأولوية للمستعجل', 'Live Production Queue — Urgent First', 'File de production — Urgents en tête')}
                     </span>
@@ -321,12 +321,12 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
               >
                 <div className="flex items-center gap-2.5">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#25D366]/15 text-[#16A34A]">
-                    <WhatsappLogo weight="fill" size={20} />
+                    <WhatsappLogo size={20} />
                   </span>
                   <div className="text-start">
                     <div className="flex items-center gap-1.5">
                       <p className="text-xs font-extrabold">{t('بوابة الطبيب — موبايل', 'Doctor Portal · Mobile', 'Portail Dentiste · Mobile')}</p>
-                      <ClockCountdown weight="duotone" size={14} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <ClockCountdown size={14} style={{ color: 'var(--brand-teal-ink)' }} />
                     </div>
                     <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                       {t('د. سارة عادل · حالة CS-26-0415 · التصميم V2 جاهز للمراجعة', 'Dr. Sara Adel · CS-26-0415 · Design V2 ready', 'Dre Sara Adel · CS-26-0415 · Design V2 prêt')}
@@ -339,10 +339,10 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                   onClick={() => setDoctorApproved((v) => !v)}
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-white transition active:scale-95"
                   style={{
-                    background: doctorApproved ? '#15803D' : '#027A6C',
+                    background: doctorApproved ? '#15803D' : 'var(--brand-teal-solid)',
                   }}
                 >
-                  <CheckCircle weight="bold" size={15} />
+                  <CheckCircle size={15} />
                   {doctorApproved
                     ? t('تم اعتماد التصميم ✓', 'Approved ✓', 'Validé ✓')
                     : t('اعتماد التصميم الآن', 'Approve Design', 'Valider le design')}
@@ -361,7 +361,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                     {t('زيركونيا مولار · اسحب للدوران 360°', 'Zirconia Molar · Drag to Orbit 360°', 'Molaire Zircone · Glisser 360°')}
                   </p>
                 </div>
-                <span className="font-mono-code rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold text-[#8CEAE0]">
+                <span className="font-mono-code rounded-lg bg-white/10 px-2 py-1 text-[11px] font-bold text-teal">
                   VITA {shade.code}
                 </span>
               </div>
@@ -400,7 +400,7 @@ export function LandingInteractivePreview({ lang }: LandingInteractivePreviewPro
                         onClick={() => setStage(b.idx)}
                         className="cursor-pointer rounded-xl px-2 py-1.5 text-[11px] font-bold transition"
                         style={{
-                          background: active ? '#027A6C' : 'rgba(255,255,255,0.08)',
+                          background: active ? 'var(--brand-teal-solid)' : 'rgba(255,255,255,0.08)',
                           color: active ? '#ffffff' : 'rgba(255,255,255,0.78)',
                         }}
                       >

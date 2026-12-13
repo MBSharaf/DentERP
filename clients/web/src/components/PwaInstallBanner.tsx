@@ -1,4 +1,4 @@
-import { DeviceMobile, DownloadSimple, Export, X } from '@phosphor-icons/react'
+import { DeviceMobile, DownloadSimple, Export, X } from './icons'
 import { useEffect, useState } from 'react'
 import type { Lang } from '../i18n/translations'
 
@@ -75,7 +75,7 @@ export function PwaInstallBanner({ lang, compact = false }: { lang: Lang; compac
           onClick={() => void handleInstallClick()}
           className="btn-coral inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-bold shadow-sm"
         >
-          <DownloadSimple weight="bold" size={16} />
+          <DownloadSimple size={16} />
           <span>{isAr ? 'تثبيت التطبيق' : 'Install App'}</span>
         </button>
         {iosGuideOpen && <IosInstallModal isAr={isAr} onClose={() => setIosGuideOpen(false)} />}
@@ -97,7 +97,7 @@ export function PwaInstallBanner({ lang, compact = false }: { lang: Lang; compac
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white"
             style={{ backgroundColor: '#303841' }}
           >
-            <DeviceMobile weight="duotone" size={18} className="text-[#76ABAE]" />
+            <DeviceMobile size={18} className="text-[#76ABAE]" />
           </div>
           <div className="min-w-0">
             <p className="font-extrabold" style={{ color: 'var(--brand-teal-ink)' }}>
@@ -116,7 +116,7 @@ export function PwaInstallBanner({ lang, compact = false }: { lang: Lang; compac
             onClick={() => void handleInstallClick()}
             className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold"
           >
-            <DownloadSimple weight="bold" size={14} />
+            <DownloadSimple size={14} />
             {isAr ? 'تثبيت الآن' : 'Install Now'}
           </button>
           <button
@@ -128,7 +128,7 @@ export function PwaInstallBanner({ lang, compact = false }: { lang: Lang; compac
             }}
             className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
           >
-            <X weight="bold" size={13} />
+            <X size={13} />
           </button>
         </div>
       </div>
@@ -149,7 +149,7 @@ function IosInstallModal({ isAr, onClose }: { isAr: boolean; onClose: () => void
             {isAr ? 'تثبيت دنت تاج على الآيفون (iOS)' : 'Install Denttag on iPhone (iOS)'}
           </h3>
           <button type="button" onClick={onClose} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">
-            <X weight="bold" size={13} />
+            <X size={13} />
           </button>
         </div>
         <ol className="space-y-2 leading-6" style={{ color: 'var(--ink-secondary)' }}>
@@ -157,7 +157,7 @@ function IosInstallModal({ isAr, onClose }: { isAr: boolean; onClose: () => void
             <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#76ABAE] font-bold text-white">1</span>
             <span>
               {isAr ? 'اضغط على أيقونة المشاركة (Share) أسفل متصفح Safari' : 'Tap the Share button at the bottom of Safari'}{' '}
-              <Export weight="bold" size={14} className="inline text-[#76ABAE]" />
+              <Export size={14} className="inline text-[#76ABAE]" />
             </span>
           </li>
           <li className="flex items-center gap-2">

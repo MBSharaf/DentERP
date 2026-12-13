@@ -9,7 +9,7 @@ import {
   UploadSimple,
   Wrench,
   XCircle,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useRef, useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
@@ -284,7 +284,7 @@ export function CaseDesignsPanel({
             value={designerNote}
             onChange={(e) => setDesignerNote(e.target.value)}
             placeholder={pickLang(lang, 'ملاحظات على هذا الإصدار (اختياري)...', 'Notes for this version (optional)...', 'Notes sur cette version (optionnel)...')}
-            className="min-w-[180px] flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none"
+            className="min-w-[180px] flex-1 rounded-xl border px-3 py-1.5 text-xs"
             style={{ backgroundColor: 'var(--bg-surface-1)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
           />
           {mode === 'lab' && (
@@ -311,7 +311,7 @@ export function CaseDesignsPanel({
             onClick={() => fileRef.current?.click()}
             className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
           >
-            <UploadSimple weight="bold" size={14} />
+            <UploadSimple size={14} />
             {uploadMutation.isPending ? pickLang(lang, 'جاري الرفع...', 'Uploading...', 'Envoi...') : uploadLabel}
           </button>
         </div>
@@ -412,7 +412,7 @@ export function CaseDesignsPanel({
                     onClick={() => sendForApprovalMutation.mutate(d.id)}
                     className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-bold"
                   >
-                    <PaperPlaneTilt weight="fill" size={13} />
+                    <PaperPlaneTilt size={13} />
                     {pickLang(lang, 'إرسال لموافقة الطبيب', 'Send for Doctor Approval', 'Envoyer pour approbation')}
                   </button>
                 )}
@@ -426,7 +426,7 @@ export function CaseDesignsPanel({
                     }}
                     className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-bold"
                   >
-                    <ArrowBendUpLeft weight="bold" size={13} />
+                    <ArrowBendUpLeft size={13} />
                     {pickLang(lang, 'رفع إصدار معدل جديد', 'Upload New Revision', 'Nouvelle révision')}
                   </button>
                 )}
@@ -439,7 +439,7 @@ export function CaseDesignsPanel({
                     className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-bold"
                     style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
                   >
-                    <CheckCircle weight="fill" size={14} /> {pickLang(lang, 'اعتماد التصميم', 'Approve Design', 'Approuver')}
+                    <CheckCircle size={14} /> {pickLang(lang, 'اعتماد التصميم', 'Approve Design', 'Approuver')}
                   </button>
                 )}
 
@@ -450,7 +450,7 @@ export function CaseDesignsPanel({
                     className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1 text-[11px] font-bold"
                     style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}
                   >
-                    <Wrench weight="fill" size={13} /> {pickLang(lang, 'طلب تعديل', 'Request Modification', 'Demander modification')}
+                    <Wrench size={13} /> {pickLang(lang, 'طلب تعديل', 'Request Modification', 'Demander modification')}
                   </button>
                 )}
 
@@ -474,7 +474,7 @@ export function CaseDesignsPanel({
                     onChange={(e) => setModReason(e.target.value)}
                     rows={3}
                     placeholder={pickLang(lang, 'اكتب تفاصيل التعديل المطلوب (إجباري)...', 'Describe required modification (mandatory)...', 'Décrivez la modification demandée (obligatoire)...')}
-                    className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
+                    className="w-full rounded-xl border px-3 py-2 text-xs"
                     style={{ backgroundColor: 'var(--bg-surface-1)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                   />
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -527,7 +527,7 @@ export function CaseDesignsPanel({
                         value={commentText}
                         onChange={(e) => setCommentText(e.target.value)}
                         placeholder={pickLang(lang, 'أضف تعليقاً على هذا الإصدار...', 'Add a comment on this version...', 'Ajouter un commentaire...')}
-                        className="min-w-[160px] flex-1 rounded-lg border px-2.5 py-1.5 text-xs outline-none"
+                        className="min-w-[160px] flex-1 rounded-lg border px-2.5 py-1.5 text-xs"
                         style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                       />
                       <input type="file" accept=".png,.jpg,.jpeg,.webp,.pdf" onChange={(e) => setCommentFile(e.target.files?.[0] ?? null)} className="max-w-[140px] text-[10px]" />

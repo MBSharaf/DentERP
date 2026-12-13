@@ -7,13 +7,13 @@ import {
   FileText,
   ListBullets,
   MagnifyingGlass,
-  Paperclip,
   PaperPlaneTilt,
+  Paperclip,
   SignOut,
   SquaresFour,
   WarningCircle,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
@@ -117,7 +117,7 @@ interface PortalCaseDetailDto {
   messages: { id: string; senderType: number; senderName: string; body: string; hasAttachment: boolean; attachmentFileName?: string | null; createdAtUtc: string }[]
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = {
   backgroundColor: 'var(--bg-surface-2)',
   borderColor: 'var(--border-hairline)',
@@ -358,7 +358,7 @@ export default function DoctorPortalView({
     return (
       <div dir={lang === 'ar' ? 'rtl' : 'ltr'} className="flex min-h-screen items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-primary)' }}>
         <div className="card-surface max-w-md space-y-3 rounded-2xl p-6 text-center">
-          <WarningCircle weight="duotone" size={44} className="mx-auto" style={{ color: 'var(--accent-coral)' }} />
+          <WarningCircle size={44} className="mx-auto" style={{ color: 'var(--accent-coral)' }} />
           <h2 className="text-lg font-black">{pickLang(lang, 'تعذر فتح بوابة الطبيب', 'Unable to open Doctor Portal', 'Impossible d’ouvrir le portail')}</h2>
           <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>{linkError || pickLang(lang, 'الرابط غير صالح أو تم إلغاؤه أو انتهت صلاحيته.', 'Portal link is invalid, revoked, or expired.', 'Lien invalide, révoqué ou expiré.')}</p>
         </div>
@@ -464,21 +464,21 @@ export default function DoctorPortalView({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder={pickLang(lang, 'ابحث برقم الحالة أو المريض...', 'Search case # or patient...', 'Rechercher n° de cas ou patient...')}
-                  className="w-full bg-transparent text-xs outline-none"
+                  className="w-full bg-transparent text-xs"
                 />
               </div>
               <input
                 value={serviceFilter}
                 onChange={(e) => setServiceFilter(e.target.value)}
                 placeholder={pickLang(lang, 'نوع الخدمة (مثلاً زيركون)', 'Service type (e.g. Zirconia)', 'Type de prothèse')}
-                className="w-40 rounded-xl border px-3 py-2 text-xs outline-none"
+                className="w-40 rounded-xl border px-3 py-2 text-xs"
                 style={inputStyle}
               />
               <input
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="w-36 rounded-xl border px-2.5 py-2 text-xs outline-none"
+                className="w-36 rounded-xl border px-2.5 py-2 text-xs"
                 style={inputStyle}
               />
               <div className="flex overflow-hidden rounded-xl border" style={{ borderColor: 'var(--border-hairline)' }}>
@@ -711,7 +711,7 @@ export default function DoctorPortalView({
                                 <div key={s.id} className="flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-xs" style={{ borderColor: 'var(--border-hairline)' }}>
                                   <div className="flex items-center gap-2.5">
                                     <span className="flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-black" style={{ backgroundColor: done ? 'var(--semantic-success-bg)' : 'var(--bg-surface-2)', color: done ? 'var(--semantic-success)' : 'var(--ink-secondary)' }}>
-                                      {done ? <CheckCircle weight="fill" size={16} /> : s.sortOrder}
+                                      {done ? <CheckCircle size={16} /> : s.sortOrder}
                                     </span>
                                     <div>
                                       <div className="font-bold">{pickLang(lang, s.stageNameAr, s.stageNameEn, s.stageNameFr ?? s.stageNameEn)}</div>
@@ -849,7 +849,7 @@ export default function DoctorPortalView({
                             }
                           }}
                           placeholder={pickLang(lang, 'اكتب رسالة أو تعليقاً للمعمل...', 'Write a message to the lab...', 'Écrire un message au laboratoire...')}
-                          className="min-w-[180px] flex-1 rounded-xl border px-3 py-2 text-xs outline-none"
+                          className="min-w-[180px] flex-1 rounded-xl border px-3 py-2 text-xs"
                           style={inputStyle}
                         />
                         <label className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold">
@@ -863,7 +863,7 @@ export default function DoctorPortalView({
                           onClick={() => sendMsgMutation.mutate({ text: msgBody.trim(), attachment: msgFile })}
                           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
                         >
-                          <PaperPlaneTilt weight="fill" size={14} /> {pickLang(lang, 'إرسال', 'Send', 'Envoyer')}
+                          <PaperPlaneTilt size={14} /> {pickLang(lang, 'إرسال', 'Send', 'Envoyer')}
                         </button>
                       </div>
                     </div>

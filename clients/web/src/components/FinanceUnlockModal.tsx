@@ -1,4 +1,10 @@
-import { Eye, EyeSlash, LockKey, ShieldCheck, X } from '@phosphor-icons/react'
+import {
+  Eye,
+  EyeSlash,
+  LockKey,
+  ShieldCheck,
+  X,
+} from './icons'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { authedJson } from '../api/client'
@@ -93,7 +99,7 @@ export function FinanceUnlockModal({
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl"
               style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}
             >
-              <LockKey weight="duotone" size={24} />
+              <LockKey size={24} />
             </span>
             <div>
               <h2 className="font-display text-base font-bold">
@@ -113,7 +119,7 @@ export function FinanceUnlockModal({
             aria-label={isAr ? 'إغلاق' : 'Close'}
             className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl"
           >
-            <X weight="bold" size={14} />
+            <X size={14} />
           </button>
         </div>
 
@@ -153,7 +159,7 @@ export function FinanceUnlockModal({
                   if (error) setError(null)
                 }}
                 placeholder="••••••••"
-                className="w-full rounded-xl border py-2.5 ps-3.5 pe-10 text-sm outline-none transition focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20"
+                className="w-full rounded-xl border py-2.5 ps-3.5 pe-10 text-sm transition focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20"
                 style={{
                   backgroundColor: 'var(--bg-surface-2)',
                   borderColor: error ? 'var(--accent-coral)' : 'var(--border-hairline)',
@@ -200,7 +206,7 @@ export function FinanceUnlockModal({
               disabled={busy || !password.trim()}
               className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2 text-xs font-bold disabled:opacity-50"
             >
-              <ShieldCheck weight="bold" size={16} />
+              <ShieldCheck size={16} />
               {busy
                 ? isAr
                   ? 'جاري التحقق...'

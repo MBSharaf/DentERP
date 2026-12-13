@@ -7,12 +7,12 @@ import {
   ShieldCheck,
   UploadSimple,
   WarningCircle,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile, IS_DEMO_PREVIEW } from '../api/client'
 import { pickLang } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 interface BackgroundJobDto {
@@ -90,7 +90,7 @@ const EXPORT_ENTITIES: { key: string; ar: string; en: string; fr: string }[] = [
   { key: 'Workflows', ar: 'مسارات الإنتاج', en: 'Workflows', fr: 'Flux de travail' },
 ]
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
 
 export function DataTransferView({
@@ -311,7 +311,7 @@ export function DataTransferView({
 
       {/* TAB 1: DOCTOR CSV IMPORT WIZARD */}
       {tab === 'import' && canImport && (
-        <SpotlightCard interactive={false} className="space-y-4 p-5">
+        <Card className="space-y-4 p-5">
           {/* Step Indicator */}
           <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
             {[
@@ -328,11 +328,11 @@ export function DataTransferView({
 
           {step === 1 && (
             <div className="space-y-3 rounded-2xl border-2 border-dashed p-8 text-center" style={{ borderColor: 'var(--border-strong)' }}>
-              <FileCsv weight="duotone" size={44} className="mx-auto" style={{ color: 'var(--brand-teal-ink)' }} />
+              <FileCsv size={44} className="mx-auto" style={{ color: 'var(--brand-teal-ink)' }} />
               <p className="text-sm font-black">{pickLang(lang, 'ارفع ملف CSV بترميز UTF-8 لبيانات الأطباء (يدعم العربية والإنجليزية والفرنسية)', 'Upload UTF-8 CSV file of Doctors (Arabic / English / French supported)', 'Téléversez un fichier CSV UTF-8 des dentistes')}</p>
               <div className="flex flex-wrap items-center justify-center gap-2">
                 <label className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold">
-                  <UploadSimple weight="bold" size={15} /> {busy ? pickLang(lang, 'جاري القراءة...', 'Reading...', 'Lecture...') : pickLang(lang, 'اختر ملف CSV', 'Choose CSV File', 'Choisir CSV')}
+                  <UploadSimple size={15} /> {busy ? pickLang(lang, 'جاري القراءة...', 'Reading...', 'Lecture...') : pickLang(lang, 'اختر ملف CSV', 'Choose CSV File', 'Choisir CSV')}
                   <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void handleUploadPreview(f) }} />
                 </label>
                 <button type="button" onClick={downloadSampleCsv} className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold">
@@ -445,7 +445,7 @@ export function DataTransferView({
           {step === 4 && importResult && (
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-black" style={{ color: 'var(--semantic-success)' }}>
-                <CheckCircle weight="fill" size={22} /> {pickLang(lang, 'اكتملت عملية استيراد الأطباء!', 'Doctor CSV Import Completed!', 'Import terminé !')}
+                <CheckCircle size={22} /> {pickLang(lang, 'اكتملت عملية استيراد الأطباء!', 'Doctor CSV Import Completed!', 'Import terminé !')}
               </div>
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 <div className="rounded-xl p-3 text-center" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}><div className="font-num text-xl font-black">{importResult.importedCount}</div><div className="text-[11px] font-bold">{pickLang(lang, 'تم استيراده', 'Imported', 'Importés')}</div></div>
@@ -465,12 +465,12 @@ export function DataTransferView({
               </div>
             </div>
           )}
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Live Background Job Queue Progress Banner */}
       {activeJob && (
-        <SpotlightCard interactive={false} className="space-y-2 p-4">
+        <Card className="space-y-2 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-black">
               {pickLang(lang, 'طابور المهام الخلفية (Background Job):', 'Background Job Queue:', 'File d’attente arrière-plan :')}{' '}
@@ -495,13 +495,13 @@ export function DataTransferView({
               }}
             />
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* TAB 2: DATA EXPORT CENTER (ALL 12 ENTITIES) */}
       {tab === 'export' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
+          <Card className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3">
             <div>
               <label className="mb-1 block text-[11px] font-bold">{pickLang(lang, 'من تاريخ (اختياري)', 'From Date', 'Du')}</label>
               <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} style={inputStyle} />
@@ -514,11 +514,11 @@ export function DataTransferView({
               <label className="mb-1 block text-[11px] font-bold">{pickLang(lang, 'فلتر الحالة (اختياري)', 'Status Filter', 'Statut')}</label>
               <input value={exportStatus} onChange={(e) => setExportStatus(e.target.value)} placeholder="Active, Delivered, Paid, LowStock..." className={inputCls} style={inputStyle} />
             </div>
-          </SpotlightCard>
+          </Card>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {EXPORT_ENTITIES.map((ent) => (
-              <SpotlightCard key={ent.key} interactive={false} className="space-y-3 p-4">
+              <Card key={ent.key} className="space-y-3 p-4">
                 <div className="text-sm font-black">{pickLang(lang, ent.ar, ent.en, ent.fr)}</div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -546,7 +546,7 @@ export function DataTransferView({
                     JSON
                   </button>
                 </div>
-              </SpotlightCard>
+              </Card>
             ))}
           </div>
         </div>
@@ -554,9 +554,9 @@ export function DataTransferView({
 
       {/* TAB 3: FULL TENANT DATA BACKUP ZIP */}
       {tab === 'backup' && isLabOwner && (
-        <SpotlightCard interactive={false} className="space-y-4 p-6">
+        <Card className="space-y-4 p-6">
           <div className="flex items-start gap-3">
-            <ShieldCheck weight="duotone" size={34} style={{ color: 'var(--brand-teal-ink)' }} />
+            <ShieldCheck size={34} style={{ color: 'var(--brand-teal-ink)' }} />
             <div className="space-y-1">
               <h3 className="text-base font-black">{pickLang(lang, 'تصدير نسخة كاملة ومنظمة لبيانات المعمل (Full Tenant ZIP)', 'Full Laboratory Data Export (Structured ZIP)', 'Export Complet des Données du Laboratoire (ZIP)')}</h3>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
@@ -578,12 +578,12 @@ export function DataTransferView({
             onClick={() => void runFullBackup()}
             className="btn-coral inline-flex cursor-pointer items-center gap-2 rounded-xl px-6 py-3 text-xs font-black disabled:opacity-50"
           >
-            <Archive weight="bold" size={16} />
+            <Archive size={16} />
             {exportBusy === 'full-zip'
               ? pickLang(lang, 'جاري تجهيز ملف الـ ZIP...', 'Building Full Backup ZIP...', 'Création du ZIP...')
               : pickLang(lang, 'تنزيل النسخة الكاملة للمعمل (ZIP)', 'Download Full Laboratory Backup (.zip)', 'Télécharger la sauvegarde complète (.zip)')}
           </button>
-        </SpotlightCard>
+        </Card>
       )}
     </div>
   )

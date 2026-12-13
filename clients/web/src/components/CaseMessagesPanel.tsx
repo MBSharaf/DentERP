@@ -1,4 +1,10 @@
-import { ChatCircleDots, DownloadSimple, Lock, Paperclip, PaperPlaneTilt } from '@phosphor-icons/react'
+import {
+  ChatCircleDots,
+  DownloadSimple,
+  Lock,
+  PaperPlaneTilt,
+  Paperclip,
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
@@ -101,7 +107,7 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
           onClick={() => setChannel('doctor')}
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${channel === 'doctor' ? 'btn-coral' : 'btn-surface'}`}
         >
-          <ChatCircleDots weight="duotone" size={15} />
+          <ChatCircleDots size={15} />
           {pickLang(lang, 'محادثة الطبيب (مرئية في البوابة)', 'Doctor Conversation (Portal Visible)', 'Discussion Dentiste (Portail)')}
         </button>
         <button
@@ -109,7 +115,7 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
           onClick={() => setChannel('internal')}
           className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold ${channel === 'internal' ? 'btn-coral' : 'btn-surface'}`}
         >
-          <Lock weight="duotone" size={15} />
+          <Lock size={15} />
           {pickLang(lang, 'ملاحظات داخلية للمعمل (سرية)', 'Internal Lab Notes (Private)', 'Notes Internes Labo (Privées)')}
         </button>
       </div>
@@ -185,7 +191,7 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
               ? pickLang(lang, 'اكتب ملاحظة داخلية للفنيين...', 'Write an internal lab note...', 'Écrire une note interne...')
               : pickLang(lang, 'اكتب رسالة للطبيب...', 'Write a message to the doctor...', 'Écrire un message au dentiste...')
           }
-          className="min-w-[200px] flex-1 rounded-xl border px-3 py-2 text-xs outline-none"
+          className="min-w-[200px] flex-1 rounded-xl border px-3 py-2 text-xs"
           style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
         />
         <label className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold">
@@ -199,7 +205,7 @@ export function CaseMessagesPanel({ lang, caseId }: { lang: Lang; caseId: string
           onClick={() => sendMutation.mutate({ text: body.trim(), attachment: file })}
           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
         >
-          <PaperPlaneTilt weight="fill" size={14} />
+          <PaperPlaneTilt size={14} />
           {pickLang(lang, 'إرسال', 'Send', 'Envoyer')}
         </button>
       </div>

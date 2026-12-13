@@ -1,4 +1,8 @@
-import { CheckCircle, DownloadSimple, WarningCircle } from '@phosphor-icons/react'
+import {
+  CheckCircle,
+  DownloadSimple,
+  WarningCircle,
+} from '../components/icons'
 import { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../api/client'
 import { fmtDate, OUTSOURCING_STATUS_META, pickLang } from '../api/enums'
@@ -65,7 +69,7 @@ export default function SupplierShareView({ token, lang, onSelectLang }: { token
     return (
       <div dir={lang === 'ar' ? 'rtl' : 'ltr'} className="flex min-h-screen items-center justify-center p-4" style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink-primary)' }}>
         <div className="card-surface max-w-md space-y-3 rounded-2xl p-6 text-center">
-          <WarningCircle weight="duotone" size={44} className="mx-auto" style={{ color: 'var(--accent-coral)' }} />
+          <WarningCircle size={44} className="mx-auto" style={{ color: 'var(--accent-coral)' }} />
           <h2 className="text-base font-black">{pickLang(lang, 'رابط التصنيع غير متاح', 'Manufacturing Link Unavailable', 'Lien indisponible')}</h2>
           <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>{error}</p>
         </div>
@@ -161,11 +165,11 @@ export default function SupplierShareView({ token, lang, onSelectLang }: { token
                 value={ackNote}
                 onChange={(e) => setAckNote(e.target.value)}
                 placeholder={pickLang(lang, 'ملاحظة تأكيد الاستلام (اختياري)...', 'Acknowledgement note (optional)...', 'Note de confirmation (optionnel)...')}
-                className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
+                className="w-full rounded-xl border px-3 py-2 text-xs"
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
               />
               <button type="button" disabled={acking} onClick={() => void acknowledge()} className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold">
-                <CheckCircle weight="fill" size={16} /> {pickLang(lang, 'تأكيد استلام الطلب والملفات', 'Acknowledge Order & Files', 'Confirmer réception')}
+                <CheckCircle size={16} /> {pickLang(lang, 'تأكيد استلام الطلب والملفات', 'Acknowledge Order & Files', 'Confirmer réception')}
               </button>
             </div>
           )}

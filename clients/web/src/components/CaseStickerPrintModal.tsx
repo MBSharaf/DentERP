@@ -1,4 +1,10 @@
-import { Barcode, Printer, QrCode, WarningCircle, X } from '@phosphor-icons/react'
+import {
+  Barcode,
+  Printer,
+  QrCode,
+  WarningCircle,
+  X,
+} from './icons'
 import { useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { fmtDate, fmtMoney, isGlobalFinanceMasked, pickLang, STAGE_META } from '../api/enums'
@@ -729,7 +735,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <div className="flex min-w-0 items-center gap-2.5">
-            <Barcode weight="duotone" size={22} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
+            <Barcode size={22} className="shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
             <div className="min-w-0">
               <h3 className="truncate text-sm font-extrabold">
                 {tr('طباعة فاتورة / إيصال تسليم للدكتور (80mm) وتذكرة المعمل', 'Doctor Thermal Slip (80mm) & Lab Tickets', 'Bon de livraison (80mm) & Tickets')}
@@ -748,7 +754,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
             onClick={onClose}
             className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl"
           >
-            <X weight="bold" size={15} />
+            <X size={15} />
           </button>
         </div>
 
@@ -785,7 +791,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
                 type="checkbox"
                 checked={showPriceOnSlip}
                 onChange={(e) => setShowPriceOnSlip(e.target.checked)}
-                className="h-4 w-4 accent-[#03AB96]"
+                className="h-4 w-4 accent-teal"
               />
               <span>
                 {tr(
@@ -983,7 +989,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
                   <div className="mt-1 flex flex-wrap gap-1">
                     {info.isRemake && (
                       <span className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                        <WarningCircle weight="bold" size={11} /> REMAKE
+                        <WarningCircle size={11} /> REMAKE
                       </span>
                     )}
                     {info.isUrgent && !info.isRemake && (
@@ -1090,7 +1096,7 @@ export function CaseStickerPrintModal({ lang, info, onClose }: CaseStickerPrintM
               onClick={handlePrint}
               className="btn-coral inline-flex cursor-pointer items-center gap-2 rounded-xl px-5 py-2 text-xs font-bold"
             >
-              <Printer weight="bold" size={16} />
+              <Printer size={16} />
               {preset === 'thermal-80-slip'
                 ? tr('طباعة إيصال / فاتورة 80mm الآن', 'Print 80mm Doctor Slip Now', 'Imprimer bon 80mm')
                 : preset === 'a5-ticket'

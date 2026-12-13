@@ -29,10 +29,6 @@ const CHARTS = /node_modules[\\/](recharts|d3-)/
 // Animation: matches "node_modules/framer-motion/dist/es/index.mjs"; rejects "node_modules/motion-dom/index.js".
 // Tester: https://regex101.com/?regex=node_modules%5B%5C%2F%5Dframer-motion&testString=node_modules%2Fframer-motion%2Fdist%2Fes%2Findex.mjs%0Anode_modules%2Fmotion-dom%2Findex.js&flavor=javascript
 const MOTION = /node_modules[\\/]framer-motion/
-// Icons: matches "node_modules/@phosphor-icons/react/dist/index.mjs", "node_modules/lucide-react/x.js";
-// rejects "node_modules/react/index.js".
-// Tester: https://regex101.com/?regex=node_modules%5B%5C%2F%5D%28%40phosphor-icons%7Clucide-react%29&testString=node_modules%2F%40phosphor-icons%2Freact%2Fdist%2Findex.mjs%0Anode_modules%2Freact%2Findex.js&flavor=javascript
-const ICONS = /node_modules[\\/](@phosphor-icons|lucide-react)/
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
@@ -64,7 +60,6 @@ export default defineConfig({
             { name: 'vendor-three', test: THREE, priority: PRIORITY_FEATURE },
             { name: 'vendor-charts', test: CHARTS, priority: PRIORITY_FEATURE },
             { name: 'vendor-motion', test: MOTION, priority: PRIORITY_FEATURE },
-            { name: 'vendor-icons', test: ICONS, priority: PRIORITY_FEATURE },
           ],
         },
       },

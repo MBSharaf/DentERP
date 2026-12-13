@@ -9,7 +9,7 @@ import {
   Scales,
   Trash,
   Wallet,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
@@ -21,7 +21,7 @@ import {
   fmtDate,
   fmtMoney,
 } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 interface ProfitAndLossDto {
@@ -219,7 +219,7 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
   })
 
   const pnl = pnlQuery.data
-  const fieldCls = 'rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]'
+  const fieldCls = 'rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
 
   return (
     <div className="space-y-4">
@@ -251,7 +251,7 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
               color: tab === key ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
             }}
           >
-            <Icon weight="duotone" size={16} />
+            <Icon size={16} />
             {label}
           </button>
         ))}
@@ -262,7 +262,7 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
           className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
           style={{ color: 'var(--semantic-success)' }}
         >
-          <FileXls weight="duotone" size={16} />
+          <FileXls size={16} />
           {lang === 'ar' ? 'تصدير المحاسبة والأرباح Excel' : 'Export Accounting Excel'}
         </button>
       </div>
@@ -271,7 +271,7 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
       {tab === 'pnl' && pnl && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <SpotlightCard variant="hero" tilt3d className="p-5">
+            <Card variant="hero" className="p-5">
               <p className="text-xs text-white/70">{lang === 'ar' ? 'صافي الإيرادات' : 'Net Revenue'}</p>
               <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`}>
                 {fmtMoney(pnl.netRevenue, lang)}
@@ -279,26 +279,26 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
               <p className="mt-1 text-[11px] text-white/60">
                 {lang === 'ar' ? `تحصيل نقدي: ${financeLocked ? '•••' : fmtMoney(pnl.collectedCash, lang)}` : `Cash collected: ${financeLocked ? '•••' : fmtMoney(pnl.collectedCash, lang)}`}
               </p>
-            </SpotlightCard>
-            <SpotlightCard tilt3d className="p-5">
+            </Card>
+            <Card className="p-5">
               <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'مصروفات الخامات' : 'Lab Materials'}</p>
               <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(pnl.materialsExpense, lang)}</p>
-            </SpotlightCard>
-            <SpotlightCard tilt3d className="p-5">
+            </Card>
+            <Card className="p-5">
               <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'إجمالي المصروفات' : 'Total Expenses'}</p>
               <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: 'var(--accent-coral-ink)' }}>
                 {fmtMoney(pnl.totalExpenses, lang)}
               </p>
-            </SpotlightCard>
-            <SpotlightCard tilt3d className="p-5">
+            </Card>
+            <Card className="p-5">
               <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'صافي الربح الفعلي' : 'Net Profit'}</p>
               <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: pnl.netProfit >= 0 ? 'var(--semantic-success)' : 'var(--accent-coral-ink)' }}>
                 {fmtMoney(pnl.netProfit, lang)}
               </p>
-            </SpotlightCard>
+            </Card>
           </div>
 
-          <SpotlightCard interactive={false} className="p-5 space-y-2.5 text-xs">
+          <Card className="p-5 space-y-2.5 text-xs">
             <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'قائمة الدخل التفصيلية' : 'Income Statement Breakdown'}</h3>
             {[
               [lang === 'ar' ? 'إجمالي إيرادات التركيبات (4100)' : 'Gross Prosthetic Revenue (4100)', pnl.grossRevenue],
@@ -319,14 +319,14 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
                 {fmtMoney(pnl.netProfit, lang)}
               </span>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* Tab 2: Payments */}
       {tab === 'payments' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-4">
+          <Card className="p-4">
             <p className="mb-3 text-xs font-bold">{lang === 'ar' ? 'تسجيل تحصيل جديد (توزيع FIFO تلقائي على أقدم الفواتير)' : 'Record New Payment (FIFO Auto-Allocation)'}</p>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-5">
               <select
@@ -375,13 +375,13 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
                 onClick={() => recordPaymentMutation.mutate()}
                 className="btn-coral inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold disabled:opacity-50"
               >
-                <Plus weight="bold" size={14} />
+                <Plus size={14} />
                 {lang === 'ar' ? 'تسجيل دفعة' : 'Record'}
               </button>
             </div>
-          </SpotlightCard>
+          </Card>
 
-          <SpotlightCard interactive={false} className="overflow-hidden">
+          <Card className="overflow-hidden">
             <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
@@ -417,14 +417,14 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
                 ))}
               </tbody>
             </table>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* Tab 3: Expenses */}
       {tab === 'expenses' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-4">
+          <Card className="p-4">
             <p className="mb-3 text-xs font-bold">{lang === 'ar' ? 'تسجيل مصروف جديد للمعمل' : 'Record New Lab Expense'}</p>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-6">
               <select value={expCat} onChange={(e) => setExpCat(Number(e.target.value))} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
@@ -450,13 +450,13 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
                 onClick={() => createExpenseMutation.mutate()}
                 className="btn-coral inline-flex cursor-pointer items-center justify-center gap-1 rounded-xl py-2 text-xs font-bold disabled:opacity-50"
               >
-                <Plus weight="bold" size={14} />
+                <Plus size={14} />
                 {lang === 'ar' ? 'حفظ' : 'Add'}
               </button>
             </div>
-          </SpotlightCard>
+          </Card>
 
-          <SpotlightCard interactive={false} className="overflow-hidden">
+          <Card className="overflow-hidden">
             <table className="w-full text-start text-xs">
               <thead>
                 <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
@@ -478,20 +478,20 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
                     <td className={`px-4 py-3 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(e.amount, lang)}</td>
                     <td className="px-4 py-3 text-end">
                       <button type="button" onClick={() => deleteExpenseMutation.mutate(e.id)} className="btn-surface inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
-                        <Trash weight="duotone" size={14} />
+                        <Trash size={14} />
                       </button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* Tab 4: Aging Receivables */}
       {tab === 'aging' && agingQuery.data && (
-        <SpotlightCard interactive={false} className="overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="flex items-center justify-between border-b px-5 py-3.5" style={{ borderColor: 'var(--border-hairline)' }}>
             <h3 className="font-display text-sm font-bold">{lang === 'ar' ? 'تقرير أعمار مستحقات الدكاترة' : 'Doctor Aging Receivables'}</h3>
             <span className={`font-num text-sm font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: 'var(--brand-teal-ink)' }}>
@@ -526,12 +526,12 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
               </tbody>
             </table>
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Tab 5: Double-Entry Trial Balance */}
       {tab === 'trial' && trialQuery.data && (
-        <SpotlightCard interactive={false} className="overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5" style={{ borderColor: 'var(--border-hairline)' }}>
             <h3 className="font-display text-sm font-bold">{lang === 'ar' ? 'ميزان المراجعة — القيد المزدوج (Double-Entry)' : 'Double-Entry Trial Balance'}</h3>
             <span
@@ -541,7 +541,7 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
                 color: trialQuery.data.isBalanced ? 'var(--semantic-success)' : 'var(--accent-coral-ink)',
               }}
             >
-              <CheckCircle weight="fill" size={14} />
+              <CheckCircle size={14} />
               {trialQuery.data.isBalanced
                 ? lang === 'ar'
                   ? 'متوازن 100% (المدين = الدائن)'
@@ -579,7 +579,7 @@ export function AccountingView({ lang, financeLocked }: AccountingViewProps) {
               </tbody>
             </table>
           </div>
-        </SpotlightCard>
+        </Card>
       )}
     </div>
   )

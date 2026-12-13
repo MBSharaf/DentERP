@@ -10,7 +10,7 @@ import {
   Trash,
   Warning,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
@@ -23,7 +23,7 @@ import {
   fmtMoney,
 } from '../api/enums'
 import { PageSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 type PayMode = 'full' | 'partial' | 'credit'
@@ -299,7 +299,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
   const purchases = purchasesQuery.data?.items ?? []
 
   const fieldCls =
-    'w-full rounded-xl border px-3 py-2 text-xs outline-none transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
+    'w-full rounded-xl border px-3 py-2 text-xs transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
   const fieldStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
   const labelCls = 'mb-1.5 block text-[11px] font-semibold'
   const canSavePurchase = Boolean(prodName.trim() && supplierName.trim() && Number(prodPrice) > 0) && !recordPurchaseMutation.isPending
@@ -330,7 +330,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
 
       {/* Top KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <SpotlightCard variant="hero" tilt3d className="p-5">
+        <Card variant="hero" className="p-5">
           <p className="text-xs text-white/70">{lang === 'ar' ? 'قيمة المخزون الحالي' : 'Current Stock Value'}</p>
           <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`}>
             {fmtMoney(ov?.totalStockValue ?? 0, lang)}
@@ -338,9 +338,9 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
           <p className="mt-1 text-[11px] text-white/60">
             {ov?.totalProducts ?? 0} {lang === 'ar' ? 'منتج/خامة في المخزن' : 'products in stock'}
           </p>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard tilt3d className="p-5">
+        <Card className="p-5">
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'مشتريات الخامات هذا الشهر' : 'Materials Bought (Month)'}</p>
           <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`}>
             {fmtMoney(ov?.totalMaterialsPurchasedThisMonth ?? 0, lang)}
@@ -348,9 +348,9 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
           <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {lang === 'ar' ? 'مُرحّلة تلقائياً على حساب 5100' : 'Auto-posted to Ledger 5100'}
           </p>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard tilt3d className="p-5">
+        <Card className="p-5">
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'الديون اللي علينا للشركات' : 'Supplier Debts Owed'}</p>
           <p className={`font-num mt-2 text-2xl font-bold ${financeLocked ? 'finance-blur' : ''}`} style={{ color: (ov?.totalSupplierPayables ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}>
             {fmtMoney(ov?.totalSupplierPayables ?? 0, lang)}
@@ -358,9 +358,9 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
           <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {ov?.suppliersCount ?? 0} {lang === 'ar' ? 'شركة موردة (حساب 2300)' : 'suppliers (Ledger 2300)'}
           </p>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard tilt3d className="p-5">
+        <Card className="p-5">
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'أصناف قاربت على النفاد' : 'Low Stock Alerts'}</p>
           <p className="font-num mt-2 text-2xl font-bold" style={{ color: (ov?.lowStockCount ?? 0) > 0 ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)' }}>
             {ov?.lowStockCount ?? 0}
@@ -368,7 +368,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
           <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {lang === 'ar' ? 'تحتاج إعادة طلب من المورد' : 'Below reorder threshold'}
           </p>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Sub Navigation + Excel Export */}
@@ -392,7 +392,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
               color: tab === key ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
             }}
           >
-            <Icon weight="duotone" size={16} />
+            <Icon size={16} />
             {label}
           </button>
         ))}
@@ -403,7 +403,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
           className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 py-2 text-xs font-bold"
           style={{ color: 'var(--semantic-success)' }}
         >
-          <FileXls weight="duotone" size={16} />
+          <FileXls size={16} />
           {lang === 'ar' ? 'تصدير المخزن والمشتريات Excel' : 'Export Warehouse Excel'}
         </button>
       </div>
@@ -411,10 +411,10 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
       {/* Tab 1: Record New Material Purchase + Purchase History */}
       {tab === 'purchases' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-4 sm:p-5">
+          <Card className="p-4 sm:p-5">
             <div className="mb-4 flex items-start gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                <ShoppingCart weight="duotone" size={22} />
+                <ShoppingCart size={22} />
               </span>
               <div className="min-w-0">
                 <h3 className="font-display text-base font-bold">
@@ -433,7 +433,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                 {/* 1. Product */}
                 <fieldset className="space-y-3 rounded-2xl border p-3.5 sm:p-4" style={{ borderColor: 'var(--border-hairline)' }}>
                   <legend className="flex items-center gap-1.5 px-1 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                    <Package weight="duotone" size={15} />
+                    <Package size={15} />
                     {lang === 'ar' ? 'المنتج' : 'Product'}
                   </legend>
                   <div>
@@ -472,7 +472,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                 {/* 2. Supplier */}
                 <fieldset className="space-y-3 rounded-2xl border p-3.5 sm:p-4" style={{ borderColor: 'var(--border-hairline)' }}>
                   <legend className="flex items-center gap-1.5 px-1 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                    <Buildings weight="duotone" size={15} />
+                    <Buildings size={15} />
                     {lang === 'ar' ? 'الشركة المورّدة' : 'Supplier'}
                   </legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -506,7 +506,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                 {/* 3. Quantity, price and payment */}
                 <fieldset className="space-y-3 rounded-2xl border p-3.5 sm:p-4" style={{ borderColor: 'var(--border-hairline)' }}>
                   <legend className="flex items-center gap-1.5 px-1 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                    <CurrencyDollar weight="duotone" size={15} />
+                    <CurrencyDollar size={15} />
                     {lang === 'ar' ? 'الكمية والسعر والدفع' : 'Quantity, price & payment'}
                   </legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -514,18 +514,18 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                       <label className={labelCls}>{lang === 'ar' ? 'الكمية *' : 'Quantity *'}</label>
                       <div className="flex items-stretch overflow-hidden rounded-xl border" style={fieldStyle}>
                         <button type="button" aria-label="-" onClick={() => setProdQty(String(Math.max(1, (Number(prodQty) || 1) - 1)))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
-                          <Minus weight="bold" size={14} />
+                          <Minus size={14} />
                         </button>
-                        <input type="number" min={0.1} step="any" value={prodQty} onChange={(e) => setProdQty(e.target.value)} className="font-num w-full min-w-0 bg-transparent px-2 py-2 text-center text-sm font-bold outline-none" />
+                        <input type="number" min={0.1} step="any" value={prodQty} onChange={(e) => setProdQty(e.target.value)} className="font-num w-full min-w-0 bg-transparent px-2 py-2 text-center text-sm font-bold" />
                         <button type="button" aria-label="+" onClick={() => setProdQty(String((Number(prodQty) || 0) + 1))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
-                          <Plus weight="bold" size={14} />
+                          <Plus size={14} />
                         </button>
                       </div>
                     </div>
                     <div>
                       <label className={labelCls}>{lang === 'ar' ? `سعر ال${prodUnit || 'وحدة'} *` : 'Unit price *'}</label>
                       <div className="flex items-center rounded-xl border pe-3" style={fieldStyle}>
-                        <input type="number" min={0} step="any" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="1450" className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold outline-none" />
+                        <input type="number" min={0} step="any" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="1450" className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold" />
                         <span className="shrink-0 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                       </div>
                     </div>
@@ -551,7 +551,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                     </div>
                     {payMode === 'partial' && (
                       <div className="mt-2 flex items-center rounded-xl border pe-3" style={fieldStyle}>
-                        <input type="number" min={0} max={lineTotal} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المدفوع' : 'Amount paid'} className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold outline-none" />
+                        <input type="number" min={0} max={lineTotal} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المدفوع' : 'Amount paid'} className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold" />
                         <span className="shrink-0 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                       </div>
                     )}
@@ -609,7 +609,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                     onClick={() => recordPurchaseMutation.mutate()}
                     className="btn-coral flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl px-5 py-3 text-sm font-bold disabled:opacity-50"
                   >
-                    <Plus weight="bold" size={15} />
+                    <Plus size={15} />
                     {saveLabel}
                   </button>
                   {!canSavePurchase && !recordPurchaseMutation.isPending && (
@@ -620,9 +620,9 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                 </div>
               </aside>
             </div>
-          </SpotlightCard>
+          </Card>
 
-          <SpotlightCard interactive={false} className="overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
                 <thead>
@@ -663,13 +663,13 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                 </tbody>
               </table>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* Tab 2: Stock Products Table */}
       {tab === 'stock' && (
-        <SpotlightCard interactive={false} className="overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">
               <thead>
@@ -728,12 +728,12 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
               </tbody>
             </table>
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Tab 3: Suppliers & Debts Owed */}
       {tab === 'suppliers' && (
-        <SpotlightCard interactive={false} className="overflow-hidden">
+        <Card className="overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-start text-xs">
               <thead>
@@ -767,7 +767,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                           className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[10px] font-bold text-white"
                           style={{ backgroundColor: 'var(--brand-teal-solid)' }}
                         >
-                          <CurrencyDollar weight="bold" size={12} />
+                          <CurrencyDollar size={12} />
                           {lang === 'ar' ? 'سداد دفعة' : 'Pay Debt'}
                         </button>
                       )}
@@ -777,12 +777,12 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
               </tbody>
             </table>
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Tab 4: Stock Movements Ledger */}
       {tab === 'movements' && (
-        <SpotlightCard interactive={false} className="overflow-hidden">
+        <Card className="overflow-hidden">
           <table className="w-full text-start text-xs">
             <thead>
               <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
@@ -811,7 +811,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
               ))}
             </tbody>
           </table>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Pay Supplier Modal */}

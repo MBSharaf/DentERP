@@ -8,7 +8,7 @@ import {
   Trash,
   WhatsappLogo,
   X,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson } from '../api/client'
@@ -57,7 +57,7 @@ const DEFAULT_SETTINGS: DoctorPortalSettingsDto = {
   showDeliveredCases: true,
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = {
   backgroundColor: 'var(--bg-surface-2)',
   borderColor: 'var(--border-hairline)',
@@ -231,7 +231,7 @@ export function DoctorPortalAccess({
         }}
         className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
       >
-        <LinkSimple weight="bold" size={15} />
+        <LinkSimple size={15} />
         {pickLang(lang, 'إنشاء رابط بوابة الطبيب', 'Generate Doctor Portal Link', 'Lien Portail Dentiste')}
       </button>
 
@@ -244,7 +244,7 @@ export function DoctorPortalAccess({
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ShieldCheck weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
+                <ShieldCheck size={22} style={{ color: 'var(--brand-teal-ink)' }} />
                 <div>
                   <h3 className="text-base font-black">
                     {pickLang(lang, 'بوابة الطبيب الخاصة', 'Doctor Private Portal', 'Portail Privé du Dentiste')}
@@ -379,7 +379,7 @@ export function DoctorPortalAccess({
                         className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white"
                         style={{ backgroundColor: '#16A34A' }}
                       >
-                        <WhatsappLogo weight="fill" size={16} />
+                        <WhatsappLogo size={16} />
                         {pickLang(lang, 'مشاركة عبر واتساب', 'Share via WhatsApp', 'Partager sur WhatsApp')}
                       </button>
 

@@ -14,7 +14,7 @@ import {
   Stethoscope,
   Trash,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useMemo } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
@@ -24,7 +24,7 @@ import { ListRowsSkeleton } from '../components/Skeleton'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
 import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 interface DoctorClinicDto {
@@ -357,7 +357,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   }
 
   const inputCls =
-    'w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]'
+    'w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
 
   return (
     <div className="space-y-4">
@@ -377,12 +377,12 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             className="flex flex-1 items-center gap-2 rounded-xl border px-3 py-2"
             style={{ backgroundColor: 'var(--bg-surface-1)', borderColor: 'var(--border-hairline)' }}
           >
-            <MagnifyingGlass weight="duotone" size={15} style={{ color: 'var(--ink-muted)' }} />
+            <MagnifyingGlass size={15} style={{ color: 'var(--ink-muted)' }} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={lang === 'ar' ? 'بحث باسم الدكتور...' : 'Search doctor...'}
-              className="w-full bg-transparent text-xs outline-none"
+              className="w-full bg-transparent text-xs"
             />
           </div>
           <button
@@ -390,7 +390,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             onClick={() => setAddModalOpen(true)}
             className="btn-coral inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-3.5 py-2 text-xs font-bold"
           >
-            <Plus weight="bold" size={14} />
+            <Plus size={14} />
             {lang === 'ar' ? 'إضافة دكتور' : 'Add'}
           </button>
         </div>
@@ -420,10 +420,10 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:gap-5">
         {/* Desktop Left List: Doctors Directory */}
-        <SpotlightCard interactive={false} className="hidden p-4 lg:col-span-4 lg:block space-y-3">
+        <Card className="hidden p-4 lg:col-span-4 lg:block space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-display flex items-center gap-2 text-base font-bold">
-              <Stethoscope weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+              <Stethoscope size={20} style={{ color: 'var(--brand-teal-ink)' }} />
               {lang === 'ar' ? `الدكاترة (${doctors.length})` : `Doctors (${doctors.length})`}
             </h2>
             <button
@@ -431,7 +431,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               onClick={() => setAddModalOpen(true)}
               className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
             >
-              <Plus weight="bold" size={13} />
+              <Plus size={13} />
               {lang === 'ar' ? 'إضافة دكتور' : 'Add'}
             </button>
           </div>
@@ -440,12 +440,12 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             className="flex items-center gap-2 rounded-xl border px-3 py-2"
             style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
           >
-            <MagnifyingGlass weight="duotone" size={15} style={{ color: 'var(--ink-muted)' }} />
+            <MagnifyingGlass size={15} style={{ color: 'var(--ink-muted)' }} />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={lang === 'ar' ? 'بحث باسم الدكتور أو الهاتف...' : 'Search doctor or phone...'}
-              className="w-full bg-transparent text-xs outline-none"
+              className="w-full bg-transparent text-xs"
             />
           </div>
 
@@ -507,10 +507,10 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             onPageChange={setPage}
             isFetching={doctorsQuery.isFetching}
           />
-        </SpotlightCard>
+        </Card>
 
         {/* Right Detail Workspace: Cases + Permanent Consolidated Invoice Re-Download + Prices + Statement + Branches */}
-        <SpotlightCard interactive={false} className="p-5 lg:col-span-8 space-y-4">
+        <Card className="p-5 lg:col-span-8 space-y-4">
           {!detail ? (
             <div className="py-20 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
               {lang === 'ar' ? 'اختر دكتوراً لعرض حالاته وفروعه وتصدير Excel أو إصدار وإعادة تحميل الفواتير.' : 'Select a doctor to inspect cases, branches, Excel export, or invoices.'}
@@ -549,7 +549,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                     className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
-                    <FileXls weight="duotone" size={16} />
+                    <FileXls size={16} />
                     {lang === 'ar' ? 'تصدير كل الحالات Excel' : 'Export All Cases Excel'}
                   </button>
 
@@ -564,7 +564,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                       }
                       className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                     >
-                      <Receipt weight="duotone" size={16} />
+                      <Receipt size={16} />
                       {selectedCaseIds.length > 0
                         ? lang === 'ar'
                           ? `إصدار فاتورة مجمّعة (${selectedCaseIds.length})`
@@ -588,7 +588,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110"
                       style={{ backgroundColor: 'var(--brand-teal-solid)' }}
                     >
-                      <DownloadSimple weight="bold" size={15} />
+                      <DownloadSimple size={15} />
                       {lang === 'ar'
                         ? `إعادة تحميل الفاتورة المجمّعة (${latestConsolidated.invoiceNumber})`
                         : `Re-Download Consolidated (${latestConsolidated.invoiceNumber})`}
@@ -689,7 +689,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                               className="cursor-pointer"
                             >
                               {selectedCaseIds.length > 0 && selectedCaseIds.length === uninvoicedCases.length ? (
-                                <CheckSquare weight="fill" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                                <CheckSquare size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                               ) : (
                                 <Square size={16} />
                               )}
@@ -712,7 +712,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                                 {!c.invoiceId && (
                                   <button type="button" onClick={() => toggleSelectCase(c.id)} className="cursor-pointer">
                                     {checked ? (
-                                      <CheckSquare weight="fill" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+                                      <CheckSquare size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                                     ) : (
                                       <Square size={16} />
                                     )}
@@ -843,7 +843,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                                     onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
                                     className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
                                   >
-                                    <FilePdf weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
+                                    <FilePdf size={14} style={{ color: 'var(--accent-coral)' }} />
                                     A4
                                   </button>
                                   <button
@@ -851,7 +851,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                                     onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
                                     className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
                                   >
-                                    <Printer weight="duotone" size={13} />
+                                    <Printer size={13} />
                                     80mm
                                   </button>
                                 </div>
@@ -917,7 +917,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                         onClick={() => addClinicBranchMutation.mutate()}
                         className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
                       >
-                        <Plus weight="bold" size={14} />
+                        <Plus size={14} />
                         {lang === 'ar' ? 'حفظ الفرع' : 'Add Branch'}
                       </button>
                     </div>
@@ -931,7 +931,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                         style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                       >
                         <div className="flex items-start gap-3">
-                          <MapPin weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0 mt-0.5" />
+                          <MapPin size={18} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0 mt-0.5" />
                           <div>
                             <div className="flex items-center gap-2">
                               <p className="font-bold">{cl.name}</p>
@@ -955,7 +955,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                             style={{ color: 'var(--accent-coral-ink)' }}
                             title={lang === 'ar' ? 'حذف الفرع' : 'Delete branch'}
                           >
-                            <Trash weight="duotone" size={14} />
+                            <Trash size={14} />
                           </button>
                         )}
                       </div>
@@ -979,7 +979,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                       onClick={() => savePricesMutation.mutate()}
                       className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
                     >
-                      <FloppyDisk weight="duotone" size={15} />
+                      <FloppyDisk size={15} />
                       {lang === 'ar' ? 'حفظ الأسعار' : 'Save Price List'}
                     </button>
                   </div>
@@ -999,7 +999,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                           placeholder={String(p.labDefaultPrice)}
                           value={priceDraft[p.labServiceId] ?? ''}
                           onChange={(e) => setPriceDraft((prev) => ({ ...prev, [p.labServiceId]: e.target.value }))}
-                          className="font-num w-32 rounded-xl border px-3 py-1.5 text-xs font-bold outline-none focus:border-[var(--brand-teal)]"
+                          className="font-num w-32 rounded-xl border px-3 py-1.5 text-xs font-bold focus:border-[var(--brand-teal)]"
                           style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                         />
                       </div>
@@ -1060,7 +1060,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               )}
             </>
           )}
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Add Doctor Modal (Arabic Name + Clinic Name — NO English Name) */}
@@ -1070,7 +1070,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة دكتور جديد' : 'Add New Doctor'}</h3>
               <button type="button" onClick={() => setAddModalOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-                <X weight="bold" size={14} />
+                <X size={14} />
               </button>
             </div>
             <input

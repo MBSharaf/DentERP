@@ -1,4 +1,8 @@
-import { CheckCircle, Phone, XCircle } from '@phosphor-icons/react'
+import {
+  CheckCircle,
+  Phone,
+  XCircle,
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
@@ -35,7 +39,7 @@ const TABS: { name: ApprovalName; ar: string; en: string }[] = [
   { name: 'Approved', ar: 'تمت الموافقة', en: 'Approved' },
 ]
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
 
 function fmtDateTime(iso: string, lang: Lang) {
@@ -103,7 +107,7 @@ function RequestCard({ r, lang, onDone }: { r: LabApprovalRequest; lang: Lang; o
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 font-bold disabled:opacity-50"
               style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
             >
-              <CheckCircle weight="fill" size={14} /> {ar ? 'موافقة وبدء الفترة التجريبية' : 'Approve & start trial'}
+              <CheckCircle size={14} /> {ar ? 'موافقة وبدء الفترة التجريبية' : 'Approve & start trial'}
             </button>
             {r.status === approvalValue('PendingApproval') && (
               <button
@@ -112,7 +116,7 @@ function RequestCard({ r, lang, onDone }: { r: LabApprovalRequest; lang: Lang; o
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 font-bold"
                 style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}
               >
-                <XCircle weight="fill" size={14} /> {ar ? 'رفض' : 'Reject'}
+                <XCircle size={14} /> {ar ? 'رفض' : 'Reject'}
               </button>
             )}
           </div>

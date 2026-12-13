@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   WarningOctagon,
   X,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
@@ -267,7 +267,7 @@ export function DynamicCaseStagesPanel({
                       <select
                         value={st.assignedTechnicianId ?? ''}
                         onChange={(e) => onAssignTech(st.id, e.target.value || null)}
-                        className="rounded-lg border px-2 py-0.5 text-[11px] font-semibold outline-none"
+                        className="rounded-lg border px-2 py-0.5 text-[11px] font-semibold"
                         style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                       >
                         <option value="">{pickLang(lang, '— تعيين فني —', '— Assign Technician —', '— Affecter prothésiste —')}</option>
@@ -318,7 +318,7 @@ export function DynamicCaseStagesPanel({
                       onClick={() => actionMutation.mutate({ stageId: st.id, payload: { actionType: st.isPaused ? StageAction.ResumeWork : StageAction.StartWork } })}
                       className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
                     >
-                      <Play weight="fill" size={11} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <Play size={11} style={{ color: 'var(--brand-teal-ink)' }} />
                       {st.isPaused ? pickLang(lang, 'استئناف', 'Resume', 'Reprendre') : pickLang(lang, 'بدء', 'Start', 'Démarrer')}
                     </button>
                   )}
@@ -342,7 +342,7 @@ export function DynamicCaseStagesPanel({
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
                       style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}
                     >
-                      <ShieldCheck weight="fill" size={11} /> {pickLang(lang, 'اعتماد المدير', 'Approve', 'Valider')}
+                      <ShieldCheck size={11} /> {pickLang(lang, 'اعتماد المدير', 'Approve', 'Valider')}
                     </button>
                   )}
 
@@ -355,7 +355,7 @@ export function DynamicCaseStagesPanel({
                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white"
                         style={{ backgroundColor: 'var(--brand-teal-solid)' }}
                       >
-                        <CheckCircle weight="fill" size={11} /> {pickLang(lang, 'إكمال', 'Complete', 'Terminer')}
+                        <CheckCircle size={11} /> {pickLang(lang, 'إكمال', 'Complete', 'Terminer')}
                       </button>
                       <button
                         type="button"
@@ -456,7 +456,7 @@ export function DynamicCaseStagesPanel({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder={pickLang(lang, 'اكتب السبب (إجباري)...', 'Reason (required)...', 'Motif (obligatoire)...')}
-                className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
+                className="w-full rounded-xl border px-3 py-2 text-xs"
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
               />
             )}
@@ -465,7 +465,7 @@ export function DynamicCaseStagesPanel({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder={pickLang(lang, 'ملاحظات...', 'Notes...', 'Notes...')}
-              className="w-full rounded-xl border px-3 py-2 text-xs outline-none"
+              className="w-full rounded-xl border px-3 py-2 text-xs"
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
             />
             <div className="flex justify-end gap-2">

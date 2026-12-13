@@ -1,4 +1,9 @@
-import { CheckCircle, CircleNotch, WarningCircle, X } from '@phosphor-icons/react'
+import {
+  CheckCircle,
+  CircleNotch,
+  WarningCircle,
+  X,
+} from './icons'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { authedJson, type CheckoutStatus, type CheckoutStatusName } from '../api/client'
@@ -110,9 +115,9 @@ export function PaymobReturnNotice({ lang }: { lang: Lang }) {
     detail = t.timeout
   }
 
-  let icon = <CircleNotch size={22} weight="bold" className="animate-spin" />
-  if (status === 'Paid') icon = <CheckCircle size={22} weight="fill" />
-  if (status === 'Failed') icon = <WarningCircle size={22} weight="fill" />
+  let icon = <CircleNotch size={22} className="animate-spin" />
+  if (status === 'Paid') icon = <CheckCircle size={22} />
+  if (status === 'Failed') icon = <WarningCircle size={22} />
 
   return (
     <div

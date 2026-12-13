@@ -1,4 +1,9 @@
-import { CheckCircle, EnvelopeSimple, EnvelopeSimpleOpen, Phone } from '@phosphor-icons/react'
+import {
+  CheckCircle,
+  EnvelopeSimple,
+  EnvelopeSimpleOpen,
+  Phone,
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
@@ -78,9 +83,9 @@ export function ContactMessagesView({ lang }: { lang: Lang }) {
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="flex items-center gap-2">
                 {m.isRead ? (
-                  <EnvelopeSimpleOpen size={18} weight="duotone" style={{ color: 'var(--ink-muted)' }} />
+                  <EnvelopeSimpleOpen size={18} style={{ color: 'var(--ink-muted)' }} />
                 ) : (
-                  <EnvelopeSimple size={18} weight="fill" style={{ color: 'var(--brand-teal-ink)' }} />
+                  <EnvelopeSimple size={18} style={{ color: 'var(--brand-teal-ink)' }} />
                 )}
                 <div>
                   <p className="text-sm font-extrabold">
@@ -121,7 +126,7 @@ export function ContactMessagesView({ lang }: { lang: Lang }) {
                   disabled={markRead.isPending}
                   className="btn-surface ms-auto flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 font-bold disabled:opacity-60"
                 >
-                  <CheckCircle size={14} weight="bold" />
+                  <CheckCircle size={14} />
                   {isAr ? 'تمت القراءة' : 'Mark as read'}
                 </button>
               )}

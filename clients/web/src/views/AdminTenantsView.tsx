@@ -20,7 +20,7 @@ import {
   WarningCircle,
   X,
   XCircle,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import {
@@ -33,7 +33,7 @@ import {
   type PromoCodeItem,
 } from '../api/client'
 import { fmtDate, fmtMoney, ROLE_LABELS } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { TenantProfile360Drawer } from '../components/TenantProfile360Drawer'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
@@ -449,7 +449,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
   }
 
   const inputCls =
-    'w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:border-[var(--brand-teal)]'
+    'w-full rounded-xl border px-3 py-2 text-xs transition focus:border-[var(--brand-teal)]'
 
   const labs = tenantsQuery.data?.items ?? []
   const graceRequests = graceQuery.data ?? []
@@ -466,7 +466,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
           className="rounded-2xl border px-4 py-2.5 text-xs font-semibold"
           style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
         >
-          <CheckCircle weight="fill" size={15} className="inline me-1.5" />
+          <CheckCircle size={15} className="inline me-1.5" />
           {toast}
         </div>
       )}
@@ -475,7 +475,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
           className="rounded-2xl border px-4 py-2.5 text-xs font-semibold"
           style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}
         >
-          <WarningCircle weight="fill" size={15} className="inline me-1.5" />
+          <WarningCircle size={15} className="inline me-1.5" />
           {errorBanner}
         </div>
       )}
@@ -487,7 +487,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Buildings weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
+              <Buildings size={22} style={{ color: 'var(--brand-teal-ink)' }} />
               <div>
                 <h2 className="font-display text-base sm:text-lg font-bold">
                   {lang === 'ar' ? `إدارة المعامل وملف 360° (${labs.length})` : `Laboratories & Tenant 360° (${labs.length})`}
@@ -503,18 +503,18 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
               className="flex w-full sm:w-auto sm:min-w-[260px] items-center gap-2 rounded-xl border px-3 py-2"
               style={{ backgroundColor: 'var(--bg-surface-1)', borderColor: 'var(--border-hairline)' }}
             >
-              <MagnifyingGlass weight="duotone" size={15} style={{ color: 'var(--ink-muted)' }} />
+              <MagnifyingGlass size={15} style={{ color: 'var(--ink-muted)' }} />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={lang === 'ar' ? 'بحث باسم المعمل أو الهاتف...' : 'Search lab name or phone...'}
-                className="w-full bg-transparent text-xs outline-none"
+                className="w-full bg-transparent text-xs"
               />
             </div>
           </div>
 
           {/* Desktop Table */}
-          <SpotlightCard interactive={false} className="hidden overflow-hidden md:block">
+          <Card className="hidden overflow-hidden md:block">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
                 <thead>
@@ -629,12 +629,12 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                 </tbody>
               </table>
             </div>
-          </SpotlightCard>
+          </Card>
 
           {/* Mobile Responsive Cards (<md) */}
           <div className="space-y-2.5 md:hidden">
             {labs.map((lab) => (
-              <SpotlightCard key={lab.id} className="p-4 space-y-2.5 text-xs">
+              <Card key={lab.id} className="p-4 space-y-2.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-bold truncate">{lab.nameAr}</p>
@@ -665,7 +665,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                     </button>
                   )}
                 </div>
-              </SpotlightCard>
+              </Card>
             ))}
           </div>
         </div>
@@ -675,10 +675,10 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
       {/* SECTION 3: SUPPORT GRACE PERIOD QUEUE (HONORS MaxGraceApprovalDays!)  */}
       {/* ===================================================================== */}
       {section === 'grace' && (
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
+        <Card className="p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Headset weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
+              <Headset size={22} style={{ color: 'var(--brand-teal-ink)' }} />
               <div>
                 <h2 className="font-display text-base font-bold">
                   {lang === 'ar' ? 'طلبات المهلة الاستثنائية (1–7 أيام)' : 'Support Grace Period Queue (1–7 Days)'}
@@ -779,7 +779,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                               max={365}
                               value={daysChoice}
                               onChange={(e) => setApprovedDaysDraft((prev) => ({ ...prev, [g.id]: Math.max(1, Math.min(365, Number(e.target.value) || 1)) }))}
-                              className="font-num w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-bold outline-none"
+                              className="font-num w-16 rounded-lg border px-2 py-0.5 text-center text-xs font-bold"
                               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                             />
                             <span className="text-[10px] font-bold">{lang === 'ar' ? 'يوم' : 'd'}</span>
@@ -802,7 +802,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                           value={adminNoteDraft[g.id] ?? ''}
                           onChange={(e) => setAdminNoteDraft((prev) => ({ ...prev, [g.id]: e.target.value }))}
                           placeholder={lang === 'ar' ? 'ملاحظة للعميل...' : 'Support note...'}
-                          className="min-w-[160px] flex-1 rounded-xl border px-3 py-1.5 text-xs outline-none"
+                          className="min-w-[160px] flex-1 rounded-xl border px-3 py-1.5 text-xs"
                           style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                         />
                         <button
@@ -819,7 +819,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                           className="inline-flex cursor-pointer items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white"
                           style={{ backgroundColor: 'var(--brand-teal-solid)' }}
                         >
-                          <CheckCircle weight="fill" size={14} />
+                          <CheckCircle size={14} />
                           {lang === 'ar' ? `قبول (${daysChoice} أيام)` : `Approve (${daysChoice}d)`}
                         </button>
                         <button
@@ -835,7 +835,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                           className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
                           style={{ color: 'var(--accent-coral-ink)' }}
                         >
-                          <XCircle weight="duotone" size={14} />
+                          <XCircle size={14} />
                           {lang === 'ar' ? 'رفض' : 'Reject'}
                         </button>
                       </div>
@@ -845,7 +845,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
               })}
             </div>
           )}
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* ===================================================================== */}
@@ -853,9 +853,9 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
       {/* ===================================================================== */}
       {section === 'promos' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-5 space-y-3">
+          <Card className="p-4 sm:p-5 lg:col-span-5 space-y-3">
             <h3 className="font-display flex items-center gap-2 text-sm font-bold">
-              <Tag weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+              <Tag size={18} style={{ color: 'var(--brand-teal-ink)' }} />
               {lang === 'ar' ? 'إنشاء كوبون خصم جديد' : 'Create New Promo Code'}
             </h3>
             <div className="space-y-2.5">
@@ -948,13 +948,13 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                 onClick={() => createPromoMutation.mutate()}
                 className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
               >
-                <Plus weight="bold" size={14} />
+                <Plus size={14} />
                 {lang === 'ar' ? 'إنشاء الكوبون' : 'Create Promo Code'}
               </button>
             </div>
-          </SpotlightCard>
+          </Card>
 
-          <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-7 space-y-3">
+          <Card className="p-4 sm:p-5 lg:col-span-7 space-y-3">
             <h3 className="font-display text-sm font-bold">
               {lang === 'ar' ? `كوبونات الخصم الحالية (${promos.length})` : `Active & Past Coupons (${promos.length})`}
             </h3>
@@ -1008,7 +1008,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                 ))}
               </div>
             )}
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
@@ -1017,9 +1017,9 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
       {/* ===================================================================== */}
       {section === 'broadcasts' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-5 space-y-3">
+          <Card className="p-4 sm:p-5 lg:col-span-5 space-y-3">
             <h3 className="font-display flex items-center gap-2 text-sm font-bold">
-              <Megaphone weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+              <Megaphone size={18} style={{ color: 'var(--brand-teal-ink)' }} />
               {lang === 'ar' ? 'إرسال إشعار / بانر للمعامل' : 'Send Platform Broadcast'}
             </h3>
             <div className="space-y-2.5">
@@ -1089,13 +1089,13 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                 onClick={() => createBroadcastMutation.mutate()}
                 className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
               >
-                <Megaphone weight="bold" size={14} />
+                <Megaphone size={14} />
                 {lang === 'ar' ? 'نشر الإشعار الآن' : 'Broadcast Now'}
               </button>
             </div>
-          </SpotlightCard>
+          </Card>
 
-          <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-7 space-y-3">
+          <Card className="p-4 sm:p-5 lg:col-span-7 space-y-3">
             <h3 className="font-display text-sm font-bold">
               {lang === 'ar' ? `الإشعارات النشطة والسابقة (${broadcasts.length})` : `Broadcast History (${broadcasts.length})`}
             </h3>
@@ -1142,7 +1142,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                 ))}
               </div>
             )}
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
@@ -1153,7 +1153,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <UsersThree weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
+              <UsersThree size={22} style={{ color: 'var(--brand-teal-ink)' }} />
               <div>
                 <h2 className="font-display text-base sm:text-lg font-bold">
                   {lang === 'ar' ? 'فريق إدارة المنصة والصلاحيات التفصيلية' : 'Platform Admin Team & Granular RBAC'}
@@ -1170,7 +1170,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
               onClick={openCreateStaffModal}
               className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold"
             >
-              <Plus weight="bold" size={15} />
+              <Plus size={15} />
               {lang === 'ar' ? 'إضافة موظف إدارة جديد' : 'Add Platform Staff'}
             </button>
           </div>
@@ -1180,7 +1180,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
               const roleInfo = ROLE_LABELS[m.role]
               const isSelf = m.id === user?.userId
               return (
-                <SpotlightCard key={m.id} interactive={false} className="p-4 space-y-3 text-xs">
+                <Card key={m.id} className="p-4 space-y-3 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="font-display text-sm font-bold truncate">{m.fullName}</p>
@@ -1267,7 +1267,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                       </>
                     )}
                   </div>
-                </SpotlightCard>
+                </Card>
               )
             })}
           </div>
@@ -1281,7 +1281,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <ShieldWarning weight="duotone" size={22} style={{ color: 'var(--brand-teal-ink)' }} />
+              <ShieldWarning size={22} style={{ color: 'var(--brand-teal-ink)' }} />
               <div>
                 <h2 className="font-display text-base sm:text-lg font-bold">
                   {lang === 'ar' ? 'سجل الرقابة غير القابل للحذف (Immutable Audit Log)' : 'Immutable Platform Audit Log'}
@@ -1304,7 +1304,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                   color: auditAlertsOnly ? '#FFFFFF' : 'var(--ink-secondary)',
                 }}
               >
-                <ShieldCheck weight="duotone" size={15} />
+                <ShieldCheck size={15} />
                 {lang === 'ar' ? 'التنبيهات الحساسة فقط' : 'High-Severity Alerts Only'}
               </button>
               <div
@@ -1316,13 +1316,13 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                   value={auditSearch}
                   onChange={(e) => setAuditSearch(e.target.value)}
                   placeholder={lang === 'ar' ? 'بحث بالمنفّذ أو العملية...' : 'Filter actor or action...'}
-                  className="bg-transparent text-xs outline-none"
+                  className="bg-transparent text-xs"
                 />
               </div>
             </div>
           </div>
 
-          <SpotlightCard interactive={false} className="overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
                 <thead>
@@ -1372,7 +1372,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                 </tbody>
               </table>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 

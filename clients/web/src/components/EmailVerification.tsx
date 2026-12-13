@@ -1,4 +1,10 @@
-import { CheckCircle, CircleNotch, EnvelopeSimple, WarningCircle, X } from '@phosphor-icons/react'
+import {
+  CheckCircle,
+  CircleNotch,
+  EnvelopeSimple,
+  WarningCircle,
+  X,
+} from './icons'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { authedJson } from '../api/client'
@@ -90,13 +96,13 @@ export function EmailVerifyLinkNotice({ lang }: { lang: Lang }) {
     <div role="status" className="flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-xs font-bold" style={{ backgroundColor: tone.bg, color: tone.fg, borderColor: tone.border }}>
       <span className="flex items-center gap-2">
         {verify.isPending && <CircleNotch size={16} className="animate-spin" />}
-        {verify.isSuccess && <CheckCircle weight="fill" size={16} />}
-        {verify.isError && <WarningCircle weight="fill" size={16} />}
+        {verify.isSuccess && <CheckCircle size={16} />}
+        {verify.isError && <WarningCircle size={16} />}
         {verify.isPending ? t.checking : message}
       </span>
       {!verify.isPending && (
         <button type="button" onClick={() => setDismissed(true)} aria-label={t.close} className="cursor-pointer">
-          <X weight="bold" size={14} />
+          <X size={14} />
         </button>
       )}
     </div>
@@ -116,7 +122,7 @@ export function EmailUnverifiedBanner({ lang }: { lang: Lang }) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl border px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between" style={{ backgroundColor: 'var(--semantic-warning-bg)', borderColor: 'var(--semantic-warning)' }}>
       <div className="flex items-start gap-2.5">
-        <EnvelopeSimple weight="duotone" size={20} className="mt-0.5 shrink-0" style={{ color: 'var(--semantic-warning)' }} />
+        <EnvelopeSimple size={20} className="mt-0.5 shrink-0" style={{ color: 'var(--semantic-warning)' }} />
         <div>
           <p className="font-bold" style={{ color: 'var(--ink-primary)' }}>
             {t.pending} <span dir="ltr" className="font-mono-code font-semibold">({user.email})</span>

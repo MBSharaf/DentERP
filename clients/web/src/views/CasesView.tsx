@@ -20,7 +20,7 @@ import {
   UserCircle,
   WarningCircle,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
@@ -41,7 +41,7 @@ import { CaseOutsourcingPanel } from '../components/CaseOutsourcingPanel'
 import { DynamicCaseStagesPanel, type DynamicCaseStage } from '../components/DynamicCaseStagesPanel'
 import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton, PageSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
@@ -385,7 +385,7 @@ export function CasesView({
   const stageAttributions = parseAttribution(detail?.originalStageAttributionJson)
 
   const inputCls =
-    'rounded-xl border px-3 py-2 text-xs outline-none transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
+    'rounded-xl border px-3 py-2 text-xs transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
 
   return (
     <div className="space-y-4">
@@ -405,7 +405,7 @@ export function CasesView({
           style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
         >
           <div className="flex items-center gap-2">
-            <UserCircle weight="duotone" size={20} />
+            <UserCircle size={20} />
             <div>
               <p className="font-bold">
                 {lang === 'ar'
@@ -440,19 +440,19 @@ export function CasesView({
       )}
 
       {/* Filters Toolbar */}
-      <SpotlightCard interactive={false} className="p-4">
+      <Card className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-1 flex-wrap items-center gap-2.5">
             <div
               className="flex min-w-[220px] flex-1 items-center gap-2 rounded-xl border px-3 py-2"
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             >
-              <MagnifyingGlass weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+              <MagnifyingGlass size={16} style={{ color: 'var(--brand-teal-ink)' }} />
               <input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={lang === 'ar' ? 'ابحث برقم الحالة أو اسم الدكتور أو المريض...' : 'Search case #, doctor, or patient...'}
-                className="w-full bg-transparent text-xs outline-none"
+                className="w-full bg-transparent text-xs"
               />
             </div>
 
@@ -491,7 +491,7 @@ export function CasesView({
               }}
             >
               <input type="checkbox" checked={urgentOnly} onChange={(e) => setUrgentOnly(e.target.checked)} className="accent-[#FF5722]" />
-              <Lightning weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
+              <Lightning size={14} style={{ color: 'var(--accent-coral)' }} />
               {pickLang(lang, 'مستعجل', 'Urgent', 'Urgent')}
             </label>
 
@@ -504,7 +504,7 @@ export function CasesView({
               }}
             >
               <input type="checkbox" checked={remakeOnly} onChange={(e) => setRemakeOnly(e.target.checked)} className="accent-[#FF5722]" />
-              <ArrowCounterClockwise weight="duotone" size={14} style={{ color: 'var(--accent-coral)' }} />
+              <ArrowCounterClockwise size={14} style={{ color: 'var(--accent-coral)' }} />
               {pickLang(lang, `إعادة (${remakeCasesCount})`, `Remake (${remakeCasesCount})`, `Reprises (${remakeCasesCount})`)}
             </label>
           </div>
@@ -515,19 +515,19 @@ export function CasesView({
               onClick={onOpenNewCase}
               className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
-              <Plus weight="bold" size={14} />
+              <Plus size={14} />
               {pickLang(lang, 'حالة جديدة', 'New Case', 'Nouveau cas')}
             </button>
           )}
         </div>
-      </SpotlightCard>
+      </Card>
 
       {/* Mobile Native Case Cards (<md) — Zero horizontal table squish! */}
       <div className="space-y-3 md:hidden">
         {casesQuery.isLoading ? (
           <ListRowsSkeleton rows={5} />
         ) : cases.length === 0 ? (
-          <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+          <Card className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
             {isScopedTech
               ? lang === 'ar'
                 ? 'لا توجد حالات معيّنة لك حالياً.'
@@ -535,14 +535,13 @@ export function CasesView({
               : lang === 'ar'
                 ? 'لا توجد حالات مطابقة للبحث.'
                 : 'No cases match the current filters.'}
-          </SpotlightCard>
+          </Card>
         ) : (
           cases.map((c) => {
             const st = CASE_STATUS_META[c.status] ?? CASE_STATUS_META[0]
             return (
-              <SpotlightCard
+              <Card
                 key={c.id}
-                interactive={false}
                 className="p-3.5 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2" onClick={() => setSelectedCaseId(c.id)}>
@@ -551,7 +550,7 @@ export function CasesView({
                       <bdi dir="ltr" className="font-mono-code text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
                         {c.caseNumber}
                       </bdi>
-                      {c.isUrgent && <Lightning weight="fill" size={13} style={{ color: 'var(--accent-coral)' }} />}
+                      {c.isUrgent && <Lightning size={13} style={{ color: 'var(--accent-coral)' }} />}
                       {c.isRemake && (
                         <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
                           {lang === 'ar' ? 'إعادة' : 'Remake'}
@@ -605,7 +604,7 @@ export function CasesView({
                       onClick={() => setSelectedCaseId(c.id)}
                       className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold"
                     >
-                      <Eye weight="bold" size={13} />
+                      <Eye size={13} />
                       {lang === 'ar' ? 'التفاصيل' : 'Open'}
                     </button>
                     <button
@@ -617,18 +616,18 @@ export function CasesView({
                       className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
                       style={{ color: 'var(--brand-teal-ink)' }}
                     >
-                      <Barcode weight="duotone" size={14} /> A5 QR
+                      <Barcode size={14} /> A5 QR
                     </button>
                   </div>
                 </div>
-              </SpotlightCard>
+              </Card>
             )
           })
         )}
       </div>
 
       {/* Desktop / Tablet Cases Table (md+) */}
-      <SpotlightCard interactive={false} className="hidden overflow-hidden md:block">
+      <Card className="hidden overflow-hidden md:block">
         <div className="overflow-x-auto">
           <table className="w-full text-start text-xs">
             <thead>
@@ -676,7 +675,7 @@ export function CasesView({
                           <bdi dir="ltr" className="font-mono-code font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
                             {c.caseNumber}
                           </bdi>
-                          {c.isUrgent && <Lightning weight="fill" size={13} style={{ color: 'var(--accent-coral)' }} />}
+                          {c.isUrgent && <Lightning size={13} style={{ color: 'var(--accent-coral)' }} />}
                         </div>
                         {c.isRemake && (
                           <span className="mt-0.5 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
@@ -748,7 +747,7 @@ export function CasesView({
                             onClick={() => setSelectedCaseId(c.id)}
                             className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold"
                           >
-                            <Eye weight="duotone" size={14} />
+                            <Eye size={14} />
                             {lang === 'ar' ? 'التفاصيل' : 'Open'}
                           </button>
                           <button
@@ -761,7 +760,7 @@ export function CasesView({
                             className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                             style={{ color: 'var(--brand-teal-ink)' }}
                           >
-                            <Printer weight="duotone" size={14} />
+                            <Printer size={14} />
                           </button>
                         </div>
                       </td>
@@ -772,7 +771,7 @@ export function CasesView({
             </tbody>
           </table>
         </div>
-      </SpotlightCard>
+      </Card>
 
       <PaginationBar
         lang={lang}
@@ -832,7 +831,7 @@ export function CasesView({
                     </p>
                     {(detail.clinicName || detail.pickupAddress) && (
                       <p className="mt-0.5 inline-flex items-center gap-1 text-[11px]" style={{ color: 'var(--brand-teal-ink)' }}>
-                        <MapPin weight="duotone" size={13} />
+                        <MapPin size={13} />
                         {detail.clinicName ? `${detail.clinicName} — ` : ''}
                         {detail.pickupAddress}
                       </p>
@@ -846,7 +845,7 @@ export function CasesView({
                     }}
                     className="btn-surface flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl"
                   >
-                    <X weight="bold" size={16} />
+                    <X size={16} />
                   </button>
                 </div>
 
@@ -857,7 +856,7 @@ export function CasesView({
                     style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)' }}
                   >
                     <div className="flex items-center gap-2 font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
-                      <WarningCircle weight="fill" size={18} />
+                      <WarningCircle size={18} />
                       <span>{lang === 'ar' ? 'تتبّع إعادة التصنيع (Remake Attribution)' : 'Remake Attribution Tracking'}</span>
                     </div>
                     {detail.originalResponsibleTechnicianName && (
@@ -895,7 +894,7 @@ export function CasesView({
                     className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
-                    <Barcode weight="duotone" size={16} />
+                    <Barcode size={16} />
                     {lang === 'ar' ? 'إيصال / فاتورة 80mm للدكتور & تذكرة' : '80mm Doctor Slip & Lab Ticket'}
                   </button>
 
@@ -907,7 +906,7 @@ export function CasesView({
                         onClick={() => invoiceMutation.mutate(detail.id)}
                         className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                       >
-                        <Receipt weight="duotone" size={15} />
+                        <Receipt size={15} />
                         {lang === 'ar' ? 'إصدار فاتورة للحالة (80mm PDF)' : 'Issue Invoice (80mm PDF)'}
                       </button>
                     ) : (
@@ -917,7 +916,7 @@ export function CasesView({
                           onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=thermal80&lang=${lang}`, `${detail.invoiceNumber}-80mm.pdf`)}
                           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                         >
-                          <Receipt weight="duotone" size={15} />
+                          <Receipt size={15} />
                           {lang === 'ar' ? `فاتورة 80mm (${detail.invoiceNumber})` : `80mm Slip (${detail.invoiceNumber})`}
                         </button>
                         <button
@@ -926,7 +925,7 @@ export function CasesView({
                           className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
                           style={{ color: 'var(--semantic-success)' }}
                         >
-                          <FilePdf weight="duotone" size={15} />
+                          <FilePdf size={15} />
                           A4
                         </button>
                       </>
@@ -940,7 +939,7 @@ export function CasesView({
                       onClick={() => deliverMutation.mutate(detail.id)}
                       className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
                     >
-                      <Truck weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <Truck size={15} style={{ color: 'var(--brand-teal-ink)' }} />
                       {lang === 'ar' ? 'تسليم للعيادة' : 'Mark Delivered'}
                     </button>
                   )}
@@ -951,7 +950,7 @@ export function CasesView({
                       onClick={() => setRemakeOpen(true)}
                       className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
                     >
-                      <ArrowCounterClockwise weight="duotone" size={15} style={{ color: 'var(--accent-coral)' }} />
+                      <ArrowCounterClockwise size={15} style={{ color: 'var(--accent-coral)' }} />
                       {lang === 'ar' ? 'إعادة تصنيع (Remake)' : 'Create Remake'}
                     </button>
                   )}
@@ -991,7 +990,7 @@ export function CasesView({
                         className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-bold"
                         style={{ color: 'var(--brand-teal-ink)' }}
                       >
-                        <PencilSimple weight="bold" size={13} />
+                        <PencilSimple size={13} />
                         {detail.shadeDiagramImageBase64 || detail.notes
                           ? lang === 'ar'
                             ? 'تعديل المخطط والملاحظات'
@@ -1015,7 +1014,7 @@ export function CasesView({
                           onClick={() => saveDiagramMutation.mutate(detail.id)}
                           className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1 text-[11px] font-bold disabled:opacity-50"
                         >
-                          <FloppyDisk weight="bold" size={13} />
+                          <FloppyDisk size={13} />
                           {saveDiagramMutation.isPending
                             ? lang === 'ar'
                               ? 'جاري الحفظ...'
@@ -1035,7 +1034,7 @@ export function CasesView({
                         value={draftNotes}
                         onChange={(e) => setDraftNotes(e.target.value)}
                         placeholder={lang === 'ar' ? 'اكتب الملاحظات الفنية للمعمل هنا...' : 'Write technical notes here...'}
-                        className="w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]"
+                        className="w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]"
                         style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                       />
                       <ToothShadeDiagramCanvas
@@ -1163,7 +1162,7 @@ export function CasesView({
                       </p>
                     </div>
                     <label className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold">
-                      <CloudArrowUp weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
+                      <CloudArrowUp size={15} style={{ color: 'var(--brand-teal-ink)' }} />
                       {lang === 'ar' ? 'رفع ملف (حد أقصى 50MB)' : 'Upload File (Max 50MB)'}
                       <input
                         type="file"
@@ -1200,7 +1199,7 @@ export function CasesView({
                               onClick={() => setPreviewAttachment(att)}
                               className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
                             >
-                              <CubeTransparent weight="duotone" size={13} style={{ color: 'var(--brand-teal-ink)' }} />
+                              <CubeTransparent size={13} style={{ color: 'var(--brand-teal-ink)' }} />
                               {['.stl', '.obj', '.ply'].includes(att.extension.toLowerCase())
                                 ? lang === 'ar'
                                   ? 'معاينة 3D'
@@ -1214,7 +1213,7 @@ export function CasesView({
                               onClick={() => void downloadAuthedFile(`/api/v1/cases/${detail.id}/attachments/${att.id}/download`, att.originalFileName)}
                               className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                             >
-                              <DownloadSimple weight="bold" size={13} />
+                              <DownloadSimple size={13} />
                             </button>
                             {!isScopedTech && (
                               <button
@@ -1223,7 +1222,7 @@ export function CasesView({
                                 className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                                 style={{ color: 'var(--accent-coral-ink)' }}
                               >
-                                <Trash weight="duotone" size={13} />
+                                <Trash size={13} />
                               </button>
                             )}
                           </div>

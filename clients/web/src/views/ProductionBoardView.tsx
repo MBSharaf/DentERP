@@ -9,14 +9,14 @@ import {
   UserCircle,
   UsersThree,
   Warning,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authedJson } from '../api/client'
 import { CaseStatus, ProductionStage, STAGE_META, StageStatus, fmtDate } from '../api/enums'
 import { CardGridSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
@@ -348,7 +348,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
               color: mode === 'stages' ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
             }}
           >
-            <Kanban weight="duotone" size={16} />
+            <Kanban size={16} />
             {lang === 'ar' ? 'خط المراحل (سحب وإفلات)' : 'Production Stages'}
           </button>
 
@@ -365,14 +365,14 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                 color: mode === 'dispatch' ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
               }}
             >
-              <UsersThree weight="duotone" size={16} />
+              <UsersThree size={16} />
               {lang === 'ar' ? 'توزيع الحالات والـ Remake على الفنيين' : 'Technician Dispatch & Remakes'}
             </button>
           )}
         </div>
 
         <span className="inline-flex items-center gap-1.5 text-[11px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-          <HandGrabbing weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
+          <HandGrabbing size={15} style={{ color: 'var(--brand-teal-ink)' }} className="shrink-0" />
           {mode === 'stages'
             ? lang === 'ar'
               ? 'اسحب الحالة من مقبض (⋮⋮) وأفلتها فوق أي مرحلة بالأعلى أو في العمود (يعمل باللمس والماوس)'
@@ -514,7 +514,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                       transform: isHit ? 'scale(1.06)' : undefined,
                     }}
                   >
-                    <UserCircle weight="duotone" size={14} style={{ color: isHit ? '#fff' : 'var(--brand-teal-ink)' }} />
+                    <UserCircle size={14} style={{ color: isHit ? '#fff' : 'var(--brand-teal-ink)' }} />
                     <span>{tech.fullName}</span>
                     <span className="font-num rounded-full bg-black/10 px-1.5 text-[10px]">{count}</span>
                   </button>
@@ -556,8 +556,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                   setDraggedCase(null)
                 }}
               >
-                <SpotlightCard
-                  interactive={false}
+                <Card
                   className="flex min-h-[180px] xl:min-h-[380px] flex-col p-3.5 transition-all"
                   style={{
                     borderColor: isOver ? col.color : undefined,
@@ -616,7 +615,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                                     color: 'var(--brand-teal-ink)',
                                   }}
                                 >
-                                  <DotsSixVertical weight="bold" size={14} />
+                                  <DotsSixVertical size={14} />
                                   <span className="xl:hidden">{lang === 'ar' ? 'سحب' : 'Drag'}</span>
                                 </button>
                               )}
@@ -630,7 +629,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                                   <ArrowCounterClockwise size={10} /> Remake
                                 </span>
                               )}
-                              {c.isUrgent && <Lightning weight="fill" size={13} style={{ color: 'var(--accent-coral)' }} />}
+                              {c.isUrgent && <Lightning size={13} style={{ color: 'var(--accent-coral)' }} />}
                             </span>
                           </div>
 
@@ -644,7 +643,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
 
                           {c.assignedTechnicianName && (
                             <p className="mt-1.5 inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[10px] font-semibold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-                              <UserCircle weight="duotone" size={12} />
+                              <UserCircle size={12} />
                               {c.assignedTechnicianName}
                             </p>
                           )}
@@ -670,7 +669,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                                     e.stopPropagation()
                                     moveStageMutation.mutate({ caseId: c.id, targetStage: Number(e.target.value) })
                                   }}
-                                  className="rounded-lg border px-1.5 py-1 text-[10px] font-semibold outline-none xl:hidden"
+                                  className="rounded-lg border px-1.5 py-1 text-[10px] font-semibold xl:hidden"
                                   style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                                 >
                                   {STAGE_COLUMNS.map((sc) => (
@@ -692,12 +691,12 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                               >
                                 {col.stage === 99 ? (
                                   <>
-                                    <Truck weight="fill" size={11} />
+                                    <Truck size={11} />
                                     {lang === 'ar' ? 'تسليم' : 'Deliver'}
                                   </>
                                 ) : (
                                   <>
-                                    <CheckCircle weight="fill" size={11} />
+                                    <CheckCircle size={11} />
                                     {lang === 'ar' ? 'إنهاء' : 'Done'}
                                   </>
                                 )}
@@ -708,7 +707,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                       ))
                     )}
                   </div>
-                </SpotlightCard>
+                </Card>
               </div>
             )
           })}
@@ -735,8 +734,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                   setDraggedCase(null)
                 }}
               >
-                <SpotlightCard
-                  interactive={false}
+                <Card
                   className="flex min-h-[180px] md:min-h-[380px] flex-col p-3.5 sm:p-4"
                   style={{
                     borderColor: isOver ? '#FF5722' : undefined,
@@ -772,7 +770,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                       </p>
                     )}
                   </div>
-                </SpotlightCard>
+                </Card>
               </div>
             )
           })()}
@@ -804,8 +802,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                     setDraggedCase(null)
                   }}
                 >
-                  <SpotlightCard
-                    interactive={false}
+                  <Card
                     className="flex min-h-[160px] md:min-h-[380px] flex-col p-3.5 sm:p-4 transition-all"
                     style={{
                       borderColor: isOver ? '#76ABAE' : undefined,
@@ -865,7 +862,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                         {lang === 'ar' ? 'أفلت حالة هنا لتعيينها لهذا الفني' : 'Drop case here to assign'}
                       </div>
                     </div>
-                  </SpotlightCard>
+                  </Card>
                 </div>
               )
             })}
@@ -953,7 +950,7 @@ function DispatchCaseCard({
               color: 'var(--brand-teal-ink)',
             }}
           >
-            <DotsSixVertical weight="bold" size={14} />
+            <DotsSixVertical size={14} />
             <span className="md:hidden">{lang === 'ar' ? 'اسحب' : 'Drag'}</span>
           </button>
           <bdi dir="ltr" className="font-mono-code text-[10px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
@@ -981,7 +978,7 @@ function DispatchCaseCard({
             aria-label={lang === 'ar' ? 'توجيه سريع لفني' : 'Quick assign technician'}
             value={c.assignedTechnicianId ?? ''}
             onChange={(e) => onQuickAssign(e.target.value || null)}
-            className="w-full rounded-lg border px-2 py-1.5 text-[11px] font-bold outline-none"
+            className="w-full rounded-lg border px-2 py-1.5 text-[11px] font-bold"
             style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
           >
             <option value="">{lang === 'ar' ? '— غير معيّن (قائمة الانتظار) —' : '— Unassigned —'}</option>

@@ -1,12 +1,12 @@
 import {
-  ArrowsOut,
   ArrowsClockwise,
+  ArrowsOut,
   CubeTransparent,
   DownloadSimple,
   GridFour,
   Ruler,
   X,
-} from '@phosphor-icons/react'
+} from './icons'
 import { useEffect, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js'
@@ -348,7 +348,7 @@ export function StlViewerModal({
           style={{ borderColor: 'var(--border-hairline)' }}
         >
           <div className="flex items-center gap-2.5">
-            <CubeTransparent weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            <CubeTransparent size={20} style={{ color: 'var(--brand-teal-ink)' }} />
             <bdi dir="ltr" className="font-mono-code text-sm font-bold">
               {attachment.originalFileName}
             </bdi>
@@ -366,7 +366,7 @@ export function StlViewerModal({
                   onClick={() => setAutoRotate((a) => !a)}
                   className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
                 >
-                  <ArrowsClockwise weight="bold" size={13} />
+                  <ArrowsClockwise size={13} />
                   {autoRotate ? (isAr ? 'إيقاف الدوران' : 'Pause') : isAr ? 'دوران تلقائي' : 'Rotate'}
                 </button>
                 <button
@@ -374,7 +374,7 @@ export function StlViewerModal({
                   onClick={() => setFullscreen((f) => !f)}
                   className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
                 >
-                  <ArrowsOut weight="bold" size={13} />
+                  <ArrowsOut size={13} />
                   {fullscreen ? (isAr ? 'تصغير' : 'Exit Full') : isAr ? 'ملء الشاشة' : 'Fullscreen'}
                 </button>
               </>
@@ -385,7 +385,7 @@ export function StlViewerModal({
                 onClick={() => void downloadAuthedFile(downloadPath, attachment.originalFileName)}
                 className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold"
               >
-                <DownloadSimple weight="duotone" size={15} />
+                <DownloadSimple size={15} />
                 {isAr ? 'تحميل' : lang === 'fr' ? 'Télécharger' : 'Download'}
               </button>
             )}
@@ -394,7 +394,7 @@ export function StlViewerModal({
               onClick={onClose}
               className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
             >
-              <X weight="bold" size={15} />
+              <X size={15} />
             </button>
           </div>
         </div>
@@ -403,10 +403,10 @@ export function StlViewerModal({
         {is3d && (
           <div
             className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2 text-[11px]"
-            style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+            style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
           >
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-bold" style={{ color: 'var(--text-muted)' }}>
+              <span className="font-bold" style={{ color: 'var(--ink-muted)' }}>
                 {isAr ? 'الخامة:' : 'Material:'}
               </span>
               {(
@@ -423,18 +423,18 @@ export function StlViewerModal({
                   onClick={() => setMatPreset(k)}
                   className="cursor-pointer rounded-lg px-2.5 py-1 font-bold transition"
                   style={{
-                    background: matPreset === k ? 'var(--brand-teal)' : 'var(--bg-surface)',
-                    color: matPreset === k ? '#fff' : 'var(--text-secondary)',
+                    background: matPreset === k ? 'var(--brand-teal)' : 'var(--bg-surface-solid)',
+                    color: matPreset === k ? '#fff' : 'var(--ink-secondary)',
                   }}
                 >
-                  {k === 'wireframe' && <GridFour weight="bold" size={12} className="me-1 inline" />}
+                  {k === 'wireframe' && <GridFour size={12} className="me-1 inline" />}
                   {lbl}
                 </button>
               ))}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-bold" style={{ color: 'var(--text-muted)' }}>
+              <span className="font-bold" style={{ color: 'var(--ink-muted)' }}>
                 {isAr ? 'الزاوية:' : 'View:'}
               </span>
               {(
@@ -483,7 +483,7 @@ export function StlViewerModal({
           {/* Dimensions & Triangles HUD */}
           {is3d && stats && !loading && (
             <div className="pointer-events-none absolute bottom-3 start-3 flex flex-wrap items-center gap-2 rounded-xl bg-black/60 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-sm">
-              <Ruler weight="duotone" size={14} className="text-[#76ABAE]" />
+              <Ruler size={14} className="text-[#76ABAE]" />
               <bdi dir="ltr" className="font-mono-code">
                 {stats.dimX} × {stats.dimY} × {stats.dimZ} mm
               </bdi>

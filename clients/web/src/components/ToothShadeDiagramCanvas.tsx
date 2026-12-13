@@ -1,4 +1,11 @@
-import { ArrowCounterClockwise, Check, Eraser, PencilSimple, TextT, Trash } from '@phosphor-icons/react'
+import {
+  ArrowCounterClockwise,
+  Check,
+  Eraser,
+  PencilSimple,
+  TextT,
+  Trash,
+} from './icons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Lang } from '../i18n/translations'
 
@@ -126,7 +133,7 @@ function drawCentralIncisorWatermark(ctx: CanvasRenderingContext2D, lang: Lang) 
 
   ctx.setLineDash([])
   ctx.fillStyle = 'rgba(91, 101, 114, 0.72)'
-  ctx.font = '600 10px "Inter", "Noto Sans Arabic", sans-serif'
+  ctx.font = '600 10px "IBM Plex Sans Arabic", sans-serif'
   ctx.textAlign = 'left'
   ctx.fillText(lang === 'ar' ? 'العنق (Cervical)' : 'Cervical', 14, 78)
   ctx.fillText(lang === 'ar' ? 'الوسط (Middle)' : 'Middle', 14, 152)
@@ -140,7 +147,7 @@ function drawCentralIncisorWatermark(ctx: CanvasRenderingContext2D, lang: Lang) 
 }
 
 function measurePinBox(ctx: CanvasRenderingContext2D, text: string) {
-  ctx.font = '700 12px "Inter", "Noto Sans Arabic", sans-serif'
+  ctx.font = '700 12px "IBM Plex Sans Arabic", sans-serif'
   const w = Math.max(36, ctx.measureText(text).width + 16)
   const h = 24
   return { w, h }
@@ -215,7 +222,7 @@ export function ToothShadeDiagramCanvas({
         ctx.stroke()
 
         ctx.fillStyle = p.color
-        ctx.font = '700 12px "Inter", "Noto Sans Arabic", sans-serif'
+        ctx.font = '700 12px "IBM Plex Sans Arabic", sans-serif'
         ctx.textAlign = 'center'
         ctx.textBaseline = 'middle'
         ctx.fillText(p.text, p.x, p.y + 0.5)
@@ -459,7 +466,7 @@ export function ToothShadeDiagramCanvas({
               color: tool === 'text' ? '#ffffff' : 'var(--ink-secondary)',
             }}
           >
-            <TextT weight="bold" size={13} />
+            <TextT size={13} />
             {isAr ? 'كتابة وتعديل' : 'Text'}
           </button>
           <button
@@ -471,7 +478,7 @@ export function ToothShadeDiagramCanvas({
               color: tool === 'draw' ? '#ffffff' : 'var(--ink-secondary)',
             }}
           >
-            <PencilSimple weight="bold" size={13} />
+            <PencilSimple size={13} />
             {isAr ? 'رسم' : 'Draw'}
           </button>
           <button
@@ -483,7 +490,7 @@ export function ToothShadeDiagramCanvas({
               color: tool === 'erase' ? '#ffffff' : 'var(--ink-secondary)',
             }}
           >
-            <Eraser weight="bold" size={13} />
+            <Eraser size={13} />
             {isAr ? 'ممحاة' : 'Erase'}
           </button>
 
@@ -513,7 +520,7 @@ export function ToothShadeDiagramCanvas({
             title={isAr ? 'تراجع خطوة' : 'Undo'}
             className="btn-surface inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[10px] font-bold"
           >
-            <ArrowCounterClockwise weight="bold" size={12} />
+            <ArrowCounterClockwise size={12} />
             <span>{isAr ? 'تراجع' : 'Undo'}</span>
           </button>
           <button
@@ -523,7 +530,7 @@ export function ToothShadeDiagramCanvas({
             className="btn-surface inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2 text-[10px] font-bold"
             style={{ color: 'var(--accent-coral-ink)' }}
           >
-            <Trash weight="duotone" size={12} />
+            <Trash size={12} />
             <span>{isAr ? 'مسح الكل' : 'Clear'}</span>
           </button>
         </div>
@@ -576,7 +583,7 @@ export function ToothShadeDiagramCanvas({
                 if (e.key === 'Escape') setEditorState(null)
               }}
               placeholder={isAr ? 'اكتب هنا (مثال: A2 شفاف)...' : 'Type note (e.g. A2)...'}
-              className="w-36 sm:w-44 bg-transparent px-2 py-1 text-xs font-bold text-[#303841] outline-none"
+              className="w-36 sm:w-44 bg-transparent px-2 py-1 text-xs font-bold text-[#303841]"
             />
             <button
               type="button"
@@ -584,7 +591,7 @@ export function ToothShadeDiagramCanvas({
               onClick={() => commitEditor(editorState)}
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#3A7578] px-2.5 py-1 text-[10px] font-bold text-white"
             >
-              <Check weight="bold" size={12} />
+              <Check size={12} />
               {editorState.mode === 'edit' ? (isAr ? 'حفظ' : 'Save') : isAr ? 'إضافة' : 'Add'}
             </button>
             {editorState.mode === 'edit' && editorState.id && (
@@ -595,7 +602,7 @@ export function ToothShadeDiagramCanvas({
                 title={isAr ? 'حذف هذه الملاحظة' : 'Delete note'}
                 className="inline-flex cursor-pointer items-center rounded-lg bg-rose-600 p-1.5 text-white"
               >
-                <Trash weight="bold" size={12} />
+                <Trash size={12} />
               </button>
             )}
           </div>
@@ -625,7 +632,7 @@ export function ToothShadeDiagramCanvas({
                   }}
                   className="cursor-pointer rounded p-0.5 opacity-80 hover:bg-black/10 hover:opacity-100"
                 >
-                  <PencilSimple weight="bold" size={12} />
+                  <PencilSimple size={12} />
                 </button>
                 <button
                   type="button"
@@ -633,7 +640,7 @@ export function ToothShadeDiagramCanvas({
                   onClick={() => deletePinById(p.id)}
                   className="cursor-pointer rounded p-0.5 text-rose-600 opacity-80 hover:bg-rose-500/15 hover:opacity-100"
                 >
-                  <Trash weight="bold" size={12} />
+                  <Trash size={12} />
                 </button>
               </span>
             ))}

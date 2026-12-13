@@ -12,13 +12,13 @@ import {
   Trash,
   UsersThree,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedFetch, authedJson, fetchAuthedBlobUrl, type UserPermissions } from '../api/client'
 import { ROLE_LABELS, fmtDate, fmtMoney } from '../api/enums'
 import { LAB_LOGO_QUERY_KEY } from '../components/LabLogo'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
@@ -509,7 +509,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
     return parts.includes(code) ? parts.filter((x) => x !== code).join(',') : [...parts, code].join(',')
   }
 
-  const fieldCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none focus:border-[var(--brand-teal)]'
+  const fieldCls = 'w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
 
   const PERM_META: { key: keyof UserPermissions; ar: string; en: string }[] = [
     { key: 'onlyAssignedCases', ar: 'يرى حالاته المعيّنة له فقط', en: 'Only Assigned Cases' },
@@ -554,7 +554,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
               color: tab === key ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
             }}
           >
-            <Icon weight="duotone" size={16} />
+            <Icon size={16} />
             {label}
           </button>
         ))}
@@ -564,7 +564,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
       {tab === 'profile' && draft && (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
           {/* Left Editor */}
-          <SpotlightCard interactive={false} className="p-5 xl:col-span-7 space-y-4">
+          <Card className="p-5 xl:col-span-7 space-y-4">
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
               <div>
                 <h2 className="font-display text-base font-bold">
@@ -580,7 +580,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 onClick={() => saveProfileMutation.mutate()}
                 className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
               >
-                <FloppyDisk weight="duotone" size={16} />
+                <FloppyDisk size={16} />
                 {lang === 'ar' ? 'حفظ التغييرات' : 'Save Profile'}
               </button>
             </div>
@@ -589,7 +589,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="flex items-center justify-between rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                 <div className="flex items-center gap-2.5">
-                  {logoUrl ? <img src={logoUrl} alt="Logo" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <ImageSquare weight="duotone" size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
+                  {logoUrl ? <img src={logoUrl} alt="Logo" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <ImageSquare size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
                   <div className="text-xs">
                     <p className="font-bold">{lang === 'ar' ? 'لوجو المعمل' : 'Lab Logo'}</p>
                     <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>PNG / JPG</p>
@@ -610,7 +610,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
 
               <div className="flex items-center justify-between rounded-2xl border p-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                 <div className="flex items-center gap-2.5">
-                  {stampUrl ? <img src={stampUrl} alt="Stamp" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <Stamp weight="duotone" size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
+                  {stampUrl ? <img src={stampUrl} alt="Stamp" loading="lazy" decoding="async" className="h-10 w-10 rounded-xl object-contain bg-white p-1" /> : <Stamp size={28} style={{ color: 'var(--brand-teal-ink)' }} />}
                   <div className="text-xs">
                     <p className="font-bold">{lang === 'ar' ? 'ختم المعمل' : 'Lab Stamp'}</p>
                     <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>PNG</p>
@@ -733,10 +733,10 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 </label>
               ))}
             </div>
-          </SpotlightCard>
+          </Card>
 
           {/* Right: Live Branded Invoice Paper Preview */}
-          <SpotlightCard interactive={false} className="p-5 xl:col-span-5">
+          <Card className="p-5 xl:col-span-5">
             <p className="mb-3 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
               {lang === 'ar' ? 'معاينة حية للفاتورة المطبوعة (Live Preview)' : 'Live Printed Invoice Preview'}
             </p>
@@ -813,14 +813,14 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 </p>
               )}
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* Tab 2: Lab-Managed Restoration Types (Full Add / Edit / Delete CRUD) */}
       {tab === 'catalog' && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-4 space-y-3">
+          <Card className="p-4 space-y-3">
             <div>
               <h3 className="font-display text-sm font-bold">
                 {lang === 'ar' ? 'إضافة نوع تركيبة جديد خاص بمعملك' : 'Add Custom Lab Restoration Type'}
@@ -909,9 +909,9 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 )
               })}
             </div>
-          </SpotlightCard>
+          </Card>
 
-          <SpotlightCard interactive={false} className="overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
                 <thead>
@@ -1015,14 +1015,14 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                                   className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold text-white"
                                   style={{ backgroundColor: 'var(--brand-teal-solid)' }}
                                 >
-                                  <Check weight="bold" size={12} /> {lang === 'ar' ? 'حفظ' : 'Save'}
+                                  <Check size={12} /> {lang === 'ar' ? 'حفظ' : 'Save'}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setEditingSvc(null)}
                                   className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                                 >
-                                  <X weight="bold" size={12} />
+                                  <X size={12} />
                                 </button>
                               </>
                             ) : (
@@ -1033,7 +1033,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                                   className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                                   title={lang === 'ar' ? 'تعديل' : 'Edit'}
                                 >
-                                  <PencilSimple weight="duotone" size={14} style={{ color: 'var(--brand-teal-ink)' }} />
+                                  <PencilSimple size={14} style={{ color: 'var(--brand-teal-ink)' }} />
                                 </button>
                                 <button
                                   type="button"
@@ -1042,7 +1042,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                                   style={{ color: 'var(--accent-coral-ink)' }}
                                   title={lang === 'ar' ? 'حذف' : 'Delete'}
                                 >
-                                  <Trash weight="duotone" size={14} />
+                                  <Trash size={14} />
                                 </button>
                               </>
                             )}
@@ -1054,16 +1054,16 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 </tbody>
               </table>
             </div>
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* Tab 3: Technicians, Supervisors & Granular Permissions */}
       {tab === 'staff' && isLabOwner && (
         <div className="space-y-4">
-          <SpotlightCard interactive={false} className="p-4 space-y-3">
+          <Card className="p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+              <ShieldCheck size={18} style={{ color: 'var(--brand-teal-ink)' }} />
               <p className="text-xs font-bold">
                 {lang === 'ar' ? 'إضافة فني / مسئول توزيع حالات / مدير / محاسب وتخصيص صلاحياته' : 'Add Staff / Technician & Configure Permissions'}
               </p>
@@ -1167,10 +1167,10 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 ))}
               </div>
             </div>
-          </SpotlightCard>
+          </Card>
 
           {/* Staff Table */}
-          <SpotlightCard interactive={false} className="overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-start text-xs">
                 <thead>
@@ -1229,7 +1229,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                               onClick={() => setEditingStaff({ ...u, permissions: { ...u.permissions } })}
                               className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
                             >
-                              <PencilSimple weight="duotone" size={13} style={{ color: 'var(--brand-teal-ink)' }} />
+                              <PencilSimple size={13} style={{ color: 'var(--brand-teal-ink)' }} />
                               {lang === 'ar' ? 'تعديل الصلاحيات' : 'Edit'}
                             </button>
                           )}
@@ -1240,10 +1240,10 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 </tbody>
               </table>
             </div>
-          </SpotlightCard>
+          </Card>
 
           {/* Lab Staff Password Reset Requests (Supervised 6-Digit OTP) */}
-          <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
+          <Card className="p-4 sm:p-5 space-y-3">
             <div>
               <h3 className="text-sm font-bold">
                 {lang === 'ar' ? 'طلبات استعادة كلمة مرور الفريق (كود مؤقت 6 أرقام)' : 'Staff Password Reset Requests'}
@@ -1311,13 +1311,13 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 ))}
               </div>
             )}
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* Tab 4: Audit Log */}
       {tab === 'audit' && (
-        <SpotlightCard interactive={false} className="overflow-hidden">
+        <Card className="overflow-hidden">
           <table className="w-full text-start text-xs">
             <thead>
               <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
@@ -1338,7 +1338,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
               ))}
             </tbody>
           </table>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Edit Staff Permissions Modal */}
@@ -1350,7 +1350,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
                 {lang === 'ar' ? `تعديل صلاحيات: ${editingStaff.fullName}` : `Edit Permissions: ${editingStaff.fullName}`}
               </h3>
               <button type="button" onClick={() => setEditingStaff(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-                <X weight="bold" size={14} />
+                <X size={14} />
               </button>
             </div>
 

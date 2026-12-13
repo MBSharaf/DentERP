@@ -1,4 +1,4 @@
-import { Lightning } from '@phosphor-icons/react'
+import { Lightning } from './icons'
 import { useEffect, useState } from 'react'
 import type { Lang } from '../i18n/translations'
 
@@ -57,7 +57,7 @@ export function FlashSaleCountdown({ endsAtUtc, discountPercent, lang }: { endsA
     >
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 font-display text-sm font-black">
-          <Lightning weight="fill" size={18} />
+          <Lightning size={18} />
           {ar ? `فلاش سيل: خصم ${discountPercent}% + شهور مجانية` : `Flash sale: ${discountPercent}% off + free months`}
         </div>
         <p className="mt-0.5 text-[11px] opacity-90">

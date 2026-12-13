@@ -11,14 +11,14 @@ import {
   UploadSimple,
   WhatsappLogo,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedFetch, authedJson, authedPagedList, downloadAuthedFile } from '../api/client'
 import { fmtDate, fmtMoney, OUTSOURCING_STATUS_META, PAYMENT_METHOD_LABELS, pickLang } from '../api/enums'
 import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 import { appHref } from '../lib/publicRoutes'
 
@@ -56,7 +56,7 @@ interface OutsourcingOrder {
   payments: { id: string; receiptNumber: string; amount: number; method: number; referenceNumber?: string | null; paidByName: string; paymentDateUtc: string }[]
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
 
 export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean }) {
@@ -223,22 +223,22 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
 
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <SpotlightCard interactive={false} className="p-4">
+        <Card className="p-4">
           <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'إجمالي الطلبات', 'Total Orders', 'Total commandes')}</div>
           <div className="font-num mt-1 text-2xl font-black">{orders.length}</div>
-        </SpotlightCard>
-        <SpotlightCard interactive={false} className="p-4">
+        </Card>
+        <Card className="p-4">
           <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'قيد التنفيذ / الاستلام', 'Active / Receiving', 'En cours')}</div>
           <div className="font-num mt-1 text-2xl font-black" style={{ color: 'var(--brand-teal-ink)' }}>{activeCount}</div>
-        </SpotlightCard>
-        <SpotlightCard interactive={false} className="p-4">
+        </Card>
+        <Card className="p-4">
           <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'متأخرة لدى الموردين', 'Overdue at Suppliers', 'En retard')}</div>
           <div className="font-num mt-1 text-2xl font-black text-red-600">{overdueCount}</div>
-        </SpotlightCard>
-        <SpotlightCard interactive={false} className="p-4">
+        </Card>
+        <Card className="p-4">
           <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'المستحقات المتبقية للموردين', 'Remaining Payables', 'Solde fournisseurs')}</div>
           <div className="font-num mt-1 text-2xl font-black">{fmtMoney(totalPendingPayables, lang)}</div>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Status Filter Bar */}
@@ -268,10 +268,10 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
           {listQuery.isLoading ? (
             <ListRowsSkeleton rows={5} />
           ) : orders.length === 0 ? (
-            <SpotlightCard interactive={false} className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-              <Factory weight="duotone" size={32} className="mx-auto mb-2 opacity-50" />
+            <Card className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+              <Factory size={32} className="mx-auto mb-2 opacity-50" />
               {pickLang(lang, 'لا توجد طلبات تصنيع خارجي. أنشئ طلباً من داخل أي حالة.', 'No outsourcing orders yet. Create one from inside any Case.', 'Aucune commande de sous-traitance.')}
-            </SpotlightCard>
+            </Card>
           ) : (
             orders.map((o) => {
               const st = OUTSOURCING_STATUS_META[o.status] ?? OUTSOURCING_STATUS_META[0]
@@ -310,7 +310,7 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
         {/* Selected Order Full Detail */}
         <div className="lg:col-span-7">
           {selected && (
-            <SpotlightCard interactive={false} className="space-y-4 p-5">
+            <Card className="space-y-4 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
                 <div>
                   <h3 className="font-num text-lg font-black" dir="ltr">{selected.requestNumber}</h3>
@@ -403,7 +403,7 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-[11px] font-bold text-white"
                       style={{ backgroundColor: '#16A34A' }}
                     >
-                      <WhatsappLogo weight="fill" size={14} /> WhatsApp
+                      <WhatsappLogo size={14} /> WhatsApp
                     </button>
                   </div>
                 ) : (
@@ -483,7 +483,7 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
                   })}
                 </div>
               )}
-            </SpotlightCard>
+            </Card>
           )}
         </div>
       </div>

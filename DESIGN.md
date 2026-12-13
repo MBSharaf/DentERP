@@ -1,13 +1,12 @@
 ---
-version: 1.0.0
+version: 3.0.0
 name: Denttag-Design-System
 product: دنت تاج (Denttag)
 description: >-
-  Clinical precision meets modern Egyptian dental-lab operations. Built around a
-  strict 4-color core palette — Alabaster Canvas (#F5F5F5), Clinical Teal (#76ABAE),
-  Deep Slate Charcoal (#303841), and Precision Coral (#FF5722) — supporting first-class
-  Light & Dark themes, bilingual Arabic/English (RTL/LTR) typography, Bento-card
-  executive analytics, and an exocad-inspired two-column FDI Odontogram workstation.
+  Clinical-instrument design system for an Egyptian dental-lab ERP. Flat solid surfaces,
+  hairline structure, one typeface for Arabic and Latin, and the owner's 4-colour palette —
+  Canvas #F5F5F5, Teal #76ABAE, Slate #303841, Coral #FF5722 — in Light and Dark themes.
+source_of_truth: clients/web/src/styles/tokens.css
 
 palette_core:
   canvas-light: "#F5F5F5"
@@ -15,84 +14,20 @@ palette_core:
   slate-charcoal: "#303841"
   accent-coral: "#FF5722"
 
-colors_light:
-  canvas: "#F5F5F5"
-  surface-1: "#FFFFFF"
-  surface-2: "#FAFAFB"
-  surface-subtle: "#EEF2F3"
-  surface-teal-tint: "#ECF5F5"
-  surface-coral-tint: "#FFF1EC"
-  primary: "#76ABAE"
-  primary-hover: "#5E9699"
-  primary-active: "#4B7F82"
-  primary-ink: "#2F6669"
-  on-primary: "#FFFFFF"
-  accent: "#FF5722"
-  accent-hover: "#E64A19"
-  accent-active: "#CC3F14"
-  on-accent: "#FFFFFF"
-  ink: "#303841"
-  ink-secondary: "#4A5562"
-  ink-muted: "#6B7785"
-  ink-subtle: "#8F9AA6"
-  hairline: "#E3E7EA"
-  hairline-strong: "#CDD4DA"
-  hero-card-bg: "#303841"
-  hero-card-ink: "#F5F5F5"
-  semantic-success: "#16A34A"
-  semantic-success-bg: "#EAF8EF"
-  semantic-warning: "#D97706"
-  semantic-warning-bg: "#FEF5E7"
-  semantic-danger: "#DC2626"
-  semantic-danger-bg: "#FDECEC"
-  semantic-info: "#0284C7"
-  semantic-info-bg: "#EBF6FC"
-
-colors_dark:
-  canvas: "#1B2026"
-  surface-1: "#232A32"
-  surface-2: "#303841"
-  surface-elevated: "#39434E"
-  surface-teal-tint: "#233539"
-  surface-coral-tint: "#3B2622"
-  primary: "#76ABAE"
-  primary-hover: "#8FC1C4"
-  primary-active: "#5E9699"
-  primary-ink: "#96C7CA"
-  on-primary: "#12181C"
-  accent: "#FF5722"
-  accent-hover: "#FF7043"
-  accent-active: "#E64A19"
-  on-accent: "#FFFFFF"
-  ink: "#F5F5F5"
-  ink-secondary: "#D0D7DE"
-  ink-muted: "#9BA6B2"
-  ink-subtle: "#6E7A87"
-  hairline: "#3A444F"
-  hairline-strong: "#4B5764"
-  hero-card-bg: "#263B3E"
-  hero-card-ink: "#F5F5F5"
-  semantic-success: "#22C55E"
-  semantic-success-bg: "#163024"
-  semantic-warning: "#F59E0B"
-  semantic-warning-bg: "#352915"
-  semantic-danger: "#F87171"
-  semantic-danger-bg: "#3A1F23"
-  semantic-info: "#38BDF8"
-  semantic-info-bg: "#172E3E"
+aa_safe_fills:
+  coral-button: "#CF4116"   # 4.75:1 with white text
+  teal-solid: "#3A7578"     # 5.26:1 with white text
+  teal-ink-text: "#275D60"
+  coral-ink-text: "#B8380F"
 
 typography:
-  apple-display: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Arabic', 'Inter Variable', 'Noto Sans Arabic Variable', 'Dubai', system-ui, sans-serif"
-  apple-body: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Arabic', 'Inter Variable', 'Noto Sans Arabic Variable', 'Dubai', system-ui, sans-serif"
-  mono: "'SF Mono', 'JetBrains Mono Variable', ui-monospace, monospace"
+  ui: "'IBM Plex Sans Arabic' (400/500/600/700) — Arabic and Latin in one family"
+  mono: "'JetBrains Mono Variable' — case numbers, FDI lists, invoice numbers"
 
 radius:
-  xs: "6px"
-  sm: "10px"
-  md: "14px"
-  lg: "18px"
-  xl: "22px"
-  bento: "24px"
+  control: "10px"   # inputs, buttons, nav items (Tailwind rounded-xl)
+  card: "14px"      # cards (rounded-2xl)
+  panel: "18px"     # modals, drawers (rounded-3xl)
   pill: "9999px"
 
 spacing_scale: [4, 8, 12, 16, 20, 24, 32, 40, 48, 64]
@@ -109,26 +44,14 @@ spacing_scale: [4, 8, 12, 16, 20, 24, 32, 40, 48, 64]
 - **Archetype:** **The Precision Craftsperson** — clinical calm, zero visual clutter, authoritative accounting clarity, and tactile CAD/CAM confidence.
 - **What makes Denttag feel distinct:** Traditional ERPs feel like grey 2005 spreadsheets; consumer medical apps feel overly soft or childish. Denttag fuses **clinical architectural calm** (`#F5F5F5` + `#76ABAE` + `#303841`) with **sharp operational urgency** (`#FF5722`) and **modern Bento SaaS ergonomics**.
 
-### 1.2 Logo System & Mark Specification
-The **Denttag / دنت تاج** mark is a **crowned molar**: a molar silhouette whose top is an orange crown (Arabic "تاج" = crown, the lab's core product), separated from the tooth by a thin curved gum line cut in negative space.
+### 1.2 Logo System
+The mark is a **crowned molar** (Arabic "تاج" = crown, the lab's core product) drawn in two inks with CAD/CAM crosshair nodes.
 
-- **Wordmark (EN):** the molar replaces the double "t" of `denttag` — its two cusps are the tops of the t's and its two roots are their stems: `den` + molar + `ag`. Roots take the text colour, the crown is always `#FF5722`.
-- **Wordmark (AR):** `دنت` in ink + `تاج` in `#FF5722`.
-- **App icon:** the molar (light `#F6F5F2`, crown `#FF5722`) on an ink `#303841` squircle (`rx 28` on a `120` grid). Monochrome version (single ink colour, gum line still cut) for stamps, print and embossing.
-- **Source of truth:** `clients/web/src/components/BrandMark.tsx` (paths), `clients/web/public/icon.svg`, PNG icons generated by `clients/web/scripts/brand-icons.py`.
-
-**Molar geometry** (84 × 100 box, bottom edge = text baseline):
-```text
-tooth : M18.5 29 C25 29 30 33.5 30 40 L30 42 C38 44.5 46 44.5 54 42 L54 40 C54 33.5 59 29 65.5 29 C72 29 77 33.5 77 40 L77 43 C81.5 43.5 84 46 84 50 C84 55 80 58 77 62 C76 72 75.5 84 74 92 C73 97 70 100 65.5 100 C61 100 58 97 57.5 92 C57 84 56.5 74 52 68 C49 64.5 45 63 42 63 C39 63 35 64.5 32 68 C27.5 74 27 84 26.5 92 C26 97 23 100 18.5 100 C14 100 11 97 10 92 C8.5 84 8 72 7 62 C4 58 0 55 0 50 C0 46 2.5 43.5 7 43 L7 40 C7 33.5 12 29 18.5 29 Z
-crown : tooth clipped to  M-5 0 H90 V53 Q42 63 -5 53 Z
-gum   : stroke 3.2 along   M-5 54.5 Q42 64.5 90 54.5  (cut out)
-```
-
-**Logo Lockup Rules:**
-- **Horizontal Lockup:** `[Mark 36px]` + `10px gap` + wordmark (`den`+molar+`ag` in English, `دنت تاج` in Arabic UI); paired with subtitle `إدارة معامل الأسنان` on login/splash screens.
-- **Clear Space:** Minimum padding equal to `0.5 × Mark height` on all 4 sides.
-- **Minimum Size:** `24×24px` (icon only), `120px` width (full lockup).
-- **Multi-Tenant White-Label Rule (Invoices & Exports):** Inside the ERP workspace, the **Denttag** wordmark lives quietly in the sidebar header, while the **active Lab's name and uploaded logo** appear prominently in the top workspace switcher and **exclusively** on all exported PDF invoices, Excel statements, and case job tickets (no forced Denttag branding on a lab's client-facing invoice unless the lab enables a small footer credit).
+- **Colours (exact design-system values):** light artwork = slate `#303841` + teal `#76ABAE`; dark artwork = canvas `#F5F5F5` + teal `#76ABAE`.
+- **Wordmark:** `Dent` in ink + `tag` in teal (`--brand-teal-solid`, AA-safe on light); Arabic `دنت` + `تاج` the same way.
+- **Source of truth:** `clients/web/brand/logo-master.png` (untouched two-ink master). `python clients/web/scripts/brand-icons.py` recolours it to the palette constants and writes every logo, PWA icon, favicon and the OG card. Never edit the generated PNG/WebP/AVIF files by hand.
+- **Clear space:** 0.5 × mark height on all sides. **Minimum size:** 24px (mark), 120px wide (lockup).
+- **White-label rule:** inside the workspace and on invoices the lab's own logo leads; the Denttag mark stays in the sidebar header only.
 
 ### 1.3 Brand Voice & Bilingual Copy Guidelines
 - **Tone:** Direct, respectful, practical Egyptian/Modern Standard Arabic for UI labels (clear, everyday dental-lab terms Egyptian technicians actually use: `حالة`، `تركيبة`، `طبعة`، `لون الأسنان`، `كشف حساب`، `فاتورة مجمعة`).
@@ -155,77 +78,14 @@ Every color in **Denttag** derives strictly from the owner's chosen 4-color pale
 - **Rule 2:** For buttons filled with `#76ABAE`, use `#12181C` (`8.1:1`) or darken the solid teal button fill to `#3E787B` (`5.0:1` with `#FFFFFF` text). Reserve raw `#76ABAE` for soft borders, chart fills, selected tooth glowing fills with `#12181C` or crisp bold white-on-deep-teal labels, and Dark Mode accents (`#76ABAE` on `#232A32` = `5.8:1` — passes WCAG AA cleanly!).
 - **Rule 3:** `#FF5722` with `#FFFFFF` bold button text (`≥14px bold`) is used for key CTAs; for small coral text on light backgrounds, use `#C83E12` (`5.1:1`).
 
-### 2.3 Light & Dark Mode CSS Custom Properties (Tailwind v4 Ready)
-```css
-:root,
-[data-theme="light"] {
-  --bg-canvas: #F5F5F5;
-  --bg-surface-1: #FFFFFF;
-  --bg-surface-2: #FAFAFB;
-  --bg-surface-subtle: #EEF2F3;
-  --bg-teal-tint: #ECF5F5;
-  --bg-coral-tint: #FFF1EC;
+### 2.3 Tokens
+All values live in `clients/web/src/styles/tokens.css` (light + dark) and are exposed to Tailwind as
+`bg-surface`, `text-ink`, `text-ink-muted`, `border-hairline`, `bg-teal-tint`, `text-teal-ink`, `bg-coral-tint`, `text-coral-ink`,
+`text-success|warning|danger|info`. Do not paste hex values into components; add a token instead.
 
-  --brand-teal: #76ABAE;
-  --brand-teal-hover: #5E9699;
-  --brand-teal-solid: #3E787B;
-  --brand-teal-ink: #2F6669;
-
-  --accent-coral: #FF5722;
-  --accent-coral-hover: #E64A19;
-  --accent-coral-ink: #C83E12;
-
-  --ink-primary: #303841;
-  --ink-secondary: #4A5562;
-  --ink-muted: #6B7785;
-  --ink-subtle: #8F9AA6;
-
-  --border-hairline: #E3E7EA;
-  --border-strong: #CDD4DA;
-
-  --hero-card-bg: #303841;
-  --hero-card-fg: #F5F5F5;
-  --tooltip-bg: #303841;
-  --tooltip-fg: #F5F5F5;
-
-  --shadow-card: 0 1px 2px rgba(48, 56, 65, 0.04), 0 8px 24px rgba(48, 56, 65, 0.04);
-  --shadow-float: 0 12px 32px rgba(48, 56, 65, 0.12);
-}
-
-[data-theme="dark"] {
-  --bg-canvas: #1B2026;
-  --bg-surface-1: #232A32;
-  --bg-surface-2: #303841;
-  --bg-surface-subtle: #2A323B;
-  --bg-teal-tint: #233539;
-  --bg-coral-tint: #3B2622;
-
-  --brand-teal: #76ABAE;
-  --brand-teal-hover: #8FC1C4;
-  --brand-teal-solid: #76ABAE;
-  --brand-teal-ink: #96C7CA;
-
-  --accent-coral: #FF5722;
-  --accent-coral-hover: #FF7043;
-  --accent-coral-ink: #FF8A65;
-
-  --ink-primary: #F5F5F5;
-  --ink-secondary: #D0D7DE;
-  --ink-muted: #9BA6B2;
-  --ink-subtle: #6E7A87;
-
-  --border-hairline: #36404A;
-  --border-strong: #4A5663;
-
-  --hero-card-bg: linear-gradient(135deg, #274447 0%, #303841 100%);
-  --hero-card-fg: #F5F5F5;
-  --tooltip-bg: #15191E;
-  --tooltip-fg: #F5F5F5;
-
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 10px 28px rgba(0, 0, 0, 0.22);
-  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.45);
-}
-```
+- **No glass, glow or gradient surfaces.** Cards are solid `--bg-surface-solid` with a 1px `--border-hairline`.
+- **One shadow for cards, one for floating layers** (`--shadow-card`, `--shadow-float`).
+- **Focus:** every interactive element shows a 2px `--focus-ring` outline on keyboard focus (global rule in `index.css`).
 
 ### 2.4 Semantic Status Colors (Case & Invoice Lifecycle)
 | Domain State | Light Badge (Bg / Text) | Dark Badge (Bg / Text) |
@@ -241,11 +101,10 @@ Every color in **Denttag** derives strictly from the owner's chosen 4-color pale
 
 ## 3. Typography & Bilingual RTL/LTR Architecture
 
-### 3.1 Font Pairing
-- **Arabic UI & Data:** `IBM Plex Sans Arabic` (weights 400, 500, 600, 700) — engineered specifically for crisp numerals, dense financial tables, and clean horizontal baselines.
-- **Arabic Display / KPIs:** `Alexandria` (weights 600, 700) — geometric, modern dashboard headers.
-- **English UI & Display:** `Plus Jakarta Sans` (weights 400, 500, 600, 700) — sleek SaaS clarity matching our dashboard references.
-- **Monospace / Identifiers:** `IBM Plex Mono` (weights 400, 500, 600) — Case IDs (`CASE-2026-00412`), FDI tooth lists (`11, 12, 21`), Invoice numbers, and tabular currency figures.
+### 3.1 Typeface
+- **UI, data and display:** `IBM Plex Sans Arabic` 400/500/600/700. One family keeps Arabic and Latin on the same baseline and weight in mixed rows (doctor names, case codes, prices).
+- **Identifiers:** `JetBrains Mono Variable` for case numbers, FDI lists and invoice numbers, wrapped in `<bdi dir="ltr">`.
+- **Weights:** 700 is the heaviest weight. Do not use `font-extrabold`/`font-black` in new code.
 
 ### 3.2 Type Scale
 | Role | Size | Weight | Line Height | Notes |
@@ -273,18 +132,10 @@ Every color in **Denttag** derives strictly from the owner's chosen 4-color pale
 Synthesizing the 3 owner-supplied visual references into one coherent **Denttag** spatial system:
 
 ### 4.1 App Shell Structure
-- **Canvas:** Full-viewport `#F5F5F5` (Light) / `#1B2026` (Dark) with generous `20px–24px` outer gutters.
-- **Navigation Sidebar (Start Edge):**
-  - Expanded (`252px`) or Collapsible Slim Icon Rail (`76px`) — floating rounded container (`rounded-[24px]`, `--bg-surface-1`, `1px solid --border-hairline`).
-  - Grouped nav sections (inspired by Reference 1):
-    - **OPERATIONS / العمليات:** Dashboard (`لوحة المتابعة`), New Case (`+ حالة جديدة` — Coral quick button), Cases (`الحالات`), Production Board (`خط الإنتاج`), Doctors (`الدكاترة والعيادات`).
-    - **FINANCE / المالية والمحاسبة:** Invoices (`الفواتير`), Doctor Statements (`كشوفات الحساب`), Payments (`المدفوعات`), Expenses (`المصروفات`).
-    - **LAB SETUP / إعدادات المعمل:** Lab Profile & Branding (`ملف المعمل وهوية الفاتورة`), Price List & Services (`قائمة الأسعار`), Staff & Roles (`الفنيون والصلاحيات`), Audit Log (`سجل التدقيق`).
-  - Active item uses solid `#303841` pill with `#F5F5F5` text in Light Mode and `#76ABAE` pill with `#12181C` text in Dark Mode.
-- **Top Header Bar (`64px`):**
-  - Page greeting/title + current date on the start side.
-  - Center **Global Search Trigger** (`ابحث برقم الحالة، اسم الدكتور، أو المريض...` + `⌘K` badge — opens instant command palette).
-  - End actions: **Finance Privacy Lock Toggle** (blurs/masks all EGP revenue cards until Finance PIN entered), **Language Switch (`AR / EN`)**, **Theme Toggle (`Sun / Moon`)**, **Notifications Bell**, and **Lab + User Profile Pill**.
+- **Sidebar (start edge):** full height, flush to the edge, `--bg-surface-solid` with a hairline end border. Expanded 256px, collapsed rail 72px. Group labels are plain sentence-case `text-xs` muted text (no tracked capitals). The active item is a solid `--nav-active-bg` row with `aria-current="page"`.
+- **Top bar:** sticky, flush, hairline bottom border; page title + lab name, global search (`Ctrl K`), notifications, finance mask, language, theme.
+- **Content:** max width 1440px, 16px gutters on mobile, 24px from `sm`.
+- **Mobile (<lg):** bottom tab bar + slide-over drawer; no hover-only affordances.
 
 ### 4.2 Executive Bento Dashboard Grid (Inspired by References 1, 2 & 3)
 A 12-column responsive Bento grid (`gap: 16px`, cards `rounded-[22px]`, padding `20px–24px`):
@@ -356,14 +207,17 @@ Directly preserving the exact layout and workflow of the owner's proven `LabStag
 ---
 
 ## 7. Motion & Interaction Guidelines
-- **Duration:** Micro-interactions `140–180ms`, drawers/modals `220–260ms`, chart transitions `400ms`.
-- **Easing:** `cubic-bezier(0.22, 1, 0.36, 1)` (crisp, decisive deceleration — never bouncy or sluggish).
-- **Reduced Motion:** Respect `prefers-reduced-motion: reduce` globally across Web, WPF, and MAUI.
-- **Tactile Feedback:** Selecting a tooth on the Odontogram triggers a subtle scale pulse (`1 → 1.06 → 1`) + instant live price update with smooth number count transition.
+- **Duration:** colour/border changes 140ms; drawers and modals 220ms.
+- **Easing:** `cubic-bezier(0.22, 1, 0.36, 1)`.
+- **No decorative motion in the workspace:** no hover lifts, pointer spotlights, 3D tilt or scale-on-hover. Motion explains a change of state, nothing else. Marketing pages may use scroll-driven reveals.
+- **Reduced motion:** a global `prefers-reduced-motion` rule turns animations and transitions off.
 
----
+## 8. Components & Icons
+- **Shared components** (`clients/web/src/components/ui/`): `Card`, `Button` (primary · secondary · ghost · danger, sm · md, loading), `Field` (label + control + hint + error with ARIA wiring), `Modal` (portal, Esc, focus trap, focus return, scroll lock, bottom sheet on mobile), `Badge` (tones).
+- **CSS classes** for legacy markup: `.bento-card`, `.bento-hero`, `.btn-coral`, `.btn-surface`, `.field`.
+- **Icons** (`clients/web/src/components/icons/`): Font Awesome Free (solid + brands), rendered as inline SVG with no runtime library. Shapes FA only ships in Pro (shield-check, shield-warning, octagon warning, up-right arrow, alarm) are hand-drawn on the same 512 grid and weight in `customPaths.ts`. Icons are decorative (`aria-hidden`) unless given a `title`.
 
-## 8. Print & Invoice Visual Spec (Lab-Branded Stationery)
+## 9. Print & Invoice Visual Spec (Lab-Branded Stationery)
 Every exported PDF Invoice & Excel Report follows a strict clean grid:
 - **Header Band:** Active Lab's Logo (up to `160×56px`) + Lab Name (AR/EN) + Address, Phone, WhatsApp, Commercial Register.
 - **Invoice Meta Box:** Invoice Number, Issue Date, Due Date, Invoice Type (`فاتورة حالة مفردة` / `فاتورة مجمعة`), Doctor Name & Clinic Address.

@@ -13,13 +13,13 @@ import {
   Warning,
   WarningOctagon,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
 import { CardGridSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useDebounce } from '../hooks/useDebounce'
 import { renderDeptIcon, type DepartmentDto } from './DepartmentsAndWorkflowsView'
 import type { Lang } from '../i18n/translations'
@@ -84,7 +84,7 @@ const StageAction = {
   ManagerApprove: 11,
 } as const
 
-const inputCls = 'rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'rounded-xl border px-3 py-2 text-xs'
 const inputStyle = {
   backgroundColor: 'var(--bg-surface-2)',
   borderColor: 'var(--border-hairline)',
@@ -187,7 +187,7 @@ export function DepartmentDashboardView({
       )}
 
       {/* Department Selector */}
-      <SpotlightCard className="p-4">
+      <Card className="p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-base font-black">
             {pickLang(lang, 'لوحة تشغيل الأقسام', 'Department Operations Dashboard', 'Tableau de Bord par Département')}
@@ -228,7 +228,7 @@ export function DepartmentDashboardView({
             })}
           </div>
         )}
-      </SpotlightCard>
+      </Card>
 
       {/* 6 KPI Bucket Cards */}
       {selectedDeptId && (
@@ -252,7 +252,7 @@ export function DepartmentDashboardView({
           </div>
 
           {/* Filter Bar */}
-          <SpotlightCard className="p-3.5">
+          <Card className="p-3.5">
             <div className="flex flex-wrap items-center gap-2">
               <Funnel size={16} style={{ color: 'var(--brand-teal-ink)' }} />
               <input
@@ -286,31 +286,31 @@ export function DepartmentDashboardView({
                 </button>
               )}
             </div>
-          </SpotlightCard>
+          </Card>
 
           {/* Cases Grid */}
           {dashQuery.isLoading ? (
             <CardGridSkeleton count={4} colsClass="grid-cols-1 lg:grid-cols-2" />
           ) : (dash?.cases.length ?? 0) === 0 ? (
-            <SpotlightCard className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+            <Card className="p-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
               {pickLang(lang, 'لا توجد حالات مطابقة في هذا القسم حالياً.', 'No matching cases in this department.', 'Aucun dossier correspondant dans ce département.')}
-            </SpotlightCard>
+            </Card>
           ) : (
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {dash!.cases.map((c) => (
-                <SpotlightCard key={`${c.caseId}-${c.currentStageId}`} className="p-4">
+                <Card key={`${c.caseId}-${c.currentStageId}`} className="p-4">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono text-sm font-black" dir="ltr">{c.caseNumber}</span>
                         {c.isUrgent && (
                           <span className="inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white" style={{ backgroundColor: 'var(--accent-coral)' }}>
-                            <Lightning weight="fill" size={11} /> {pickLang(lang, 'مستعجل', 'Urgent', 'Urgent')}
+                            <Lightning size={11} /> {pickLang(lang, 'مستعجل', 'Urgent', 'Urgent')}
                           </span>
                         )}
                         {c.isOverdue && (
                           <span className="inline-flex items-center gap-0.5 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                            <Warning weight="fill" size={11} /> {pickLang(lang, 'متأخر', 'Overdue', 'Retard')}
+                            <Warning size={11} /> {pickLang(lang, 'متأخر', 'Overdue', 'Retard')}
                           </span>
                         )}
                         {c.isOnHold && (
@@ -377,7 +377,7 @@ export function DepartmentDashboardView({
                         }
                         className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
                       >
-                        <Play weight="fill" size={12} /> {c.isPaused ? pickLang(lang, 'استئناف', 'Resume', 'Reprendre') : pickLang(lang, 'بدء العمل', 'Start Work', 'Démarrer')}
+                        <Play size={12} /> {c.isPaused ? pickLang(lang, 'استئناف', 'Resume', 'Reprendre') : pickLang(lang, 'بدء العمل', 'Start Work', 'Démarrer')}
                       </button>
                     )}
 
@@ -412,7 +412,7 @@ export function DepartmentDashboardView({
                         className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
                         style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}
                       >
-                        <ShieldCheck weight="fill" size={12} /> {pickLang(lang, 'موافقة المدير', 'Manager Approve', 'Valider (Resp.)')}
+                        <ShieldCheck size={12} /> {pickLang(lang, 'موافقة المدير', 'Manager Approve', 'Valider (Resp.)')}
                       </button>
                     )}
 
@@ -431,7 +431,7 @@ export function DepartmentDashboardView({
                           className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold"
                           style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
                         >
-                          <CheckCircle weight="fill" size={12} /> {pickLang(lang, 'إكمال', 'Complete', 'Terminer')}
+                          <CheckCircle size={12} /> {pickLang(lang, 'إكمال', 'Complete', 'Terminer')}
                         </button>
                         <button
                           type="button"
@@ -527,7 +527,7 @@ export function DepartmentDashboardView({
                       <WarningOctagon size={12} /> {pickLang(lang, 'بلاغ مشكلة', 'Report', 'Signaler')}
                     </button>
                   </div>
-                </SpotlightCard>
+                </Card>
               ))}
             </div>
           )}

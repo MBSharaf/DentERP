@@ -1,4 +1,7 @@
-import { CaretLeft, CaretRight } from '@phosphor-icons/react'
+import {
+  CaretLeft,
+  CaretRight,
+} from './icons'
 import { pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
 
@@ -53,7 +56,7 @@ export function PaginationBar({
           onClick={() => onPageChange(Math.max(1, page - 1))}
           className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <PrevIcon size={13} weight="bold" />
+          <PrevIcon size={13} />
           {pickLang(lang, 'السابق', 'Prev', 'Préc.')}
         </button>
 
@@ -68,7 +71,7 @@ export function PaginationBar({
           className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-45"
         >
           {pickLang(lang, 'التالي', 'Next', 'Suiv.')}
-          <NextIcon size={13} weight="bold" />
+          <NextIcon size={13} />
         </button>
       </div>
     </div>

@@ -2,12 +2,12 @@ import {
   CheckCircle,
   Headset,
   MagnifyingGlass,
-  Paperclip,
   PaperPlaneTilt,
+  Paperclip,
   Plus,
   UploadSimple,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
@@ -17,7 +17,7 @@ import {
   type SupportTicketSummary,
 } from '../api/client'
 import { fmtDate } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
@@ -150,7 +150,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
 
   const tickets = ticketsQuery.data ?? []
   const activeTicket = detailQuery.data
-  const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none transition focus:border-[var(--brand-teal)]'
+  const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs transition focus:border-[var(--brand-teal)]'
 
   return (
     <div className="space-y-4">
@@ -159,7 +159,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
           className="rounded-2xl border px-4 py-2.5 text-xs font-semibold"
           style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
         >
-          <CheckCircle weight="fill" size={15} className="inline me-1.5" />
+          <CheckCircle size={15} className="inline me-1.5" />
           {toast}
         </div>
       )}
@@ -167,7 +167,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Headset weight="duotone" size={24} style={{ color: 'var(--brand-teal-ink)' }} />
+          <Headset size={24} style={{ color: 'var(--brand-teal-ink)' }} />
           <div>
             <h2 className="font-display text-base sm:text-lg font-bold">
               {mode === 'platform'
@@ -188,7 +188,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
             onClick={() => setShowNewForm((v) => !v)}
             className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold"
           >
-            <Plus weight="bold" size={15} />
+            <Plus size={15} />
             {lang === 'ar' ? 'فتح تذكرة دعم جديدة' : 'New Support Ticket'}
           </button>
         ) : (
@@ -213,7 +213,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={lang === 'ar' ? 'بحث بالمعمل أو التذكرة...' : 'Search ticket or lab...'}
-                className="bg-transparent text-xs outline-none"
+                className="bg-transparent text-xs"
               />
             </div>
           </div>
@@ -222,7 +222,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
 
       {/* Lab New Ticket Form */}
       {mode === 'lab' && showNewForm && (
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
+        <Card className="p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm font-bold">{lang === 'ar' ? 'إرسال طلب أو مشكلة للدعم الفني' : 'Submit Support Request'}</h3>
             <button type="button" onClick={() => setShowNewForm(false)} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">
@@ -272,16 +272,16 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
               onClick={() => createTicketMutation.mutate()}
               className="btn-coral inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
             >
-              <PaperPlaneTilt weight="bold" size={15} />
+              <PaperPlaneTilt size={15} />
               {lang === 'ar' ? 'إرسال للدعم الفني' : 'Submit Ticket'}
             </button>
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Split Layout: Ticket List + Thread Detail */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <SpotlightCard interactive={false} className="p-3 sm:p-4 lg:col-span-5 space-y-2 max-h-[640px] overflow-y-auto">
+        <Card className="p-3 sm:p-4 lg:col-span-5 space-y-2 max-h-[640px] overflow-y-auto">
           {tickets.length === 0 ? (
             <p className="py-12 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
               {lang === 'ar' ? 'لا توجد تذاكر دعم فني حالياً.' : 'No support tickets yet.'}
@@ -319,12 +319,12 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
               )
             })
           )}
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard interactive={false} className="p-4 sm:p-5 lg:col-span-7 flex flex-col justify-between min-h-[420px]">
+        <Card className="p-4 sm:p-5 lg:col-span-7 flex flex-col justify-between min-h-[420px]">
           {!selectedId || !activeTicket ? (
             <div className="m-auto text-center text-xs space-y-2 py-12" style={{ color: 'var(--ink-muted)' }}>
-              <Headset weight="duotone" size={36} className="mx-auto opacity-50" />
+              <Headset size={36} className="mx-auto opacity-50" />
               <p>{lang === 'ar' ? 'اختر أي تذكرة من القائمة لعرض التفاصيل والمحادثة مع الدعم الفني.' : 'Select a ticket to inspect conversation & reply.'}</p>
             </div>
           ) : (
@@ -344,7 +344,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
                   <select
                     value={activeTicket.status}
                     onChange={(e) => statusMutation.mutate(Number(e.target.value))}
-                    className="rounded-xl border px-3 py-1.5 text-xs font-bold outline-none"
+                    className="rounded-xl border px-3 py-1.5 text-xs font-bold"
                     style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                   >
                     <option value={0}>{lang === 'ar' ? 'مفتوحة' : 'Open'}</option>
@@ -405,7 +405,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
                     <select
                       value={replyStatus}
                       onChange={(e) => setReplyStatus(e.target.value === '' ? '' : Number(e.target.value))}
-                      className="rounded-xl border px-3 py-1.5 text-xs font-semibold outline-none"
+                      className="rounded-xl border px-3 py-1.5 text-xs font-semibold"
                       style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
                     >
                       <option value="">{lang === 'ar' ? 'تغيير الحالة مع الرد (قيد المعالجة)' : 'Auto: In Progress'}</option>
@@ -421,14 +421,14 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
                     onClick={() => replyMutation.mutate()}
                     className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
                   >
-                    <PaperPlaneTilt weight="bold" size={14} />
+                    <PaperPlaneTilt size={14} />
                     {lang === 'ar' ? 'إرسال الرد' : 'Send Reply'}
                   </button>
                 </div>
               </div>
             </div>
           )}
-        </SpotlightCard>
+        </Card>
       </div>
 
       {previewImg && (

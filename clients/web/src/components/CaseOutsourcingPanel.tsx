@@ -1,4 +1,11 @@
-import { Check, Copy, Factory, Plus, WhatsappLogo, X } from '@phosphor-icons/react'
+import {
+  Check,
+  Copy,
+  Factory,
+  Plus,
+  WhatsappLogo,
+  X,
+} from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
@@ -46,7 +53,7 @@ interface OutsourcingSummary {
   items: { id: string; toothNumbersCsv: string; serviceName: string; quantitySent: number; quantityReceived: number }[]
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = {
   backgroundColor: 'var(--bg-surface-2)',
   borderColor: 'var(--border-hairline)',
@@ -146,7 +153,7 @@ export function CaseOutsourcingPanel({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 text-xs font-black">
-          <Factory weight="duotone" size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+          <Factory size={16} style={{ color: 'var(--brand-teal-ink)' }} />
           {pickLang(lang, 'التصنيع الخارجي لهذه الحالة', 'External Manufacturing for this Case', 'Sous-traitance pour ce cas')} ({orders.length})
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -164,7 +171,7 @@ export function CaseOutsourcingPanel({
               }}
               className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold"
             >
-              <Plus weight="bold" size={13} />
+              <Plus size={13} />
               {pickLang(lang, 'إنشاء طلب تصنيع خارجي', 'Create Outsourcing Request', 'Nouvelle sous-traitance')}
             </button>
           )}
@@ -222,7 +229,7 @@ export function CaseOutsourcingPanel({
                       className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold text-white"
                       style={{ backgroundColor: '#16A34A' }}
                     >
-                      <WhatsappLogo weight="fill" size={12} /> WhatsApp
+                      <WhatsappLogo size={12} /> WhatsApp
                     </button>
                   </div>
                 )}

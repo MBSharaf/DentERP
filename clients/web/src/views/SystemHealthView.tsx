@@ -7,12 +7,12 @@ import {
   Key,
   ShieldCheck,
   WarningOctagon,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
 import { fmtDate } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 interface SystemErrorLogItem {
@@ -100,66 +100,65 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
 
   return (
     <div className="space-y-5">
-      <SpotlightCard className="p-5">
+      <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
               className="flex h-11 w-11 items-center justify-center rounded-2xl"
               style={{ background: 'rgba(118, 171, 174, 0.14)', color: 'var(--brand-teal-ink)' }}
             >
-              <Heartbeat weight="duotone" size={24} />
+              <Heartbeat size={24} />
             </div>
             <div>
               <h1 className="text-lg font-extrabold">
                 {isAr ? 'صحة النظام ومراقبة الأخطاء والأمان (CEO)' : 'System Health, Error Monitor & Security'}
               </h1>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
                 {h?.securityStatusSummaryAr || 'Live SQL Server health, storage, automated backups & 500 error monitor'}
               </p>
             </div>
           </div>
           {h && (
             <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
-              <ShieldCheck weight="duotone" size={16} />
+              <ShieldCheck size={16} />
               {h.environmentName} · SQL {h.databasePingMs}ms
             </span>
           )}
         </div>
-      </SpotlightCard>
+      </Card>
 
       {/* Health KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'قاعدة البيانات SQL Server' : 'SQL Server'}</span>
-            <Database weight="duotone" size={18} className="text-emerald-600" />
+            <Database size={18} className="text-emerald-600" />
           </div>
           <div className="mt-2 text-xl font-black text-emerald-600">
             {h?.databaseHealthy ? (isAr ? 'متصلة وسليمة' : 'Healthy') : '—'}
           </div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {h ? `${h.totalLabs} معمل · ${h.totalUsers} مستخدم · ${h.totalCases} حالة` : '...'}
           </div>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'مساحة السيرفر والملفات' : 'Disk & Storage'}</span>
-            <HardDrives weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+            <HardDrives size={18} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <div className="mt-2 text-xl font-black">
             {h ? `${h.diskFreeGb} GB` : '—'}
           </div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {h ? `${isAr ? 'متاح من' : 'free of'} ${h.diskTotalGb} GB · ${isAr ? 'ملفات المعامل:' : 'Uploads:'} ${h.storageUsedMb} MB` : '...'}
           </div>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'أخطاء السيرفر (500)' : 'Unhandled 500 Errors'}</span>
             <WarningOctagon
-              weight="duotone"
               size={18}
               className={(h?.unhandledErrorsLast24h ?? 0) > 0 ? 'text-rose-500' : 'text-emerald-600'}
             />
@@ -169,35 +168,35 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
           >
             {h?.unhandledErrorsLast24h ?? 0}
           </div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {isAr ? 'آخر 24 ساعة' : 'Last 24h'} · {h?.unhandledErrorsLast7d ?? 0} {isAr ? 'خلال 7 أيام' : 'in 7d'}
           </div>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'آخر نسخة احتياطية (Backup)' : 'Last Automated Backup'}</span>
-            <CheckCircle weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+            <CheckCircle size={18} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <div className="mt-2 text-sm font-black">
             {h?.lastBackupAtUtc ? fmtDate(h.lastBackupAtUtc) : isAr ? 'شغّل deploy/backup-denttag.ps1' : 'Not recorded yet'}
           </div>
-          <div className="mt-1 truncate text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {h?.lastBackupFileName || (isAr ? 'السكريبت التلقائي جاهز داخل مجلد deploy/' : 'Automated script ready in deploy/')}
           </div>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Password Reset Requests Queue (Supervised 6-digit OTP) */}
-      <SpotlightCard className="p-5">
+      <Card className="p-5">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Key weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            <Key size={20} style={{ color: 'var(--brand-teal-ink)' }} />
             <div>
               <h2 className="text-sm font-extrabold">
                 {isAr ? 'طلبات استعادة كلمة المرور (أصحاب المعامل)' : 'Password Reset Requests (Lab Owners)'}
               </h2>
-              <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {isAr
                   ? 'بعد التأكد من هوية صاحب المعمل، أصدر له كود استعادة مؤقت من 6 أرقام (صالح 30 دقيقة ولمرة واحدة)'
                   : 'Verify owner identity, then issue a 6-digit 30-min single-use reset code'}
@@ -215,7 +214,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
               <bdi dir="ltr" className="font-mono-code mt-1 block text-2xl font-black tracking-[0.25em] text-emerald-700 dark:text-emerald-300">
                 {issuedCode.oneTimeCode}
               </bdi>
-              <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 {issuedCode.instructionsAr}
               </div>
             </div>
@@ -227,7 +226,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
               }}
               className="btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
-              <Copy weight="bold" size={14} />
+              <Copy size={14} />
               {copied ? (isAr ? 'تم النسخ ✓' : 'Copied ✓') : isAr ? 'نسخ الكود' : 'Copy Code'}
             </button>
           </div>
@@ -238,7 +237,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             <div
               key={r.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs"
-              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
             >
               <div>
                 <div className="font-extrabold">
@@ -247,7 +246,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
                     ({r.email})
                   </bdi>
                 </div>
-                <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                <div className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {isAr ? 'الهاتف:' : 'Phone:'} <bdi dir="ltr">{r.requestedPhone}</bdi> · {r.userRole} ·{' '}
                   {fmtDate(r.createdAtUtc)}
                 </div>
@@ -268,15 +267,15 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             </div>
           ))}
           {(resetsQuery.data ?? []).length === 0 && (
-            <div className="py-4 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+            <div className="py-4 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
               {isAr ? 'لا توجد طلبات استعادة كلمة مرور حالياً.' : 'No password reset requests.'}
             </div>
           )}
         </div>
-      </SpotlightCard>
+      </Card>
 
       {/* Recent Server Errors Table */}
-      <SpotlightCard className="overflow-hidden p-0">
+      <Card className="overflow-hidden p-0">
         <div className="border-b px-5 py-3.5" style={{ borderColor: 'var(--border-hairline)' }}>
           <h2 className="text-sm font-extrabold">
             {isAr ? 'سجل أخطاء السيرفر الحية (System Error Monitor)' : 'Live Server Error Log'}
@@ -287,7 +286,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             <thead>
               <tr
                 className="border-b text-[11px] font-bold"
-                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
+                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)', color: 'var(--ink-muted)' }}
               >
                 <th className="px-4 py-2.5 text-start">Correlation ID</th>
                 <th className="px-3 py-2.5 text-start">{isAr ? 'المسار' : 'Endpoint'}</th>
@@ -305,7 +304,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="font-bold">{e.exceptionType}</div>
-                    <div className="line-clamp-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    <div className="line-clamp-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                       {e.message}
                     </div>
                   </td>
@@ -323,7 +322,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             </tbody>
           </table>
         </div>
-      </SpotlightCard>
+      </Card>
     </div>
   )
 }

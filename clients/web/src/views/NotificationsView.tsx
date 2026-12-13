@@ -1,10 +1,17 @@
-import { Alarm, BellRinging, CheckCircle, Checks, Play, Sliders } from '@phosphor-icons/react'
+import {
+  Alarm,
+  BellRinging,
+  CheckCircle,
+  Checks,
+  Play,
+  Sliders,
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedJson, type AppNotificationItem, type NotificationsFeed } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
 import { ListRowsSkeleton } from '../components/Skeleton'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
 interface NotificationPreferencesDto {
@@ -46,7 +53,7 @@ const CATEGORIES: { key: string; ar: string; en: string; fr: string }[] = [
   { key: 'System', ar: 'النظام', en: 'System', fr: 'Système' },
 ]
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs outline-none'
+const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
 const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
 
 export function NotificationsView({
@@ -261,14 +268,14 @@ export function NotificationsView({
             })}
           </div>
 
-          <SpotlightCard interactive={false} className="divide-y p-0" style={{ borderColor: 'var(--border-hairline)' }}>
+          <Card className="divide-y p-0" style={{ borderColor: 'var(--border-hairline)' }}>
             {feedQuery.isLoading ? (
               <div className="p-4">
                 <ListRowsSkeleton rows={5} />
               </div>
             ) : items.length === 0 ? (
               <div className="py-12 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-                <CheckCircle weight="duotone" size={34} className="mx-auto mb-2 opacity-50" />
+                <CheckCircle size={34} className="mx-auto mb-2 opacity-50" />
                 {pickLang(lang, 'لا توجد إشعارات في هذا التصنيف.', 'No notifications in this category.', 'Aucune notification dans cette catégorie.')}
               </div>
             ) : (
@@ -300,13 +307,13 @@ export function NotificationsView({
                 </div>
               ))
             )}
-          </SpotlightCard>
+          </Card>
         </div>
       )}
 
       {/* TAB 2: PER-USER NOTIFICATION PREFERENCES */}
       {tab === 'preferences' && (
-        <SpotlightCard interactive={false} className="space-y-4 p-5">
+        <Card className="space-y-4 p-5">
           <h3 className="text-sm font-black">{pickLang(lang, 'قنوات استقبال الإشعارات', 'Notification Channels', 'Canaux de notification')}</h3>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <label className="flex cursor-pointer items-center justify-between rounded-xl border p-3 text-xs font-bold" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
@@ -352,12 +359,12 @@ export function NotificationsView({
           <button type="button" disabled={savePrefsMutation.isPending} onClick={() => savePrefsMutation.mutate()} className="btn-coral cursor-pointer rounded-xl px-5 py-2 text-xs font-bold">
             {pickLang(lang, 'حفظ التفضيلات', 'Save Preferences', 'Enregistrer')}
           </button>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* TAB 3: SMART REMINDERS CONFIG */}
       {tab === 'reminders' && canManageReminders && (
-        <SpotlightCard interactive={false} className="space-y-4 p-5">
+        <Card className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-black">{pickLang(lang, 'إعدادات التذكيرات الذكية التلقائية (بدون تكرار)', 'Smart Automated Reminders (Deduplicated)', 'Rappels intelligents automatiques')}</h3>
@@ -371,7 +378,7 @@ export function NotificationsView({
               onClick={() => runRemindersMutation.mutate()}
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
             >
-              <Play weight="fill" size={13} /> {pickLang(lang, 'تشغيل الفحص الآن', 'Run Check Now', 'Vérifier maintenant')}
+              <Play size={13} /> {pickLang(lang, 'تشغيل الفحص الآن', 'Run Check Now', 'Vérifier maintenant')}
             </button>
           </div>
 
@@ -410,7 +417,7 @@ export function NotificationsView({
           <button type="button" disabled={saveRulesMutation.isPending} onClick={() => saveRulesMutation.mutate()} className="btn-coral cursor-pointer rounded-xl px-5 py-2 text-xs font-bold">
             {pickLang(lang, 'حفظ قواعد التذكير', 'Save Smart Reminder Rules', 'Enregistrer les règles')}
           </button>
-        </SpotlightCard>
+        </Card>
       )}
     </div>
   )

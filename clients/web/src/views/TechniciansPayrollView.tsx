@@ -9,12 +9,12 @@ import {
   UserCheck,
   WarningCircle,
   X,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import { fmtDate, fmtMoney } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 
@@ -232,20 +232,20 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
   return (
     <div className="space-y-5">
       {/* Header & Period Filter */}
-      <SpotlightCard className="p-5">
+      <Card className="p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
               className="flex h-11 w-11 items-center justify-center rounded-2xl"
               style={{ background: 'rgba(118, 171, 174, 0.14)', color: 'var(--brand-teal-ink)' }}
             >
-              <Medal weight="duotone" size={24} />
+              <Medal size={24} />
             </div>
             <div>
               <h1 className="text-lg font-extrabold">
                 {isAr ? 'إنتاجية وعمولات الفنيين ومؤشر الجودة (Remake Rate)' : 'Technician Productivity, Commissions & Quality'}
               </h1>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
                 {isAr
                   ? 'حساب الوحدات المنجزة ونسبة الجودة والـ Remake وصافي المستحقات مع الترحيل المباشر للمحاسبة وتصدير Excel'
                   : 'Automated units, Remake quality score, net payout & 1-click accounting posting'}
@@ -259,9 +259,9 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
               className="rounded-xl border px-3 py-2 text-xs font-bold"
-              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
             />
-            <span className="text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
               →
             </span>
             <input
@@ -269,7 +269,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
               className="rounded-xl border px-3 py-2 text-xs font-bold"
-              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
             />
             <button
               type="button"
@@ -281,7 +281,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               }
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
             >
-              <FileXls weight="duotone" size={16} className="text-emerald-600" />
+              <FileXls size={16} className="text-emerald-600" />
               {isAr ? 'تصدير Excel' : 'Export Excel'}
             </button>
           </div>
@@ -301,59 +301,59 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             </button>
           </div>
         )}
-      </SpotlightCard>
+      </Card>
 
       {/* KPI Strip */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'إجمالي الوحدات المنجزة' : 'Units Produced'}</span>
-            <TrendUp weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+            <TrendUp size={18} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <div className="mt-2 text-2xl font-black">{report?.totalUnitsProduced ?? 0}</div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {report?.totalCasesCompleted ?? 0} {isAr ? 'حالة مكتملة' : 'cases completed'}
           </div>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'مؤشر جودة المعمل العام' : 'Overall Quality Score'}</span>
-            <UserCheck weight="duotone" size={18} className="text-emerald-600" />
+            <UserCheck size={18} className="text-emerald-600" />
           </div>
           <div className="mt-2 text-2xl font-black text-emerald-600">
             {report ? `${report.overallQualityRatePercent}%` : '—'}
           </div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {report?.totalRemakesCaused ?? 0} {isAr ? 'حالة Remake (خطأ معمل)' : 'lab-fault remakes'}
           </div>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'إجمالي صافي المستحقات' : 'Total Net Payout'}</span>
-            <Coins weight="duotone" size={18} style={{ color: 'var(--brand-coral)' }} />
+            <Coins size={18} style={{ color: 'var(--accent-coral)' }} />
           </div>
           <div className="mt-2 text-2xl font-black">{money(report?.totalNetPayoutEgp ?? 0)}</div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {report?.totalTechnicians ?? 0} {isAr ? 'فني / مشرف' : 'technicians'}
           </div>
-        </SpotlightCard>
+        </Card>
 
-        <SpotlightCard className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--text-muted)' }}>
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'الأعلى إنتاجية في الفترة' : 'Top Producer'}</span>
-            <Medal weight="duotone" size={18} className="text-amber-500" />
+            <Medal size={18} className="text-amber-500" />
           </div>
           <div className="mt-2 truncate text-base font-extrabold">{report?.topTechnicianName || '—'}</div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
             {isAr ? 'بناءً على عدد الوحدات المنجزة' : 'By completed units'}
           </div>
-        </SpotlightCard>
+        </Card>
       </div>
 
       {/* Main Technician Table */}
-      <SpotlightCard className="overflow-hidden p-0">
+      <Card className="overflow-hidden p-0">
         <div className="border-b px-5 py-3.5" style={{ borderColor: 'var(--border-hairline)' }}>
           <h2 className="text-sm font-extrabold">
             {isAr ? 'تفصيل الإنتاجية والعمولات لكل فني' : 'Per-Technician Breakdown'}
@@ -365,7 +365,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             <thead>
               <tr
                 className="border-b text-[11px] font-bold"
-                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)', color: 'var(--text-muted)' }}
+                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)', color: 'var(--ink-muted)' }}
               >
                 <th className="px-4 py-3 text-start">{isAr ? 'الفني والنظام' : 'Technician'}</th>
                 <th className="px-3 py-3 text-center">{isAr ? 'الحالات / الوحدات' : 'Cases / Units'}</th>
@@ -389,7 +389,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                   <tr key={row.technicianUserId} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
                     <td className="px-4 py-3.5">
                       <div className="font-extrabold">{row.technicianName}</div>
-                      <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      <div className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                         {row.specialtyLabel || 'فني معمل'} · {PAY_MODEL_LABELS[row.payModel]?.[lang]}
                       </div>
                       {row.serviceBreakdown.length > 0 && (
@@ -408,14 +408,14 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     </td>
                     <td className="px-3 py-3.5 text-center">
                       <div className="font-extrabold">{row.totalUnitsProduced}</div>
-                      <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                      <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                         {row.completedCasesCount} {isAr ? 'حالة' : 'cases'}
                       </div>
                     </td>
                     <td className="px-3 py-3.5 text-center">
                       {row.remakesCausedCount > 0 ? (
                         <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/12 px-2 py-0.5 font-extrabold text-rose-600">
-                          <WarningCircle weight="bold" size={12} /> {row.remakesCausedCount}
+                          <WarningCircle size={12} /> {row.remakesCausedCount}
                         </span>
                       ) : (
                         <span className="font-bold text-emerald-600">0</span>
@@ -428,7 +428,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     </td>
                     <td className="px-3 py-3.5 text-end font-semibold">
                       {row.baseMonthlySalary > 0 && (
-                        <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                        <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                           {isAr ? 'أساسي:' : 'Base:'} {money(row.baseMonthlySalary)}
                         </div>
                       )}
@@ -448,14 +448,14 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                             onClick={() => openConfigModal(row.technicianUserId)}
                             className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold"
                           >
-                            <GearSix weight="duotone" size={14} />
+                            <GearSix size={14} />
                             {isAr ? 'إعدادات' : 'Config'}
                           </button>
                         )}
                         {canManage &&
                           (row.isSettledForPeriod ? (
                             <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/12 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                              <CheckCircle weight="bold" size={13} />
+                              <CheckCircle size={13} />
                               {isAr ? 'مُرحّل للمصروفات' : 'Posted'}
                             </span>
                           ) : (
@@ -475,7 +475,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               })}
               {report && report.rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <td colSpan={8} className="px-4 py-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
                     {isAr ? 'لا يوجد فنيون مسجلون حالياً في المعمل.' : 'No technicians found.'}
                   </td>
                 </tr>
@@ -483,11 +483,11 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             </tbody>
           </table>
         </div>
-      </SpotlightCard>
+      </Card>
 
       {/* Recent Posted Settlements */}
       {report && report.recentSettlements.length > 0 && (
-        <SpotlightCard className="p-5">
+        <Card className="p-5">
           <h3 className="mb-3 text-sm font-extrabold">
             {isAr ? 'سجل التسويات المعتمدة والمرحّلة للمحاسبة' : 'Posted Commission Settlements'}
           </h3>
@@ -496,23 +496,23 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               <div
                 key={s.id}
                 className="rounded-xl border p-3 text-xs"
-                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
               >
                 <div className="flex items-center justify-between font-extrabold">
                   <span>{s.technicianName}</span>
                   <span style={{ color: 'var(--brand-teal-ink)' }}>{money(s.netPayoutAmount)}</span>
                 </div>
-                <div className="mt-1 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {fmtDate(s.periodStartUtc)} → {fmtDate(s.periodEndUtc)} · {s.totalUnits} {isAr ? 'وحدة' : 'u'} ·{' '}
                   {s.qualityRatePercent}%
                 </div>
-                <div className="mt-1 text-[10px]" style={{ color: 'var(--text-muted)' }}>
+                <div className="mt-1 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                   {isAr ? 'بواسطة:' : 'By:'} {s.postedByName}
                 </div>
               </div>
             ))}
           </div>
-        </SpotlightCard>
+        </Card>
       )}
 
       {/* Technician Compensation Settings Modal */}
@@ -530,10 +530,10 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               style={{ borderColor: 'var(--border-hairline)' }}
             >
               <div className="flex items-center gap-2">
-                <SlidersHorizontal weight="duotone" size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+                <SlidersHorizontal size={20} style={{ color: 'var(--brand-teal-ink)' }} />
                 <div>
                   <h3 className="text-sm font-extrabold">{isAr ? 'نظام محاسبة وعمولة الفني' : 'Commission Config'}</h3>
-                  <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                     {editingTechName}
                   </p>
                 </div>
@@ -543,7 +543,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                 onClick={() => setEditingTechId(null)}
                 className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
               >
-                <X weight="bold" size={14} />
+                <X size={14} />
               </button>
             </div>
 
@@ -554,7 +554,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                   value={cfgPayModel}
                   onChange={(e) => setCfgPayModel(Number(e.target.value))}
                   className="w-full rounded-xl border px-3 py-2.5 font-semibold"
-                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                 >
                   {Object.entries(PAY_MODEL_LABELS).map(([k, v]) => (
                     <option key={k} value={k}>
@@ -573,7 +573,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     value={cfgBaseSalary}
                     onChange={(e) => setCfgBaseSalary(e.target.value)}
                     className="w-full rounded-xl border px-3 py-2 font-bold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                   />
                 </div>
                 <div>
@@ -584,7 +584,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     value={cfgDefaultRate}
                     onChange={(e) => setCfgDefaultRate(e.target.value)}
                     className="w-full rounded-xl border px-3 py-2 font-bold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                   />
                 </div>
               </div>
@@ -596,7 +596,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     value={cfgPenaltyModel}
                     onChange={(e) => setCfgPenaltyModel(Number(e.target.value))}
                     className="w-full rounded-xl border px-3 py-2 font-semibold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                   >
                     {Object.entries(PENALTY_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>
@@ -613,7 +613,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     value={cfgPenaltyVal}
                     onChange={(e) => setCfgPenaltyVal(e.target.value)}
                     className="w-full rounded-xl border px-3 py-2 font-bold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                   />
                 </div>
               </div>
@@ -634,7 +634,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                           value={cfgServiceRates[s.id] ?? ''}
                           onChange={(e) => setCfgServiceRates((prev) => ({ ...prev, [s.id]: e.target.value }))}
                           className="w-24 rounded-lg border px-2 py-1 text-end font-bold"
-                          style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                          style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                         />
                       </div>
                     ))}
@@ -648,7 +648,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                   value={cfgNotes}
                   onChange={(e) => setCfgNotes(e.target.value)}
                   className="w-full rounded-xl border px-3 py-2"
-                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-subtle)' }}
+                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
                 />
               </div>
             </div>

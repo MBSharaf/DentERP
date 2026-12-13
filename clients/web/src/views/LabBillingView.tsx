@@ -1,6 +1,6 @@
-import { CreditCard, Crown, Headset, ShieldCheck } from '@phosphor-icons/react'
+import { CreditCard, Crown, Headset, ShieldCheck } from '../components/icons'
 import { fmtDate, fmtMoney } from '../api/enums'
-import { SpotlightCard } from '../components/SpotlightCard'
+import { Card } from '../components/ui/Card'
 import { SubscriptionCountdownBanner, subscriptionNeedsAttention } from '../components/SubscriptionCountdownBanner'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
@@ -24,7 +24,7 @@ export function LabBillingView({ lang, onContactBillingSupport }: LabBillingView
       {/* Header + Contact Billing Support CTA */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Crown weight="duotone" size={24} style={{ color: 'var(--brand-teal-ink)' }} />
+          <Crown size={24} style={{ color: 'var(--brand-teal-ink)' }} />
           <div>
             <h2 className="font-display text-base sm:text-lg font-bold">
               {lang === 'ar' ? 'اشتراكي وسجل المدفوعات' : 'My Subscription & Payments'}
@@ -46,27 +46,27 @@ export function LabBillingView({ lang, onContactBillingSupport }: LabBillingView
           }
           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold"
         >
-          <Headset weight="bold" size={15} />
+          <Headset size={15} />
           {lang === 'ar' ? 'تواصل مع الدعم الفني بخصوص الدفع' : 'Contact Billing Support'}
         </button>
       </div>
 
       {/* How paying works: online only, through Paymob */}
-      <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-2">
+      <Card className="p-4 sm:p-5 space-y-2">
         <h3 className="font-display flex items-center gap-1.5 text-sm font-bold">
-          <ShieldCheck weight="duotone" size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+          <ShieldCheck size={18} style={{ color: 'var(--brand-teal-ink)' }} />
           {lang === 'ar' ? 'الدفع أونلاين عن طريق Paymob' : 'Online payment through Paymob'}
         </h3>
         <p className="flex items-start gap-1.5 text-xs leading-6" style={{ color: 'var(--ink-secondary)' }}>
-          <CreditCard weight="duotone" size={16} className="mt-1 shrink-0" />
+          <CreditCard size={16} className="mt-1 shrink-0" />
           {lang === 'ar'
             ? 'اختار باقتك من زرار "الباقات وتجديد الاشتراك" فوق، وادفع بالكارت (فيزا / ماستركارد / ميزة) أو محفظة الموبايل على صفحة Paymob الآمنة. الباقة بتتفعل تلقائياً أول ما الدفع ينجح، ولو دفعت قبل ما اشتراكك يخلص المدة الجديدة بتتضاف بعد الحالية.'
             : 'Pick a package from "Packages & Renewal" above and pay by card (Visa / Mastercard / Meeza) or mobile wallet on the secure Paymob page. The package activates automatically once the payment succeeds; paying early adds the new period after the current one.'}
         </p>
-      </SpotlightCard>
+      </Card>
 
       {/* Confirmed Subscription Payments Ledger */}
-      <SpotlightCard interactive={false} className="p-4 sm:p-5 space-y-3">
+      <Card className="p-4 sm:p-5 space-y-3">
         <h3 className="font-display text-sm font-bold">
           {lang === 'ar' ? `سجل المدفوعات المعتمدة (${payments.length})` : `Confirmed Payments History (${payments.length})`}
         </h3>
@@ -102,7 +102,7 @@ export function LabBillingView({ lang, onContactBillingSupport }: LabBillingView
             ))}
           </div>
         )}
-      </SpotlightCard>
+      </Card>
 
     </div>
   )

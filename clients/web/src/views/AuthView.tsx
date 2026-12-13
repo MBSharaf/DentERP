@@ -10,10 +10,9 @@ import {
   MoonStars,
   ShieldCheck,
   SignIn,
-  Sparkle,
   SunHorizon,
   Translate,
-} from '@phosphor-icons/react'
+} from '../components/icons'
 import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { authedJson } from '../api/client'
 import { pickLang } from '../api/enums'
@@ -86,7 +85,7 @@ interface AuthViewProps {
 }
 
 const inputCls =
-  'w-full rounded-xl border py-3 text-sm outline-none transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20'
+  'w-full rounded-xl border py-3 text-sm transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20'
 const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
 
 /** Text input with a leading icon, the field style used across the sign-in card. */
@@ -304,7 +303,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                 ))}
               </div>
               <p className="flex items-center gap-1.5 text-[11px] text-white/75">
-                <ShieldCheck weight="duotone" size={15} className="shrink-0 text-[#9FD0D3]" />
+                <ShieldCheck size={15} className="shrink-0 text-[#9FD0D3]" />
                 {tr('شهر تجريبي مجاني · الدفع أونلاين بالكارت أو المحفظة عن طريق Paymob', '30-day free trial · pay online by card or wallet via Paymob')}
               </p>
             </div>
@@ -323,7 +322,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
               </button>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={onToggleLang} className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold">
-                  <Translate weight="duotone" size={15} style={{ color: 'var(--brand-teal-ink)' }} />
+                  <Translate size={15} style={{ color: 'var(--brand-teal-ink)' }} />
                   {lang === 'ar' ? 'EN / FR' : lang === 'en' ? 'Français' : 'العربية'}
                 </button>
                 <button
@@ -332,7 +331,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                   aria-label={theme === 'light' ? tr('الوضع الداكن', 'Dark mode') : tr('الوضع الفاتح', 'Light mode')}
                   className="btn-surface inline-flex cursor-pointer items-center rounded-xl px-2.5 py-1.5"
                 >
-                  {theme === 'light' ? <MoonStars weight="duotone" size={16} /> : <SunHorizon weight="duotone" size={16} className="text-[#FF7043]" />}
+                  {theme === 'light' ? <MoonStars size={16} /> : <SunHorizon size={16} className="text-[#FF7043]" />}
                 </button>
               </div>
             </div>
@@ -359,7 +358,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
               )}
               {infoMsg && (
                 <div role="status" className="mb-4 flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold" style={{ backgroundColor: 'var(--semantic-success-bg)', borderColor: 'var(--semantic-success)', color: 'var(--semantic-success)' }}>
-                  <CheckCircle weight="bold" size={16} className="mt-px shrink-0" />
+                  <CheckCircle size={16} className="mt-px shrink-0" />
                   <span>{infoMsg}</span>
                 </div>
               )}
@@ -371,7 +370,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
 
               {mode === 'login' && (
                 <form onSubmit={handleLogin} className="space-y-3.5">
-                  <IconField icon={<EnvelopeSimple weight="duotone" size={18} />}>
+                  <IconField icon={<EnvelopeSimple size={18} />}>
                     <input
                       type="text"
                       autoComplete="username"
@@ -386,7 +385,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                     />
                   </IconField>
                   <div>
-                    <IconField icon={<LockKey weight="duotone" size={18} />}>
+                    <IconField icon={<LockKey size={18} />}>
                       <input
                         type={showPassword ? 'text' : 'password'}
                         autoComplete="current-password"
@@ -416,7 +415,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                     </div>
                   </div>
                   <button type="submit" disabled={busy} className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold disabled:opacity-60">
-                    <SignIn weight="bold" size={17} />
+                    <SignIn size={17} />
                     {loginLabel}
                   </button>
                   <p className="pt-2 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
@@ -432,7 +431,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                 <div className="space-y-3.5">
                   {forgotStep === 'request' ? (
                     <form onSubmit={handleForgotSubmit} className="space-y-3.5">
-                      <IconField icon={<EnvelopeSimple weight="duotone" size={18} />}>
+                      <IconField icon={<EnvelopeSimple size={18} />}>
                         <input
                           type="email"
                           dir="ltr"
@@ -455,7 +454,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                     </form>
                   ) : (
                     <form onSubmit={handleResetSubmit} className="space-y-3.5">
-                      <IconField icon={<EnvelopeSimple weight="duotone" size={18} />}>
+                      <IconField icon={<EnvelopeSimple size={18} />}>
                         <input
                           type="email"
                           dir="ltr"
@@ -482,7 +481,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                         className={`${inputCls} font-mono-code px-3.5 text-center text-xl font-black tracking-[0.5em]`}
                         style={inputStyle}
                       />
-                      <IconField icon={<Key weight="duotone" size={18} />}>
+                      <IconField icon={<Key size={18} />}>
                         <input
                           type="password"
                           dir="ltr"
@@ -525,7 +524,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                     <input type="password" required minLength={8} dir="ltr" autoComplete="new-password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder={tr('كلمة المرور', 'Password (8+, Aa1)')} aria-label={tr('كلمة المرور', 'Password')} className={`${inputCls} px-3.5 text-start placeholder:text-start`} style={inputStyle} />
                   </div>
                   <p className="flex items-start gap-1.5 text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                    <EnvelopeSimple weight="duotone" size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
+                    <EnvelopeSimple size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />
                     {tr('هنبعتلك رابط تأكيد على بريدك، وفريق دنت تاج هيتواصل معاك للموافقة على المعمل.', 'We will email you a confirmation link, and our team will contact you to approve the lab.')}
                   </p>
                   <label className="flex cursor-pointer items-start gap-2 text-xs">
@@ -542,7 +541,6 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
                     </span>
                   </label>
                   <button type="submit" disabled={busy || !acceptTerms} className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3.5 text-sm font-bold disabled:opacity-50">
-                    <Sparkle weight="bold" size={16} />
                     {registerLabel}
                   </button>
                   <p className="text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
@@ -558,7 +556,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
               {SHOW_DEV_DEMO && mode === 'login' && (
                 <details className="mt-6 rounded-2xl border px-3.5 py-2.5 text-xs" style={{ borderColor: 'var(--border-hairline)' }}>
                   <summary className="flex cursor-pointer items-center gap-1.5 font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                    <Buildings weight="duotone" size={15} />
+                    <Buildings size={15} />
                     {tr('حسابات تجريبية (دخول بضغطة)', 'Demo accounts (one click)')}
                   </summary>
                   <div className="mt-2.5 grid grid-cols-2 gap-1.5">
