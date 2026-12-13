@@ -19,6 +19,7 @@ public sealed class AppDbContext(
 
     public DbSet<Laboratory> Laboratories => Set<Laboratory>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<LabOwnership> LabOwnerships => Set<LabOwnership>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<LabService> LabServices => Set<LabService>();
     public DbSet<Doctor> Doctors => Set<Doctor>();
@@ -322,6 +323,13 @@ public sealed class AppDbContext(
             b.HasIndex(x => x.UserId);
             b.Property(x => x.TokenHash).HasMaxLength(128).IsRequired();
             b.Property(x => x.DeviceInfo).HasMaxLength(200);
+        });
+
+        modelBuilder.Entity<LabOwnership>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.UserId, x.TenantId }).IsUnique();
+            b.HasIndex(x => x.TenantId);
         });
 
         modelBuilder.Entity<AuditLog>(b =>

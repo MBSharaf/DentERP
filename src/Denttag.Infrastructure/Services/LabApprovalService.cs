@@ -90,7 +90,23 @@ public sealed class LabApprovalService(
         var owners = await userManager.Users.AsNoTracking()
             .Where(u => u.TenantId != null && labIds.Contains(u.TenantId.Value) && u.Role == AppRoles.LabOwner)
             .ToListAsync(ct);
-        return owners.GroupBy(u => u.TenantId!.Value).ToDictionary(g => g.Key, g => g.First());
+        var result = owners.GroupBy(u => u.TenantId!.Value).ToDictionary(g => g.Key, g => g.First());
+
+        // A branch opened by an existing owner has no owner account of its own.
+        var branches = await db.LabOwnerships.AsNoTracking()
+            .Where(o => labIds.Contains(o.TenantId) && !result.Keys.Contains(o.TenantId))
+            .ToListAsync(ct);
+        if (branches.Count > 0)
+        {
+            var branchOwnerIds = branches.Select(b => b.UserId).Distinct().ToList();
+            var branchOwners = await userManager.Users.AsNoTracking()
+                .Where(u => branchOwnerIds.Contains(u.Id))
+                .ToDictionaryAsync(u => u.Id, ct);
+            foreach (var b in branches)
+                if (branchOwners.TryGetValue(b.UserId, out var o)) result.TryAdd(b.TenantId, o);
+        }
+
+        return result;
     }
 
     private void Audit(Laboratory lab, string action, string? details) =>

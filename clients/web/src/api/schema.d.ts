@@ -6556,6 +6556,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/labs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfOwnedLabDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBranchLabRequest"];
+                    "text/json": components["schemas"]["CreateBranchLabRequest"];
+                    "application/*+json": components["schemas"]["CreateBranchLabRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OwnedLabDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/labs/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SwitchLabRequest"];
+                    "text/json": components["schemas"]["SwitchLabRequest"];
+                    "application/*+json": components["schemas"]["SwitchLabRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthResponse"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/paymob/webhook": {
         parameters: {
             query?: never;
@@ -10935,6 +11036,14 @@ export interface components {
             /** Format: date-time */
             expiresAtUtc?: null | string;
         };
+        CreateBranchLabRequest: {
+            nameAr: string;
+            nameEn: null | string;
+            governorate: string;
+            city: string;
+            phonePrimary: string;
+            address?: null | string;
+        };
         CreateCaseRequest: {
             /** Format: uuid */
             doctorId: string;
@@ -11121,6 +11230,8 @@ export interface components {
             labRejectionReason?: null | string;
             /** @default true */
             emailConfirmed: boolean;
+            /** @default false */
+            ownsSeveralLabs: boolean;
         };
         CustomInvoiceField: {
             key: string;
@@ -12253,6 +12364,26 @@ export interface components {
             payments: components["schemas"]["OutsourcingPaymentDto"][];
         };
         OutsourcingStatus: number;
+        OwnedLabDto: {
+            /** Format: uuid */
+            tenantId: string;
+            nameAr: string;
+            nameEn: string;
+            governorate: string;
+            city: string;
+            isCurrent: boolean;
+            isHome: boolean;
+            approvalStatus: components["schemas"]["LabApprovalStatus"];
+            subscriptionStatus: components["schemas"]["SubscriptionStatus"];
+            /** Format: date-time */
+            subscriptionEndsAtUtc: string;
+            /** Format: int32 */
+            openCases: number | string;
+            /** Format: double */
+            monthInvoiced: number | string;
+            /** Format: double */
+            receivables: number | string;
+        };
         PagedResultOfAuditLogDto: {
             items: components["schemas"]["AuditLogDto"][];
             /** Format: int32 */
@@ -12450,6 +12581,19 @@ export interface components {
         };
         PagedResultOfMillingBlockDto: {
             items: components["schemas"]["MillingBlockDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfOwnedLabDto: {
+            items: components["schemas"]["OwnedLabDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -13577,6 +13721,12 @@ export interface components {
             createdAtUtc: string;
             /** Format: date-time */
             updatedAtUtc: string;
+        };
+        SwitchLabRequest: {
+            /** Format: uuid */
+            tenantId: string;
+            refreshToken?: null | string;
+            deviceInfo?: null | string;
         };
         SystemErrorLogDto: {
             /** Format: uuid */

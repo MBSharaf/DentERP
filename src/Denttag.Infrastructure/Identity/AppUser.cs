@@ -200,3 +200,15 @@ public sealed class RefreshToken
 
     public bool IsActive => RevokedAtUtc is null && ExpiresAtUtc > DateTimeOffset.UtcNow;
 }
+
+/// <summary>
+/// A lab an owner runs besides their home lab (<see cref="AppUser.TenantId"/>).
+/// The owner signs in to the home lab and can switch the session to any lab listed here.
+/// </summary>
+public sealed class LabOwnership
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid UserId { get; set; }
+    public Guid TenantId { get; set; }
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+}

@@ -64,6 +64,7 @@ import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { PageSkeleton } from './components/Skeleton'
 import { canRoleViewSubscription, SubscriptionCountdownBanner, subscriptionNeedsAttention } from './components/SubscriptionCountdownBanner'
 import { useAuth } from './context/AuthContext'
+import { LabSwitcher } from './components/LabSwitcher'
 import { useDebounce } from './hooks/useDebounce'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
 import { navigatePublic, usePublicRoute } from './lib/publicRoutes'
@@ -427,6 +428,12 @@ export function App() {
     return (
       <Suspense fallback={<div className="flex min-h-screen items-center justify-center"><ViewLoadingFallback /></div>}>
         <LabPendingApprovalView lang={lang} rejected={labApproval === LAB_REJECTED} />
+        {user?.ownsSeveralLabs && (
+          // A branch waiting for approval must not trap the owner: offer the way back to their other labs.
+          <div className="fixed inset-x-0 bottom-4 mx-auto w-64">
+            <LabSwitcher lang={lang} />
+          </div>
+        )}
       </Suspense>
     )
   }
@@ -763,6 +770,7 @@ export function App() {
                 )}
                 </div>
               </div>
+              <LabSwitcher lang={lang} />
               <button
                 type="button"
                 onClick={() => void logout()}
@@ -1309,10 +1317,13 @@ export function App() {
                 <p className="mt-0.5 truncate text-[11px] font-medium" style={{ color: 'var(--brand-teal-ink)' }}>
                   {user?.fullName} · {roleLabel}
                 </p>
+                <div className="mt-2.5">
+                  <LabSwitcher lang={lang} compact />
+                </div>
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="btn-surface mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold"
+                  className="btn-surface flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold"
                   style={{ color: 'var(--accent-coral-ink)' }}
                 >
                   <SignOut size={16} />

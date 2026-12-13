@@ -421,6 +421,8 @@ export interface StoredAuth {
     labRejectionReason?: string | null
     /** False only while the lab owner still has to open the link emailed at sign-up. */
     emailConfirmed?: boolean
+    /** True when the lab owner runs at least one branch besides the home lab. */
+    ownsSeveralLabs?: boolean
   }
 }
 

@@ -21,8 +21,9 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
 {
     private readonly JwtOptions _options = options.Value;
 
-    public (string AccessToken, DateTimeOffset ExpiresAtUtc) CreateAccessToken(AppUser user)
+    public (string AccessToken, DateTimeOffset ExpiresAtUtc) CreateAccessToken(AppUser user, Guid? tenantId = null)
     {
+        var activeTenant = tenantId ?? user.TenantId;
         if (string.IsNullOrWhiteSpace(_options.SigningKey) || _options.SigningKey.Length < 32)
             throw new InvalidOperationException("Jwt:SigningKey must be configured with at least 32 characters.");
 
@@ -39,9 +40,9 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString("N")),
         };
 
-        if (user.TenantId.HasValue)
+        if (activeTenant.HasValue)
         {
-            claims.Add(new Claim(DentClaimTypes.TenantId, user.TenantId.Value.ToString()));
+            claims.Add(new Claim(DentClaimTypes.TenantId, activeTenant.Value.ToString()));
         }
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SigningKey));

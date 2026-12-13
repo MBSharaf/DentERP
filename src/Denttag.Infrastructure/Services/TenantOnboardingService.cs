@@ -556,7 +556,7 @@ public sealed partial class TenantOnboardingService(
             l.CreatedAtUtc);
     }
 
-    private static string Slugify(string value)
+    internal static string Slugify(string value)
     {
         var lower = value.Trim().ToLowerInvariant();
         var cleaned = NonSlugChars().Replace(lower, "-").Trim('-');

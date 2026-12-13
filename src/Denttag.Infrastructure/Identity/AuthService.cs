@@ -162,11 +162,17 @@ public sealed class AuthService(
         if (user is null || !user.IsActive)
             throw new UnauthorizedAccessException("User account is inactive.");
 
+        // An owner who switched labs keeps that lab across refreshes while they still own it.
+        var activeTenant = existing.TenantId is { } sessionLab && sessionLab != user.TenantId
+                           && await LabOwnershipRules.OwnsAsync(db, user, sessionLab, ct)
+            ? sessionLab
+            : user.TenantId;
+
         Laboratory? lab = null;
-        if (user.TenantId.HasValue)
+        if (activeTenant.HasValue)
         {
             lab = await db.Laboratories.AsNoTracking()
-                .FirstOrDefaultAsync(l => l.Id == user.TenantId.Value && l.IsActive, ct);
+                .FirstOrDefaultAsync(l => l.Id == activeTenant.Value && l.IsActive, ct);
             if (lab is null)
                 throw new UnauthorizedAccessException("Laboratory workspace is inactive.");
 
@@ -198,7 +204,7 @@ public sealed class AuthService(
             {
                 Id = replacementId,
                 UserId = user.Id,
-                TenantId = user.TenantId,
+                TenantId = activeTenant,
                 TokenHash = newHash,
                 DeviceInfo = existing.DeviceInfo,
                 ExpiresAtUtc = newExp,
@@ -207,8 +213,8 @@ public sealed class AuthService(
             await tx.CommitAsync(ct);
         });
 
-        var (accessToken, accessExp) = jwtTokens.CreateAccessToken(user);
-        return new AuthResponse(accessToken, newRaw, accessExp, await MapUserAsync(user, lab, ct));
+        var (accessToken, accessExp) = jwtTokens.CreateAccessToken(user, activeTenant);
+        return new AuthResponse(accessToken, newRaw, accessExp, await MapUserAsync(user, lab, ct, activeTenant));
     }
 
     private Task<int> RevokeAllActiveRefreshTokensAsync(Guid userId, CancellationToken ct) =>
@@ -236,14 +242,53 @@ public sealed class AuthService(
         var user = await userManager.FindByIdAsync(userId.ToString())
                    ?? throw new UnauthorizedAccessException("User not found.");
 
+        // The session's lab comes from the signed token: an owner may have switched to a branch.
+        var activeTenant = currentUser.TenantId ?? user.TenantId;
         Laboratory? lab = null;
-        if (user.TenantId.HasValue)
+        if (activeTenant.HasValue)
         {
             lab = await db.Laboratories.AsNoTracking()
-                .FirstOrDefaultAsync(l => l.Id == user.TenantId.Value, ct);
+                .FirstOrDefaultAsync(l => l.Id == activeTenant.Value, ct);
         }
 
-        return await MapUserAsync(user, lab, ct);
+        return await MapUserAsync(user, lab, ct, activeTenant);
+    }
+
+    public async Task<AuthResponse> SwitchLabAsync(SwitchLabRequest request, CancellationToken ct = default)
+    {
+        var userId = currentUser.UserId ?? throw new UnauthorizedAccessException("Not authenticated.");
+        var user = await userManager.FindByIdAsync(userId.ToString())
+                   ?? throw new UnauthorizedAccessException("User not found.");
+        if (user.Role != AppRoles.LabOwner)
+            throw new TenantViolationException("Only a lab owner can switch between labs.");
+        if (!await LabOwnershipRules.OwnsAsync(db, user, request.TenantId, ct))
+            throw new NotFoundException(nameof(Laboratory), request.TenantId);
+
+        var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == request.TenantId, ct)
+                  ?? throw new NotFoundException(nameof(Laboratory), request.TenantId);
+        if (!lab.IsActive)
+            throw new DomainRuleException("المعمل ده متوقف. تواصل مع فريق دنت تاج.", "lab_inactive");
+
+        if (!string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            var hash = JwtTokenService.HashToken(request.RefreshToken);
+            await db.RefreshTokens
+                .Where(t => t.TokenHash == hash && t.UserId == user.Id && t.RevokedAtUtc == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, DateTimeOffset.UtcNow), ct);
+        }
+
+        db.AuditLogs.Add(new AuditLog
+        {
+            TenantId = lab.Id,
+            ActorUserId = user.Id,
+            ActorName = user.FullName,
+            ActorRole = user.Role,
+            Action = "LabSwitched",
+            EntityType = nameof(Laboratory),
+            EntityId = lab.Id.ToString(),
+        });
+
+        return await IssueAuthResponseAsync(user, lab, request.DeviceInfo, ct, lab.Id);
     }
 
     public async Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default)
@@ -617,26 +662,30 @@ public sealed class AuthService(
         AppUser user,
         Laboratory? lab,
         string? deviceInfo,
-        CancellationToken ct)
+        CancellationToken ct,
+        Guid? tenantId = null)
     {
-        var (accessToken, accessExp) = jwtTokens.CreateAccessToken(user);
+        var activeTenant = tenantId ?? user.TenantId;
+        var (accessToken, accessExp) = jwtTokens.CreateAccessToken(user, activeTenant);
         var (rawRefresh, refreshHash, refreshExp) = jwtTokens.CreateRefreshToken();
 
         db.RefreshTokens.Add(new RefreshToken
         {
             UserId = user.Id,
-            TenantId = user.TenantId,
+            TenantId = activeTenant,
             TokenHash = refreshHash,
             DeviceInfo = deviceInfo,
             ExpiresAtUtc = refreshExp,
         });
         await db.SaveChangesAsync(ct);
 
-        return new AuthResponse(accessToken, rawRefresh, accessExp, await MapUserAsync(user, lab, ct));
+        return new AuthResponse(accessToken, rawRefresh, accessExp, await MapUserAsync(user, lab, ct, activeTenant));
     }
 
-    private async Task<CurrentUserDto> MapUserAsync(AppUser user, Laboratory? lab, CancellationToken ct)
+    private async Task<CurrentUserDto> MapUserAsync(AppUser user, Laboratory? lab, CancellationToken ct, Guid? tenantId = null)
     {
+        var ownsSeveralLabs = user.Role == AppRoles.LabOwner &&
+                              await db.LabOwnerships.AnyAsync(o => o.UserId == user.Id, ct);
         var perms = user.ResolvePermissions();
         TenantSubscriptionDto? subscription = null;
         if (lab is not null && AppRoles.CanViewSubscription(user.Role))
@@ -659,7 +708,7 @@ public sealed class AuthService(
 
         return new CurrentUserDto(
             UserId: user.Id,
-            TenantId: user.TenantId,
+            TenantId: tenantId ?? user.TenantId,
             LabNameAr: lab?.NameAr,
             LabNameEn: lab?.NameEn,
             FullName: user.FullName,
@@ -681,7 +730,8 @@ public sealed class AuthService(
             LabApprovalStatus: lab?.ApprovalStatus,
             LabRejectionReason: lab?.ApprovalRejectionReason,
             // Verification is only asked for when email can actually be delivered.
-            EmailConfirmed: user.EmailConfirmed || !emailSender.IsConfigured);
+            EmailConfirmed: user.EmailConfirmed || !emailSender.IsConfigured,
+            OwnsSeveralLabs: ownsSeveralLabs);
     }
 
     public async Task VerifyEmailAsync(VerifyEmailRequest request, CancellationToken ct = default)

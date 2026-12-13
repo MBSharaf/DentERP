@@ -151,7 +151,8 @@ public sealed record CurrentUserDto(
     Guid? DoctorId = null,
     LabApprovalStatus? LabApprovalStatus = null,
     string? LabRejectionReason = null,
-    bool EmailConfirmed = true);
+    bool EmailConfirmed = true,
+    bool OwnsSeveralLabs = false);
 
 public sealed record AuthResponse(
     string AccessToken,
@@ -166,6 +167,9 @@ public interface IAuthService
     Task<AuthResponse> RefreshAsync(RefreshTokenRequest request, CancellationToken ct = default);
     Task LogoutAsync(LogoutRequest request, CancellationToken ct = default);
     Task<CurrentUserDto> GetMeAsync(CancellationToken ct = default);
+
+    /// <summary>Moves a multi-lab owner's session to another lab they own.</summary>
+    Task<AuthResponse> SwitchLabAsync(Denttag.Application.Tenants.SwitchLabRequest request, CancellationToken ct = default);
     Task ChangePasswordAsync(ChangePasswordRequest request, CancellationToken ct = default);
     Task SetFinancePinAsync(SetFinancePinRequest request, CancellationToken ct = default);
     Task<bool> VerifyFinancePinAsync(VerifyFinancePinRequest request, CancellationToken ct = default);

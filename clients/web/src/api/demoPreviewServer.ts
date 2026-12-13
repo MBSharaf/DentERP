@@ -3148,6 +3148,17 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     return jsonRes(buildAuthUser(db, me))
   }
 
+  // Preview: the owner runs a single lab; opening branches needs the real backend.
+  if (pathname === '/api/v1/auth/labs' && method === 'GET') {
+    const tenant = me?.tenantId ? db.tenants.find((t) => t.id === me.tenantId) : undefined
+    const items = tenant
+      ? [{ tenantId: tenant.id, nameAr: tenant.nameAr, nameEn: tenant.nameEn, governorate: tenant.governorate, city: tenant.city ?? '', isCurrent: true, isHome: true, approvalStatus: 0, subscriptionStatus: 0, subscriptionEndsAtUtc: new Date(Date.now() + 2592000000).toISOString(), openCases: db.cases.filter((c) => c.tenantId === tenant.id).length, monthInvoiced: 0, receivables: 0 }]
+      : []
+    return jsonRes({ items, page: 1, pageSize: Math.max(1, items.length), totalCount: items.length, totalPages: 1 })
+  }
+  if (pathname.startsWith('/api/v1/auth/labs') && method === 'POST')
+    return jsonRes({ title: 'Not available in the preview.', code: 'preview_only' }, 400)
+
   if (pathname === '/api/v1/auth/refresh' && method === 'POST') {
     const body = getJsonBody<{ refreshToken?: string }>(init)
     const m = /preview-refresh::([^\s]+)/.exec(body.refreshToken ?? '')

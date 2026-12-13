@@ -35,6 +35,8 @@ interface AuthContextValue {
   registerLab: (input: RegisterLabInput) => Promise<StoredAuth>
   logout: () => Promise<void>
   refreshMe: () => Promise<void>
+  /** Moves an owner's session to another lab they own. */
+  switchLab: (tenantId: string) => Promise<StoredAuth>
 }
 
 const EXPIRED_NOTICE_KEY = 'denttag_sub_expired_notice'
@@ -130,6 +132,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [clearExpiredNotice, queryClient],
   )
 
+  const switchLab = useCallback(
+    async (tenantId: string): Promise<StoredAuth> => {
+      const current = loadStoredAuth()
+      const res = await authedJson<StoredAuth>('/api/v1/auth/labs/switch', {
+        method: 'POST',
+        body: JSON.stringify({ tenantId, refreshToken: current?.refreshToken ?? null, deviceInfo: 'Denttag Web' }),
+      })
+      // Nothing cached from the previous lab may show in the next one.
+      queryClient.clear()
+      saveStoredAuth(res)
+      setAuth(res)
+      return res
+    },
+    [queryClient],
+  )
+
   const refreshMe = useCallback(async () => {
     const current = loadStoredAuth()
     if (!current) return
@@ -163,6 +181,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         registerLab,
         logout,
         refreshMe,
+        switchLab,
       }}
     >
       {children}
