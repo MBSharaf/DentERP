@@ -1,3 +1,4 @@
+using Denttag.Application.Common;
 using Denttag.Application.Abstractions;
 using Denttag.Application.Accounting;
 using Denttag.Domain.Entities;
@@ -39,6 +40,16 @@ public sealed class AccountingEngine(
         if (sumDebit != sumCredit)
             throw new UnbalancedJournalException(sumDebit, sumCredit);
 
+        var entryDateUtc = request.EntryDateUtc == default ? DateTimeOffset.UtcNow : request.EntryDateUtc;
+        var lockedThrough = await db.Laboratories.AsNoTracking()
+            .Where(l => l.Id == tenantId)
+            .Select(l => l.BooksLockedThroughDate)
+            .FirstOrDefaultAsync(ct);
+        if (lockedThrough is { } locked && LabClock.ToLocalDate(entryDateUtc) <= locked)
+            throw new DomainRuleException(
+                $"The books are locked through {locked:yyyy-MM-dd}. Date the entry after that day, or ask the lab owner to reopen the period.",
+                "period_locked");
+
         // Ensure standard accounts exist for tenant
         var accounts = await db.LedgerAccounts
             .Where(a => a.TenantId == tenantId)
@@ -58,7 +69,7 @@ public sealed class AccountingEngine(
         {
             TenantId = tenantId,
             EntryNumber = $"JE-{DateTimeOffset.UtcNow.Year}-{seq:D6}",
-            EntryDateUtc = request.EntryDateUtc == default ? DateTimeOffset.UtcNow : request.EntryDateUtc,
+            EntryDateUtc = entryDateUtc,
             SourceType = request.SourceType,
             SourceId = request.SourceId,
             Description = request.Description.Trim(),

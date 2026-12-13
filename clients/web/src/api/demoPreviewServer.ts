@@ -342,6 +342,10 @@ interface PreviewExpense {
   amount: number
   paymentMethod: number
   expenseDateUtc: string
+  isReversed?: boolean
+  reversedAtUtc?: string | null
+  reversalReason?: string | null
+  reversedByName?: string | null
 }
 
 interface PreviewSupplier {
@@ -465,6 +469,7 @@ interface PreviewDb {
   tickets: SupportTicketDetail[]
   notifications: (AppNotificationItem & { targetScope: 'platform' | string })[]
   auditLogs: PlatformAuditLogItem[]
+  periodLocks?: Record<string, { lockedThrough: string | null; lockedAtUtc: string | null; lockedByName: string | null }>
   resetRequests: PreviewResetRequest[]
   /** Doctor portal state; optional so previews saved before the portal existed keep loading. */
   portalLinks?: PreviewPortalLink[]
@@ -2257,6 +2262,8 @@ function treasuryMovements(db: PreviewDb, tenantId: string) {
     rows.push({ journalEntryId: p.id, entryNumber: p.receiptNumber, dateUtc: p.paymentDateUtc, sourceType: 'Payment', description: p.receiptNumber, account: treasuryOfMethod(p.method), in: p.amount, out: 0 })
   for (const e of db.expenses.filter((x) => x.tenantId === tenantId))
     rows.push({ journalEntryId: e.id, entryNumber: e.id.slice(-6).toUpperCase(), dateUtc: e.expenseDateUtc, sourceType: 'Expense', description: e.description, account: treasuryOfMethod(e.paymentMethod), in: 0, out: e.amount })
+  for (const e of db.expenses.filter((x) => x.tenantId === tenantId && x.isReversed && x.reversedAtUtc))
+    rows.push({ journalEntryId: `${e.id}-rev`, entryNumber: e.id.slice(-6).toUpperCase(), dateUtc: e.reversedAtUtc ?? e.expenseDateUtc, sourceType: 'ExpenseReversal', description: e.description, account: treasuryOfMethod(e.paymentMethod), in: e.amount, out: 0 })
   for (const e of t.entries)
     for (const [acc, amt] of Object.entries(e.amounts))
       if (amt) rows.push({ journalEntryId: e.id, entryNumber: e.id.slice(-6).toUpperCase(), dateUtc: e.dateUtc, sourceType: e.sourceType, description: e.description, account: Number(acc), in: amt > 0 ? amt : 0, out: amt < 0 ? -amt : 0 })
@@ -3246,7 +3253,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const tDocs = db.doctors.filter((d) => d.tenantId === tenantId)
     const tInvs = db.invoices.filter((i) => i.tenantId === tenantId && i.status !== InvoiceStatus.Voided)
     const tPays = db.payments.filter((p) => p.tenantId === tenantId && !p.isReversed)
-    const tExps = db.expenses.filter((e) => e.tenantId === tenantId)
+    const tExps = db.expenses.filter((e) => e.tenantId === tenantId && !e.isReversed)
     const tItems = db.inventoryItems.filter((i) => i.tenantId === tenantId)
     const tPurchases = db.purchases.filter((p) => p.tenantId === tenantId)
 
@@ -3508,8 +3515,11 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   }
 
   if (pathname === '/api/v1/lab/audit-logs' && method === 'GET') {
-    const items = db.auditLogs.filter((a) => a.tenantId === tenantId)
-    return jsonRes({ items, totalCount: items.length })
+    const types = (qs.get('entityTypes') ?? '').split(',').filter(Boolean)
+    const items = db.auditLogs
+      .filter((a) => a.tenantId === tenantId)
+      .filter((a) => types.length === 0 || types.includes(a.entityType))
+    return jsonRes({ items, totalCount: items.length, page: 1, pageSize: items.length, totalPages: 1 })
   }
 
   // -------------------- DOCTORS & CLINICS --------------------
@@ -4292,17 +4302,39 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     }
   }
 
-  const expDelMatch = /^\/api\/v1\/expenses\/([^/]+)$/.exec(pathname)
-  if (expDelMatch && method === 'DELETE') {
-    db.expenses = db.expenses.filter((e) => e.id !== expDelMatch[1])
+  // Expenses are reversed, not deleted: /expenses/{id}/reverse, or the older DELETE /expenses/{id}.
+  const expRevMatch = /^\/api\/v1\/expenses\/([^/]+)(\/reverse)?$/.exec(pathname)
+  if (expRevMatch && ((expRevMatch[2] && method === 'POST') || (!expRevMatch[2] && method === 'DELETE'))) {
+    const exp = db.expenses.find((e) => e.id === expRevMatch[1] && e.tenantId === tenantId)
+    if (!exp) return jsonRes({ title: 'Not found' }, 404)
+    if (exp.isReversed) return jsonRes({ title: 'This expense is already reversed.' }, 409)
+    const body = expRevMatch[2] ? getJsonBody<{ reason?: string | null }>(init) : {}
+    exp.isReversed = true
+    exp.reversedAtUtc = new Date().toISOString()
+    exp.reversalReason = body.reason?.trim() || null
+    exp.reversedByName = 'م. كريم منصور'
     saveDb(db)
-    return jsonRes({ ok: true })
+    return expRevMatch[2] ? jsonRes(exp) : new Response(null, { status: 204 })
+  }
+
+  if (pathname === '/api/v1/accounting/period-lock') {
+    const lock = (db.periodLocks ??= {})
+    if (method === 'PUT') {
+      const body = getJsonBody<{ lockedThrough?: string | null }>(init)
+      if (body.lockedThrough && body.lockedThrough >= cairoToday())
+        return jsonRes({ title: 'Only days that have ended can be locked.', code: 'future_date' }, 400)
+      lock[tenantId] = body.lockedThrough
+        ? { lockedThrough: body.lockedThrough, lockedAtUtc: new Date().toISOString(), lockedByName: 'م. كريم منصور' }
+        : { lockedThrough: null, lockedAtUtc: null, lockedByName: null }
+      saveDb(db)
+    }
+    return jsonRes(lock[tenantId] ?? { lockedThrough: null, lockedAtUtc: null, lockedByName: null })
   }
 
   if (pathname === '/api/v1/accounting/pnl' && method === 'GET') {
     const invs = db.invoices.filter((i) => i.tenantId === tenantId && i.status !== InvoiceStatus.Voided)
     const pays = db.payments.filter((p) => p.tenantId === tenantId && !p.isReversed)
-    const exps = db.expenses.filter((e) => e.tenantId === tenantId)
+    const exps = db.expenses.filter((e) => e.tenantId === tenantId && !e.isReversed)
     const grossRevenue = Math.max(26800, invs.reduce((s, i) => s + i.totalAmount, 0))
     const salesDiscounts = db.cases.filter((c) => c.tenantId === tenantId).reduce((s, c) => s + c.discountAmount, 0)
     const netRevenue = grossRevenue - salesDiscounts
@@ -4351,7 +4383,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const rev = Math.max(26800, db.invoices.filter((i) => i.tenantId === tenantId && i.status !== InvoiceStatus.Voided).reduce((s, i) => s + i.totalAmount, 0))
     const cash = db.payments.filter((p) => p.tenantId === tenantId && !p.isReversed).reduce((s, p) => s + p.amount, 0)
     const ar = Math.max(0, rev - cash)
-    const exp = db.expenses.filter((e) => e.tenantId === tenantId).reduce((s, e) => s + e.amount, 0)
+    const exp = db.expenses.filter((e) => e.tenantId === tenantId && !e.isReversed).reduce((s, e) => s + e.amount, 0)
     const lines = [
       { code: '1100', nameAr: 'النقدية والبنوك (كاش وإنستاباي)', nameEn: 'Cash & Banks', totalDebit: cash + 25000, totalCredit: exp, netBalance: cash + 25000 - exp },
       { code: '1200', nameAr: 'ذمم الأطباء والعيادات (مدينون)', nameEn: 'Doctors Receivables', totalDebit: rev, totalCredit: cash, netBalance: ar },

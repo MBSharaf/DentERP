@@ -517,9 +517,37 @@ export const apiClient = createClient<paths>({
 
 apiClient.use(authMiddleware)
 
+/** Server rule codes the owner can act on, in the UI language; anything else shows the server's text. */
+const KNOWN_ERROR_CODES: Record<string, { ar: string; en: string; fr: string }> = {
+  period_locked: {
+    ar: 'الفترة دي مقفولة. سجّل بتاريخ بعد آخر يوم مقفول، أو اطلب من صاحب المعمل يفتحها.',
+    en: 'This period is locked. Date it after the last locked day, or ask the lab owner to reopen it.',
+    fr: 'Cette période est clôturée.',
+  },
+  insufficient_balance: {
+    ar: 'الحساب مفيهوش رصيد كفاية.',
+    en: 'The account does not hold enough.',
+    fr: 'Solde insuffisant.',
+  },
+  future_date: {
+    ar: 'التاريخ ده لسه مجاش.',
+    en: 'That date is in the future.',
+    fr: 'Cette date est dans le futur.',
+  },
+}
+
+function uiLanguage(): 'ar' | 'en' | 'fr' {
+  const lang = typeof document === 'undefined' ? 'ar' : document.documentElement.lang
+  if (lang.startsWith('en')) return 'en'
+  if (lang.startsWith('fr')) return 'fr'
+  return 'ar'
+}
+
 export function extractApiError(error: unknown, fallback = 'Request failed'): string {
   if (!error || typeof error !== 'object') return fallback
   const obj = error as Record<string, unknown>
+  const known = typeof obj.code === 'string' ? KNOWN_ERROR_CODES[obj.code] : undefined
+  if (known) return known[uiLanguage()]
   if (typeof obj.detail === 'string' && obj.detail) return obj.detail
   if (typeof obj.title === 'string' && obj.title) return obj.title
   if (typeof obj.message === 'string' && obj.message) return obj.message

@@ -219,10 +219,10 @@ public sealed class AuditLogQueryService(
 {
     public async Task<PagedResult<AuditLogDto>> ListAsync(
         PagedQuery query,
-        string? entityType,
-        string? action,
+        AuditLogFilter filter,
         CancellationToken ct = default)
     {
+        var (entityType, action) = (filter.EntityType, filter.Action);
         var q = db.AuditLogs.AsNoTracking();
         if (!tenantContext.IsPlatformAdmin)
         {
@@ -235,6 +235,27 @@ public sealed class AuditLogQueryService(
 
         if (!string.IsNullOrWhiteSpace(action))
             q = q.Where(a => a.Action == action);
+
+        if (!string.IsNullOrWhiteSpace(filter.EntityTypes))
+        {
+            var types = filter.EntityTypes.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            q = q.Where(a => types.Contains(a.EntityType));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.EntityId))
+            q = q.Where(a => a.EntityId == filter.EntityId);
+
+        if (filter.From is { } from)
+        {
+            var fromUtc = LabClock.StartOfDayUtc(from);
+            q = q.Where(a => a.CreatedAtUtc >= fromUtc);
+        }
+
+        if (filter.To is { } to)
+        {
+            var toUtc = LabClock.StartOfDayUtc(to.AddDays(1));
+            q = q.Where(a => a.CreatedAtUtc < toUtc);
+        }
 
         var total = await q.CountAsync(ct);
         var items = await q

@@ -1627,6 +1627,9 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsReversed")
+                        .HasColumnType("bit");
+
                     b.Property<Guid>("LedgerAccountId")
                         .HasColumnType("uniqueidentifier");
 
@@ -1635,6 +1638,17 @@ namespace Denttag.Infrastructure.Migrations
 
                     b.Property<string>("ReceiptStorageKey")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<DateTimeOffset?>("ReversedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReversedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -2243,6 +2257,16 @@ namespace Denttag.Infrastructure.Migrations
 
                     b.Property<int>("BillingCycleNumber")
                         .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("BooksLockedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("BooksLockedByName")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateOnly?>("BooksLockedThroughDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("CasePrefix")
                         .IsRequired()

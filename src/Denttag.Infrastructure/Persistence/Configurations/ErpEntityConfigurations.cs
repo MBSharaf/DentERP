@@ -236,6 +236,8 @@ public sealed class AccountingConfigs :
         b.HasIndex(x => new { x.TenantId, x.ExpenseDateUtc });
         b.Property(x => x.VendorName).HasMaxLength(160);
         b.Property(x => x.Description).HasMaxLength(320);
+        b.Property(x => x.ReversalReason).HasMaxLength(300);
+        b.Property(x => x.ReversedByName).HasMaxLength(200);
         b.HasOne(x => x.LedgerAccount).WithMany().HasForeignKey(x => x.LedgerAccountId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -110,6 +110,15 @@ public sealed class Expense : BaseEntity, ITenantEntity, ISoftDeletable
     public string? ReceiptStorageKey { get; set; }
     public Guid CreatedByUserId { get; set; }
 
+    /// <summary>
+    /// A wrong expense is reversed, not deleted: it stays in the list marked reversed, and a
+    /// reversing journal entry dated the day of the reversal puts the money back.
+    /// </summary>
+    public bool IsReversed { get; set; }
+    public DateTimeOffset? ReversedAtUtc { get; set; }
+    public string? ReversalReason { get; set; }
+    public string? ReversedByName { get; set; }
+
     public bool IsDeleted { get; set; }
     public DateTimeOffset? DeletedAtUtc { get; set; }
 }

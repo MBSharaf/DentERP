@@ -4079,6 +4079,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/expenses/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReverseExpenseRequest"];
+                    "text/json": components["schemas"]["ReverseExpenseRequest"];
+                    "application/*+json": components["schemas"]["ReverseExpenseRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExpenseDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/expenses/{id}": {
         parameters: {
             query?: never;
@@ -4292,6 +4335,66 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/period-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PeriodLockDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetPeriodLockRequest"];
+                    "text/json": components["schemas"]["SetPeriodLockRequest"];
+                    "application/*+json": components["schemas"]["SetPeriodLockRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PeriodLockDto"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -7690,6 +7793,10 @@ export interface paths {
                     Skip?: number | string;
                     entityType?: string;
                     action?: string;
+                    entityTypes?: string;
+                    entityId?: string;
+                    from?: string;
+                    to?: string;
                 };
                 header?: never;
                 path?: never;
@@ -10436,6 +10543,12 @@ export interface components {
             expenseDateUtc: string;
             /** Format: date-time */
             createdAtUtc: string;
+            /** @default false */
+            isReversed: boolean;
+            /** Format: date-time */
+            reversedAtUtc?: null | string;
+            reversalReason?: null | string;
+            reversedByName?: null | string;
         };
         ExtendMonthsPayload: {
             /**
@@ -11416,6 +11529,13 @@ export interface components {
             referenceNumber?: null | string;
             notes?: null | string;
         };
+        PeriodLockDto: {
+            /** Format: date */
+            lockedThrough: null | string;
+            /** Format: date-time */
+            lockedAtUtc: null | string;
+            lockedByName: null | string;
+        };
         PipelineStageCountDto: {
             stage: string;
             /** Format: int32 */
@@ -12014,6 +12134,9 @@ export interface components {
             /** Format: double */
             profit: number | string;
         };
+        ReverseExpenseRequest: {
+            reason: null | string;
+        };
         ReviewGracePeriodInput: {
             approve: boolean;
             /** Format: int32 */
@@ -12040,6 +12163,10 @@ export interface components {
         SetFinancePinRequest: {
             currentPassword: string;
             newPin: null | string;
+        };
+        SetPeriodLockRequest: {
+            /** Format: date */
+            lockedThrough: null | string;
         };
         SmartReminderRuleDto: {
             /**

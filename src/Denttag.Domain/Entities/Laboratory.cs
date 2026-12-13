@@ -1,4 +1,4 @@
-﻿using Denttag.Domain.Common;
+using Denttag.Domain.Common;
 using Denttag.Domain.Enums;
 using Denttag.Domain.Exceptions;
 
@@ -53,6 +53,11 @@ public sealed class Laboratory : BaseEntity
     public string CustomInvoiceFieldsJson { get; set; } = "[]";
     public string InvoiceDisplayOptionsJson { get; set; } =
         """{"showPatientName":true,"showTeethFdi":true,"showShade":true,"showStamp":true,"showPaymentInstructions":true,"showQrCode":true}""";
+
+    // Period lock: no journal entry may be dated on or before this lab-local day.
+    public DateOnly? BooksLockedThroughDate { get; set; }
+    public DateTimeOffset? BooksLockedAtUtc { get; set; }
+    public string? BooksLockedByName { get; set; }
 
     // Optional Finance Lock PIN (PBKDF2 hashed)
     public string? FinancePinHash { get; set; }

@@ -93,6 +93,7 @@ public sealed class AppDbContext(
 
         modelBuilder.Entity<Laboratory>(b =>
         {
+            b.Property(x => x.BooksLockedByName).HasMaxLength(200);
             b.HasKey(x => x.Id);
             b.HasIndex(x => x.Slug).IsUnique();
             b.Property(x => x.Slug).HasMaxLength(100).IsRequired();

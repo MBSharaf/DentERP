@@ -275,7 +275,11 @@ public sealed class ExpenseService(
                 e.Amount,
                 e.PaymentMethod,
                 e.ExpenseDateUtc,
-                e.CreatedAtUtc))
+                e.CreatedAtUtc,
+                e.IsReversed,
+                e.ReversedAtUtc,
+                e.ReversalReason,
+                e.ReversedByName))
             .ToListAsync(ct);
 
         return PagedResult<ExpenseDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
@@ -342,13 +346,21 @@ public sealed class ExpenseService(
             expense.ExpenseDateUtc, expense.CreatedAtUtc);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken ct = default)
+    public async Task<ExpenseDto> ReverseAsync(Guid id, ReverseExpenseRequest request, CancellationToken ct = default)
     {
         var expense = await db.Expenses.Include(e => e.LedgerAccount).FirstOrDefaultAsync(e => e.Id == id, ct)
                       ?? throw new NotFoundException(nameof(Expense), id);
+        if (expense.IsReversed)
+            throw new ConflictException("This expense is already reversed.");
 
-        expense.IsDeleted = true;
-        expense.DeletedAtUtc = DateTimeOffset.UtcNow;
+        var reason = request.Reason?.Trim();
+        if (reason is { Length: > MaxReversalReasonLength })
+            throw new DomainRuleException("The reason is too long.", "reason_too_long");
+
+        expense.IsReversed = true;
+        expense.ReversedAtUtc = DateTimeOffset.UtcNow;
+        expense.ReversalReason = string.IsNullOrEmpty(reason) ? null : reason;
+        expense.ReversedByName = currentUser.FullName;
 
         var cashOrBank = SystemAccountCodes.ForMethod(expense.PaymentMethod);
 
@@ -364,7 +376,14 @@ public sealed class ExpenseService(
             ]), ct);
 
         await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(expense.TenantId, ct);
+        return new ExpenseDto(
+            expense.Id, expense.Category, expense.LedgerAccount?.Code ?? string.Empty, expense.VendorName,
+            expense.Description, expense.Amount, expense.PaymentMethod, expense.ExpenseDateUtc, expense.CreatedAtUtc,
+            expense.IsReversed, expense.ReversedAtUtc, expense.ReversalReason, expense.ReversedByName);
     }
+
+    private const int MaxReversalReasonLength = 300;
 }
 
 public sealed class FinancialReportService(AppDbContext db) : IFinancialReportService
@@ -575,11 +594,11 @@ public sealed class DashboardService(
             .Select(p => (decimal?)p.TotalAmount).SumAsync(ct) ?? 0m;
 
         var monthlyExpensesOnly = await db.Expenses.AsNoTracking()
-            .Where(e => e.ExpenseDateUtc >= monthStart)
+            .Where(e => !e.IsReversed && e.ExpenseDateUtc >= monthStart)
             .Select(e => (decimal?)e.Amount).SumAsync(ct) ?? 0m;
 
         var monthlyMaterialsExpenseOnly = await db.Expenses.AsNoTracking()
-            .Where(e => e.ExpenseDateUtc >= monthStart && e.Category == ExpenseCategory.Materials)
+            .Where(e => !e.IsReversed && e.ExpenseDateUtc >= monthStart && e.Category == ExpenseCategory.Materials)
             .Select(e => (decimal?)e.Amount).SumAsync(ct) ?? 0m;
 
         var monthlyExp = monthlyExpensesOnly + monthlyMaterialPurchases;
@@ -628,7 +647,7 @@ public sealed class DashboardService(
             .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.Amount) })
             .ToListAsync(ct);
         var expSeriesRows = await db.Expenses.AsNoTracking()
-            .Where(e => e.ExpenseDateUtc >= sixMonthsAgo)
+            .Where(e => !e.IsReversed && e.ExpenseDateUtc >= sixMonthsAgo)
             .GroupBy(e => new { e.ExpenseDateUtc.Year, e.ExpenseDateUtc.Month })
             .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.Amount) })
             .ToListAsync(ct);

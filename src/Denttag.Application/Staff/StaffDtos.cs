@@ -97,7 +97,22 @@ public sealed record AuditLogDto(
     string? IpAddress,
     DateTimeOffset CreatedAtUtc);
 
+/// <summary>
+/// Audit log filters. EntityTypes is a comma-separated list (e.g. "Expense,Payment"); From/To are
+/// lab-local days, inclusive.
+/// </summary>
+public sealed record AuditLogFilter(
+    string? EntityType = null,
+    string? Action = null,
+    string? EntityId = null,
+    DateOnly? From = null,
+    DateOnly? To = null,
+    string? EntityTypes = null);
+
 public interface IAuditLogQueryService
 {
-    Task<PagedResult<AuditLogDto>> ListAsync(PagedQuery query, string? entityType, string? action, CancellationToken ct = default);
+    Task<PagedResult<AuditLogDto>> ListAsync(PagedQuery query, string? entityType, string? action, CancellationToken ct = default) =>
+        ListAsync(query, new AuditLogFilter(entityType, action), ct);
+
+    Task<PagedResult<AuditLogDto>> ListAsync(PagedQuery query, AuditLogFilter filter, CancellationToken ct = default);
 }

@@ -393,7 +393,7 @@ public sealed class DocumentExportService(
     {
         var invQ = db.Invoices.AsNoTracking().Where(i => i.Status != InvoiceStatus.Voided);
         var payQ = db.Payments.AsNoTracking().Include(p => p.Doctor).Where(p => !p.IsReversed);
-        var expQ = db.Expenses.AsNoTracking().AsQueryable();
+        var expQ = db.Expenses.AsNoTracking().Where(e => !e.IsReversed);
         var purQ = db.MaterialPurchases.AsNoTracking().AsQueryable();
 
         if (fromDate.HasValue)

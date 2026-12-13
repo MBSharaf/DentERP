@@ -75,8 +75,12 @@ public sealed class AuditLogsController(IAuditLogQueryService auditService) : Co
         [FromQuery] PagedQuery query,
         [FromQuery] string? entityType,
         [FromQuery] string? action,
+        [FromQuery] string? entityTypes,
+        [FromQuery] string? entityId,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
         CancellationToken ct) =>
-        Ok(await auditService.ListAsync(query, entityType, action, ct));
+        Ok(await auditService.ListAsync(query, new AuditLogFilter(entityType, action, entityId, from, to, entityTypes), ct));
 }
 
 [ApiController]

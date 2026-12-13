@@ -13,10 +13,11 @@ import {
   UsersThree,
   X,
 } from '../components/icons'
+import { AuditLogPanel } from '../components/audit/AuditLogPanel'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { authedFetch, authedJson, fetchAuthedBlobUrl, type UserPermissions } from '../api/client'
-import { ROLE_LABELS, fmtDate, fmtMoney } from '../api/enums'
+import { ROLE_LABELS, fmtMoney } from '../api/enums'
 import { LAB_LOGO_QUERY_KEY } from '../components/LabLogo'
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
@@ -95,16 +96,6 @@ interface StaffMemberDto {
   allowedStagesCsv: string
   allowedCategoriesCsv: string
   permissions: UserPermissions
-}
-
-interface AuditLogDto {
-  id: string
-  actorName: string
-  actorRole: string
-  action: string
-  entityType: string
-  entityId: string
-  createdAtUtc: string
 }
 
 const STAGE_OPTIONS = [
@@ -309,12 +300,6 @@ export function LabProfileView({ lang }: { lang: Lang }) {
       void queryClient.invalidateQueries({ queryKey: ['lab-reset-requests'] })
       showToast(lang === 'ar' ? `تم إصدار كود الاستعادة (${res.oneTimeCode}) بنجاح.` : `Reset code issued: ${res.oneTimeCode}`)
     },
-  })
-
-  const auditQuery = useQuery({
-    queryKey: ['lab-audit'],
-    queryFn: () => authedJson<{ items: AuditLogDto[] }>('/api/v1/lab/audit-logs?pageSize=50'),
-    enabled: tab === 'audit',
   })
 
   useEffect(() => {
@@ -1316,30 +1301,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
       )}
 
       {/* Tab 4: Audit Log */}
-      {tab === 'audit' && (
-        <Card className="overflow-hidden">
-          <table className="w-full text-start text-xs">
-            <thead>
-              <tr className="border-b" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
-                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
-                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'المستخدم' : 'Actor'}</th>
-                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'الإجراء' : 'Action'}</th>
-                <th className="px-4 py-2.5 text-start">{lang === 'ar' ? 'العنصر' : 'Entity'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(auditQuery.data?.items ?? []).map((a) => (
-                <tr key={a.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
-                  <td className="px-4 py-2.5 font-num">{fmtDate(a.createdAtUtc)}</td>
-                  <td className="px-4 py-2.5 font-semibold">{a.actorName} ({a.actorRole})</td>
-                  <td className="px-4 py-2.5 font-mono-code">{a.action}</td>
-                  <td className="px-4 py-2.5">{a.entityType}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
-      )}
+      {tab === 'audit' && <AuditLogPanel lang={lang} />}
 
       {/* Edit Staff Permissions Modal */}
       {editingStaff && (

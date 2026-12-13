@@ -141,11 +141,21 @@ public sealed class ExpensesController(IExpenseService expenseService) : Control
         return Created($"/api/v1/expenses/{created.Id}", created);
     }
 
+    /// <summary>
+    /// Reverses a wrong expense. It stays in the list marked reversed, and a journal entry dated today
+    /// puts the money back, so the books of a closed day or period are never rewritten.
+    /// </summary>
+    [HttpPost("{id:guid}/reverse")]
+    [ProducesResponseType(typeof(ExpenseDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<ExpenseDto>> Reverse(Guid id, [FromBody] ReverseExpenseRequest request, CancellationToken ct) =>
+        Ok(await expenseService.ReverseAsync(id, request, ct));
+
+    /// <summary>Older clients call DELETE; it reverses the expense without a reason.</summary>
     [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
-        await expenseService.DeleteAsync(id, ct);
+        await expenseService.ReverseAsync(id, new ReverseExpenseRequest(null), ct);
         return NoContent();
     }
 }
@@ -199,4 +209,23 @@ public sealed class DashboardController(IDashboardService dashboardService) : Co
         [FromQuery] string period = "monthly",
         CancellationToken ct = default) =>
         Ok(await dashboardService.GetExecutiveDashboardAsync(period, ct));
+}
+
+[ApiController]
+[Route("api/v1/accounting/period-lock")]
+[Authorize(Policy = PermissionPolicies.FinanceAccess)]
+[Produces("application/json")]
+public sealed class PeriodLockController(IPeriodLockService periodLock) : ControllerBase
+{
+    [HttpGet]
+    [ProducesResponseType(typeof(PeriodLockDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PeriodLockDto>> Get(CancellationToken ct) =>
+        Ok(await periodLock.GetAsync(ct));
+
+    /// <summary>Locks the books through a past day, or reopens them with a null date. Owner only.</summary>
+    [HttpPut]
+    [Authorize(Policy = PermissionPolicies.LabOwnerOnly)]
+    [ProducesResponseType(typeof(PeriodLockDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PeriodLockDto>> Set([FromBody] SetPeriodLockRequest request, CancellationToken ct) =>
+        Ok(await periodLock.SetAsync(request, ct));
 }

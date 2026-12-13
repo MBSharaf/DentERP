@@ -108,13 +108,33 @@ public sealed record ExpenseDto(
     decimal Amount,
     PaymentMethod PaymentMethod,
     DateTimeOffset ExpenseDateUtc,
-    DateTimeOffset CreatedAtUtc);
+    DateTimeOffset CreatedAtUtc,
+    bool IsReversed = false,
+    DateTimeOffset? ReversedAtUtc = null,
+    string? ReversalReason = null,
+    string? ReversedByName = null);
+
+public sealed record ReverseExpenseRequest(string? Reason);
+
+/// <summary>
+/// The books are closed through LockedThrough (a lab-local day): nothing can be posted on or before it.
+/// Null means nothing is locked.
+/// </summary>
+public sealed record PeriodLockDto(DateOnly? LockedThrough, DateTimeOffset? LockedAtUtc, string? LockedByName);
+
+public sealed record SetPeriodLockRequest(DateOnly? LockedThrough);
+
+public interface IPeriodLockService
+{
+    Task<PeriodLockDto> GetAsync(CancellationToken ct = default);
+    Task<PeriodLockDto> SetAsync(SetPeriodLockRequest request, CancellationToken ct = default);
+}
 
 public interface IExpenseService
 {
     Task<PagedResult<ExpenseDto>> ListAsync(PagedQuery query, ExpenseCategory? category, DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct = default);
     Task<ExpenseDto> CreateAsync(UpsertExpenseRequest request, CancellationToken ct = default);
-    Task DeleteAsync(Guid id, CancellationToken ct = default);
+    Task<ExpenseDto> ReverseAsync(Guid id, ReverseExpenseRequest request, CancellationToken ct = default);
 }
 
 public sealed record DoctorStatementRowDto(

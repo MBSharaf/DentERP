@@ -8,7 +8,7 @@ import {
   FileXls,
   Plus,
   Scales,
-  Trash,
+  ShieldCheck,
   Wallet,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -23,8 +23,14 @@ import {
   fmtMoney,
   pickLang,
 } from '../api/enums'
+import { PeriodLockCard } from '../components/accounting/PeriodLockCard'
+import { ReverseExpenseDialog } from '../components/accounting/ReverseExpenseDialog'
 import { TreasuryPanel } from '../components/accounting/TreasuryPanel'
+import { AuditLogPanel } from '../components/audit/AuditLogPanel'
+import { Badge } from '../components/ui/Badge'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { Modal } from '../components/ui/Modal'
 import type { Lang } from '../i18n/translations'
 
 interface ProfitAndLossDto {
@@ -61,6 +67,9 @@ interface ExpenseDto {
   amount: number
   paymentMethod: number
   expenseDateUtc: string
+  isReversed?: boolean
+  reversalReason?: string | null
+  reversedByName?: string | null
 }
 
 interface AgingReceivablesDto {
@@ -101,7 +110,9 @@ interface AccountingViewProps {
 
 export function AccountingView({ lang, financeLocked, isOwner = false }: AccountingViewProps) {
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'pnl' | 'treasury' | 'payments' | 'expenses' | 'aging' | 'trial'>('pnl')
+  const [tab, setTab] = useState<'pnl' | 'treasury' | 'payments' | 'expenses' | 'aging' | 'trial' | 'control'>('pnl')
+  const [reversingExpense, setReversingExpense] = useState<ExpenseDto | null>(null)
+  const [reversingPayment, setReversingPayment] = useState<PaymentDto | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
   // New Payment state
@@ -189,9 +200,11 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
   const reversePaymentMutation = useMutation({
     mutationFn: (id: string) => authedJson(`/api/v1/payments/${id}/reverse`, { method: 'POST' }),
     onSuccess: () => {
+      setReversingPayment(null)
       invalidate()
       showToast(lang === 'ar' ? 'تم عكس الدفعة والقيد المحاسبي.' : 'Payment reversed.')
     },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
 
   const createExpenseMutation = useMutation({
@@ -213,14 +226,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
       invalidate()
       showToast(lang === 'ar' ? 'تم تسجيل المصروف وترحيله في دفتر الأستاذ.' : 'Expense posted to general ledger.')
     },
-  })
-
-  const deleteExpenseMutation = useMutation({
-    mutationFn: (id: string) => authedJson(`/api/v1/expenses/${id}`, { method: 'DELETE' }),
-    onSuccess: () => {
-      invalidate()
-      showToast(lang === 'ar' ? 'تم حذف المصروف وعكس القيد.' : 'Expense removed & reversed.')
-    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
 
   const pnl = pnlQuery.data
@@ -245,6 +251,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
             ['expenses', Wallet, lang === 'ar' ? 'مصروفات المعمل' : 'Lab Expenses'],
             ['aging', ClockCountdown, lang === 'ar' ? 'أعمار الديون' : 'Aging Receivables'],
             ['trial', Scales, lang === 'ar' ? 'ميزان المراجعة (القيد المزدوج)' : 'Trial Balance'],
+            ['control', ShieldCheck, pickLang(lang, 'الرقابة وقفل الفترة', 'Audit & period lock', 'Contrôle et clôture')],
           ] as const
         ).map(([key, Icon, label]) => (
           <button
@@ -274,6 +281,55 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
       </div>
 
       {tab === 'treasury' && <TreasuryPanel lang={lang} isOwner={isOwner} onToast={showToast} />}
+
+      {tab === 'control' && (
+        <div className="space-y-4">
+          <PeriodLockCard lang={lang} isOwner={isOwner} onToast={showToast} />
+          <AuditLogPanel lang={lang} initialGroup="money" />
+        </div>
+      )}
+
+      {reversingExpense && (
+        <ReverseExpenseDialog
+          lang={lang}
+          expense={reversingExpense}
+          onClose={() => setReversingExpense(null)}
+          onDone={() => {
+            setReversingExpense(null)
+            invalidate()
+            showToast(pickLang(lang, 'المصروف اتلغى بقيد عكسي.', 'Expense reversed.', 'Dépense contrepassée.'))
+          }}
+        />
+      )}
+
+      {reversingPayment && (
+        <Modal
+          open
+          size="sm"
+          onClose={() => setReversingPayment(null)}
+          dismissible={!reversePaymentMutation.isPending}
+          title={pickLang(lang, `تعكس التحصيل ${reversingPayment.receiptNumber}؟`, `Reverse payment ${reversingPayment.receiptNumber}?`, `Contrepasser ${reversingPayment.receiptNumber} ?`)}
+          footer={
+            <div className="flex justify-end gap-2">
+              <Button onClick={() => setReversingPayment(null)} disabled={reversePaymentMutation.isPending}>
+                {pickLang(lang, 'رجوع', 'Back', 'Retour')}
+              </Button>
+              <Button variant="danger" loading={reversePaymentMutation.isPending} onClick={() => reversePaymentMutation.mutate(reversingPayment.id)}>
+                {pickLang(lang, 'اعكس التحصيل', 'Reverse payment', 'Contrepasser')}
+              </Button>
+            </div>
+          }
+        >
+          <p className="text-sm" style={{ color: 'var(--ink-secondary)' }}>
+            {pickLang(
+              lang,
+              `${fmtMoney(reversingPayment.amount, lang)} من ${reversingPayment.doctorNameAr}. المبلغ هيرجع على حساب الدكتور والفواتير اللي اتسددت بيه هترجع مفتوحة.`,
+              `${fmtMoney(reversingPayment.amount, lang)} from ${reversingPayment.doctorNameEn}. The amount goes back on the doctor's account and the invoices it paid reopen.`,
+              `${fmtMoney(reversingPayment.amount, lang)} — ${reversingPayment.doctorNameEn}.`,
+            )}
+          </p>
+        </Modal>
+      )}
 
       {/* Tab 1: Profit & Loss */}
       {tab === 'pnl' && pnl && (
@@ -413,7 +469,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
                       {!p.isReversed && (
                         <button
                           type="button"
-                          onClick={() => reversePaymentMutation.mutate(p.id)}
+                          onClick={() => setReversingPayment(p)}
                           className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-semibold"
                         >
                           <ArrowCounterClockwise size={12} />
@@ -473,21 +529,37 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
                   <th className="px-4 py-3 text-start">{lang === 'ar' ? 'الوصف' : 'Description'}</th>
                   <th className="px-4 py-3 text-start">{lang === 'ar' ? 'التاريخ' : 'Date'}</th>
                   <th className="px-4 py-3 text-end">{lang === 'ar' ? 'المبلغ' : 'Amount'}</th>
-                  <th className="px-4 py-3 text-end">{lang === 'ar' ? 'حذف' : 'Del'}</th>
+                  <th className="px-4 py-3 text-end">{pickLang(lang, 'إجراء', 'Action', 'Action')}</th>
                 </tr>
               </thead>
               <tbody>
                 {(expensesQuery.data?.items ?? []).map((e) => (
-                  <tr key={e.id} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
+                  <tr key={e.id} className="border-b" style={{ borderColor: 'var(--border-hairline)', opacity: e.isReversed ? 0.6 : 1 }}>
                     <td className="px-4 py-3 font-semibold">{lang === 'ar' ? EXPENSE_CATEGORY_LABELS[e.category]?.ar : EXPENSE_CATEGORY_LABELS[e.category]?.en}</td>
                     <td className="px-4 py-3">{e.vendorName}</td>
-                    <td className="px-4 py-3">{e.description}</td>
+                    <td className="px-4 py-3">
+                      {e.description}
+                      {e.isReversed && e.reversalReason && (
+                        <span className="block text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                          {pickLang(lang, 'السبب:', 'Reason:', 'Motif :')} {e.reversalReason}
+                        </span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 font-num">{fmtDate(e.expenseDateUtc)}</td>
-                    <td className={`px-4 py-3 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(e.amount, lang)}</td>
+                    <td className={`px-4 py-3 text-end font-num font-bold ${e.isReversed ? 'line-through' : ''} ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(e.amount, lang)}</td>
                     <td className="px-4 py-3 text-end">
-                      <button type="button" onClick={() => deleteExpenseMutation.mutate(e.id)} className="btn-surface inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
-                        <Trash size={14} />
-                      </button>
+                      {e.isReversed ? (
+                        <Badge tone="neutral">{pickLang(lang, 'ملغي', 'Reversed', 'Contrepassé')}</Badge>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setReversingExpense(e)}
+                          className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-semibold"
+                        >
+                          <ArrowCounterClockwise size={12} />
+                          {pickLang(lang, 'إلغاء بقيد عكسي', 'Reverse', 'Contrepasser')}
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

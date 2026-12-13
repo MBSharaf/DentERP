@@ -453,6 +453,8 @@ function TransferDialog({
         body: JSON.stringify({ from, to, amount: value, notes: notes.trim() || null }),
       }),
     onSuccess: onDone,
+    // The dialog shows the error itself; this keeps the global toast from repeating it.
+    onError: () => {},
   })
 
   const accountSelect = (val: number, set: (n: number) => void) => (
@@ -536,6 +538,8 @@ function CashCloseDialog({ lang, today, onClose, onDone }: { lang: Lang; today: 
         body: JSON.stringify({ date, countedBalance: countedValue, notes: notes.trim() || null }),
       }),
     onSuccess: onDone,
+    // The dialog shows the error itself; this keeps the global toast from repeating it.
+    onError: () => {},
   })
 
   const row = (label: string, value: number, tone?: string) => (
@@ -688,6 +692,8 @@ function OpeningBalancesDialog({ lang, onClose, onDone }: { lang: Lang; onClose:
       })
     },
     onSuccess: onDone,
+    // The dialog shows the error itself; this keeps the global toast from repeating it.
+    onError: () => {},
   })
 
   return (
