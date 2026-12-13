@@ -41,7 +41,13 @@ public static class SystemAccountCodes
         [TreasuryAccount.Cash, TreasuryAccount.Wallets, TreasuryAccount.Bank];
 }
 
-public sealed record PostJournalLineInput(string AccountCode, decimal Debit, decimal Credit, Guid? DoctorId = null);
+public sealed record PostJournalLineInput(
+    string AccountCode,
+    decimal Debit,
+    decimal Credit,
+    Guid? DoctorId = null,
+    Guid? CostCenterId = null,
+    string? Memo = null);
 
 public sealed record PostJournalRequest(
     string SourceType,
@@ -97,7 +103,8 @@ public sealed record UpsertExpenseRequest(
     string Description,
     decimal Amount,
     PaymentMethod PaymentMethod,
-    DateTimeOffset? ExpenseDateUtc = null);
+    DateTimeOffset? ExpenseDateUtc = null,
+    Guid? CostCenterId = null);
 
 public sealed record ExpenseDto(
     Guid Id,

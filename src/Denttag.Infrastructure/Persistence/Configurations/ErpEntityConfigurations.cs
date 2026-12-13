@@ -229,6 +229,9 @@ public sealed class AccountingConfigs :
         b.HasIndex(x => new { x.TenantId, x.LedgerAccountId });
         b.HasOne(x => x.JournalEntry).WithMany(j => j.Lines).HasForeignKey(x => x.JournalEntryId).OnDelete(DeleteBehavior.Cascade);
         b.HasOne(x => x.LedgerAccount).WithMany().HasForeignKey(x => x.LedgerAccountId).OnDelete(DeleteBehavior.Restrict);
+        b.HasOne(x => x.CostCenter).WithMany().HasForeignKey(x => x.CostCenterId).OnDelete(DeleteBehavior.Restrict);
+        b.HasIndex(x => new { x.TenantId, x.CostCenterId });
+        b.Property(x => x.Memo).HasMaxLength(200);
     }
 
     public void Configure(EntityTypeBuilder<Expense> b)
@@ -320,5 +323,15 @@ public sealed class CashCloseConfig : IEntityTypeConfiguration<CashClose>
         b.HasIndex(x => new { x.TenantId, x.BusinessDate }).IsUnique();
         b.Property(x => x.Notes).HasMaxLength(500);
         b.Property(x => x.ClosedByName).HasMaxLength(200).IsRequired();
+    }
+}
+
+public sealed class CostCenterConfig : IEntityTypeConfiguration<CostCenter>
+{
+    public void Configure(EntityTypeBuilder<CostCenter> b)
+    {
+        b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+        b.Property(x => x.Code).HasMaxLength(24).IsRequired();
+        b.Property(x => x.Name).HasMaxLength(120).IsRequired();
     }
 }

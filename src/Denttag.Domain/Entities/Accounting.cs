@@ -69,6 +69,9 @@ public sealed class LedgerAccount : BaseEntity, ITenantEntity
     public string NameEn { get; set; } = string.Empty;
     public AccountType AccountType { get; set; }
     public bool IsSystemAccount { get; set; } = true;
+
+    /// <summary>Lab-added accounts can be retired; retired accounts keep their history but take no new postings.</summary>
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class JournalEntry : BaseEntity, ITenantEntity
@@ -94,6 +97,25 @@ public sealed class JournalLine : BaseEntity, ITenantEntity
     public Guid? DoctorId { get; set; }
     public decimal Debit { get; set; }
     public decimal Credit { get; set; }
+
+    /// <summary>Optional cost center (a department, a branch, a product line) for analysis.</summary>
+    public Guid? CostCenterId { get; set; }
+    public CostCenter? CostCenter { get; set; }
+
+    /// <summary>Optional note for this line only, e.g. on a manual journal.</summary>
+    public string? Memo { get; set; }
+}
+
+/// <summary>
+/// A label the lab puts on revenue and expense lines to see profit by department, branch or product
+/// line, e.g. "Zirconia", "CAD/CAM", "Branch 2".
+/// </summary>
+public sealed class CostCenter : BaseEntity, ITenantEntity
+{
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class Expense : BaseEntity, ITenantEntity, ISoftDeletable
@@ -109,6 +131,7 @@ public sealed class Expense : BaseEntity, ITenantEntity, ISoftDeletable
     public DateTimeOffset ExpenseDateUtc { get; set; } = DateTimeOffset.UtcNow;
     public string? ReceiptStorageKey { get; set; }
     public Guid CreatedByUserId { get; set; }
+    public Guid? CostCenterId { get; set; }
 
     /// <summary>
     /// A wrong expense is reversed, not deleted: it stays in the list marked reversed, and a

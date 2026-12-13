@@ -3056,6 +3056,450 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/accounting/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerAccountDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateLedgerAccountRequest"];
+                    "text/json": components["schemas"]["CreateLedgerAccountRequest"];
+                    "application/*+json": components["schemas"]["CreateLedgerAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerAccountDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/accounts/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateLedgerAccountRequest"];
+                    "text/json": components["schemas"]["UpdateLedgerAccountRequest"];
+                    "application/*+json": components["schemas"]["UpdateLedgerAccountRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerAccountDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/cost-centers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CostCenterDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertCostCenterRequest"];
+                    "text/json": components["schemas"]["UpsertCostCenterRequest"];
+                    "application/*+json": components["schemas"]["UpsertCostCenterRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CostCenterDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/cost-centers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertCostCenterRequest"];
+                    "text/json": components["schemas"]["UpsertCostCenterRequest"];
+                    "application/*+json": components["schemas"]["UpsertCostCenterRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CostCenterDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/cost-centers/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CostCenterReportDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/journals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    from?: string;
+                    to?: string;
+                    sourceType?: string;
+                    search?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfJournalEntryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateManualJournalRequest"];
+                    "text/json": components["schemas"]["CreateManualJournalRequest"];
+                    "application/*+json": components["schemas"]["CreateManualJournalRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JournalEntryDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/journals/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JournalEntryDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/journals/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReverseJournalRequest"];
+                    "text/json": components["schemas"]["ReverseJournalRequest"];
+                    "application/*+json": components["schemas"]["ReverseJournalRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["JournalEntryDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/ledger/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    costCenterId?: string;
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LedgerDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/overview": {
         parameters: {
             query?: never;
@@ -10034,6 +10478,32 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        CostCenterDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            isActive: boolean;
+        };
+        CostCenterReportDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["CostCenterReportRowDto"][];
+        };
+        CostCenterReportRowDto: {
+            /** Format: uuid */
+            costCenterId: null | string;
+            code: string;
+            name: string;
+            /** Format: double */
+            revenue: number | string;
+            /** Format: double */
+            expenses: number | string;
+            /** Format: double */
+            net: number | string;
+        };
         CreateAnnouncementRequest: {
             title: string;
             message: string;
@@ -10095,6 +10565,18 @@ export interface components {
             monthlyPriceEgp: number | string;
             /** @default true */
             acceptTerms: boolean;
+        };
+        CreateLedgerAccountRequest: {
+            code: string;
+            nameAr: string;
+            nameEn: null | string;
+            accountType: components["schemas"]["AccountType"];
+        };
+        CreateManualJournalRequest: {
+            description: string;
+            lines: components["schemas"]["ManualJournalLineInput"][];
+            /** Format: date */
+            date?: null | string;
         };
         CreateMillingBlockRequest: {
             blockName: string;
@@ -10804,6 +11286,41 @@ export interface components {
             discountAmount?: null | number | string;
             notes?: null | string;
         };
+        JournalEntryDto: {
+            /** Format: uuid */
+            id: string;
+            entryNumber: string;
+            /** Format: date-time */
+            entryDateUtc: string;
+            sourceType: string;
+            /** Format: uuid */
+            sourceId: null | string;
+            description: string;
+            /** Format: double */
+            total: number | string;
+            isManual: boolean;
+            /** Format: uuid */
+            reversedByEntryId: null | string;
+            /** Format: uuid */
+            reversesEntryId: null | string;
+            lines: components["schemas"]["JournalLineDto"][];
+        };
+        JournalLineDto: {
+            accountCode: string;
+            accountNameAr: string;
+            accountNameEn: string;
+            /** Format: double */
+            debit: number | string;
+            /** Format: double */
+            credit: number | string;
+            /** Format: uuid */
+            doctorId: null | string;
+            doctorName: null | string;
+            /** Format: uuid */
+            costCenterId: null | string;
+            costCenterName: null | string;
+            memo: null | string;
+        };
         LabApprovalRequestDto: {
             /** Format: uuid */
             labId: string;
@@ -10907,6 +11424,50 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        LedgerAccountDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            accountType: components["schemas"]["AccountType"];
+            isSystemAccount: boolean;
+            isActive: boolean;
+        };
+        LedgerDto: {
+            account: components["schemas"]["LedgerAccountDto"];
+            /** Format: date */
+            from: null | string;
+            /** Format: date */
+            to: null | string;
+            /** Format: double */
+            openingBalance: number | string;
+            /** Format: double */
+            totalDebit: number | string;
+            /** Format: double */
+            totalCredit: number | string;
+            /** Format: double */
+            closingBalance: number | string;
+            lines: components["schemas"]["PagedResultOfLedgerLineDto"];
+        };
+        LedgerLineDto: {
+            /** Format: uuid */
+            journalEntryId: string;
+            entryNumber: string;
+            /** Format: date-time */
+            entryDateUtc: string;
+            sourceType: string;
+            description: string;
+            memo: null | string;
+            /** Format: double */
+            debit: number | string;
+            /** Format: double */
+            credit: number | string;
+            /** Format: double */
+            balance: number | string;
+            doctorName: null | string;
+            costCenterName: null | string;
+        };
         LinkCaseToBlockRequest: {
             /** Format: uuid */
             caseId: string;
@@ -10920,6 +11481,18 @@ export interface components {
         };
         LogoutRequest: {
             refreshToken?: null | string;
+        };
+        ManualJournalLineInput: {
+            accountCode: string;
+            /** Format: double */
+            debit: number | string;
+            /** Format: double */
+            credit: number | string;
+            /** Format: uuid */
+            doctorId?: null | string;
+            /** Format: uuid */
+            costCenterId?: null | string;
+            memo?: null | string;
         };
         MaterialPurchaseDto: {
             /** Format: uuid */
@@ -11303,6 +11876,19 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PagedResultOfJournalEntryDto: {
+            items: components["schemas"]["JournalEntryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
         PagedResultOfLabApprovalRequestDto: {
             items: components["schemas"]["LabApprovalRequestDto"][];
             /** Format: int32 */
@@ -11318,6 +11904,19 @@ export interface components {
         };
         PagedResultOfLabTenantSummaryDto: {
             items: components["schemas"]["LabTenantSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfLedgerLineDto: {
+            items: components["schemas"]["LedgerLineDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -12137,6 +12736,9 @@ export interface components {
         ReverseExpenseRequest: {
             reason: null | string;
         };
+        ReverseJournalRequest: {
+            reason: null | string;
+        };
         ReviewGracePeriodInput: {
             approve: boolean;
             /** Format: int32 */
@@ -12851,6 +13453,11 @@ export interface components {
             customInvoiceFields: components["schemas"]["CustomInvoiceField"][];
             displayOptions: components["schemas"]["InvoiceDisplayOptions"];
         };
+        UpdateLedgerAccountRequest: {
+            nameAr: string;
+            nameEn: null | string;
+            isActive: boolean;
+        };
         UpdateMillingBlockStatusRequest: {
             status: components["schemas"]["MillingBlockStatus"];
         };
@@ -12897,6 +13504,12 @@ export interface components {
         };
         UpdateTicketStatusRequest: {
             status: components["schemas"]["SupportTicketStatus"];
+        };
+        UpsertCostCenterRequest: {
+            code: string;
+            name: string;
+            /** @default true */
+            isActive: boolean;
         };
         UpsertDepartmentRequest: {
             code: null | string;
@@ -12965,6 +13578,8 @@ export interface components {
             paymentMethod: components["schemas"]["PaymentMethod"];
             /** Format: date-time */
             expenseDateUtc?: null | string;
+            /** Format: uuid */
+            costCenterId?: null | string;
         };
         UpsertInventoryItemRequest: {
             name: string;

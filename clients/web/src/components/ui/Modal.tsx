@@ -27,6 +27,11 @@ interface ModalProps {
  * Accessible dialog: portal, labelled by its title, Esc to close, focus kept inside while open
  * and handed back to the opener on close, page scroll locked underneath.
  */
+const CLOSE_LABELS: Record<string, string> = { ar: 'إغلاق', en: 'Close', fr: 'Fermer' }
+
+/** The close button's name in the page language, for dialogs that do not pass one. */
+const defaultCloseLabel = () => CLOSE_LABELS[document.documentElement.lang] ?? CLOSE_LABELS.en
+
 export function Modal({
   open,
   onClose,
@@ -36,7 +41,7 @@ export function Modal({
   footer,
   size = 'md',
   dismissible = true,
-  closeLabel = 'Close',
+  closeLabel,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -115,7 +120,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             disabled={!dismissible}
-            aria-label={closeLabel}
+            aria-label={closeLabel ?? defaultCloseLabel()}
             className="-me-1.5 grid size-9 shrink-0 place-items-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink disabled:opacity-40"
           >
             <X size={16} />

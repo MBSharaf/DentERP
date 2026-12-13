@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { sourceLabel } from './ledgerShared'
 import { useState } from 'react'
 import { authedJson } from '../../api/client'
 import { fmtDate, fmtMoney, pickLang } from '../../api/enums'
@@ -77,28 +78,12 @@ const roundMoney = (n: number) => Math.round(n * CENTS) / CENTS
 /** The calendar day part of an ISO timestamp, e.g. "2026-12-13". */
 const isoDay = (iso: string) => iso.slice(0, ISO_DAY_LENGTH)
 
-const SOURCE_LABELS: Record<string, [string, string, string]> = {
-  Payment: ['تحصيل من دكتور', 'Doctor payment', 'Paiement dentiste'],
-  PaymentReversal: ['إلغاء تحصيل', 'Payment reversed', 'Paiement annulé'],
-  Expense: ['مصروف', 'Expense', 'Dépense'],
-  ExpenseReversal: ['إلغاء مصروف', 'Expense reversed', 'Dépense annulée'],
-  MaterialPurchase: ['شراء خامات', 'Material purchase', 'Achat de matériaux'],
-  SupplierPayment: ['سداد لمورد', 'Supplier payment', 'Paiement fournisseur'],
-  OutsourcingPayment: ['دفع تصنيع خارجي', 'Outsourcing payment', 'Paiement sous-traitance'],
-  TreasuryTransfer: ['تحويل بين الحسابات', 'Transfer', 'Virement interne'],
-  OpeningBalance: ['رصيد أول المدة', 'Opening balance', "Solde d'ouverture"],
-  CashOverShort: ['فرق جرد الخزنة', 'Cash count difference', 'Écart de caisse'],
-}
 
 const accountLabel = (lang: Lang, id: number) => {
   const a = ACCOUNTS.find((x) => x.id === id) ?? ACCOUNTS[0]
   return pickLang(lang, a.ar, a.en, a.fr)
 }
 
-const sourceLabel = (lang: Lang, source: string) => {
-  const l = SOURCE_LABELS[source]
-  return l ? pickLang(lang, l[0], l[1], l[2]) : source
-}
 
 const toNumber = (v: string) => {
   const n = Number(v.replaceAll(',', ''))

@@ -25,7 +25,9 @@ public sealed class AccountingEngine(
                 l.AccountCode,
                 decimal.Round(l.Debit, 5, MidpointRounding.AwayFromZero),
                 decimal.Round(l.Credit, 5, MidpointRounding.AwayFromZero),
-                l.DoctorId))
+                l.DoctorId,
+                l.CostCenterId,
+                string.IsNullOrWhiteSpace(l.Memo) ? null : l.Memo.Trim()))
             .ToList();
 
         if (nonZeroLines.Count < 2)
@@ -55,7 +57,8 @@ public sealed class AccountingEngine(
             .Where(a => a.TenantId == tenantId)
             .ToDictionaryAsync(a => a.Code, ct);
 
-        if (accounts.Count < DefaultChartOfAccountsSeeder.StandardAccounts.Length)
+        // Seed by code, not by count: a lab's own accounts must not hide a missing standard one.
+        if (DefaultChartOfAccountsSeeder.StandardAccounts.Any(s => !accounts.ContainsKey(s.Code)))
         {
             var seeder = new DefaultChartOfAccountsSeeder(db);
             await seeder.SeedAsync(tenantId, ct);
@@ -88,6 +91,8 @@ public sealed class AccountingEngine(
                 DoctorId = line.DoctorId,
                 Debit = line.Debit,
                 Credit = line.Credit,
+                CostCenterId = line.CostCenterId,
+                Memo = line.Memo,
             });
         }
 

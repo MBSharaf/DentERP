@@ -38,6 +38,7 @@ public sealed class AppDbContext(
     public DbSet<JournalLine> JournalLines => Set<JournalLine>();
     public DbSet<Expense> Expenses => Set<Expense>();
     public DbSet<CashClose> CashCloses => Set<CashClose>();
+    public DbSet<CostCenter> CostCenters => Set<CostCenter>();
     public DbSet<Supplier> Suppliers => Set<Supplier>();
     public DbSet<InventoryItem> InventoryItems => Set<InventoryItem>();
     public DbSet<MaterialPurchase> MaterialPurchases => Set<MaterialPurchase>();

@@ -469,6 +469,9 @@ interface PreviewDb {
   tickets: SupportTicketDetail[]
   notifications: (AppNotificationItem & { targetScope: 'platform' | string })[]
   auditLogs: PlatformAuditLogItem[]
+  costCenters?: { id: string; tenantId: string; code: string; name: string; isActive: boolean }[]
+  ledgerAccounts?: { tenantId: string; code: string; nameAr: string; nameEn: string; accountType: number }[]
+  manualJournals?: PreviewJournal[]
   periodLocks?: Record<string, { lockedThrough: string | null; lockedAtUtc: string | null; lockedByName: string | null }>
   resetRequests: PreviewResetRequest[]
   /** Doctor portal state; optional so previews saved before the portal existed keep loading. */
@@ -2229,6 +2232,31 @@ export function resetDemoPreviewDb(): void {
   const fresh = buildInitialDb()
   saveDb(fresh)
 }
+
+interface PreviewJournal {
+  id: string
+  tenantId: string
+  entryNumber: string
+  entryDateUtc: string
+  sourceType: 'Manual' | 'ManualReversal'
+  description: string
+  reversesEntryId: string | null
+  lines: { accountCode: string; debit: number; credit: number; doctorId: string | null; costCenterId: string | null; memo: string | null }[]
+}
+
+/** The standard chart of accounts, as the server seeds it. */
+const PREVIEW_ACCOUNTS: { code: string; nameAr: string; nameEn: string; accountType: number }[] = [
+  { code: '1101', nameAr: 'الخزنة (كاش)', nameEn: 'Cash drawer', accountType: 0 },
+  { code: '1102', nameAr: 'إنستا باي والمحافظ', nameEn: 'InstaPay & wallets', accountType: 0 },
+  { code: '1103', nameAr: 'البنك', nameEn: 'Bank', accountType: 0 },
+  { code: '1200', nameAr: 'ذمم الأطباء', nameEn: 'Doctors receivables', accountType: 0 },
+  { code: '2100', nameAr: 'الموردين', nameEn: 'Suppliers payable', accountType: 1 },
+  { code: '3100', nameAr: 'أرصدة أول المدة', nameEn: 'Opening balance equity', accountType: 2 },
+  { code: '4100', nameAr: 'إيرادات التركيبات', nameEn: 'Prosthetics revenue', accountType: 3 },
+  { code: '5100', nameAr: 'خامات', nameEn: 'Materials', accountType: 4 },
+  { code: '5200', nameAr: 'أجور الفنيين', nameEn: 'Technician wages', accountType: 4 },
+  { code: '5300', nameAr: 'مصروفات تشغيل', nameEn: 'Operating expenses', accountType: 4 },
+]
 
 function jsonRes(body: unknown, status = 200): Response {
   return new Response(status === 204 ? null : JSON.stringify(body), {
@@ -4315,6 +4343,140 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     exp.reversedByName = 'م. كريم منصور'
     saveDb(db)
     return expRevMatch[2] ? jsonRes(exp) : new Response(null, { status: 204 })
+  }
+
+  // -------------------- GENERAL LEDGER (preview: manual entries only) --------------------
+  const allAccounts = () => [
+    ...PREVIEW_ACCOUNTS.map((a) => ({ ...a, id: a.code, isSystemAccount: true, isActive: true })),
+    ...(db.ledgerAccounts ?? []).filter((a) => a.tenantId === tenantId).map((a) => ({ ...a, id: a.code, isSystemAccount: false, isActive: true })),
+  ].sort((a, b) => a.code.localeCompare(b.code))
+  const centersOf = () => (db.costCenters ??= []).filter((c) => c.tenantId === tenantId)
+  const journalsOf = () => (db.manualJournals ??= []).filter((j) => j.tenantId === tenantId)
+  const journalDto = (j: PreviewJournal) => {
+    const accounts = allAccounts()
+    return {
+      ...j,
+      sourceId: j.reversesEntryId,
+      total: j.lines.reduce((s, l) => s + l.debit, 0),
+      isManual: j.sourceType === 'Manual',
+      reversedByEntryId: journalsOf().find((r) => r.reversesEntryId === j.id)?.id ?? null,
+      lines: j.lines.map((l) => {
+        const a = accounts.find((x) => x.code === l.accountCode)
+        const doc = l.doctorId ? db.doctors.find((d) => d.id === l.doctorId) : undefined
+        return { ...l, accountNameAr: a?.nameAr ?? '', accountNameEn: a?.nameEn ?? '', doctorName: doc?.fullNameAr ?? null, costCenterName: centersOf().find((c) => c.id === l.costCenterId)?.name ?? null }
+      }),
+    }
+  }
+  const postJournal = (j: Omit<PreviewJournal, 'id' | 'tenantId' | 'entryNumber'>) => {
+    const seq = journalsOf().length + 1
+    const entry: PreviewJournal = { ...j, id: uid('je'), tenantId, entryNumber: `JE-${j.entryDateUtc.slice(0, 4)}-${String(seq).padStart(6, '0')}` }
+    db.manualJournals!.push(entry)
+    saveDb(db)
+    return entry
+  }
+
+  if (pathname === '/api/v1/accounting/accounts') {
+    if (method === 'POST') {
+      const body = getJsonBody<{ code: string; nameAr: string; nameEn?: string | null; accountType: number }>(init)
+      if (allAccounts().some((a) => a.code === body.code)) return jsonRes({ title: `Account ${body.code} already exists.`, code: 'account_exists' }, 409)
+      if (body.code[0] !== String(body.accountType + 1)) return jsonRes({ title: 'The code does not match the type.', code: 'account_code_type_mismatch' }, 400)
+      ;(db.ledgerAccounts ??= []).push({ tenantId, code: body.code, nameAr: body.nameAr, nameEn: body.nameEn || body.nameAr, accountType: body.accountType })
+      saveDb(db)
+      return jsonRes(allAccounts().find((a) => a.code === body.code), 201)
+    }
+    return jsonRes(allAccounts())
+  }
+
+  if (pathname === '/api/v1/accounting/cost-centers/report' && method === 'GET') {
+    const sum = (id: string | null, type: number) =>
+      journalsOf().flatMap((j) => j.lines).filter((l) => l.costCenterId === id && allAccounts().find((a) => a.code === l.accountCode)?.accountType === type)
+    const row = (id: string | null, code: string, name: string) => {
+      const revenue = sum(id, 3).reduce((s, l) => s + l.credit - l.debit, 0)
+      const expenses = sum(id, 4).reduce((s, l) => s + l.debit - l.credit, 0)
+      return { costCenterId: id, code, name, revenue, expenses, net: revenue - expenses }
+    }
+    return jsonRes({ from: qs.get('from') ?? cairoToday(), to: qs.get('to') ?? cairoToday(), rows: [...centersOf().map((c) => row(c.id, c.code, c.name)), row(null, '', '')] })
+  }
+
+  // Matches /accounting/cost-centers and /accounting/cost-centers/{id}.
+  const ccMatch = pathname.match(/^\/api\/v1\/accounting\/cost-centers(?:\/([^/]+))?$/)
+  if (ccMatch) {
+    if (method === 'GET') return jsonRes(centersOf())
+    const body = getJsonBody<{ code: string; name: string; isActive?: boolean }>(init)
+    if (method === 'POST') {
+      if (centersOf().some((c) => c.code === body.code)) return jsonRes({ title: `Cost center ${body.code} already exists.`, code: 'cost_center_exists' }, 409)
+      const c = { id: uid('cc'), tenantId, code: body.code, name: body.name, isActive: body.isActive ?? true }
+      db.costCenters!.push(c)
+      saveDb(db)
+      return jsonRes(c, 201)
+    }
+    const c = centersOf().find((x) => x.id === ccMatch[1])
+    if (!c) return jsonRes({ title: 'Not found' }, 404)
+    Object.assign(c, { code: body.code, name: body.name, isActive: body.isActive ?? true })
+    saveDb(db)
+    return jsonRes(c)
+  }
+
+  // Matches /accounting/ledger/{code}.
+  const ledgerMatch = pathname.match(/^\/api\/v1\/accounting\/ledger\/([^/]+)$/)
+  if (ledgerMatch && method === 'GET') {
+    const code = decodeURIComponent(ledgerMatch[1])
+    const account = allAccounts().find((a) => a.code === code)
+    if (!account) return jsonRes({ title: 'Not found' }, 404)
+    let balance = 0
+    const items = journalsOf()
+      .sort((a, b) => a.entryDateUtc.localeCompare(b.entryDateUtc))
+      .flatMap((j) => j.lines.filter((l) => l.accountCode === code).map((l) => ({ j, l })))
+      .map(({ j, l }) => {
+        balance += l.debit - l.credit
+        return { journalEntryId: j.id, entryNumber: j.entryNumber, entryDateUtc: j.entryDateUtc, sourceType: j.sourceType, description: j.description, memo: l.memo, debit: l.debit, credit: l.credit, balance, doctorName: null, costCenterName: centersOf().find((c) => c.id === l.costCenterId)?.name ?? null }
+      })
+    const totalDebit = items.reduce((s, i) => s + i.debit, 0)
+    const totalCredit = items.reduce((s, i) => s + i.credit, 0)
+    return jsonRes({ account, openingBalance: 0, totalDebit, totalCredit, closingBalance: totalDebit - totalCredit, lines: { items, page: 1, pageSize: items.length, totalCount: items.length, totalPages: 1 } })
+  }
+
+  // Matches /accounting/journals/{id}/reverse.
+  const jrnRevMatch = pathname.match(/^\/api\/v1\/accounting\/journals\/([^/]+)\/reverse$/)
+  if (jrnRevMatch && method === 'POST') {
+    const original = journalsOf().find((j) => j.id === jrnRevMatch[1])
+    if (!original) return jsonRes({ title: 'Not found' }, 404)
+    if (journalsOf().some((j) => j.reversesEntryId === original.id)) return jsonRes({ title: 'This entry is already reversed.', code: 'already_reversed' }, 409)
+    const reason = getJsonBody<{ reason?: string | null }>(init).reason
+    const rev = postJournal({
+      entryDateUtc: new Date().toISOString(),
+      sourceType: 'ManualReversal',
+      description: `Reversal of ${original.entryNumber}${reason ? `: ${reason}` : ''}`,
+      reversesEntryId: original.id,
+      lines: original.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })),
+    })
+    return jsonRes(journalDto(rev))
+  }
+
+  // Matches /accounting/journals and /accounting/journals/{id}.
+  const jrnMatch = pathname.match(/^\/api\/v1\/accounting\/journals(?:\/([^/]+))?$/)
+  if (jrnMatch) {
+    if (method === 'POST') {
+      const body = getJsonBody<{ date?: string; description: string; lines: PreviewJournal['lines'] }>(init)
+      const debit = body.lines.reduce((s, l) => s + l.debit, 0)
+      const credit = body.lines.reduce((s, l) => s + l.credit, 0)
+      if (Math.abs(debit - credit) > 0.001) return jsonRes({ title: 'Debits must equal credits.' }, 422)
+      const date = body.date ?? cairoToday()
+      const entry = postJournal({ entryDateUtc: date === cairoToday() ? new Date().toISOString() : `${date}T10:00:00Z`, sourceType: 'Manual', description: body.description, reversesEntryId: null, lines: body.lines })
+      return jsonRes(journalDto(entry), 201)
+    }
+    if (jrnMatch[1]) {
+      const j = journalsOf().find((x) => x.id === jrnMatch[1])
+      return j ? jsonRes(journalDto(j)) : jsonRes({ title: 'Not found' }, 404)
+    }
+    const source = qs.get('sourceType')
+    const search = qs.get('search')?.trim()
+    const items = journalsOf()
+      .filter((j) => !source || j.sourceType === source)
+      .filter((j) => !search || j.entryNumber.includes(search) || j.description.includes(search))
+      .sort((a, b) => b.entryDateUtc.localeCompare(a.entryDateUtc))
+      .map(journalDto)
+    return jsonRes({ items, page: 1, pageSize: items.length, totalCount: items.length, totalPages: 1 })
   }
 
   if (pathname === '/api/v1/accounting/period-lock') {

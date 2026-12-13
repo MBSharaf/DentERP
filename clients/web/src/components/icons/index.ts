@@ -43,7 +43,9 @@ import {
   faClock,
   faClockRotateLeft,
   faCloudArrowUp,
+  faBook,
   faCodeBranch,
+  faSitemap,
   faCoins,
   faCommentDots,
   faCopy,
@@ -286,3 +288,5 @@ export const WhatsappLogo = faIcon(faWhatsapp, 'WhatsappLogo')
 export const Wrench = faIcon(faWrench, 'Wrench')
 export const X = faIcon(faXmark, 'X')
 export const XCircle = faIcon(faCircleXmark, 'XCircle')
+export const Notebook = faIcon(faBook, 'Notebook')
+export const TreeStructure = faIcon(faSitemap, 'TreeStructure')

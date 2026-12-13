@@ -308,6 +308,8 @@ public sealed class ExpenseService(
 
         var amount = decimal.Round(request.Amount, 5, MidpointRounding.AwayFromZero);
         var expDate = request.ExpenseDateUtc ?? DateTimeOffset.UtcNow;
+        if (request.CostCenterId is { } ccId && !await db.CostCenters.AnyAsync(c => c.Id == ccId && c.IsActive, ct))
+            throw new DomainRuleException("The cost center does not exist or is inactive.", "invalid_cost_center");
 
         var expense = new Expense
         {
@@ -320,6 +322,7 @@ public sealed class ExpenseService(
             PaymentMethod = request.PaymentMethod,
             ExpenseDateUtc = expDate,
             CreatedByUserId = currentUser.UserId ?? Guid.Empty,
+            CostCenterId = request.CostCenterId,
         };
 
         db.Expenses.Add(expense);
@@ -333,7 +336,7 @@ public sealed class ExpenseService(
             EntryDateUtc: expDate,
             Lines:
             [
-                new(accountCode, amount, 0m),
+                new(accountCode, amount, 0m, CostCenterId: request.CostCenterId),
                 new(cashOrBank, 0m, amount),
             ]), ct);
 
@@ -372,7 +375,7 @@ public sealed class ExpenseService(
             Lines:
             [
                 new(cashOrBank, expense.Amount, 0m),
-                new(expense.LedgerAccount?.Code ?? SystemAccountCodes.OperatingExpenses, 0m, expense.Amount),
+                new(expense.LedgerAccount?.Code ?? SystemAccountCodes.OperatingExpenses, 0m, expense.Amount, CostCenterId: expense.CostCenterId),
             ]), ct);
 
         await db.SaveChangesAsync(ct);

@@ -1,16 +1,4 @@
-import {
-  ArrowCounterClockwise,
-  Bank,
-  ChartBar,
-  CheckCircle,
-  ClockCountdown,
-  CurrencyDollar,
-  FileXls,
-  Plus,
-  Scales,
-  ShieldCheck,
-  Wallet,
-} from '../components/icons'
+import { ArrowCounterClockwise, Bank, ChartBar, CheckCircle, ClockCountdown, CurrencyDollar, FileXls, Notebook, Plus, Scales, ShieldCheck, TreeStructure, Wallet } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
@@ -23,6 +11,9 @@ import {
   fmtMoney,
   pickLang,
 } from '../api/enums'
+import { CostCentersPanel } from '../components/accounting/CostCentersPanel'
+import { JournalsPanel } from '../components/accounting/JournalsPanel'
+import { LedgerDialog } from '../components/accounting/LedgerDialog'
 import { PeriodLockCard } from '../components/accounting/PeriodLockCard'
 import { ReverseExpenseDialog } from '../components/accounting/ReverseExpenseDialog'
 import { TreasuryPanel } from '../components/accounting/TreasuryPanel'
@@ -110,7 +101,8 @@ interface AccountingViewProps {
 
 export function AccountingView({ lang, financeLocked, isOwner = false }: AccountingViewProps) {
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'pnl' | 'treasury' | 'payments' | 'expenses' | 'aging' | 'trial' | 'control'>('pnl')
+  const [tab, setTab] = useState<'pnl' | 'treasury' | 'payments' | 'expenses' | 'aging' | 'trial' | 'journals' | 'centers' | 'control'>('pnl')
+  const [ledgerOf, setLedgerOf] = useState<{ code: string; name: string } | null>(null)
   const [reversingExpense, setReversingExpense] = useState<ExpenseDto | null>(null)
   const [reversingPayment, setReversingPayment] = useState<PaymentDto | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -251,6 +243,8 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
             ['expenses', Wallet, lang === 'ar' ? 'مصروفات المعمل' : 'Lab Expenses'],
             ['aging', ClockCountdown, lang === 'ar' ? 'أعمار الديون' : 'Aging Receivables'],
             ['trial', Scales, lang === 'ar' ? 'ميزان المراجعة (القيد المزدوج)' : 'Trial Balance'],
+            ['journals', Notebook, pickLang(lang, 'القيود اليومية', 'Journal entries', 'Écritures')],
+            ['centers', TreeStructure, pickLang(lang, 'مراكز التكلفة والحسابات', 'Cost centers & accounts', 'Centres et comptes')],
             ['control', ShieldCheck, pickLang(lang, 'الرقابة وقفل الفترة', 'Audit & period lock', 'Contrôle et clôture')],
           ] as const
         ).map(([key, Icon, label]) => (
@@ -281,6 +275,12 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
       </div>
 
       {tab === 'treasury' && <TreasuryPanel lang={lang} isOwner={isOwner} onToast={showToast} />}
+
+      {tab === 'journals' && <JournalsPanel lang={lang} blur={financeLocked} onToast={showToast} />}
+
+      {tab === 'centers' && <CostCentersPanel lang={lang} blur={financeLocked} onOpenLedger={(code, name) => setLedgerOf({ code, name })} />}
+
+      {ledgerOf && <LedgerDialog lang={lang} code={ledgerOf.code} name={ledgerOf.name} blur={financeLocked} onClose={() => setLedgerOf(null)} />}
 
       {tab === 'control' && (
         <div className="space-y-4">
@@ -644,7 +644,15 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
                 {trialQuery.data.lines.map((l) => (
                   <tr key={l.code} className="border-b" style={{ borderColor: 'var(--border-hairline)' }}>
                     <td className="px-4 py-2.5 font-mono-code font-bold">{l.code}</td>
-                    <td className="px-4 py-2.5 font-semibold">{lang === 'ar' ? l.nameAr : l.nameEn}</td>
+                    <td className="px-4 py-2.5 font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setLedgerOf({ code: l.code, name: lang === 'ar' ? l.nameAr : l.nameEn })}
+                        className="cursor-pointer text-start underline decoration-dotted underline-offset-4 hover:decoration-solid"
+                      >
+                        {lang === 'ar' ? l.nameAr : l.nameEn}
+                      </button>
+                    </td>
                     <td className={`px-4 py-2.5 text-end font-num ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(l.totalDebit, lang)}</td>
                     <td className={`px-4 py-2.5 text-end font-num ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(l.totalCredit, lang)}</td>
                     <td className={`px-4 py-2.5 text-end font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>{fmtMoney(l.netBalance, lang)}</td>
