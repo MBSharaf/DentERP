@@ -466,6 +466,43 @@ interface PreviewDb {
   notifications: (AppNotificationItem & { targetScope: 'platform' | string })[]
   auditLogs: PlatformAuditLogItem[]
   resetRequests: PreviewResetRequest[]
+  /** Doctor portal state; optional so previews saved before the portal existed keep loading. */
+  portalLinks?: PreviewPortalLink[]
+  portalSettings?: Record<string, PreviewPortalSettings>
+  portalMessages?: PreviewPortalMessage[]
+}
+
+interface PreviewPortalLink {
+  id: string
+  tenantId: string
+  doctorId: string
+  token: string
+  expiresAtUtc: string
+  createdAtUtc: string
+  createdByName: string
+  revoked: boolean
+  accessCount: number
+  lastAccessedAtUtc?: string | null
+}
+
+interface PreviewPortalSettings {
+  showProductionTimeline: boolean
+  showPatientInformation: boolean
+  showDesigns: boolean
+  allowFileDownloads: boolean
+  allowComments: boolean
+  allowModificationRequests: boolean
+  allowDesignApproval: boolean
+  showDeliveredCases: boolean
+}
+
+interface PreviewPortalMessage {
+  id: string
+  caseId: string
+  senderType: number
+  senderName: string
+  body: string
+  createdAtUtc: string
 }
 
 function isoOffsetDays(days: number, hour = 10): string {
@@ -2594,6 +2631,296 @@ interface PreviewContactMessage {
 
 /** Contact-form messages live only for the browser session in the preview. */
 const previewContactMessages: PreviewContactMessage[] = []
+
+const DEFAULT_PORTAL_SETTINGS: PreviewPortalSettings = {
+  showProductionTimeline: true,
+  showPatientInformation: true,
+  showDesigns: true,
+  allowFileDownloads: true,
+  allowComments: true,
+  allowModificationRequests: true,
+  allowDesignApproval: true,
+  showDeliveredCases: true,
+}
+
+const PORTAL_STAGE_NAMES: Record<number, [string, string]> = {
+  [ProductionStage.Design]: ['التصميم', 'Design'],
+  [ProductionStage.Milling]: ['التفريز', 'Milling'],
+  [ProductionStage.Layering]: ['الطبقات', 'Layering'],
+  [ProductionStage.Glazing]: ['الجليز', 'Glazing'],
+  [ProductionStage.QC]: ['مراجعة الجودة', 'Quality check'],
+}
+
+/** Doctor id carried by a preview portal token (`preview-portal::<doctorId>`), or null. */
+function resolvePortalDoctor(db: PreviewDb, init?: RequestInit): PreviewDoctor | null {
+  const header = new Headers(init?.headers).get('Authorization') ?? ''
+  const match = /preview-portal::([^\s]+)/.exec(header)
+  return match?.[1] ? (db.doctors.find((d) => d.id === match[1]) ?? null) : null
+}
+
+function portalSettingsFor(db: PreviewDb, doctorId: string): PreviewPortalSettings {
+  return { ...DEFAULT_PORTAL_SETTINGS, ...(db.portalSettings?.[doctorId] ?? {}) }
+}
+
+function activePortalLink(db: PreviewDb, doctorId: string): PreviewPortalLink | undefined {
+  const now = Date.now()
+  return (db.portalLinks ?? []).find((l) => l.doctorId === doctorId && !l.revoked && Date.parse(l.expiresAtUtc) > now)
+}
+
+function portalLinkDto(doctorId: string, link: PreviewPortalLink | undefined) {
+  return {
+    id: link?.id ?? null,
+    linkId: link?.id ?? null,
+    doctorId,
+    hasActiveLink: Boolean(link),
+    token: link?.token ?? null,
+    expiresAtUtc: link?.expiresAtUtc ?? null,
+    isRevoked: false,
+    lastAccessedAtUtc: link?.lastAccessedAtUtc ?? null,
+    accessCount: link?.accessCount ?? 0,
+    createdAtUtc: link?.createdAtUtc ?? null,
+    createdByName: link?.createdByName ?? null,
+  }
+}
+
+function portalCaseProgress(c: PreviewCase): number {
+  if (c.status === CaseStatus.ReadyForDelivery || c.status === CaseStatus.Delivered || c.status === CaseStatus.Completed) return 100
+  if (c.stages.length === 0) return 0
+  const done = c.stages.filter((st) => st.status === StageStatus.Completed || st.status === StageStatus.Skipped).length
+  return Math.round((done / c.stages.length) * 100)
+}
+
+function portalCaseSummary(c: PreviewCase) {
+  const active = c.stages.find((st) => st.status === StageStatus.InProgress) ?? c.stages.find((st) => st.status === StageStatus.NotStarted)
+  const names = active ? PORTAL_STAGE_NAMES[active.stage] : undefined
+  const first = c.items[0]
+  return {
+    id: c.id,
+    caseNumber: c.caseNumber,
+    patientName: c.patientName,
+    status: c.status,
+    receivedAtUtc: c.createdAtUtc,
+    dueDateUtc: c.dueDateUtc,
+    pendingDesigns: 0,
+    latestDesignStatus: null,
+    serviceNameAr: first?.serviceNameAr ?? null,
+    serviceNameEn: first?.serviceNameEn ?? null,
+    toothNumbersCsv: c.items.map((i) => i.toothNumbersCsv).join(', '),
+    shade: first?.shade ?? null,
+    material: first?.category ?? null,
+    currentStageNameAr: names?.[0] ?? null,
+    currentStageNameEn: names?.[1] ?? null,
+    isUrgent: c.isUrgent,
+    isOverdue: isPortalCaseOverdue(c),
+    progressPercent: portalCaseProgress(c),
+    unreadMessagesCount: 0,
+  }
+}
+
+function isPortalCaseOverdue(c: PreviewCase): boolean {
+  const open = c.status !== CaseStatus.Delivered && c.status !== CaseStatus.Completed && c.status !== CaseStatus.Cancelled
+  return open && Date.parse(c.dueDateUtc) < Date.now()
+}
+
+/**
+ * Doctor portal routes for the in-browser preview: the lab side (portal link, settings, login access)
+ * and the doctor side (link exchange, dashboard, cases, messages). Returns null when the path is not a portal route.
+ */
+function handlePortalRoutes(db: PreviewDb, me: PreviewUser | null, method: string, pathname: string, qs: URLSearchParams, init: RequestInit): Response | null {
+  // ---- Lab side ----
+  const linkMatch = /^\/api\/v1\/doctors\/([^/]+)\/portal-link$/.exec(pathname)
+  if (linkMatch) {
+    if (!me) return errRes('Unauthorized', 401)
+    const doctor = db.doctors.find((d) => d.id === linkMatch[1] && d.tenantId === me.tenantId)
+    if (!doctor) return errRes('الدكتور غير موجود.', 404)
+    db.portalLinks ??= []
+    if (method === 'GET') return jsonRes(portalLinkDto(doctor.id, activePortalLink(db, doctor.id)))
+    if (method === 'POST') {
+      const body = getJsonBody<{ expiresInDays?: number }>(init)
+      const days = Math.min(Math.max(Number(body.expiresInDays) || 30, 1), 365)
+      for (const l of db.portalLinks) if (l.doctorId === doctor.id) l.revoked = true
+      const link: PreviewPortalLink = {
+        id: uid('plink'),
+        tenantId: me.tenantId,
+        doctorId: doctor.id,
+        token: uid('portal').replace(/-/g, ''),
+        expiresAtUtc: isoOffsetDays(days),
+        createdAtUtc: new Date().toISOString(),
+        createdByName: me.fullName,
+        revoked: false,
+        accessCount: 0,
+      }
+      db.portalLinks.push(link)
+      saveDb(db)
+      return jsonRes(portalLinkDto(doctor.id, link))
+    }
+    if (method === 'DELETE') {
+      for (const l of db.portalLinks) if (l.doctorId === doctor.id) l.revoked = true
+      saveDb(db)
+      return new Response(null, { status: 204 })
+    }
+  }
+
+  if (pathname === '/api/v1/lab/portal-settings') {
+    if (!me) return errRes('Unauthorized', 401)
+    const doctorId = qs.get('doctorId') ?? '__lab__'
+    if (method === 'GET') return jsonRes(portalSettingsFor(db, doctorId))
+    if (method === 'PUT') {
+      db.portalSettings ??= {}
+      db.portalSettings[doctorId] = { ...DEFAULT_PORTAL_SETTINGS, ...getJsonBody<Partial<PreviewPortalSettings>>(init) }
+      saveDb(db)
+      return jsonRes(db.portalSettings[doctorId])
+    }
+  }
+
+  const accessMatch = /^\/api\/v1\/doctors\/([^/]+)\/portal-access$/.exec(pathname)
+  if (accessMatch) {
+    if (!me) return errRes('Unauthorized', 401)
+    const doctor = db.doctors.find((d) => d.id === accessMatch[1] && d.tenantId === me.tenantId)
+    if (!doctor) return errRes('الدكتور غير موجود.', 404)
+    // The preview has no doctor user accounts: the portal link is the way to try the portal here.
+    if (method === 'GET') return jsonRes({ enabled: false, phone: doctor.phone, userId: null, mustChangePassword: false })
+    return errRes('تسجيل دخول الدكتور بالموبايل متاح في النسخة الحقيقية فقط. استخدم رابط البوابة لتجربة البوابة في المعاينة.', 400)
+  }
+
+  // ---- Doctor side ----
+  if (pathname === '/api/v1/portal/link/exchange' && method === 'POST') {
+    const { token } = getJsonBody<{ token?: string }>(init)
+    const link = (db.portalLinks ?? []).find((l) => l.token === token)
+    if (!link || link.revoked || Date.parse(link.expiresAtUtc) <= Date.now()) {
+      return errRes('الرابط غير صالح أو انتهت صلاحيته. اطلب رابطاً جديداً من المعمل.', 404)
+    }
+    const doctor = db.doctors.find((d) => d.id === link.doctorId)
+    const tenant = db.tenants.find((t) => t.id === link.tenantId)
+    if (!doctor || !tenant) return errRes('الرابط غير صالح.', 404)
+    link.accessCount += 1
+    link.lastAccessedAtUtc = new Date().toISOString()
+    saveDb(db)
+    return jsonRes({
+      accessToken: `preview-portal::${doctor.id}`,
+      expiresAtUtc: isoOffsetDays(1),
+      doctorId: doctor.id,
+      doctorNameAr: doctor.fullNameAr,
+      doctorNameEn: doctor.fullNameEn,
+      labNameAr: tenant.nameAr,
+      labNameEn: tenant.nameEn,
+      hasLabLogo: false,
+      settings: portalSettingsFor(db, doctor.id),
+    })
+  }
+
+  if (!pathname.startsWith('/api/v1/portal/')) return null
+  const doctor = resolvePortalDoctor(db, init)
+  if (!doctor) return errRes('Unauthorized', 401)
+  const settings = portalSettingsFor(db, doctor.id)
+  const myCases = db.cases
+    .filter((c) => c.doctorId === doctor.id && c.tenantId === doctor.tenantId)
+    .filter((c) => settings.showDeliveredCases || (c.status !== CaseStatus.Delivered && c.status !== CaseStatus.Completed))
+
+  if (pathname === '/api/v1/portal/dashboard') {
+    const tenant = db.tenants.find((t) => t.id === doctor.tenantId)
+    const count = (pred: (c: PreviewCase) => boolean) => myCases.filter(pred).length
+    return jsonRes({
+      labNameAr: tenant?.nameAr ?? '',
+      labNameEn: tenant?.nameEn ?? '',
+      labPhone: tenant?.phonePrimary ?? null,
+      labWhatsApp: tenant?.whatsApp ?? null,
+      hasLabLogo: false,
+      doctorId: doctor.id,
+      doctorNameAr: doctor.fullNameAr,
+      doctorNameEn: doctor.fullNameEn,
+      doctorPhone: doctor.phone,
+      clinicName: doctor.clinics[0]?.name ?? null,
+      totalCases: myCases.length,
+      newCases: count((c) => c.status === CaseStatus.Received),
+      inProductionCases: count((c) => c.status === CaseStatus.InProduction),
+      overdueCases: count(isPortalCaseOverdue),
+      waitingApprovalCases: 0,
+      readyForDeliveryCases: count((c) => c.status === CaseStatus.ReadyForDelivery),
+      deliveredCases: count((c) => c.status === CaseStatus.Delivered || c.status === CaseStatus.Completed),
+      unreadMessagesCount: 0,
+      settings,
+    })
+  }
+
+  if (pathname === '/api/v1/portal/cases' && method === 'GET') {
+    const bucket = qs.get('bucket')
+    const q = (qs.get('q') ?? '').trim().toLowerCase()
+    const service = (qs.get('service') ?? '').trim().toLowerCase()
+    const page = Math.max(Number(qs.get('page')) || 1, 1)
+    const pageSize = Math.min(Math.max(Number(qs.get('pageSize')) || 12, 1), 100)
+    const bucketPredicates: Record<string, (c: PreviewCase) => boolean> = {
+      new: (c) => c.status === CaseStatus.Received,
+      in_production: (c) => c.status === CaseStatus.InProduction,
+      waiting_approval: () => false,
+      overdue: isPortalCaseOverdue,
+      ready: (c) => c.status === CaseStatus.ReadyForDelivery,
+      delivered: (c) => c.status === CaseStatus.Delivered || c.status === CaseStatus.Completed,
+    }
+    const filtered = myCases
+      .filter((c) => !bucket || !bucketPredicates[bucket] || bucketPredicates[bucket](c))
+      .filter((c) => !q || c.caseNumber.toLowerCase().includes(q) || c.patientName.toLowerCase().includes(q))
+      .filter((c) => !service || c.items.some((i) => `${i.serviceNameAr} ${i.serviceNameEn}`.toLowerCase().includes(service)))
+      .sort((a, b) => b.createdAtUtc.localeCompare(a.createdAtUtc))
+    const items = filtered.slice((page - 1) * pageSize, page * pageSize).map((c) => {
+      const dto = portalCaseSummary(c)
+      if (!settings.showPatientInformation) dto.patientName = '—'
+      return dto
+    })
+    return jsonRes({ items, totalCount: filtered.length, page, pageSize })
+  }
+
+  const caseMatch = /^\/api\/v1\/portal\/cases\/([^/]+)(\/messages|\/designs)?$/.exec(pathname)
+  if (caseMatch) {
+    const c = myCases.find((x) => x.id === caseMatch[1])
+    if (!c) return errRes('الحالة غير موجودة.', 404)
+    db.portalMessages ??= []
+    if (caseMatch[2] === '/designs') return jsonRes([])
+    if (caseMatch[2] === '/messages' && method === 'POST') {
+      if (!settings.allowComments) return errRes('المراسلة غير مفعلة لهذا الدكتور.', 403)
+      const body = init.body instanceof FormData ? String(init.body.get('body') ?? '') : getJsonBody<{ body?: string }>(init).body ?? ''
+      if (!body.trim()) return errRes('اكتب رسالة أولاً.', 400)
+      db.portalMessages.push({ id: uid('pmsg'), caseId: c.id, senderType: 1, senderName: doctor.fullNameAr, body: body.trim(), createdAtUtc: new Date().toISOString() })
+      saveDb(db)
+      return jsonRes({ ok: true }, 201)
+    }
+    if (method === 'GET' && !caseMatch[2]) {
+      return jsonRes({
+        id: c.id,
+        caseNumber: c.caseNumber,
+        patientDisplay: settings.showPatientInformation ? c.patientName : '—',
+        status: c.status,
+        createdAtUtc: c.createdAtUtc,
+        dueDateUtc: c.dueDateUtc,
+        isUrgent: c.isUrgent,
+        isOverdue: isPortalCaseOverdue(c),
+        notes: c.notes,
+        progressPercent: portalCaseProgress(c),
+        settings,
+        items: c.items.map((i) => ({ id: i.id, serviceNameAr: i.serviceNameAr, serviceNameEn: i.serviceNameEn, toothNumbersCsv: i.toothNumbersCsv, unitCount: i.unitCount, shade: i.shade, material: i.category })),
+        timeline: settings.showProductionTimeline
+          ? c.stages.map((st) => ({
+              id: st.id,
+              sortOrder: st.sortOrder,
+              stageCode: String(st.stage),
+              stageNameAr: PORTAL_STAGE_NAMES[st.stage]?.[0] ?? '',
+              stageNameEn: PORTAL_STAGE_NAMES[st.stage]?.[1] ?? '',
+              departmentName: null,
+              status: st.status,
+              startedAtUtc: null,
+              completedAtUtc: st.completedAtUtc ?? null,
+            }))
+          : [],
+        attachments: [],
+        history: c.history.map((h) => ({ id: h.id, action: h.action, details: h.details ?? null, createdAtUtc: h.createdAtUtc })),
+        messages: db.portalMessages.filter((m) => m.caseId === c.id).map((m) => ({ ...m, hasAttachment: false, attachmentFileName: null })),
+      })
+    }
+  }
+
+  if (pathname === '/api/v1/portal/lab-logo') return errRes('No logo', 404)
+  return errRes(`Preview endpoint not mapped: ${method} ${pathname}`, 404)
+}
 
 export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit = {}): Promise<Response> {
   const method = (init.method || 'GET').toUpperCase()
@@ -4859,6 +5186,21 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       recentErrors: [],
     })
   }
+
+  // The real API returns a formatted multi-sheet workbook; the in-browser preview returns the cases sheet as CSV.
+  if (pathname === '/api/v1/data-transfer/lab-workbook' && method === 'GET') {
+    if (me?.role !== 'LabOwner') return errRes('تحميل بيانات المعمل الكاملة متاح لصاحب المعمل فقط.', 403)
+    const rows = db.cases
+      .filter((c) => c.tenantId === tenantId)
+      .map((c) => {
+        const doc = db.doctors.find((d) => d.id === c.doctorId)
+        return [c.caseNumber, c.createdAtUtc.slice(0, 10), c.dueDateUtc.slice(0, 10), doc?.fullNameAr, c.patientName, c.items.reduce((n, i) => n + i.unitCount, 0), c.totalAmount, c.invoiceNumber]
+      })
+    return buildCsvExcelResponse('denttag-lab.xlsx', ['رقم الحالة', 'تاريخ الاستلام', 'موعد التسليم', 'الدكتور', 'المريض', 'الوحدات', 'الإجمالي', 'رقم الفاتورة'], rows)
+  }
+
+  const portalResponse = handlePortalRoutes(db, me, method, pathname, qs, init)
+  if (portalResponse) return portalResponse
 
   // Fallback for any unmapped GET/mutation in preview
   return errRes(`Preview endpoint not mapped: ${method} ${pathname}`, 404)

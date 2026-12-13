@@ -120,17 +120,20 @@ public sealed class SecurityReviewFixesTests(WebApplicationFactory<Program> fact
     }
 
     [Fact]
-    public async Task Export_TechnicianLimitedToAssignedCases_CannotExportTheWholeLab()
+    public async Task LabWorkbook_IsOwnerOnly_ForEveryOtherRole()
     {
         using var owner = factory.CreateClient();
         await ApiTestHelpers.RegisterAndAuthenticateLabAsync(owner, "secfixC");
         await ApiTestHelpers.CreateDoctorAndCaseAsync(owner);
-        var (tech, _) = await CreateStaffClientAsync(owner, AppRoles.Technician);
-        using var _t = tech;
 
-        foreach (var entity in new[] { "Cases", "Doctors", "ProductionHistory", "Remakes" })
-            Assert.Equal(HttpStatusCode.Forbidden, (await tech.GetAsync($"/api/v1/data-transfer/export?entity={entity}&format=csv")).StatusCode);
+        foreach (var role in new[] { AppRoles.Technician, AppRoles.LabManager, AppRoles.Accountant, AppRoles.Supervisor })
+        {
+            var (staff, _) = await CreateStaffClientAsync(owner, role);
+            using var _s = staff;
+            Assert.Equal(HttpStatusCode.Forbidden, (await staff.GetAsync("/api/v1/data-transfer/lab-workbook")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await staff.PostAsync("/api/v1/data-transfer/lab-workbook/jobs", null)).StatusCode);
+        }
 
-        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/v1/data-transfer/export?entity=Cases&format=csv")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await owner.GetAsync("/api/v1/data-transfer/lab-workbook")).StatusCode);
     }
 }

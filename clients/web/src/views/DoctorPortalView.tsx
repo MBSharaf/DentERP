@@ -17,7 +17,6 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import {
-  API_BASE_URL,
   authedFetch,
   authedJson,
   downloadAuthedFile,
@@ -213,7 +212,7 @@ export default function DoctorPortalView({
     setLinkError(null)
     void (async () => {
       try {
-        const res = await fetch(`${API_BASE_URL}/api/v1/portal/link/exchange`, {
+        const res = await authedFetch('/api/v1/portal/link/exchange', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ token: linkToken }),

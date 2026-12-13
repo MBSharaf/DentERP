@@ -1,4 +1,3 @@
-using Denttag.Application.DataTransfer;
 
 namespace Denttag.Application.Jobs;
 
@@ -26,13 +25,12 @@ public sealed record BackgroundJobDto(
     DateTimeOffset? CompletedAtUtc);
 
 /// <summary>
-/// Bounded asynchronous background job queue for offloading heavy tasks (full-tenant ZIP backups,
-/// large multi-sheet data exports, smart reminder sweeps) off HTTP request threads.
+/// Bounded asynchronous background job queue for offloading heavy tasks (the lab owner's full lab workbook,
+/// smart reminder sweeps) off HTTP request threads.
 /// </summary>
 public interface IBackgroundJobQueue
 {
-    Task<BackgroundJobDto> EnqueueFullTenantZipAsync(CancellationToken ct = default);
-    Task<BackgroundJobDto> EnqueueEntityExportAsync(DataExportRequest request, CancellationToken ct = default);
+    Task<BackgroundJobDto> EnqueueLabWorkbookAsync(CancellationToken ct = default);
     Task<BackgroundJobDto> EnqueueSmartRemindersSweepAsync(CancellationToken ct = default);
     Task<BackgroundJobDto> GetJobStatusAsync(Guid jobId, CancellationToken ct = default);
     Task<IReadOnlyList<BackgroundJobDto>> ListRecentJobsAsync(CancellationToken ct = default);

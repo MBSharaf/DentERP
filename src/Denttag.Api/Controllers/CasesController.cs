@@ -15,7 +15,8 @@ namespace Denttag.Api.Controllers;
 public sealed class CasesController(
     ICaseService caseService,
     ICaseAttachmentService attachmentService,
-    IDocumentExportService documentExport) : ControllerBase
+    IDocumentExportService documentExport,
+    IAuthorizationService authorization) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<CaseSummaryDto>), StatusCodes.Status200OK)]
@@ -42,6 +43,13 @@ public sealed class CasesController(
     [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status201Created)]
     public async Task<ActionResult<CaseDetailDto>> Create([FromBody] CreateCaseRequest request, CancellationToken ct)
     {
+        // Registering a case and choosing who works on it are separate permissions.
+        if (request.InitialTechnicianId is { } techId && techId != Guid.Empty
+            && !(await authorization.AuthorizeAsync(User, PermissionPolicies.StageAssignment)).Succeeded)
+        {
+            return Forbid();
+        }
+
         var created = await caseService.CreateAsync(request, ct);
         return Created($"/api/v1/cases/{created.Id}", created);
     }

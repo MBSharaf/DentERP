@@ -1,9 +1,7 @@
-using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Denttag.Application.Cases;
-using Denttag.Application.DataTransfer;
 using Denttag.Application.Doctors;
 using Denttag.Application.Inventory;
 using Denttag.Application.Jobs;
@@ -12,6 +10,7 @@ using Denttag.Application.Remakes;
 using Denttag.Application.Services;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Denttag.Integration.Tests;
@@ -19,7 +18,7 @@ namespace Denttag.Integration.Tests;
 /// <summary>
 /// End-to-end integration tests for the performance engineering overhaul:
 /// - Distributed cache hit + write invalidation + tenant isolation
-/// - Async background job queue (Full Tenant ZIP & Entity Export) + cross-tenant isolation
+/// - Async background job queue (lab workbook) + cross-tenant isolation
 /// - Server-side pagination headers on Outsourcing & Remakes
 /// - Batch N+1-free multi-item case pricing resolution (DoctorCustom + LabDefault)
 /// </summary>
@@ -27,7 +26,7 @@ public sealed class PerformanceAndJobsTests(WebApplicationFactory<Program> facto
     : IClassFixture<WebApplicationFactory<Program>>
 {
     [Fact]
-    public async Task BackgroundJobQueue_FullTenantZip_CompletesAsynchronously_AndEnforcesTenantIsolation()
+    public async Task BackgroundJobQueue_LabWorkbook_CompletesAsynchronously_AndEnforcesTenantIsolation()
     {
         var labA = factory.CreateClient();
         await ApiTestHelpers.RegisterAndAuthenticateLabAsync(labA, "bgA");
@@ -36,67 +35,30 @@ public sealed class PerformanceAndJobsTests(WebApplicationFactory<Program> facto
         var labB = factory.CreateClient();
         await ApiTestHelpers.RegisterAndAuthenticateLabAsync(labB, "bgB");
 
-        // Enqueue full tenant ZIP export asynchronously (202 Accepted)
-        var enqueueRes = await labA.PostAsync("/api/v1/data-transfer/full-tenant-zip/jobs", content: null);
-        Assert.Equal(HttpStatusCode.Accepted, enqueueRes.StatusCode);
-
-        var job = await enqueueRes.Content.ReadFromJsonAsync<BackgroundJobDto>();
-        Assert.NotNull(job);
-        Assert.Equal("FullTenantZipExport", job!.Kind);
-
-        // Poll until the BackgroundJobWorker completes it (generous timeout under parallel CI SQL load)
-        BackgroundJobDto? finalJob = job;
-        for (var i = 0; i < 150 && finalJob.Status is BackgroundJobStatus.Queued or BackgroundJobStatus.Running; i++)
-        {
-            await Task.Delay(200);
-            var statusRes = await labA.GetAsync($"/api/v1/jobs/{job.Id}");
-            statusRes.EnsureSuccessStatusCode();
-            finalJob = await statusRes.Content.ReadFromJsonAsync<BackgroundJobDto>();
-            Assert.NotNull(finalJob);
-        }
-
-        Assert.Equal(BackgroundJobStatus.Completed, finalJob!.Status);
-        Assert.Equal(100, finalJob.ProgressPercent);
-        Assert.True(finalJob.ResultSizeBytes > 0);
-        Assert.EndsWith(".zip", finalJob.ResultFileName, StringComparison.OrdinalIgnoreCase);
-
-        // Download and verify valid ZIP with manifest.json
-        var dlRes = await labA.GetAsync($"/api/v1/jobs/{job.Id}/download");
-        dlRes.EnsureSuccessStatusCode();
-        await using var zipStream = await dlRes.Content.ReadAsStreamAsync();
-        using var archive = new ZipArchive(zipStream, ZipArchiveMode.Read);
-        Assert.Contains(archive.Entries, e => e.FullName.Equals("manifest.json", StringComparison.OrdinalIgnoreCase));
-
-        // Cross-tenant isolation: Lab B MUST NOT see or download Lab A's job!
-        var forbiddenStatus = await labB.GetAsync($"/api/v1/jobs/{job.Id}");
-        Assert.Equal(HttpStatusCode.NotFound, forbiddenStatus.StatusCode);
-
-        var forbiddenDownload = await labB.GetAsync($"/api/v1/jobs/{job.Id}/download");
-        Assert.Equal(HttpStatusCode.NotFound, forbiddenDownload.StatusCode);
-    }
-
-    [Fact]
-    public async Task BackgroundJobQueue_EntityExport_CompletesAndDownloadsCsv()
-    {
-        var lab = factory.CreateClient();
-        await ApiTestHelpers.RegisterAndAuthenticateLabAsync(lab, "bgexp");
-        await ApiTestHelpers.CreateDoctorAndCaseAsync(lab);
-
-        var enqueueRes = await lab.PostAsJsonAsync("/api/v1/data-transfer/export/jobs", new DataExportRequest("Cases", "csv"));
+        var enqueueRes = await labA.PostAsync("/api/v1/data-transfer/lab-workbook/jobs", content: null);
         Assert.Equal(HttpStatusCode.Accepted, enqueueRes.StatusCode);
         var job = (await enqueueRes.Content.ReadFromJsonAsync<BackgroundJobDto>())!;
+        Assert.Equal("LabWorkbookExport", job.Kind);
 
+        // Poll until the worker finishes (generous timeout under parallel CI SQL load).
         for (var i = 0; i < 150 && job.Status is BackgroundJobStatus.Queued or BackgroundJobStatus.Running; i++)
         {
             await Task.Delay(200);
-            job = (await lab.GetFromJsonAsync<BackgroundJobDto>($"/api/v1/jobs/{job.Id}"))!;
+            job = (await labA.GetFromJsonAsync<BackgroundJobDto>($"/api/v1/jobs/{job.Id}"))!;
         }
 
         Assert.Equal(BackgroundJobStatus.Completed, job.Status);
-        var dl = await lab.GetAsync($"/api/v1/jobs/{job.Id}/download");
-        dl.EnsureSuccessStatusCode();
-        var csv = await dl.Content.ReadAsStringAsync();
-        Assert.Contains("CaseNumber", csv);
+        Assert.Equal(100, job.ProgressPercent);
+        Assert.EndsWith(".xlsx", job.ResultFileName, StringComparison.OrdinalIgnoreCase);
+
+        var dlRes = await labA.GetAsync($"/api/v1/jobs/{job.Id}/download");
+        dlRes.EnsureSuccessStatusCode();
+        using var workbook = new XLWorkbook(new MemoryStream(await dlRes.Content.ReadAsByteArrayAsync()));
+        Assert.True(workbook.Worksheets.Contains("الحالات"));
+
+        // Lab B can neither see nor download Lab A's job.
+        Assert.Equal(HttpStatusCode.NotFound, (await labB.GetAsync($"/api/v1/jobs/{job.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await labB.GetAsync($"/api/v1/jobs/{job.Id}/download")).StatusCode);
     }
 
     [Fact]

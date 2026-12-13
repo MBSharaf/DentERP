@@ -1299,6 +1299,80 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/data-transfer/lab-workbook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FileContentResult"];
+                        "application/json": components["schemas"]["FileContentResult"];
+                        "text/json": components["schemas"]["FileContentResult"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/data-transfer/lab-workbook/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["BackgroundJobDto"];
+                        "application/json": components["schemas"]["BackgroundJobDto"];
+                        "text/json": components["schemas"]["BackgroundJobDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{caseId}/designs": {
         parameters: {
             query?: never;
@@ -1344,12 +1418,18 @@ export interface paths {
                         file?: components["schemas"]["IFormFile"];
                     } & {
                         message?: string;
+                    } & {
+                        /** @default true */
+                        sendForApproval?: boolean;
+                    } & {
+                        /** Format: uuid */
+                        revisionOfDesignId?: string;
                     };
                 };
             };
             responses: {
-                /** @description Created */
-                201: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1357,13 +1437,42 @@ export interface paths {
                         "application/json": components["schemas"]["CaseDesignDto"];
                     };
                 };
-                /** @description Bad Request */
-                400: {
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/designs/{designId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    designId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["CaseDesignDto"];
                     };
                 };
             };
@@ -1400,7 +1509,238 @@ export interface paths {
                     };
                     content: {
                         "application/json": unknown;
-                        "text/html": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/designs/{designId}/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    designId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/designs/{designId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    designId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        comment?: string;
+                    } & {
+                        referenceImage?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DesignCommentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/designs/{designId}/comments/{commentId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    designId: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    internalOnly?: boolean;
+                };
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseMessageDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        body?: string;
+                    } & {
+                        /** @default false */
+                        isInternalLabNote?: boolean;
+                    } & {
+                        attachment?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseMessageDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/messages/{messageId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
                     };
                 };
             };
@@ -1469,13 +1809,89 @@ export interface paths {
                         "application/json": components["schemas"]["DoctorPortalAccessDto"];
                     };
                 };
-                /** @description Conflict */
-                409: {
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    doctorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProblemDetails"];
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/{doctorId}/portal-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    doctorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorPortalLinkDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    doctorId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["GeneratePortalLinkRequest"];
+                    "text/json": null | components["schemas"]["GeneratePortalLinkRequest"];
+                    "application/*+json": null | components["schemas"]["GeneratePortalLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorPortalLinkDto"];
                     };
                 };
             };
@@ -1491,8 +1907,8 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description No Content */
-                204: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1502,6 +1918,181 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/lab/portal-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    doctorId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorPortalSettingsDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: {
+                    doctorId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DoctorPortalSettingsDto"];
+                    "text/json": components["schemas"]["DoctorPortalSettingsDto"];
+                    "application/*+json": components["schemas"]["DoctorPortalSettingsDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorPortalSettingsDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/link/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExchangeLinkRequest"];
+                    "text/json": components["schemas"]["ExchangeLinkRequest"];
+                    "application/*+json": components["schemas"]["ExchangeLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalLinkSessionDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalDashboardDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/lab-logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1517,6 +2108,12 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
+                    Q?: string;
+                    Status?: components["schemas"]["CaseStatus"];
+                    Service?: string;
+                    Bucket?: string;
+                    FromDate?: string;
+                    ToDate?: string;
                     Page?: number | string;
                     PageSize?: number | string;
                     SortBy?: string;
@@ -1538,6 +2135,81 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["PagedResultOfPortalCaseDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/cases/{caseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PortalCaseDetailDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/cases/{caseId}/attachments/{attachmentId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    attachmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
                     };
                 };
             };
@@ -1599,8 +2271,8 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description Created */
-                201: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1641,7 +2313,6 @@ export interface paths {
                     };
                     content: {
                         "application/json": unknown;
-                        "text/html": unknown;
                     };
                 };
             };
@@ -1726,17 +2397,240 @@ export interface paths {
                         "application/json": components["schemas"]["CaseDesignDto"];
                     };
                 };
-                /** @description Bad Request */
-                400: {
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/designs/{designId}/request-modification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    designId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        reason?: string;
+                    } & {
+                        referenceImage?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
                     headers: {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["CaseDesignDto"];
                     };
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/designs/{designId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    designId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        comment?: string;
+                    } & {
+                        referenceImage?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DesignCommentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/designs/{designId}/comments/{commentId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    designId: string;
+                    commentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/cases/{caseId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseMessageDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        body?: string;
+                    } & {
+                        attachment?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseMessageDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/cases/{caseId}/messages/{messageId}/attachment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    messageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3368,6 +4262,115 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackgroundJobDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackgroundJobDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/lab/profile": {
         parameters: {
             query?: never;
@@ -4029,6 +5032,566 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    caseId?: string;
+                    supplierId?: string;
+                    status?: components["schemas"]["OutsourcingStatus"];
+                    page?: number | string;
+                    pageSize?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateOutsourcingRequest"];
+                    "text/json": components["schemas"]["CreateOutsourcingRequest"];
+                    "application/*+json": components["schemas"]["CreateOutsourcingRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateOutsourcingStatusRequest"];
+                    "text/json": components["schemas"]["UpdateOutsourcingStatusRequest"];
+                    "application/*+json": components["schemas"]["UpdateOutsourcingStatusRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        file?: components["schemas"]["IFormFile"];
+                    } & {
+                        /** @default DesignFile */
+                        fileKind?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}/files/{fileId}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}/receive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        itemsJson?: string;
+                    } & {
+                        /**
+                         * Format: double
+                         * @default 0
+                         */
+                        actualCost?: number | string;
+                    } & {
+                        supplierInvoiceNumber?: string;
+                    } & {
+                        notes?: string;
+                    } & {
+                        photo?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}/inspect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        result?: components["schemas"]["OutsourcingQcResult"];
+                    } & {
+                        /** @default 0 */
+                        rejectionAction?: components["schemas"]["OutsourcingRejectionAction"];
+                    } & {
+                        notes?: string;
+                    } & {
+                        photo?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PayOutsourcingRequest"];
+                    "text/json": components["schemas"]["PayOutsourcingRequest"];
+                    "application/*+json": components["schemas"]["PayOutsourcingRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/outsourcing/{id}/share-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["GenerateSupplierShareLinkRequest"];
+                    "text/json": null | components["schemas"]["GenerateSupplierShareLinkRequest"];
+                    "application/*+json": null | components["schemas"]["GenerateSupplierShareLinkRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["OutsourcingRequestDto"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/outsourcing/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicSupplierOrderDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/outsourcing/{token}/files/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                    fileId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/outsourcing/{token}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    token: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "application/json": null | components["schemas"]["SupplierAcknowledgeRequest"];
+                    "text/json": null | components["schemas"]["SupplierAcknowledgeRequest"];
+                    "application/*+json": null | components["schemas"]["SupplierAcknowledgeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicSupplierOrderDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -5186,6 +6749,8 @@ export interface paths {
             parameters: {
                 query?: {
                     take?: number | string;
+                    category?: string;
+                    unreadOnly?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -5260,7 +6825,9 @@ export interface paths {
         put?: never;
         post: {
             parameters: {
-                query?: never;
+                query?: {
+                    category?: string;
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -5274,6 +6841,196 @@ export interface paths {
                     };
                     content: {
                         "application/json": unknown;
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferencesDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesDto"];
+                    "text/json": components["schemas"]["NotificationPreferencesDto"];
+                    "application/*+json": components["schemas"]["NotificationPreferencesDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NotificationPreferencesDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/reminder-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmartReminderRuleDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SmartReminderRuleDto"];
+                    "text/json": components["schemas"]["SmartReminderRuleDto"];
+                    "application/*+json": components["schemas"]["SmartReminderRuleDto"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmartReminderRuleDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/run-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SmartReminderRunSummaryDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/run-reminders/async": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Accepted */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BackgroundJobDto"];
                     };
                 };
             };
@@ -5413,6 +7170,258 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/api/v1/remakes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fromUtc?: string;
+                    toUtc?: string;
+                    technicianId?: string;
+                    departmentId?: string;
+                    doctorId?: string;
+                    faultParty?: components["schemas"]["RemakeFaultParty"];
+                    paymentType?: components["schemas"]["RemakePaymentType"];
+                    page?: number | string;
+                    pageSize?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RemakeListItemDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/advanced-remake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdvancedCreateRemakeRequest"];
+                    "text/json": components["schemas"]["AdvancedCreateRemakeRequest"];
+                    "application/*+json": components["schemas"]["AdvancedCreateRemakeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remakes/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    fromUtc?: string;
+                    toUtc?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RemakeReportDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remakes/reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    includeInactive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RemakeReasonOptionDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertRemakeReasonRequest"];
+                    "text/json": components["schemas"]["UpsertRemakeReasonRequest"];
+                    "application/*+json": components["schemas"]["UpsertRemakeReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RemakeReasonOptionDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/remakes/reasons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertRemakeReasonRequest"];
+                    "text/json": components["schemas"]["UpsertRemakeReasonRequest"];
+                    "application/*+json": components["schemas"]["UpsertRemakeReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RemakeReasonOptionDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/lab/staff": {
@@ -6457,11 +8466,575 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/departments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    includeInactive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DepartmentDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertDepartmentRequest"];
+                    "text/json": components["schemas"]["UpsertDepartmentRequest"];
+                    "application/*+json": components["schemas"]["UpsertDepartmentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DepartmentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/departments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DepartmentDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertDepartmentRequest"];
+                    "text/json": components["schemas"]["UpsertDepartmentRequest"];
+                    "application/*+json": components["schemas"]["UpsertDepartmentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DepartmentDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/departments/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReorderItemsRequest"];
+                    "text/json": components["schemas"]["ReorderItemsRequest"];
+                    "application/*+json": components["schemas"]["ReorderItemsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/api/v1/departments/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetDepartmentMembersRequest"];
+                    "text/json": components["schemas"]["SetDepartmentMembersRequest"];
+                    "application/*+json": components["schemas"]["SetDepartmentMembersRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DepartmentDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/departments/{id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Q?: string;
+                    DoctorId?: string;
+                    ServiceId?: string;
+                    TechnicianId?: string;
+                    Priority?: string;
+                    Bucket?: string;
+                    FromDate?: string;
+                    ToDate?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DepartmentDashboardDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    includeInactive?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkflowTemplateDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertWorkflowTemplateRequest"];
+                    "text/json": components["schemas"]["UpsertWorkflowTemplateRequest"];
+                    "application/*+json": components["schemas"]["UpsertWorkflowTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkflowTemplateDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkflowTemplateDto"];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertWorkflowTemplateRequest"];
+                    "text/json": components["schemas"]["UpsertWorkflowTemplateRequest"];
+                    "application/*+json": components["schemas"]["UpsertWorkflowTemplateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkflowTemplateDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflows/seed-starters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WorkflowTemplateDto"][];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/stages/{stageId}/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                    stageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StageActionRequest"];
+                    "text/json": components["schemas"]["StageActionRequest"];
+                    "application/*+json": components["schemas"]["StageActionRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{caseId}/stage-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    caseId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseStageActionLogDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AccountType: number;
+        AdvancedCreateRemakeRequest: {
+            scope: components["schemas"]["RemakeScope"];
+            selectedItems: null | components["schemas"]["PartialRemakeItemInput"][];
+            /** Format: uuid */
+            reasonId: null | string;
+            reason: string;
+            faultParty: components["schemas"]["RemakeFaultParty"];
+            paymentType: components["schemas"]["RemakePaymentType"];
+            /** Format: double */
+            remakeCost: number | string;
+            /** Format: double */
+            chargeToDoctorAmount: null | number | string;
+            /** Format: uuid */
+            assignedDepartmentId: null | string;
+            /** Format: uuid */
+            responsibleTechnicianId: null | string;
+            /** Format: uuid */
+            reassignToTechnicianId: null | string;
+            /** Format: uuid */
+            supplierId: null | string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            notes?: null | string;
+        };
         AgingDoctorBucketDto: {
             /** Format: uuid */
             doctorId: string;
@@ -6499,6 +9072,11 @@ export interface components {
             isRead: boolean;
             /** Format: date-time */
             createdAtUtc: string;
+            titleEn?: null | string;
+            bodyEn?: null | string;
+            titleFr?: null | string;
+            bodyFr?: null | string;
+            eventType?: null | string;
         };
         ApproveLabRequest: {
             notes: null | string;
@@ -6546,6 +9124,28 @@ export interface components {
             accessTokenExpiresAtUtc: string;
             user: components["schemas"]["CurrentUserDto"];
         };
+        BackgroundJobDto: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            title: string;
+            status: components["schemas"]["BackgroundJobStatus"];
+            /** Format: int32 */
+            progressPercent: number | string;
+            resultFileName: null | string;
+            contentType: null | string;
+            /** Format: int64 */
+            resultSizeBytes: null | number | string;
+            summary: null | string;
+            errorMessage: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            startedAtUtc: null | string;
+            /** Format: date-time */
+            completedAtUtc: null | string;
+        };
+        BackgroundJobStatus: number;
         BlockTranslucency: number;
         CaseAttachmentDto: {
             /** Format: uuid */
@@ -6609,6 +9209,20 @@ export interface components {
             reviewedByName: null | string;
             /** Format: date-time */
             reviewedAtUtc: null | string;
+            /** @default .html */
+            extension: string;
+            /** @default text/html */
+            contentType: string;
+            /** @default true */
+            isSentToDoctor: boolean;
+            /** Format: date-time */
+            sentToDoctorAtUtc?: null | string;
+            /** Format: uuid */
+            revisionOfDesignId?: null | string;
+            /** @default false */
+            hasReferenceAttachment: boolean;
+            referenceAttachmentFileName?: null | string;
+            comments?: null | components["schemas"]["DesignCommentDto"][];
         };
         CaseDetailDto: {
             /** Format: uuid */
@@ -6663,6 +9277,19 @@ export interface components {
             stages: components["schemas"]["CaseStageDto"][];
             attachments: components["schemas"]["CaseAttachmentDto"][];
             history: components["schemas"]["CaseHistoryDto"][];
+            /** Format: uuid */
+            workflowTemplateId?: null | string;
+            workflowTemplateName?: null | string;
+            /** Format: uuid */
+            currentDepartmentId?: null | string;
+            currentDepartmentName?: null | string;
+            /** @default false */
+            isOnHold: boolean;
+            holdReason?: null | string;
+            doctorCode?: null | string;
+            clinicGovernorate?: null | string;
+            clinicCity?: null | string;
+            parentCaseNumber?: null | string;
         };
         CaseHistoryDto: {
             /** Format: uuid */
@@ -6704,6 +9331,43 @@ export interface components {
             /** Format: double */
             manualUnitPriceOverride?: null | number | string;
         };
+        CaseMessageDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            senderType: components["schemas"]["MessageSenderType"];
+            senderName: string;
+            body: string;
+            isInternalLabNote: boolean;
+            hasAttachment: boolean;
+            attachmentFileName: null | string;
+            attachmentContentType: null | string;
+            /** Format: int64 */
+            attachmentSizeBytes: null | number | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        CaseStageActionLogDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            caseStageId: string;
+            actionType: components["schemas"]["StageActionType"];
+            fromStageCode: null | string;
+            fromStageName: null | string;
+            toStageCode: null | string;
+            toStageName: null | string;
+            fromStatus: components["schemas"]["StageStatus"];
+            toStatus: components["schemas"]["StageStatus"];
+            reason: null | string;
+            notes: null | string;
+            actorName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
         CaseStageDto: {
             /** Format: uuid */
             id: string;
@@ -6720,6 +9384,38 @@ export interface components {
             startedAtUtc: null | string;
             /** Format: date-time */
             completedAtUtc: null | string;
+            stageCode?: null | string;
+            stageNameAr?: null | string;
+            stageNameEn?: null | string;
+            stageNameFr?: null | string;
+            /** Format: uuid */
+            departmentId?: null | string;
+            departmentName?: null | string;
+            /**
+             * Format: double
+             * @default 4
+             */
+            estimatedHours: number | string;
+            /** @default true */
+            isMandatory: boolean;
+            /** @default false */
+            requiresManagerApproval: boolean;
+            /** @default false */
+            requiresDoctorApproval: boolean;
+            /** @default true */
+            allowReturnToPrevious: boolean;
+            allowedNextStageCodes?: null | string[];
+            /** @default false */
+            isPaused: boolean;
+            /** @default false */
+            isOnHold: boolean;
+            holdReason?: null | string;
+            approvedByManagerName?: null | string;
+            /** Format: date-time */
+            approvedAtUtc?: null | string;
+            /** @default false */
+            problemReported: boolean;
+            problemDescription?: null | string;
         };
         CaseStatus: number;
         CaseSummaryDto: {
@@ -6763,6 +9459,13 @@ export interface components {
             invoiceNumber: null | string;
             /** Format: int32 */
             attachmentCount: number | string;
+            /** Format: uuid */
+            currentDepartmentId?: null | string;
+            currentDepartmentName?: null | string;
+            currentStageNameAr?: null | string;
+            currentStageNameEn?: null | string;
+            /** @default false */
+            isOnHold: boolean;
         };
         CeoDashboardDto: {
             /** Format: double */
@@ -6893,6 +9596,8 @@ export interface components {
             shadeDiagramNotesJson?: null | string;
             /** Format: uuid */
             initialTechnicianId?: null | string;
+            /** Format: uuid */
+            workflowTemplateId?: null | string;
         };
         CreateLabTenantRequest: {
             labNameAr: string;
@@ -6929,6 +9634,32 @@ export interface components {
             supplierId?: null | string;
             lotNumber?: null | string;
             notes?: null | string;
+        };
+        CreateOutsourcingRequest: {
+            /** Format: uuid */
+            caseId: string;
+            /** Format: uuid */
+            supplierId: string;
+            items: components["schemas"]["OutsourcingItemInput"][];
+            caseAttachmentIds: null | string[];
+            caseDesignIds: null | string[];
+            technicalInstructions: string;
+            /** Format: date-time */
+            expectedDeliveryDateUtc: string;
+            /** Format: double */
+            estimatedCost: number | string;
+            /** Format: double */
+            agreedCost: number | string;
+            notes?: null | string;
+            /** Format: uuid */
+            resumeStageId?: null | string;
+            /** @default true */
+            generateShareLink: boolean;
+            /**
+             * Format: int32
+             * @default 14
+             */
+            shareExpiryDays: null | number | string;
         };
         CreatePlatformStaffRequest: {
             fullName: string;
@@ -7002,6 +9733,134 @@ export interface components {
         DeliveryNoteRequest: {
             note: null | string;
         };
+        DepartmentCaseCardDto: {
+            /** Format: uuid */
+            caseId: string;
+            caseNumber: string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            patientName: string;
+            serviceNameAr: string;
+            serviceNameEn: string;
+            toothNumbersCsv: string;
+            /** Format: int32 */
+            totalUnits: number | string;
+            shade: string;
+            /** Format: uuid */
+            currentStageId: string;
+            currentStageCode: string;
+            currentStageNameAr: string;
+            currentStageNameEn: string;
+            stageStatus: components["schemas"]["StageStatus"];
+            caseStatus: components["schemas"]["CaseStatus"];
+            /** Format: uuid */
+            assignedTechnicianId: null | string;
+            assignedTechnicianName: null | string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            isUrgent: boolean;
+            isOverdue: boolean;
+            isOnHold: boolean;
+            isPaused: boolean;
+            requiresManagerApproval: boolean;
+            managerApproved: boolean;
+            requiresDoctorApproval: boolean;
+            problemReported: boolean;
+            problemDescription: null | string;
+            /** Format: int32 */
+            progressPercent: number | string;
+        };
+        DepartmentDashboardDto: {
+            department: components["schemas"]["DepartmentDto"];
+            /** Format: int32 */
+            pendingCount: number | string;
+            /** Format: int32 */
+            inProgressCount: number | string;
+            /** Format: int32 */
+            overdueCount: number | string;
+            /** Format: int32 */
+            urgentCount: number | string;
+            /** Format: int32 */
+            waitingApprovalCount: number | string;
+            /** Format: int32 */
+            completedCount: number | string;
+            cases: components["schemas"]["DepartmentCaseCardDto"][];
+        };
+        DepartmentDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            nameFr: null | string;
+            description: null | string;
+            colorHex: string;
+            iconName: string;
+            /** Format: uuid */
+            managerUserId: null | string;
+            managerName: null | string;
+            defaultPermissions: components["schemas"]["DepartmentPermissionsDto"];
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number | string;
+            /** Format: int32 */
+            activeCasesCount: number | string;
+            members: components["schemas"]["DepartmentMemberDto"][];
+        };
+        DepartmentMemberDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            userId: string;
+            fullName: string;
+            roleInDepartment: string;
+            permissions: components["schemas"]["DepartmentPermissionsDto"];
+            isActive: boolean;
+        };
+        DepartmentMemberInput: {
+            /** Format: uuid */
+            userId: string;
+            /** @default Technician */
+            roleInDepartment: string;
+            permissions?: null | components["schemas"]["DepartmentPermissionsDto"];
+            /** @default true */
+            isActive: boolean;
+        };
+        DepartmentPermissionsDto: {
+            /** @default true */
+            canStartWork: boolean;
+            /** @default true */
+            canPauseWork: boolean;
+            /** @default true */
+            canCompleteStage: boolean;
+            /** @default true */
+            canTransferNext: boolean;
+            /** @default true */
+            canReturnPrevious: boolean;
+            /** @default false */
+            canPutOnHold: boolean;
+            /** @default false */
+            canApproveStage: boolean;
+            /** @default true */
+            canUploadFiles: boolean;
+            /** @default true */
+            canReportProblem: boolean;
+        };
+        DesignCommentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseDesignId: string;
+            authorType: components["schemas"]["MessageSenderType"];
+            authorName: string;
+            comment: string;
+            hasReferenceImage: boolean;
+            referenceFileName: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
         DesignDirection: number;
         DesignReviewStatus: number;
         DoctorClinicDto: {
@@ -7041,6 +9900,42 @@ export interface components {
             /** Format: uuid */
             userId: null | string;
             mustChangePassword: boolean;
+        };
+        DoctorPortalLinkDto: {
+            /** Format: uuid */
+            id: null | string;
+            /** Format: uuid */
+            doctorId: string;
+            hasActiveLink: boolean;
+            token: null | string;
+            /** Format: date-time */
+            expiresAtUtc: null | string;
+            isRevoked: boolean;
+            /** Format: date-time */
+            lastAccessedAtUtc: null | string;
+            /** Format: int32 */
+            accessCount: number | string;
+            /** Format: date-time */
+            createdAtUtc: null | string;
+            createdByName: null | string;
+        };
+        DoctorPortalSettingsDto: {
+            /** @default true */
+            showProductionTimeline: boolean;
+            /** @default true */
+            showPatientInformation: boolean;
+            /** @default true */
+            showDesigns: boolean;
+            /** @default true */
+            allowFileDownloads: boolean;
+            /** @default true */
+            allowComments: boolean;
+            /** @default true */
+            allowModificationRequests: boolean;
+            /** @default true */
+            allowDesignApproval: boolean;
+            /** @default true */
+            showDeliveredCases: boolean;
         };
         DoctorServicePriceDto: {
             /** Format: uuid */
@@ -7111,6 +10006,13 @@ export interface components {
             phone: string;
             password: string;
         };
+        EntityTagHeaderValue: {
+            tag?: components["schemas"]["StringSegment"];
+            isWeak?: boolean;
+        };
+        ExchangeLinkRequest: {
+            token: string;
+        };
         ExecutiveDashboardDto: {
             /** Format: double */
             monthlyRevenue: number | string;
@@ -7173,6 +10075,16 @@ export interface components {
             reference?: null | string;
             planCode?: null | string;
         };
+        FileContentResult: {
+            /** Format: byte */
+            fileContents?: string;
+            contentType?: null | string;
+            fileDownloadName?: null | string;
+            /** Format: date-time */
+            lastModified?: null | string;
+            entityTag?: null | components["schemas"]["EntityTagHeaderValue"];
+            enableRangeProcessing?: boolean;
+        };
         FinancePinVerifyResult: {
             valid: boolean;
         };
@@ -7183,6 +10095,22 @@ export interface components {
         ForgotPasswordResponse: {
             message: string;
             mode: string;
+        };
+        GeneratePortalLinkRequest: {
+            /**
+             * Format: int32
+             * @default 30
+             */
+            expiresInDays: null | number | string;
+            /** Format: date-time */
+            expiresAtUtc?: null | string;
+        };
+        GenerateSupplierShareLinkRequest: {
+            /**
+             * Format: int32
+             * @default 14
+             */
+            expiresInDays: null | number | string;
         };
         GlobalSearchHit: {
             /** Format: uuid */
@@ -7456,6 +10384,17 @@ export interface components {
             isActive: boolean;
             /** Format: int32 */
             sortOrder: number | string;
+            code?: null | string;
+            nameFr?: null | string;
+            description?: null | string;
+            material?: null | string;
+            /** Format: uuid */
+            workflowTemplateId?: null | string;
+            workflowTemplateNameAr?: null | string;
+            workflowTemplateNameEn?: null | string;
+            requiredDepartmentsCsv?: null | string;
+            /** @default false */
+            requiresDoctorApproval: boolean;
         };
         LabTenantSummaryDto: {
             /** Format: uuid */
@@ -7548,6 +10487,7 @@ export interface components {
             /** Format: date-time */
             expiryDateUtc?: null | string;
         };
+        MessageSenderType: number;
         MillingBlockDto: {
             /** Format: uuid */
             id: string;
@@ -7575,11 +10515,170 @@ export interface components {
             targetStage: number | string;
             notes?: null | string;
         };
+        NotificationPreferencesDto: {
+            enabledCategories: string[];
+            /** @default true */
+            inAppEnabled: boolean;
+            /** @default false */
+            browserPushEnabled: boolean;
+            /** @default false */
+            emailEnabled: boolean;
+            /** @default false */
+            whatsAppEnabled: boolean;
+        };
         NotificationsFeedDto: {
             /** Format: int32 */
             unreadCount: number | string;
             items: components["schemas"]["AppNotificationDto"][];
+            categoryUnreadCounts?: null | {
+                [key: string]: number | string;
+            };
         };
+        OutsourcingFileDto: {
+            /** Format: uuid */
+            id: string;
+            fileKind: string;
+            fileName: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number | string;
+            uploadedByName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        OutsourcingHistoryDto: {
+            /** Format: uuid */
+            id: string;
+            fromStatus: components["schemas"]["OutsourcingStatus"];
+            toStatus: components["schemas"]["OutsourcingStatus"];
+            actorName: string;
+            notes: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        OutsourcingInspectionDto: {
+            /** Format: uuid */
+            id: string;
+            result: components["schemas"]["OutsourcingQcResult"];
+            rejectionAction: components["schemas"]["OutsourcingRejectionAction"];
+            inspectorName: string;
+            notes: null | string;
+            hasPhoto: boolean;
+            photoFileName: null | string;
+            /** Format: date-time */
+            inspectedAtUtc: string;
+        };
+        OutsourcingItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            caseItemId: null | string;
+            toothNumbersCsv: string;
+            serviceName: string;
+            material: string;
+            shade: string;
+            /** Format: int32 */
+            quantitySent: number | string;
+            /** Format: int32 */
+            quantityReceived: number | string;
+            /** Format: int32 */
+            quantityRemaining: number | string;
+            /** Format: int32 */
+            quantityApproved: number | string;
+            /** Format: int32 */
+            quantityRejected: number | string;
+            /** Format: double */
+            unitEstimatedCost: number | string;
+            /** Format: double */
+            unitActualCost: number | string;
+        };
+        OutsourcingItemInput: {
+            /** Format: uuid */
+            caseItemId: null | string;
+            toothNumbersCsv: string;
+            serviceName: string;
+            material: string;
+            shade: string;
+            /** Format: int32 */
+            quantitySent: number | string;
+            /** Format: double */
+            unitEstimatedCost: number | string;
+        };
+        OutsourcingPaymentDto: {
+            /** Format: uuid */
+            id: string;
+            receiptNumber: string;
+            /** Format: double */
+            amount: number | string;
+            method: components["schemas"]["PaymentMethod"];
+            referenceNumber: null | string;
+            notes: null | string;
+            paidByName: string;
+            /** Format: date-time */
+            paymentDateUtc: string;
+        };
+        OutsourcingQcResult: number;
+        OutsourcingReceiptDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            receivedAtUtc: string;
+            receivedByName: string;
+            /** Format: int32 */
+            totalQuantityReceived: number | string;
+            /** Format: double */
+            actualCost: number | string;
+            notes: null | string;
+            itemsJson: string;
+            hasPhoto: boolean;
+            photoFileName: null | string;
+        };
+        OutsourcingRejectionAction: number;
+        OutsourcingRequestDto: {
+            /** Format: uuid */
+            id: string;
+            requestNumber: string;
+            /** Format: uuid */
+            caseId: string;
+            caseNumber: string;
+            /** Format: uuid */
+            supplierId: string;
+            supplierName: string;
+            supplierPhone: null | string;
+            technicalInstructions: string;
+            notes: null | string;
+            /** Format: date-time */
+            expectedDeliveryDateUtc: string;
+            isOverdue: boolean;
+            /** Format: double */
+            estimatedCost: number | string;
+            /** Format: double */
+            agreedCost: number | string;
+            /** Format: double */
+            actualCost: number | string;
+            supplierInvoiceNumber: null | string;
+            /** Format: double */
+            paidAmount: number | string;
+            /** Format: double */
+            remainingAmount: number | string;
+            paymentStatus: components["schemas"]["PurchasePaymentStatus"];
+            status: components["schemas"]["OutsourcingStatus"];
+            accountingPosted: boolean;
+            shareToken: null | string;
+            /** Format: date-time */
+            shareExpiresAtUtc: null | string;
+            shareRevoked: boolean;
+            createdByName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            items: components["schemas"]["OutsourcingItemDto"][];
+            files: components["schemas"]["OutsourcingFileDto"][];
+            receipts: components["schemas"]["OutsourcingReceiptDto"][];
+            inspections: components["schemas"]["OutsourcingInspectionDto"][];
+            history: components["schemas"]["OutsourcingHistoryDto"][];
+            payments: components["schemas"]["OutsourcingPaymentDto"][];
+        };
+        OutsourcingStatus: number;
         PagedResultOfAuditLogDto: {
             items: components["schemas"]["AuditLogDto"][];
             /** Format: int32 */
@@ -7814,6 +10913,13 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PartialRemakeItemInput: {
+            /** Format: uuid */
+            caseItemId: string;
+            selectedToothNumbersCsv: string;
+            materialOverride?: null | string;
+            shadeOverride?: null | string;
+        };
         PasswordResetRequestDto: {
             /** Format: uuid */
             id: string;
@@ -7882,6 +10988,13 @@ export interface components {
             count: number | string;
             /** Format: double */
             totalEgp: number | string;
+        };
+        PayOutsourcingRequest: {
+            /** Format: double */
+            amount: number | string;
+            method: components["schemas"]["PaymentMethod"];
+            referenceNumber?: null | string;
+            notes?: null | string;
         };
         PipelineStageCountDto: {
             stage: string;
@@ -8032,6 +11145,41 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        PortalCaseAttachmentDto: {
+            /** Format: uuid */
+            id: string;
+            fileName: string;
+            extension: string;
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number | string;
+            caption: null | string;
+            /** Format: date-time */
+            uploadedAtUtc: string;
+        };
+        PortalCaseDetailDto: {
+            /** Format: uuid */
+            id: string;
+            caseNumber: string;
+            patientDisplay: string;
+            status: components["schemas"]["CaseStatus"];
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            isUrgent: boolean;
+            isOverdue: boolean;
+            notes: string;
+            /** Format: int32 */
+            progressPercent: number | string;
+            settings: components["schemas"]["DoctorPortalSettingsDto"];
+            items: components["schemas"]["PortalCaseItemDto"][];
+            timeline: components["schemas"]["PortalStageTimelineDto"][];
+            attachments: components["schemas"]["PortalCaseAttachmentDto"][];
+            designs: components["schemas"]["CaseDesignDto"][];
+            history: components["schemas"]["PortalCaseHistoryDto"][];
+            messages: components["schemas"]["CaseMessageDto"][];
+        };
         PortalCaseDto: {
             /** Format: uuid */
             id: string;
@@ -8045,6 +11193,103 @@ export interface components {
             /** Format: int32 */
             pendingDesigns: number | string;
             latestDesignStatus: null | components["schemas"]["DesignReviewStatus"];
+            serviceNameAr?: null | string;
+            serviceNameEn?: null | string;
+            toothNumbersCsv?: null | string;
+            shade?: null | string;
+            material?: null | string;
+            currentStageNameAr?: null | string;
+            currentStageNameEn?: null | string;
+            /** @default false */
+            isUrgent: boolean;
+            /** @default false */
+            isOverdue: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            progressPercent: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unreadMessagesCount: number | string;
+        };
+        PortalCaseHistoryDto: {
+            /** Format: uuid */
+            id: string;
+            action: string;
+            details: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+        };
+        PortalCaseItemDto: {
+            /** Format: uuid */
+            id: string;
+            serviceNameAr: string;
+            serviceNameEn: string;
+            toothNumbersCsv: string;
+            /** Format: int32 */
+            unitCount: number | string;
+            shade: string;
+            material: null | string;
+        };
+        PortalDashboardDto: {
+            labNameAr: string;
+            labNameEn: string;
+            labPhone: null | string;
+            labWhatsApp: null | string;
+            hasLabLogo: boolean;
+            /** Format: uuid */
+            doctorId: string;
+            doctorCode: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            doctorPhone: string;
+            settings: components["schemas"]["DoctorPortalSettingsDto"];
+            /** Format: int32 */
+            totalCases: number | string;
+            /** Format: int32 */
+            newCases: number | string;
+            /** Format: int32 */
+            inProductionCases: number | string;
+            /** Format: int32 */
+            overdueCases: number | string;
+            /** Format: int32 */
+            waitingApprovalCases: number | string;
+            /** Format: int32 */
+            readyForDeliveryCases: number | string;
+            /** Format: int32 */
+            deliveredCases: number | string;
+        };
+        PortalLinkSessionDto: {
+            accessToken: string;
+            /** Format: date-time */
+            expiresAtUtc: string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            labNameAr: string;
+            labNameEn: string;
+            hasLabLogo: boolean;
+            settings: components["schemas"]["DoctorPortalSettingsDto"];
+        };
+        PortalStageTimelineDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            sortOrder: number | string;
+            stageCode: string;
+            stageNameAr: string;
+            stageNameEn: string;
+            stageNameFr: null | string;
+            departmentName: null | string;
+            status: components["schemas"]["StageStatus"];
+            /** Format: date-time */
+            startedAtUtc: null | string;
+            /** Format: date-time */
+            completedAtUtc: null | string;
         };
         PostTechnicianSettlementRequest: {
             /** Format: uuid */
@@ -8121,6 +11366,30 @@ export interface components {
             /** Format: double */
             finalPriceEgp: number | string;
         };
+        PublicSupplierOrderDto: {
+            requestNumber: string;
+            labNameAr: string;
+            labNameEn: string;
+            labPhone: null | string;
+            labWhatsApp: null | string;
+            supplierName: string;
+            status: components["schemas"]["OutsourcingStatus"];
+            technicalInstructions: string;
+            /** Format: date-time */
+            expectedDeliveryDateUtc: string;
+            items: components["schemas"]["PublicSupplierOrderItemDto"][];
+            files: components["schemas"]["OutsourcingFileDto"][];
+        };
+        PublicSupplierOrderItemDto: {
+            toothNumbersCsv: string;
+            serviceName: string;
+            material: string;
+            shade: string;
+            /** Format: int32 */
+            quantitySent: number | string;
+            /** Format: int32 */
+            quantityReceived: number | string;
+        };
         PurchasePaymentStatus: number;
         RecordMaterialPurchaseRequest: {
             /** Format: uuid */
@@ -8184,8 +11453,110 @@ export interface components {
         RejectLabRequest: {
             reason: string;
         };
+        RemakeBreakdownRowDto: {
+            key: string;
+            label: string;
+            /** Format: int32 */
+            count: number | string;
+            /** Format: int32 */
+            units: number | string;
+            /** Format: double */
+            totalCost: number | string;
+            /** Format: double */
+            totalCharged: number | string;
+        };
         RemakeFaultParty: number;
+        RemakeListItemDto: {
+            /** Format: uuid */
+            id: string;
+            caseNumber: string;
+            /** Format: uuid */
+            parentCaseId: null | string;
+            parentCaseNumber: null | string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            patientName: string;
+            scope: components["schemas"]["RemakeScope"];
+            teethSummary: string;
+            /** Format: int32 */
+            totalUnits: number | string;
+            reason: string;
+            faultParty: components["schemas"]["RemakeFaultParty"];
+            paymentType: components["schemas"]["RemakePaymentType"];
+            /** Format: double */
+            remakeCost: number | string;
+            /** Format: double */
+            chargeToDoctor: null | number | string;
+            departmentName: null | string;
+            /** Format: uuid */
+            responsibleTechnicianId: null | string;
+            responsibleTechnicianName: null | string;
+            /** Format: uuid */
+            assignedTechnicianId: null | string;
+            assignedTechnicianName: null | string;
+            supplierName: null | string;
+            status: components["schemas"]["CaseStatus"];
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            /** Format: date-time */
+            completedAtUtc: null | string;
+        };
+        RemakePaymentType: number;
         RemakePenaltyModel: number;
+        RemakeReasonOptionDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            nameFr: string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: int32 */
+            sortOrder: number | string;
+        };
+        RemakeReportDto: {
+            /** Format: date-time */
+            fromUtc: string;
+            /** Format: date-time */
+            toUtc: string;
+            /** Format: int32 */
+            totalCasesInPeriod: number | string;
+            /** Format: int32 */
+            totalRemakes: number | string;
+            /** Format: int32 */
+            fullCaseRemakes: number | string;
+            /** Format: int32 */
+            partialItemRemakes: number | string;
+            /** Format: double */
+            remakePercentage: number | string;
+            /** Format: double */
+            averageTurnaroundHours: number | string;
+            /** Format: int32 */
+            freeCount: number | string;
+            /** Format: int32 */
+            paidCount: number | string;
+            /** Format: int32 */
+            partiallyPaidCount: number | string;
+            /** Format: double */
+            totalRemakeCost: number | string;
+            /** Format: double */
+            totalChargedToDoctors: number | string;
+            byTechnician: components["schemas"]["RemakeBreakdownRowDto"][];
+            byDepartment: components["schemas"]["RemakeBreakdownRowDto"][];
+            byDoctor: components["schemas"]["RemakeBreakdownRowDto"][];
+            bySupplier: components["schemas"]["RemakeBreakdownRowDto"][];
+            byReason: components["schemas"]["RemakeBreakdownRowDto"][];
+            byFaultParty: components["schemas"]["RemakeBreakdownRowDto"][];
+        };
+        RemakeScope: number;
+        ReorderItemsRequest: {
+            orderedIds: string[];
+        };
         ReplySupportTicketRequest: {
             message: string;
             newStatus?: null | components["schemas"]["SupportTicketStatus"];
@@ -8234,6 +11605,9 @@ export interface components {
             deactivateAccount: boolean;
         };
         ServiceUnitType: number;
+        SetDepartmentMembersRequest: {
+            members: components["schemas"]["DepartmentMemberInput"][];
+        };
         SetDoctorPriceItem: {
             /** Format: uuid */
             labServiceId: string;
@@ -8246,6 +11620,52 @@ export interface components {
         SetFinancePinRequest: {
             currentPassword: string;
             newPin: null | string;
+        };
+        SmartReminderRuleDto: {
+            /**
+             * Format: int32
+             * @default 24
+             */
+            designApprovalFirstHours: number | string;
+            /**
+             * Format: int32
+             * @default 48
+             */
+            designApprovalSecondHours: number | string;
+            /**
+             * Format: int32
+             * @default 24
+             */
+            caseOverdueReminderHours: number | string;
+            /**
+             * Format: int32
+             * @default 24
+             */
+            supplierOverdueReminderHours: number | string;
+            /**
+             * Format: int32
+             * @default 24
+             */
+            lowStockReminderHours: number | string;
+            /**
+             * Format: int32
+             * @default 30
+             */
+            receivablesOverdueDays: number | string;
+            /** @default true */
+            isEnabled: boolean;
+        };
+        SmartReminderRunSummaryDto: {
+            /** Format: int32 */
+            designRemindersSent: number | string;
+            /** Format: int32 */
+            caseOverdueRemindersSent: number | string;
+            /** Format: int32 */
+            supplierOverdueRemindersSent: number | string;
+            /** Format: int32 */
+            lowStockRemindersSent: number | string;
+            /** Format: int32 */
+            receivablesRemindersSent: number | string;
         };
         StaffMemberDto: {
             /** Format: uuid */
@@ -8263,6 +11683,16 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        StageActionRequest: {
+            actionType: components["schemas"]["StageActionType"];
+            /** Format: uuid */
+            targetStageId?: null | string;
+            /** Format: uuid */
+            assignTechnicianId?: null | string;
+            reason?: null | string;
+            notes?: null | string;
+        };
+        StageActionType: number;
         StageStatus: number;
         StartCheckoutRequest: {
             planCode: string;
@@ -8295,6 +11725,15 @@ export interface components {
             createdAtUtc: string;
         };
         StockMovementType: number;
+        StringSegment: {
+            buffer?: null | string;
+            /** Format: int32 */
+            offset?: number | string;
+            /** Format: int32 */
+            length?: number | string;
+            value?: null | string;
+            hasValue?: boolean;
+        };
         SubmitContactMessageRequest: {
             fullName: null | string;
             email: null | string;
@@ -8362,6 +11801,9 @@ export interface components {
             offerEndsAtUtc?: null | string;
         };
         SubscriptionStatus: number;
+        SupplierAcknowledgeRequest: {
+            note?: null | string;
+        };
         SupplierDto: {
             /** Format: uuid */
             id: string;
@@ -8823,6 +12265,13 @@ export interface components {
         UpdateMillingBlockStatusRequest: {
             status: components["schemas"]["MillingBlockStatus"];
         };
+        UpdateOutsourcingStatusRequest: {
+            status: components["schemas"]["OutsourcingStatus"];
+            notes?: null | string;
+            /** Format: double */
+            agreedCost?: null | number | string;
+            supplierInvoiceNumber?: null | string;
+        };
         UpdatePlatformStaffRequest: {
             fullName: string;
             phone: string;
@@ -8859,6 +12308,27 @@ export interface components {
         };
         UpdateTicketStatusRequest: {
             status: components["schemas"]["SupportTicketStatus"];
+        };
+        UpsertDepartmentRequest: {
+            code: null | string;
+            nameAr: string;
+            nameEn: null | string;
+            nameFr: null | string;
+            description: null | string;
+            /** @default #76ABAE */
+            colorHex: string;
+            /** @default Cube */
+            iconName: string;
+            /** Format: uuid */
+            managerUserId?: null | string;
+            defaultPermissions?: null | components["schemas"]["DepartmentPermissionsDto"];
+            /** @default true */
+            isActive: boolean;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            sortOrder: number | string;
         };
         UpsertDoctorClinicRequest: {
             name: string;
@@ -8950,6 +12420,15 @@ export interface components {
              * @default 0
              */
             sortOrder: number | string;
+            code?: null | string;
+            nameFr?: null | string;
+            description?: null | string;
+            material?: null | string;
+            /** Format: uuid */
+            workflowTemplateId?: null | string;
+            requiredDepartmentsCsv?: null | string;
+            /** @default false */
+            requiresDoctorApproval: boolean;
         };
         UpsertPromoCodeRequest: {
             code: string;
@@ -8962,6 +12441,14 @@ export interface components {
             maxRedemptions?: null | number | string;
             /** Format: date-time */
             expiresAtUtc?: null | string;
+            /** @default true */
+            isActive: boolean;
+        };
+        UpsertRemakeReasonRequest: {
+            code: null | string;
+            nameAr: string;
+            nameEn: null | string;
+            nameFr: null | string;
             /** @default true */
             isActive: boolean;
         };
@@ -8991,6 +12478,16 @@ export interface components {
             /** Format: double */
             remakePenaltyValue: number | string;
             notes: null | string;
+        };
+        UpsertWorkflowTemplateRequest: {
+            code: null | string;
+            nameAr: string;
+            nameEn: null | string;
+            nameFr: null | string;
+            description: null | string;
+            isDefault: boolean;
+            isActive: boolean;
+            stages: components["schemas"]["WorkflowTemplateStageInput"][];
         };
         UrgentCaseFeedItemDto: {
             /** Format: uuid */
@@ -9054,6 +12551,75 @@ export interface components {
         };
         VoidInvoiceRequest: {
             reason: string;
+        };
+        WorkflowTemplateDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            nameFr: null | string;
+            description: null | string;
+            isDefault: boolean;
+            isActive: boolean;
+            /** Format: int32 */
+            version: number | string;
+            /** Format: int32 */
+            linkedServicesCount: number | string;
+            stages: components["schemas"]["WorkflowTemplateStageDto"][];
+        };
+        WorkflowTemplateStageDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            nameFr: null | string;
+            /** Format: int32 */
+            sortOrder: number | string;
+            /** Format: uuid */
+            departmentId: null | string;
+            departmentName: null | string;
+            mappedLegacyStage: components["schemas"]["ProductionStage"];
+            /** Format: uuid */
+            defaultAssigneeUserId: null | string;
+            defaultAssigneeName: null | string;
+            defaultAssigneeRole: null | string;
+            /** Format: double */
+            estimatedHours: number | string;
+            isMandatory: boolean;
+            requiresManagerApproval: boolean;
+            requiresDoctorApproval: boolean;
+            allowReturnToPrevious: boolean;
+            allowedNextStageCodes: string[];
+        };
+        WorkflowTemplateStageInput: {
+            code: null | string;
+            nameAr: string;
+            nameEn: null | string;
+            nameFr: null | string;
+            /** Format: int32 */
+            sortOrder: number | string;
+            /** Format: uuid */
+            departmentId: null | string;
+            mappedLegacyStage?: components["schemas"]["ProductionStage"];
+            /** Format: uuid */
+            defaultAssigneeUserId?: null | string;
+            defaultAssigneeRole?: null | string;
+            /**
+             * Format: double
+             * @default 4
+             */
+            estimatedHours: number | string;
+            /** @default true */
+            isMandatory: boolean;
+            /** @default false */
+            requiresManagerApproval: boolean;
+            /** @default false */
+            requiresDoctorApproval: boolean;
+            /** @default true */
+            allowReturnToPrevious: boolean;
+            allowedNextStageCodes?: null | string[];
         };
     };
     responses: never;

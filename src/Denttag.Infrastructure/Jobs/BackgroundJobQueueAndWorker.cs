@@ -21,8 +21,7 @@ internal sealed record BackgroundJobWorkItem(
     string? UserEmail,
     string UserRole,
     bool CanViewPrices,
-    string Kind,
-    DataExportRequest? ExportRequest);
+    string Kind);
 
 internal sealed class BackgroundJobRecord
 {
@@ -100,27 +99,15 @@ public sealed class ChannelBackgroundJobQueue(
     ITenantContext tenantContext,
     ICurrentUser currentUser) : IBackgroundJobQueue
 {
-    public async Task<BackgroundJobDto> EnqueueFullTenantZipAsync(CancellationToken ct = default)
+    public async Task<BackgroundJobDto> EnqueueLabWorkbookAsync(CancellationToken ct = default)
     {
         if (!string.Equals(currentUser.Role, AppRoles.LabOwner, StringComparison.OrdinalIgnoreCase))
-            throw new DomainRuleException("Only the Lab Owner can request a full laboratory backup archive.", "owner_only");
+            throw new ForbiddenAccessException("تحميل بيانات المعمل الكاملة متاح لصاحب المعمل فقط.", "owner_only");
 
         return await EnqueueInternalAsync(
-            kind: "FullTenantZipExport",
-            title: "Full Laboratory ZIP Backup",
+            kind: "LabWorkbookExport",
+            title: "Full lab workbook",
             ownerOnly: true,
-            exportRequest: null,
-            ct);
-    }
-
-    public Task<BackgroundJobDto> EnqueueEntityExportAsync(DataExportRequest request, CancellationToken ct = default)
-    {
-        var label = $"{request.Entity} ({(request.Format ?? "csv").ToUpperInvariant()})";
-        return EnqueueInternalAsync(
-            kind: "EntityDataExport",
-            title: $"Export {label}",
-            ownerOnly: false,
-            exportRequest: request,
             ct);
     }
 
@@ -129,7 +116,6 @@ public sealed class ChannelBackgroundJobQueue(
             kind: "SmartRemindersSweep",
             title: "Smart Reminders Evaluation",
             ownerOnly: false,
-            exportRequest: null,
             ct);
 
     public Task<BackgroundJobDto> GetJobStatusAsync(Guid jobId, CancellationToken ct = default)
@@ -171,7 +157,6 @@ public sealed class ChannelBackgroundJobQueue(
         string kind,
         string title,
         bool ownerOnly,
-        DataExportRequest? exportRequest,
         CancellationToken ct)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
@@ -201,8 +186,7 @@ public sealed class ChannelBackgroundJobQueue(
             currentUser.Email,
             currentUser.Role,
             currentUser.CanViewPrices,
-            kind,
-            exportRequest);
+            kind);
 
         await store.Channel.Writer.WriteAsync(workItem, ct);
         return record.ToDto();
@@ -269,25 +253,14 @@ public sealed class BackgroundJobWorker(
 
                 switch (item.Kind)
                 {
-                    case "FullTenantZipExport":
+                    case "LabWorkbookExport":
                     {
                         var transfer = scope.ServiceProvider.GetRequiredService<IDataTransferService>();
                         record.ProgressPercent = 45;
-                        var file = await transfer.ExportFullTenantZipAsync(stoppingToken);
+                        var file = await transfer.ExportLabWorkbookAsync(stoppingToken);
                         record.ProgressPercent = 85;
                         await SaveArtifactAsync(record, file.Bytes, file.FileName, file.ContentType, stoppingToken);
-                        record.Summary = $"ZIP ready ({file.Bytes.Length / 1024.0:N1} KB)";
-                        break;
-                    }
-                    case "EntityDataExport":
-                    {
-                        var transfer = scope.ServiceProvider.GetRequiredService<IDataTransferService>();
-                        record.ProgressPercent = 45;
-                        var req = item.ExportRequest ?? throw new DomainRuleException("Missing export request.");
-                        var file = await transfer.ExportEntityAsync(req, stoppingToken);
-                        record.ProgressPercent = 85;
-                        await SaveArtifactAsync(record, file.Bytes, file.FileName, file.ContentType, stoppingToken);
-                        record.Summary = $"Export ready ({file.Bytes.Length / 1024.0:N1} KB)";
+                        record.Summary = $"Workbook ready ({file.Bytes.Length / 1024.0:N1} KB)";
                         break;
                     }
                     case "SmartRemindersSweep":

@@ -641,7 +641,9 @@ export function App() {
               <SidebarButton active={activeNav === 'departments'} collapsed={collapsed} icon={FlowArrow} label={t.navDepartments} onClick={() => navigateTo('departments')} />
             )}
             <SidebarButton active={activeNav === 'notifications'} collapsed={collapsed} icon={BellRinging} label={t.navNotifications} onClick={() => navigateTo('notifications')} />
-            <SidebarButton active={activeNav === 'data-transfer'} collapsed={collapsed} icon={Archive} label={t.navDataTransfer} onClick={() => navigateTo('data-transfer')} />
+            {isLabOwnerOnly && (
+              <SidebarButton active={activeNav === 'data-transfer'} collapsed={collapsed} icon={Archive} label={t.navDataTransfer} onClick={() => navigateTo('data-transfer')} />
+            )}
             {isLabOwnerOnly && (
               <SidebarButton active={activeNav === 'lab-billing'} collapsed={collapsed} icon={Crown} label={t.navLabBilling} onClick={() => navigateTo('lab-billing')} />
             )}
@@ -1069,8 +1071,8 @@ export function App() {
                 {activeNav === 'notifications' && !isPlatformTeam && (
                   <NotificationsView lang={lang} canManageReminders={isOwnerOrManager} onSelectNotification={handleNotificationClick} />
                 )}
-                {activeNav === 'data-transfer' && !isPlatformTeam && (
-                  <DataTransferView lang={lang} canImport={isOwnerOrManager} isLabOwner={isLabOwnerOnly} />
+                {activeNav === 'data-transfer' && isLabOwnerOnly && (
+                  <DataTransferView lang={lang} />
                 )}
                 {activeNav === 'dispatch' && canAssignTech && (
                   <ProductionBoardView lang={lang} initialMode="dispatch" onOpenCase={openCaseById} />

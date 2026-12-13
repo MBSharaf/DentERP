@@ -2,8 +2,12 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Denttag.Application.Auth;
+using Denttag.Application.Cases;
+using Denttag.Application.Doctors;
+using Denttag.Application.Services;
 using Denttag.Application.Common;
 using Denttag.Application.Staff;
+using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
 using Microsoft.AspNetCore.Mvc.Testing;
 
@@ -116,6 +120,39 @@ public sealed class LabUserControlTests(WebApplicationFactory<Program> factory)
         await ApiTestHelpers.RegisterAndAuthenticateLabAsync(owner, "oneowner");
         var res = await owner.PostAsJsonAsync("/api/v1/lab/staff", NewStaff(AppRoles.LabOwner));
         Assert.Equal(HttpStatusCode.BadRequest, res.StatusCode);
+    }
+
+    [Fact]
+    public async Task AssigningATechnicianAtIntake_RequiresTheAssignPermission()
+    {
+        using var owner = factory.CreateClient();
+        await ApiTestHelpers.RegisterAndAuthenticateLabAsync(owner, "intaketech");
+        var tech = await CreateAsync(owner, AppRoles.Technician);
+        var (_, dataEntry) = await CreateAndLoginAsync(owner, AppRoles.DataEntry);
+
+        var docRes = await owner.PostAsJsonAsync("/api/v1/doctors", new UpsertDoctorRequest(
+            FullNameAr: "د. تجربة التعيين", Phone: $"010{Random.Shared.Next(10000000, 99999999)}",
+            InitialClinicName: "عيادة", InitialClinicAddress: "القاهرة"));
+        docRes.EnsureSuccessStatusCode();
+        var doctor = (await docRes.Content.ReadFromJsonAsync<DoctorDetailDto>())!;
+        var service = (await owner.GetFromJsonAsync<List<LabServiceDto>>("/api/v1/lab/services"))!
+            .First(s => s.UnitType == ServiceUnitType.PerTooth);
+
+        CreateCaseRequest NewCase(Guid? technicianId) => new(
+            DoctorId: doctor.Id, ClinicId: null, PatientName: "مريض", ImpressionMode: ImpressionMode.IntraoralDigitalScan,
+            DeliveryMethod: DeliveryMethod.LabCourier, PickupAddress: "القاهرة", DueDateUtc: DateTimeOffset.UtcNow.AddDays(3),
+            IsUrgent: false, IsMockup: false, Notes: "", DiscountAmount: 0m, AdvanceDepositAmount: 0m,
+            Items: [new CaseItemInput(service.Id, "11", "A2")], Stages: [ProductionStage.Design],
+            InitialTechnicianId: technicianId);
+
+        // Data entry may register cases, but not pick who works on them.
+        Assert.Equal(HttpStatusCode.Forbidden, (await dataEntry.PostAsJsonAsync("/api/v1/cases", NewCase(tech.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await dataEntry.PostAsJsonAsync("/api/v1/cases", NewCase(null))).StatusCode);
+
+        var ownerRes = await owner.PostAsJsonAsync("/api/v1/cases", NewCase(tech.Id));
+        Assert.Equal(HttpStatusCode.Created, ownerRes.StatusCode);
+        var created = (await ownerRes.Content.ReadFromJsonAsync<CaseDetailDto>())!;
+        Assert.Equal(tech.Id, created.Stages.First().AssignedTechnicianId);
     }
 
     private static CreateStaffMemberRequest NewStaff(string role) => new(

@@ -1,6 +1,7 @@
 import {
   Check,
   Copy,
+  Eye,
   Key,
   LinkSimple,
   ShieldCheck,
@@ -130,6 +131,30 @@ export function DoctorPortalAccess({
     },
     onError: (e) => setError(e instanceof Error ? e.message : 'Error'),
   })
+
+  /**
+   * Opens the portal exactly as this doctor sees it. Uses the active link, or creates one first.
+   * The tab is opened before the request so popup blockers treat it as a direct click.
+   */
+  const previewAsDoctor = async () => {
+    const tab = window.open('about:blank', '_blank')
+    try {
+      const token = linkQuery.data?.hasActiveLink && linkQuery.data.token
+        ? linkQuery.data.token
+        : (await generateLinkMutation.mutateAsync()).token
+      if (!token) throw new Error('')
+      const url = `${window.location.origin}${appHref(`/doctor-portal/${encodeURIComponent(token)}`)}`
+      if (tab) {
+        tab.opener = null
+        tab.location.href = url
+      } else {
+        window.location.assign(url)
+      }
+    } catch (e) {
+      tab?.close()
+      setError(e instanceof Error && e.message ? e.message : pickLang(lang, 'تعذر فتح البوابة.', 'Could not open the portal.', "Impossible d'ouvrir le portail."))
+    }
+  }
 
   const revokeLinkMutation = useMutation({
     mutationFn: () => authedJson(`/api/v1/doctors/${doctorId}/portal-link`, { method: 'DELETE' }),
@@ -311,6 +336,26 @@ export function DoctorPortalAccess({
                     'Lien unique et révocable permettant au dentiste de suivre uniquement ses propres cas, valider les conceptions et communiquer avec le laboratoire.',
                   )}
                 </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-teal-tint p-3">
+                  <p className="min-w-[200px] flex-1 text-xs text-ink-secondary">
+                    {pickLang(
+                      lang,
+                      'عايز تشوف البوابة زي ما الدكتور بيشوفها؟ الزرار ده بيفتحها في تاب جديد بصلاحيات الدكتور ده بس.',
+                      'See the portal exactly as this doctor does. It opens in a new tab with this doctor’s access only.',
+                      'Voyez le portail comme ce dentiste. Il s’ouvre dans un nouvel onglet avec ses seuls accès.',
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={generateLinkMutation.isPending}
+                    onClick={() => void previewAsDoctor()}
+                    className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold disabled:opacity-50"
+                  >
+                    <Eye size={14} />
+                    {pickLang(lang, 'افتح البوابة كأنك الدكتور', 'Preview as this doctor', 'Aperçu en tant que dentiste')}
+                  </button>
+                </div>
 
                 <div className="flex flex-wrap items-end gap-2">
                   <div className="min-w-[160px] flex-1">

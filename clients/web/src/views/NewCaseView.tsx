@@ -21,6 +21,7 @@ import {
   ProductionStage,
   VITA_SHADES,
   fmtMoney,
+  pickLang,
 } from '../api/enums'
 import type { StickerCaseInfo } from '../components/CaseStickerPrintModal'
 import { FdiOdontogram } from '../components/FdiOdontogram'
@@ -88,7 +89,12 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const t = translations[lang]
   const queryClient = useQueryClient()
   const { user } = useAuth()
-  const isSupervisor = user?.role === 'Supervisor'
+  // Same rule the server enforces on InitialTechnicianId (StageAssignment policy).
+  const canAssignTech =
+    user?.role === 'LabOwner' ||
+    user?.role === 'LabManager' ||
+    user?.role === 'Supervisor' ||
+    Boolean(user?.permissions?.canAssignTechnicians)
 
   const defaultDue = new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10)
   const [doctorId, setDoctorId] = useState('')
@@ -158,7 +164,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const techsQuery = useQuery({
     queryKey: ['technicians'],
     queryFn: () => authedJson<{ id: string; fullName: string; specialtyLabel: string; role: string }[]>('/api/v1/lab/staff/technicians'),
-    enabled: isSupervisor,
+    enabled: canAssignTech,
   })
 
   const doctors = useMemo(() => doctorsQuery.data?.items ?? [], [doctorsQuery.data])
@@ -315,7 +321,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           workflowTemplateId: !isMockup && activeService.workflowTemplateId ? activeService.workflowTemplateId : null,
           shadeDiagramImageBase64: diagramImage,
           shadeDiagramNotesJson: diagramNotesJson || null,
-          initialTechnicianId: isSupervisor && initialTechId ? initialTechId : null,
+          initialTechnicianId: canAssignTech && initialTechId ? initialTechId : null,
         }),
       })
 
@@ -340,7 +346,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
 
       const selectedDoc = doctors.find((d) => d.id === doctorId)
       const selectedClinic = selectedDoc?.clinics?.find((c) => c.id === clinicId) ?? selectedDoc?.clinics?.[0]
-      const assignedTech = isSupervisor && initialTechId ? (techsQuery.data ?? []).find((t) => t.id === initialTechId) : null
+      const assignedTech = canAssignTech && initialTechId ? (techsQuery.data ?? []).find((t) => t.id === initialTechId) : null
 
       const ticketSnapshot: StickerCaseInfo = {
         caseNumber: created.caseNumber,
@@ -600,16 +606,14 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 />
               </div>
 
-              {isSupervisor && (
+              {canAssignTech && (
                 <div
                   className="rounded-2xl border p-3.5 space-y-2"
                   style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}
                 >
                   <label className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
                     <UserCircle size={16} />
-                    {lang === 'ar'
-                      ? 'تعيين فني مباشر على الحالة الآن (اختياري — لمسئول توزيع الحالات)'
-                      : 'Assign Technician Directly (Optional — Dispatch Supervisor)'}
+                    {pickLang(lang, 'الفني المسئول (اختياري)', 'Assigned technician (optional)', 'Technicien assigné (facultatif)')}
                   </label>
                   <select
                     value={initialTechId}
@@ -618,7 +622,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                     style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                   >
                     <option value="">
-                      {lang === 'ar' ? '— بدون تعيين مباشر (تذهب لقائمة التوزيع لاحقاً) —' : '— Leave unassigned for Dispatch Board —'}
+                      {pickLang(lang, 'بدون تعيين — تتوزع لاحقاً من لوحة التوزيع', 'Unassigned — assign later from the dispatch board', 'Non assigné — à répartir plus tard')}
                     </option>
                     {(techsQuery.data ?? []).map((tech) => (
                       <option key={tech.id} value={tech.id}>
