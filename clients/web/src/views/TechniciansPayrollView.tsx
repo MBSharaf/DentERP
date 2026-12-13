@@ -282,7 +282,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               }
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
             >
-              <FileXls size={16} className="text-emerald-600" />
+              <FileXls size={16} className="text-success" />
               {isAr ? 'تصدير Excel' : 'Export Excel'}
             </button>
           </div>
@@ -292,8 +292,8 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
           <div
             className={`mt-4 flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-bold ${
               toast.kind === 'ok'
-                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                ? 'bg-success-tint text-success'
+                : 'bg-danger-tint text-danger'
             }`}
           >
             <span>{toast.msg}</span>
@@ -320,9 +320,9 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'مؤشر جودة المعمل العام' : 'Overall Quality Score'}</span>
-            <UserCheck size={18} className="text-emerald-600" />
+            <UserCheck size={18} className="text-success" />
           </div>
-          <div className="mt-2 text-2xl font-black text-emerald-600">
+          <div className="mt-2 text-2xl font-black text-success">
             {report ? `${report.overallQualityRatePercent}%` : '—'}
           </div>
           <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -344,7 +344,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'الأعلى إنتاجية في الفترة' : 'Top Producer'}</span>
-            <Medal size={18} className="text-amber-500" />
+            <Medal size={18} className="text-warning" />
           </div>
           <div className="mt-2 truncate text-base font-extrabold">{report?.topTechnicianName || '—'}</div>
           <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -382,10 +382,10 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               {(report?.rows ?? []).map((row) => {
                 const qualityColor =
                   row.qualityRatePercent >= 95
-                    ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                    ? 'bg-success-tint text-success'
                     : row.qualityRatePercent >= 85
-                      ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300'
-                      : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                      ? 'bg-warning-tint text-warning'
+                      : 'bg-danger-tint text-danger'
                 return (
                   <tr key={row.technicianUserId} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
                     <td className="px-4 py-3.5">
@@ -415,11 +415,11 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     </td>
                     <td className="px-3 py-3.5 text-center">
                       {row.remakesCausedCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-rose-500/12 px-2 py-0.5 font-extrabold text-rose-600">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-danger-tint px-2 py-0.5 font-extrabold text-danger">
                           <WarningCircle size={12} /> {row.remakesCausedCount}
                         </span>
                       ) : (
-                        <span className="font-bold text-emerald-600">0</span>
+                        <span className="font-bold text-success">0</span>
                       )}
                     </td>
                     <td className="px-3 py-3.5 text-center">
@@ -435,7 +435,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                       )}
                       <div>{money(row.grossCommissionAmount)}</div>
                     </td>
-                    <td className="px-3 py-3.5 text-end font-bold text-rose-600">
+                    <td className="px-3 py-3.5 text-end font-bold text-danger">
                       {row.remakeDeductionAmount > 0 ? `-${money(row.remakeDeductionAmount)}` : '—'}
                     </td>
                     <td className="px-3 py-3.5 text-end text-sm font-black" style={{ color: 'var(--brand-teal-ink)' }}>
@@ -455,7 +455,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                         )}
                         {canManage &&
                           (row.isSettledForPeriod ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/12 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-success-tint px-2.5 py-1.5 text-[11px] font-bold text-success">
                               <CheckCircle size={13} />
                               {isAr ? 'مُرحّل للمصروفات' : 'Posted'}
                             </span>

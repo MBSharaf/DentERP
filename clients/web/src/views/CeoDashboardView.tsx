@@ -28,6 +28,7 @@ import { Card } from '../components/ui/Card'
 import { TenantProfile360Drawer } from '../components/TenantProfile360Drawer'
 import { useAuth } from '../context/AuthContext'
 import type { Lang, NavKey } from '../i18n/translations'
+import { pressable } from '../lib/pressable'
 
 interface CeoDashboardViewProps {
   lang: Lang
@@ -171,7 +172,7 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
         {/* 3. Grace-period requests waiting for a decision (payments themselves are automatic through Paymob) */}
         <Card
           className="cursor-pointer p-5"
-          onClick={() => onNavigate('platform-grace')}
+          {...pressable(() => onNavigate('platform-grace'))}
         >
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'طلبات مهلة بانتظار القرار' : 'Grace Requests Awaiting Decision'}</span>
@@ -209,7 +210,7 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
         </Card>
 
         {/* 5. Labs Breakdown */}
-        <Card className="cursor-pointer p-5" onClick={() => onNavigate('admin-tenants')}>
+        <Card className="cursor-pointer p-5" {...pressable(() => onNavigate('admin-tenants'))}>
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
             <span>{lang === 'ar' ? 'إجمالي المعامل المسجّلة' : 'Total Registered Labs'}</span>
             <Buildings size={20} style={{ color: 'var(--brand-teal-ink)' }} />

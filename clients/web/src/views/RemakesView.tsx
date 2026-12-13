@@ -13,6 +13,7 @@ import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
+import { pressable } from '../lib/pressable'
 
 interface RemakeItem {
   id: string
@@ -229,7 +230,7 @@ export function RemakesView({
                   <Card
                     key={r.id}
                     className="cursor-pointer space-y-2 p-3.5"
-                    onClick={() => onOpenCase?.(r.id)}
+                    {...pressable(() => onOpenCase?.(r.id))}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -292,7 +293,7 @@ export function RemakesView({
                     return (
                       <tr
                         key={r.id}
-                        onClick={() => onOpenCase?.(r.id)}
+                        {...pressable(() => onOpenCase?.(r.id))}
                         className="cursor-pointer border-b hover:bg-[var(--bg-surface-2)]"
                         style={{ borderColor: 'var(--border-hairline)' }}
                       >
@@ -361,7 +362,7 @@ export function RemakesView({
             <Card className="p-4">
               <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'التكلفة / المحصّل', 'Cost / Charged', 'Coût / Facturé')}</div>
               <div className="font-num mt-1 text-sm font-black">{fmtMoney(report.totalRemakeCost, lang)}</div>
-              <div className="font-num text-[10px] text-emerald-600">{fmtMoney(report.totalChargedToDoctors, lang)}</div>
+              <div className="font-num text-[10px] text-success">{fmtMoney(report.totalChargedToDoctors, lang)}</div>
             </Card>
           </div>
 
@@ -395,7 +396,7 @@ export function RemakesView({
                   <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{r.nameEn} · {r.nameFr}</div>
                 </div>
                 {!r.isDefault && (
-                  <button type="button" onClick={() => deleteReasonMutation.mutate(r.id)} className="cursor-pointer rounded-lg p-1 text-red-600"><Trash size={14} /></button>
+                  <button type="button" onClick={() => deleteReasonMutation.mutate(r.id)} className="cursor-pointer rounded-lg p-1 text-danger"><Trash size={14} /></button>
                 )}
               </div>
             ))}

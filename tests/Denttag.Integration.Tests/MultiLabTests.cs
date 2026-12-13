@@ -5,6 +5,7 @@ using System.Text.Json;
 using Denttag.Application.Auth;
 using Denttag.Application.Common;
 using Denttag.Application.Doctors;
+using Denttag.Application.Platform;
 using Denttag.Application.Staff;
 using Denttag.Application.Tenants;
 using Denttag.Domain.Enums;
@@ -64,6 +65,23 @@ public sealed class MultiLabTests(WebApplicationFactory<Program> factory) : ICla
         // Back home: the home lab's doctor is there again.
         await Switch(owner, homeId, refreshed.RefreshToken);
         Assert.Single((await owner.GetFromJsonAsync<PagedResult<DoctorSummaryDto>>("/api/v1/doctors"))!.Items);
+    }
+
+    [Fact]
+    public async Task PlatformScreens_ShowTheOwner_OfABranch()
+    {
+        using var owner = factory.CreateClient();
+        var home = await ApiTestHelpers.RegisterAndAuthenticateLabAsync(owner, "branchowner");
+        var res = await owner.PostAsJsonAsync("/api/v1/auth/labs", new CreateBranchLabRequest("فرع المعادي", null, "Cairo", "Maadi", NewPhone()));
+        var branch = (await res.Content.ReadFromJsonAsync<OwnedLabDto>())!;
+
+        // The branch has no owner account of its own: the platform finds the owner through the ownership link.
+        var profile = await ApiTestHelpers.PlatformAdminGetAsync<TenantProfile360Dto>(owner, $"/api/v1/platform/tenants/{branch.TenantId}/profile-360");
+        Assert.Equal(home.User.FullName, profile.OwnerFullName);
+
+        var search = await ApiTestHelpers.PlatformAdminGetAsync<PlatformGlobalSearchDto>(owner, $"/api/v1/platform/search?q={Uri.EscapeDataString(home.User.FullName)}");
+        Assert.Contains(search.Labs, l => l.Id == branch.TenantId);
+        Assert.Contains(search.Labs, l => l.Id == home.User.TenantId);
     }
 
     [Fact]

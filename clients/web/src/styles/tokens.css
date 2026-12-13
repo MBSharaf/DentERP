@@ -161,6 +161,10 @@
   --color-warning: var(--semantic-warning);
   --color-danger: var(--semantic-danger);
   --color-info: var(--semantic-info);
+  --color-success-tint: var(--semantic-success-bg);
+  --color-warning-tint: var(--semantic-warning-bg);
+  --color-danger-tint: var(--semantic-danger-bg);
+  --color-info-tint: var(--semantic-info-bg);
 
   --radius-xl: 10px;
   --radius-2xl: 14px;

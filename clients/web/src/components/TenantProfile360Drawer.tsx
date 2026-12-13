@@ -247,7 +247,7 @@ export function TenantProfile360Drawer({
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span
                           className={`rounded-md px-2 py-0.5 font-bold ${
-                            p.isPhoneVerified ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            p.isPhoneVerified ? 'bg-success-tint text-success' : 'bg-warning-tint text-warning'
                           }`}
                         >
                           {p.isPhoneVerified

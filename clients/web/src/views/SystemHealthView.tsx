@@ -119,7 +119,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             </div>
           </div>
           {h && (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/12 px-3 py-1.5 text-xs font-extrabold text-emerald-700 dark:text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 rounded-xl bg-success-tint px-3 py-1.5 text-xs font-extrabold text-success">
               <ShieldCheck size={16} />
               {h.environmentName} · SQL {h.databasePingMs}ms
             </span>
@@ -132,9 +132,9 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
             <span>{isAr ? 'قاعدة البيانات SQL Server' : 'SQL Server'}</span>
-            <Database size={18} className="text-emerald-600" />
+            <Database size={18} className="text-success" />
           </div>
-          <div className="mt-2 text-xl font-black text-emerald-600">
+          <div className="mt-2 text-xl font-black text-success">
             {h?.databaseHealthy ? (isAr ? 'متصلة وسليمة' : 'Healthy') : '—'}
           </div>
           <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -160,11 +160,11 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             <span>{isAr ? 'أخطاء السيرفر (500)' : 'Unhandled 500 Errors'}</span>
             <WarningOctagon
               size={18}
-              className={(h?.unhandledErrorsLast24h ?? 0) > 0 ? 'text-rose-500' : 'text-emerald-600'}
+              className={(h?.unhandledErrorsLast24h ?? 0) > 0 ? 'text-danger' : 'text-success'}
             />
           </div>
           <div
-            className={`mt-2 text-xl font-black ${(h?.unhandledErrorsLast24h ?? 0) > 0 ? 'text-rose-600' : 'text-emerald-600'}`}
+            className={`mt-2 text-xl font-black ${(h?.unhandledErrorsLast24h ?? 0) > 0 ? 'text-danger' : 'text-success'}`}
           >
             {h?.unhandledErrorsLast24h ?? 0}
           </div>
@@ -206,12 +206,12 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
         </div>
 
         {issuedCode && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-success/40 bg-success-tint p-4">
             <div>
-              <div className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+              <div className="text-xs font-bold text-success">
                 {isAr ? `تم إصدار كود الاستعادة لـ ${issuedCode.userFullName} (${issuedCode.email}):` : `Code for ${issuedCode.email}:`}
               </div>
-              <bdi dir="ltr" className="font-mono-code mt-1 block text-2xl font-black tracking-[0.25em] text-emerald-700 dark:text-emerald-300">
+              <bdi dir="ltr" className="font-mono-code mt-1 block text-2xl font-black tracking-[0.25em] text-success">
                 {issuedCode.oneTimeCode}
               </bdi>
               <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -298,7 +298,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
             <tbody className="divide-y" style={{ borderColor: 'var(--border-hairline)' }}>
               {(h?.recentErrors ?? []).map((e) => (
                 <tr key={e.id}>
-                  <td className="px-4 py-2.5 font-mono-code font-bold text-rose-600">{e.correlationId}</td>
+                  <td className="px-4 py-2.5 font-mono-code font-bold text-danger">{e.correlationId}</td>
                   <td className="px-3 py-2.5 font-mono-code">
                     {e.method} {e.path}
                   </td>
@@ -314,7 +314,7 @@ export function SystemHealthView({ lang }: { lang: Lang }) {
               ))}
               {(h?.recentErrors ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-8 text-center text-xs font-bold text-emerald-600">
+                  <td colSpan={5} className="px-4 py-8 text-center text-xs font-bold text-success">
                     {isAr ? 'ممتاز — لا توجد أي أخطاء 500 مسجلة على السيرفر ✓' : 'Zero unhandled 500 errors logged ✓'}
                   </td>
                 </tr>

@@ -322,20 +322,20 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
           )}
 
           {cameraError && (
-            <div className="rounded-xl bg-amber-500/10 px-3.5 py-2.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+            <div className="rounded-xl bg-warning-tint px-3.5 py-2.5 text-xs font-semibold text-warning">
               {cameraError}
             </div>
           )}
 
           {lookupError && (
-            <div className="flex items-center gap-2 rounded-xl bg-rose-500/10 px-3.5 py-2.5 text-xs font-bold text-rose-600">
+            <div className="flex items-center gap-2 rounded-xl bg-danger-tint px-3.5 py-2.5 text-xs font-bold text-danger">
               <WarningCircle size={16} />
               {lookupError}
             </div>
           )}
 
           {actionToast && (
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3.5 py-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+            <div className="flex items-center gap-2 rounded-xl bg-success-tint px-3.5 py-2.5 text-xs font-bold text-success">
               <CheckCircle size={16} />
               {actionToast}
             </div>
@@ -353,7 +353,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
                     {scannedCase.caseNumber}
                   </bdi>
                   {(scannedCase.parentCaseId || scannedCase.status === 6) && (
-                    <span className="rounded-md bg-rose-600 px-2 py-0.5 text-[10px] font-black text-white">REMAKE</span>
+                    <span className="rounded-md bg-danger px-2 py-0.5 text-[10px] font-black text-white">REMAKE</span>
                   )}
                   <span className="rounded-lg bg-slate-500/15 px-2 py-0.5 text-[11px] font-bold">
                     {CASE_STATUS_META[scannedCase.status]?.[lang] ?? scannedCase.status}

@@ -233,7 +233,7 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
         </Card>
         <Card className="p-4">
           <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'متأخرة لدى الموردين', 'Overdue at Suppliers', 'En retard')}</div>
-          <div className="font-num mt-1 text-2xl font-black text-red-600">{overdueCount}</div>
+          <div className="font-num mt-1 text-2xl font-black text-danger">{overdueCount}</div>
         </Card>
         <Card className="p-4">
           <div className="text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'المستحقات المتبقية للموردين', 'Remaining Payables', 'Solde fournisseurs')}</div>
@@ -434,8 +434,8 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
               <div className="grid grid-cols-2 gap-2 rounded-xl border p-3 text-xs sm:grid-cols-4" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
                 <div><div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'متفق عليه', 'Agreed', 'Convenu')}</div><b className="font-num">{fmtMoney(selected.agreedCost, lang)}</b></div>
                 <div><div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'فعلي', 'Actual', 'Réel')}</div><b className="font-num">{fmtMoney(selected.actualCost, lang)}</b></div>
-                <div><div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'مدفوع', 'Paid', 'Payé')}</div><b className="font-num text-emerald-600">{fmtMoney(selected.paidAmount, lang)}</b></div>
-                <div><div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'متبقي', 'Remaining', 'Reste')}</div><b className="font-num text-red-600">{fmtMoney(selected.remainingAmount, lang)}</b></div>
+                <div><div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'مدفوع', 'Paid', 'Payé')}</div><b className="font-num text-success">{fmtMoney(selected.paidAmount, lang)}</b></div>
+                <div><div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'متبقي', 'Remaining', 'Reste')}</div><b className="font-num text-danger">{fmtMoney(selected.remainingAmount, lang)}</b></div>
               </div>
 
               {/* Files */}

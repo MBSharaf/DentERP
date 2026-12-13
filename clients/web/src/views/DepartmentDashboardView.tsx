@@ -306,7 +306,7 @@ export function DepartmentDashboardView({
                           </span>
                         )}
                         {c.isOverdue && (
-                          <span className="inline-flex items-center gap-0.5 rounded-md bg-red-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                          <span className="inline-flex items-center gap-0.5 rounded-md bg-danger px-1.5 py-0.5 text-[10px] font-bold text-white">
                             <Warning size={11} /> {pickLang(lang, 'متأخر', 'Overdue', 'Retard')}
                           </span>
                         )}

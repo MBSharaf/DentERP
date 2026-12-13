@@ -31,6 +31,7 @@ import { CardGridSkeleton } from '../components/Skeleton'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
+import { pressable } from '../lib/pressable'
 
 const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
 
@@ -512,7 +513,7 @@ export default function DoctorPortalView({
                   return (
                     <div
                       key={c.id}
-                      onClick={() => { setSelectedCaseId(c.id); setDetailTab(c.pendingDesigns > 0 ? 'designs' : 'overview') }}
+                      {...pressable(() => { setSelectedCaseId(c.id); setDetailTab(c.pendingDesigns > 0 ? 'designs' : 'overview') })}
                       className="card-surface cursor-pointer space-y-2.5 rounded-2xl p-4 transition hover:border-[var(--brand-teal-solid)]"
                     >
                       <div className="flex items-start justify-between gap-2">
@@ -520,7 +521,7 @@ export default function DoctorPortalView({
                           <div className="flex items-center gap-2">
                             <span className="font-num text-sm font-black" dir="ltr">{c.caseNumber}</span>
                             {c.isOverdue && (
-                              <span className="rounded-md bg-red-600/15 px-1.5 py-0.5 text-[10px] font-bold text-red-600">
+                              <span className="rounded-md bg-danger-tint px-1.5 py-0.5 text-[10px] font-bold text-danger">
                                 {pickLang(lang, 'متأخرة', 'Overdue', 'En retard')}
                               </span>
                             )}
@@ -594,7 +595,7 @@ export default function DoctorPortalView({
                       return (
                         <tr
                           key={c.id}
-                          onClick={() => { setSelectedCaseId(c.id); setDetailTab('overview') }}
+                          {...pressable(() => { setSelectedCaseId(c.id); setDetailTab('overview') })}
                           className="cursor-pointer border-b hover:bg-[var(--bg-surface-2)]"
                           style={{ borderColor: 'var(--border-hairline)' }}
                         >

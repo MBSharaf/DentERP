@@ -68,6 +68,23 @@ public static class ApiTestHelpers
         }
     }
 
+    /// <summary>GET as the seeded platform admin, without touching the client's own auth.</summary>
+    public static async Task<T> PlatformAdminGetAsync<T>(HttpClient client, string url)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var token = await PlatformAdminTokenAsync(client, forceNew: attempt > 0);
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var res = await client.SendAsync(req);
+            if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized && attempt == 0)
+                continue;
+            if (!res.IsSuccessStatusCode)
+                throw new InvalidOperationException($"GET {url} failed ({(int)res.StatusCode}): {await res.Content.ReadAsStringAsync()}");
+            return (await res.Content.ReadFromJsonAsync<T>())!;
+        }
+    }
+
     // One admin sign-in shared by all tests (JWTs are valid on every test host), to stay under the auth rate limit.
     private static async Task<string> PlatformAdminTokenAsync(HttpClient client, bool forceNew)
     {

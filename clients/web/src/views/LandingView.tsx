@@ -388,7 +388,7 @@ export function LandingView({
             <span>
               {t(
                 'نظام ERP السحابي المتكامل لإدارة معامل الأسنان الحديثة',
-                'The All-in-One Cloud ERP for Modern Dental Laboratories',
+                'Cases, production and accounts for your dental lab, in one place',
                 'L’ERP Cloud tout-en-un pour laboratoires de prothèse dentaire',
               )}
             </span>
@@ -464,6 +464,9 @@ export function LandingView({
 
           {/* LIVE INTERACTIVE ERP + 3D CROWN + DOCTOR PORTAL PREVIEW */}
           <LandingInteractivePreview lang={lang} />
+          <p className="mt-2 text-center text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+            {t('مثال توضيحي ببيانات تجريبية', 'Illustrative preview with sample data', 'Aperçu illustratif avec des données fictives')}
+          </p>
         </div>
 
         {/* Infinite Workflow Stage Ticker (always LTR flow so translateX(-50%) loops seamlessly) */}
@@ -881,7 +884,7 @@ export function LandingView({
               <div className="rounded-[28px] border border-teal/35 bg-[#121C25]/95 p-4 shadow-2xl sm:translate-y-4">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <span className="text-xs font-extrabold text-white">{t('مراجعة التصميم V2', 'Design Review V2', 'Design V2')}</span>
-                  <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">
+                  <span className="rounded-full bg-[#352a14] px-2 py-0.5 text-[11px] font-bold text-[#fbbf24]">
                     STL 3D
                   </span>
                 </div>

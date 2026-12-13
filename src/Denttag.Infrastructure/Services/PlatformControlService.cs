@@ -311,6 +311,16 @@ public sealed class PlatformControlService(
             .Where(u => u.TenantId == tenantId && u.Role == AppRoles.LabOwner)
             .OrderBy(u => u.CreatedAtUtc)
             .FirstOrDefaultAsync(ct);
+        if (ownerUser is null)
+        {
+            // A branch opened by an existing owner has no owner account of its own.
+            var branchOwnerId = await db.LabOwnerships.AsNoTracking()
+                .Where(o => o.TenantId == tenantId)
+                .Select(o => (Guid?)o.UserId)
+                .FirstOrDefaultAsync(ct);
+            if (branchOwnerId is not null)
+                ownerUser = await userManager.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == branchOwnerId, ct);
+        }
 
         var now = DateTimeOffset.UtcNow;
         var isExpired = !lab.IsActive || lab.SubscriptionStatus == SubscriptionStatus.Suspended || lab.SubscriptionEndsAtUtc <= now;
@@ -1355,10 +1365,19 @@ public sealed class PlatformControlService(
         var labs = new List<PlatformSearchHitDto>();
         if (perms.CanManageTenants || perms.CanViewCeoAnalytics || perms.CanApproveGraceRequests || perms.CanApprovePayments || perms.CanManageSupportTickets)
         {
-            var matchedOwners = await userManager.Users.AsNoTracking()
+            var matchedOwnerUsers = await userManager.Users.AsNoTracking()
                 .Where(u => u.TenantId != null && u.Role == AppRoles.LabOwner && u.FullName.Contains(term))
-                .Select(u => u.TenantId!.Value)
+                .Select(u => new { u.Id, TenantId = u.TenantId!.Value })
                 .ToListAsync(ct);
+            var ownerIds = matchedOwnerUsers.Select(o => o.Id).ToList();
+            // Include the branches each matched owner opened from their home lab.
+            var matchedOwners = matchedOwnerUsers.Select(o => o.TenantId)
+                .Concat(await db.LabOwnerships.AsNoTracking()
+                    .Where(o => ownerIds.Contains(o.UserId))
+                    .Select(o => o.TenantId)
+                    .ToListAsync(ct))
+                .Distinct()
+                .ToList();
 
             labs = await db.Laboratories.AsNoTracking()
                 .Where(l =>

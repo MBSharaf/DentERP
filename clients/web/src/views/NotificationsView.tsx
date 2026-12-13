@@ -13,6 +13,7 @@ import { fmtDate, pickLang } from '../api/enums'
 import { ListRowsSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
+import { pressable } from '../lib/pressable'
 
 interface NotificationPreferencesDto {
   enabledCategories: string[]
@@ -282,10 +283,10 @@ export function NotificationsView({
               items.map((n) => (
                 <div
                   key={n.id}
-                  onClick={() => {
+                  {...pressable(() => {
                     if (!n.isRead) markReadMutation.mutate(n.id)
                     onSelectNotification(n)
-                  }}
+                  })}
                   className="flex cursor-pointer items-start justify-between gap-3 p-4 transition hover:bg-[var(--bg-surface-2)]"
                   style={{ backgroundColor: !n.isRead ? 'var(--bg-teal-tint)' : undefined }}
                 >

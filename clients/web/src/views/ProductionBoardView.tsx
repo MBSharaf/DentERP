@@ -19,6 +19,7 @@ import { CardGridSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
+import { pressable } from '../lib/pressable'
 
 interface CaseSummaryDto {
   id: string
@@ -591,7 +592,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                             setDraggedCase(null)
                             setHoverTarget(null)
                           }}
-                          onClick={() => onOpenCase(c.id)}
+                          {...pressable(() => onOpenCase(c.id))}
                           className={`group rounded-2xl border p-3 transition-all duration-150 hover:border-[var(--brand-teal)] ${
                             pointerDrag?.caseItem.id === c.id ? 'opacity-40' : ''
                           }`}
@@ -929,7 +930,7 @@ function DispatchCaseCard({
     <div
       draggable
       onDragStart={onDragStart}
-      onClick={onOpen}
+      {...pressable(onOpen)}
       className={`rounded-2xl border p-3 transition hover:border-[var(--brand-teal)] ${isDragging ? 'opacity-40' : ''}`}
       style={{
         backgroundColor: 'var(--bg-surface-2)',
@@ -968,8 +969,8 @@ function DispatchCaseCard({
       {c.isRemake && (
         <p className="mt-1 text-[10px] font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
           {lang === 'ar'
-            ? `⚡ Remake — الفني الأصلي: ${c.originalResponsibleTechnicianName ?? 'غير محدد'}`
-            : `⚡ Remake — Original: ${c.originalResponsibleTechnicianName ?? 'N/A'}`}
+            ? `Remake — الفني الأصلي: ${c.originalResponsibleTechnicianName ?? 'غير محدد'}`
+            : `Remake — Original: ${c.originalResponsibleTechnicianName ?? 'N/A'}`}
         </p>
       )}
       {technicians.length > 0 && (

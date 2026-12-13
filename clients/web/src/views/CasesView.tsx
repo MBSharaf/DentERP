@@ -47,6 +47,7 @@ import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/To
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
+import { pressable } from '../lib/pressable'
 
 const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
 
@@ -548,7 +549,7 @@ export function CasesView({
                 key={c.id}
                 className="p-3.5 space-y-2.5"
               >
-                <div className="flex items-start justify-between gap-2" onClick={() => setSelectedCaseId(c.id)}>
+                <div className="flex items-start justify-between gap-2" {...pressable(() => setSelectedCaseId(c.id))}>
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <bdi dir="ltr" className="font-mono-code text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
@@ -667,7 +668,7 @@ export function CasesView({
                   return (
                     <tr
                       key={c.id}
-                      onClick={() => setSelectedCaseId(c.id)}
+                      {...pressable(() => setSelectedCaseId(c.id))}
                       className="cursor-pointer border-b transition-colors hover:bg-[var(--bg-surface-hover)]"
                       style={{ borderColor: 'var(--border-hairline)' }}
                     >

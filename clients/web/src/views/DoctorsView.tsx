@@ -28,6 +28,7 @@ import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
+import { pressable } from '../lib/pressable'
 
 interface DoctorClinicDto {
   id: string
@@ -493,7 +494,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               return (
                 <div
                   key={d.id}
-                  onClick={() => setSelectedDoctorId(d.id)}
+                  {...pressable(() => setSelectedDoctorId(d.id))}
                   className="cursor-pointer rounded-2xl border p-3 transition-all duration-150 hover:-translate-y-0.5"
                   style={{
                     backgroundColor: active ? 'var(--bg-teal-tint)' : 'var(--bg-surface-2)',

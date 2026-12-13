@@ -1242,12 +1242,12 @@ export function LabProfileView({ lang }: { lang: Lang }) {
               </p>
             </div>
             {issuedResetCode && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success/40 bg-success-tint p-3 text-xs">
                 <div>
-                  <p className="font-bold text-emerald-700 dark:text-emerald-300">
+                  <p className="font-bold text-success">
                     {issuedResetCode.userFullName} ({issuedResetCode.email})
                   </p>
-                  <bdi dir="ltr" className="font-mono-code text-xl font-black tracking-[0.25em] text-emerald-700 dark:text-emerald-300">
+                  <bdi dir="ltr" className="font-mono-code text-xl font-black tracking-[0.25em] text-success">
                     {issuedResetCode.oneTimeCode}
                   </bdi>
                 </div>

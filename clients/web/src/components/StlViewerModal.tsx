@@ -465,7 +465,7 @@ export function StlViewerModal({
             </div>
           )}
           {error && (
-            <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-xs font-bold text-rose-300">
+            <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-xs font-bold text-[#f87171]">
               {error}
             </div>
           )}

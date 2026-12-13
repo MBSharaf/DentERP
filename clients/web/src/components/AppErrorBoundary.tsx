@@ -46,7 +46,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, State> 
             فريق دنت تاج اتبلّغ بالمشكلة. اعمل تحديث للصفحة وكمّل شغلك.
           </p>
           <p dir="ltr" className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-            Something went wrong. The Denttag team has been notified.
+            The page hit an error and the Denttag team was notified. Reload to carry on.
           </p>
           <button type="button" onClick={() => window.location.reload()} className="btn-coral cursor-pointer rounded-xl px-4 py-2 text-sm font-bold">
             تحديث الصفحة · Reload

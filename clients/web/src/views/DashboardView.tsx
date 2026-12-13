@@ -25,6 +25,7 @@ import { DashboardSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
+import { pressable } from '../lib/pressable'
 
 interface ExecutiveDashboardDto {
   monthlyRevenue: number
@@ -508,7 +509,7 @@ export function DashboardView({
                 (d?.topDoctors ?? []).map((doc) => (
                   <div
                     key={doc.doctorId}
-                    onClick={() => onOpenDoctor(doc.doctorId)}
+                    {...pressable(() => onOpenDoctor(doc.doctorId))}
                     className="group/doc flex cursor-pointer items-center justify-between gap-3 rounded-2xl border p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-hover)]"
                     style={{
                       backgroundColor: 'var(--bg-surface-2)',
@@ -589,7 +590,7 @@ export function DashboardView({
                 {(d?.urgentFeed ?? []).slice(0, 6).map((c) => (
                   <div
                     key={c.id}
-                    onClick={() => onOpenCase(c.id)}
+                    {...pressable(() => onOpenCase(c.id))}
                     className="group/case flex cursor-pointer flex-col justify-between rounded-2xl border p-4 transition-all duration-200 hover:-translate-y-1 hover:border-[var(--border-hover)]"
                     style={{
                       backgroundColor: 'var(--bg-surface-2)',

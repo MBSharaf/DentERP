@@ -600,7 +600,7 @@ export function ToothShadeDiagramCanvas({
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => deletePinById(editorState.id!)}
                 title={isAr ? 'حذف هذه الملاحظة' : 'Delete note'}
-                className="inline-flex cursor-pointer items-center rounded-lg bg-rose-600 p-1.5 text-white"
+                className="inline-flex cursor-pointer items-center rounded-lg bg-danger p-1.5 text-white"
               >
                 <Trash size={12} />
               </button>
@@ -638,7 +638,7 @@ export function ToothShadeDiagramCanvas({
                   type="button"
                   title={isAr ? 'حذف النص' : 'Delete note'}
                   onClick={() => deletePinById(p.id)}
-                  className="cursor-pointer rounded p-0.5 text-rose-600 opacity-80 hover:bg-rose-500/15 hover:opacity-100"
+                  className="cursor-pointer rounded p-0.5 text-danger opacity-80 hover:bg-danger-tint hover:opacity-100"
                 >
                   <Trash size={12} />
                 </button>
