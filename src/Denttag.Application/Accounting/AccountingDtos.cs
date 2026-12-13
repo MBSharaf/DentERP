@@ -18,6 +18,12 @@ public static class SystemAccountCodes
     public const string OperatingExpenses = "5300";
     public const string OpeningBalanceEquity = "3100";
     public const string CashOverShort = "5400";
+    public const string ChequesUnderCollection = "1160";
+    public const string FixedAssets = "1501";
+    public const string AccumulatedDepreciation = "1509";
+    public const string RetainedEarnings = "3200";
+    public const string AssetDisposalGainLoss = "4900";
+    public const string DepreciationExpense = "5501";
 
     /// <summary>The treasury account a payment method moves money in or out of.</summary>
     public static string ForMethod(PaymentMethod method) => ForTreasury(TreasuryFor(method));
@@ -71,7 +77,9 @@ public sealed record RecordPaymentRequest(
     string? ReferenceNumber = null,
     string? Notes = null,
     bool AutoAllocateFifo = true,
-    IReadOnlyList<PaymentAllocationInput>? ManualAllocations = null);
+    IReadOnlyList<PaymentAllocationInput>? ManualAllocations = null,
+    DateOnly? ChequeDueDate = null,
+    string? ChequeBankName = null);
 
 public sealed record PaymentAllocationDto(Guid InvoiceId, string InvoiceNumber, decimal AllocatedAmount);
 
@@ -88,13 +96,27 @@ public sealed record PaymentDto(
     string? ReferenceNumber,
     string? Notes,
     bool IsReversed,
-    IReadOnlyList<PaymentAllocationDto> Allocations);
+    IReadOnlyList<PaymentAllocationDto> Allocations,
+    DateOnly? ChequeDueDate = null,
+    string? ChequeBankName = null,
+    ChequeStatus ChequeStatus = ChequeStatus.None,
+    DateTimeOffset? ChequeSettledAtUtc = null);
+
+/// <summary>Clears a post-dated cheque into the bank on a lab-local day (today if omitted).</summary>
+public sealed record ClearChequeRequest(DateOnly? Date = null);
 
 public interface IPaymentService
 {
     Task<PagedResult<PaymentDto>> ListAsync(PagedQuery query, Guid? doctorId, CancellationToken ct = default);
     Task<PaymentDto> RecordAsync(RecordPaymentRequest request, CancellationToken ct = default);
     Task<PaymentDto> ReverseAsync(Guid paymentId, CancellationToken ct = default);
+
+    /// <summary>Post-dated cheques, soonest due first; pass a status to filter.</summary>
+    Task<PagedResult<PaymentDto>> ListChequesAsync(PagedQuery query, ChequeStatus? status, CancellationToken ct = default);
+    Task<PaymentDto> ClearChequeAsync(Guid paymentId, ClearChequeRequest request, CancellationToken ct = default);
+
+    /// <summary>The cheque bounced: the payment is undone and the doctor owes the amount again.</summary>
+    Task<PaymentDto> BounceChequeAsync(Guid paymentId, CancellationToken ct = default);
 }
 
 public sealed record UpsertExpenseRequest(
@@ -174,7 +196,9 @@ public sealed record ProfitAndLossDto(
     decimal TechnicianWages,
     decimal OperatingExpenses,
     decimal TotalExpenses,
-    decimal NetProfit);
+    decimal NetProfit,
+    decimal OtherIncome = 0m,
+    decimal OtherExpenses = 0m);
 
 public sealed record AgingDoctorBucketDto(
     Guid DoctorId,

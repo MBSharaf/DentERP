@@ -47,7 +47,62 @@ public sealed class Payment : BaseEntity, ITenantEntity
     public bool IsReversed { get; set; }
     public DateTimeOffset? ReversedAtUtc { get; set; }
 
+    /// <summary>For a post-dated cheque: the day it can be deposited. Null for every other payment.</summary>
+    public DateOnly? ChequeDueDate { get; set; }
+    public string? ChequeBankName { get; set; }
+    public ChequeStatus ChequeStatus { get; set; } = ChequeStatus.None;
+    public DateTimeOffset? ChequeSettledAtUtc { get; set; }
+
     public List<PaymentAllocation> Allocations { get; set; } = [];
+}
+
+/// <summary>
+/// A post-dated cheque sits in "cheques under collection" until the bank clears it or it bounces.
+/// None is every payment that is not a post-dated cheque.
+/// </summary>
+public enum ChequeStatus
+{
+    None = 0,
+    Pending = 1,
+    Cleared = 2,
+    Bounced = 3,
+}
+
+/// <summary>Where the money for a fixed asset came from.</summary>
+public enum AssetFunding
+{
+    Cash = 0,
+    Wallets = 1,
+    Bank = 2,
+    /// <summary>Bought on credit from a supplier (accounts payable).</summary>
+    OnCredit = 3,
+    /// <summary>Owned before the lab started on Denttag; brought in as an opening balance.</summary>
+    OwnedBefore = 4,
+}
+
+/// <summary>
+/// Equipment and other long-lived assets (a milling machine, a furnace, a scanner), depreciated
+/// straight-line by month down to the salvage value.
+/// </summary>
+public sealed class FixedAsset : BaseEntity, ITenantEntity
+{
+    public Guid TenantId { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string? Category { get; set; }
+    public DateOnly PurchaseDate { get; set; }
+    public decimal Cost { get; set; }
+    public decimal SalvageValue { get; set; }
+    public int UsefulLifeMonths { get; set; }
+    public AssetFunding Funding { get; set; }
+    public decimal AccumulatedDepreciation { get; set; }
+
+    /// <summary>Last day of the last month already depreciated.</summary>
+    public DateOnly DepreciatedThrough { get; set; }
+
+    public bool IsDisposed { get; set; }
+    public DateOnly? DisposedOn { get; set; }
+    public decimal? DisposalProceeds { get; set; }
+    public string? Notes { get; set; }
 }
 
 public sealed class PaymentAllocation : BaseEntity, ITenantEntity

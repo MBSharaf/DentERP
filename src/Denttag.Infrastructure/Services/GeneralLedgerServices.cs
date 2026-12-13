@@ -126,6 +126,7 @@ public sealed class CostCenterService(AppDbContext db, ITenantContext tenantCont
 
         var sums = await db.JournalLines.AsNoTracking()
             .Where(l => l.JournalEntry!.EntryDateUtc >= fromUtc && l.JournalEntry.EntryDateUtc < toUtc
+                        && l.JournalEntry.SourceType != FinancialStatementService.YearCloseSource
                         && (l.LedgerAccount!.AccountType == AccountType.Revenue || l.LedgerAccount.AccountType == AccountType.Expense))
             .GroupBy(l => new { l.CostCenterId, l.LedgerAccount!.AccountType })
             .Select(g => new { g.Key.CostCenterId, g.Key.AccountType, Debit = g.Sum(x => x.Debit), Credit = g.Sum(x => x.Credit) })

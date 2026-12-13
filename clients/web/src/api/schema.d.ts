@@ -3056,6 +3056,256 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fixed-assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    includeDisposed?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfFixedAssetDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateFixedAssetRequest"];
+                    "text/json": components["schemas"]["CreateFixedAssetRequest"];
+                    "application/*+json": components["schemas"]["CreateFixedAssetRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FixedAssetDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fixed-assets/depreciation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RunDepreciationRequest"];
+                    "text/json": components["schemas"]["RunDepreciationRequest"];
+                    "application/*+json": components["schemas"]["RunDepreciationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DepreciationRunDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fixed-assets/{id}/dispose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["DisposeFixedAssetRequest"];
+                    "text/json": components["schemas"]["DisposeFixedAssetRequest"];
+                    "application/*+json": components["schemas"]["DisposeFixedAssetRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["FixedAssetDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/balance-sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    asOf?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BalanceSheetDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/year-close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClosedYearDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CloseYearRequest"];
+                    "text/json": components["schemas"]["CloseYearRequest"];
+                    "application/*+json": components["schemas"]["CloseYearRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ClosedYearDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/accounting/accounts": {
         parameters: {
             query?: never;
@@ -4416,6 +4666,130 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/payments/{id}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/cheques": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                    status?: components["schemas"]["ChequeStatus"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfPaymentDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/{id}/cheque/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ClearChequeRequest"];
+                    "text/json": components["schemas"]["ClearChequeRequest"];
+                    "application/*+json": components["schemas"]["ClearChequeRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/{id}/cheque/bounce": {
         parameters: {
             query?: never;
             header?: never;
@@ -9954,6 +10328,7 @@ export interface components {
         ApproveLabRequest: {
             notes: null | string;
         };
+        AssetFunding: number;
         AssignStageRequest: {
             /** Format: uuid */
             technicianId: null | string;
@@ -10019,6 +10394,29 @@ export interface components {
             completedAtUtc: null | string;
         };
         BackgroundJobStatus: number;
+        BalanceSheetDto: {
+            /** Format: date */
+            asOf: string;
+            assets: components["schemas"]["BalanceSheetLineDto"][];
+            liabilities: components["schemas"]["BalanceSheetLineDto"][];
+            equity: components["schemas"]["BalanceSheetLineDto"][];
+            /** Format: double */
+            totalAssets: number | string;
+            /** Format: double */
+            totalLiabilities: number | string;
+            /** Format: double */
+            totalEquity: number | string;
+            /** Format: double */
+            currentEarnings: number | string;
+            isBalanced: boolean;
+        };
+        BalanceSheetLineDto: {
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            /** Format: double */
+            amount: number | string;
+        };
         BlockTranslucency: number;
         CaseAttachmentDto: {
             /** Format: uuid */
@@ -10456,12 +10854,35 @@ export interface components {
             /** Format: date-time */
             subscriptionEndsAtUtc: null | string;
         };
+        /** @default 0 */
+        ChequeStatus: number;
+        ClearChequeRequest: {
+            /** Format: date */
+            date?: null | string;
+        };
         CloseCashDayRequest: {
             /** Format: date */
             date: string;
             /** Format: double */
             countedBalance: number | string;
             notes?: null | string;
+        };
+        ClosedYearDto: {
+            /** Format: int32 */
+            year: number | string;
+            /** Format: uuid */
+            journalEntryId: string;
+            entryNumber: string;
+            /** Format: double */
+            netIncome: number | string;
+            /** Format: date-time */
+            closedAtUtc: string;
+        };
+        CloseYearRequest: {
+            /** Format: int32 */
+            year: number | string;
+            /** @default true */
+            lockBooks: boolean;
         };
         ContactMessageDto: {
             /** Format: uuid */
@@ -10540,6 +10961,30 @@ export interface components {
             initialTechnicianId?: null | string;
             /** Format: uuid */
             workflowTemplateId?: null | string;
+        };
+        CreateFixedAssetRequest: {
+            name: string;
+            /** Format: date */
+            purchaseDate: string;
+            /** Format: double */
+            cost: number | string;
+            /** Format: int32 */
+            usefulLifeMonths: number | string;
+            funding: components["schemas"]["AssetFunding"];
+            /**
+             * Format: double
+             * @default 0
+             */
+            salvageValue: number | string;
+            category?: null | string;
+            notes?: null | string;
+            /** Format: date */
+            openingDate?: null | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            openingAccumulatedDepreciation: number | string;
         };
         CreateLabTenantRequest: {
             labNameAr: string;
@@ -10802,6 +11247,18 @@ export interface components {
             /** @default true */
             canReportProblem: boolean;
         };
+        DepreciationMonthDto: {
+            /** Format: date */
+            monthEnd: string;
+            /** Format: double */
+            amount: number | string;
+            entryNumber: string;
+        };
+        DepreciationRunDto: {
+            months: components["schemas"]["DepreciationMonthDto"][];
+            /** Format: double */
+            total: number | string;
+        };
         DesignCommentDto: {
             /** Format: uuid */
             id: string;
@@ -10817,6 +11274,13 @@ export interface components {
         };
         DesignDirection: number;
         DesignReviewStatus: number;
+        DisposeFixedAssetRequest: {
+            /** Format: double */
+            proceeds: number | string;
+            receivedInto?: components["schemas"]["TreasuryAccount"];
+            /** Format: date */
+            date?: null | string;
+        };
         DoctorClinicDto: {
             /** Format: uuid */
             id: string;
@@ -11053,6 +11517,36 @@ export interface components {
         };
         FinancePinVerifyResult: {
             valid: boolean;
+        };
+        FixedAssetDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            category: null | string;
+            /** Format: date */
+            purchaseDate: string;
+            /** Format: double */
+            cost: number | string;
+            /** Format: double */
+            salvageValue: number | string;
+            /** Format: int32 */
+            usefulLifeMonths: number | string;
+            funding: components["schemas"]["AssetFunding"];
+            /** Format: double */
+            monthlyDepreciation: number | string;
+            /** Format: double */
+            accumulatedDepreciation: number | string;
+            /** Format: double */
+            bookValue: number | string;
+            /** Format: date */
+            depreciatedThrough: string;
+            isFullyDepreciated: boolean;
+            isDisposed: boolean;
+            /** Format: date */
+            disposedOn: null | string;
+            /** Format: double */
+            disposalProceeds: null | number | string;
+            notes: null | string;
         };
         ForgotPasswordRequest: {
             email: string;
@@ -11850,6 +12344,19 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PagedResultOfFixedAssetDto: {
+            items: components["schemas"]["FixedAssetDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
         PagedResultOfInventoryItemDto: {
             items: components["schemas"]["InventoryItemDto"][];
             /** Format: int32 */
@@ -12108,6 +12615,12 @@ export interface components {
             notes: null | string;
             isReversed: boolean;
             allocations: components["schemas"]["PaymentAllocationDto"][];
+            /** Format: date */
+            chequeDueDate?: null | string;
+            chequeBankName?: null | string;
+            chequeStatus?: components["schemas"]["ChequeStatus"];
+            /** Format: date-time */
+            chequeSettledAtUtc?: null | string;
         };
         PaymentInstructionItem: {
             method: string;
@@ -12472,6 +12985,16 @@ export interface components {
             totalExpenses: number | string;
             /** Format: double */
             netProfit: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            otherIncome: number | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            otherExpenses: number | string;
         };
         PromoCodeDto: {
             /** Format: uuid */
@@ -12557,6 +13080,9 @@ export interface components {
             /** @default true */
             autoAllocateFifo: boolean;
             manualAllocations?: null | components["schemas"]["PaymentAllocationInput"][];
+            /** Format: date */
+            chequeDueDate?: null | string;
+            chequeBankName?: null | string;
         };
         RecordSupplierPaymentRequest: {
             /** Format: uuid */
@@ -12748,6 +13274,10 @@ export interface components {
         RevokeStaffPayload: {
             /** @default false */
             deactivateAccount: boolean;
+        };
+        RunDepreciationRequest: {
+            /** Format: date */
+            throughDate: string;
         };
         ServiceUnitType: number;
         SetDepartmentMembersRequest: {
@@ -13344,6 +13874,7 @@ export interface components {
             /** Format: double */
             balanceDue: number | string;
         };
+        /** @default 0 */
         TreasuryAccount: number;
         TreasuryBalanceDto: {
             account: components["schemas"]["TreasuryAccount"];

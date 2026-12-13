@@ -25,6 +25,12 @@ public sealed class DefaultChartOfAccountsSeeder(AppDbContext db) : ITenantDataS
         (SystemAccountCodes.OperatingExpenses, "مصروفات تشغيلية وإدارية", "Operating & Overhead Expenses", AccountType.Expense),
         (SystemAccountCodes.OpeningBalanceEquity, "أرصدة أول المدة (رأس المال)", "Opening balance equity", AccountType.Equity),
         (SystemAccountCodes.CashOverShort, "عجز وزيادة الخزنة", "Cash over / short", AccountType.Expense),
+        (SystemAccountCodes.ChequesUnderCollection, "شيكات تحت التحصيل", "Cheques under collection", AccountType.Asset),
+        (SystemAccountCodes.FixedAssets, "الأصول الثابتة (أجهزة ومعدات)", "Fixed assets — equipment", AccountType.Asset),
+        (SystemAccountCodes.AccumulatedDepreciation, "مجمع الإهلاك", "Accumulated depreciation", AccountType.Asset),
+        (SystemAccountCodes.RetainedEarnings, "أرباح مرحّلة", "Retained earnings", AccountType.Equity),
+        (SystemAccountCodes.AssetDisposalGainLoss, "أرباح وخسائر بيع أصول", "Gain / loss on asset disposal", AccountType.Revenue),
+        (SystemAccountCodes.DepreciationExpense, "مصروف الإهلاك", "Depreciation expense", AccountType.Expense),
     ];
 
     public async Task SeedAsync(Guid tenantId, CancellationToken ct = default)

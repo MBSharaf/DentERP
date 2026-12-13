@@ -169,6 +169,8 @@ public static class DependencyInjection
         services.AddScoped<IChartOfAccountsService, ChartOfAccountsService>();
         services.AddScoped<ICostCenterService, CostCenterService>();
         services.AddScoped<IJournalService, JournalService>();
+        services.AddScoped<IFixedAssetService, FixedAssetService>();
+        services.AddScoped<IFinancialStatementService, FinancialStatementService>();
         services.AddScoped<IDashboardService, DashboardService>();
         services.AddScoped<IInventoryService, InventoryService>();
         services.AddScoped<IPlatformControlService, PlatformControlService>();

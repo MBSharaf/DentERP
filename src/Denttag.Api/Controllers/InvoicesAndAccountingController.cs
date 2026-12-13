@@ -115,6 +115,27 @@ public sealed class PaymentsController(IPaymentService paymentService) : Control
     [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<PaymentDto>> Reverse(Guid id, CancellationToken ct) =>
         Ok(await paymentService.ReverseAsync(id, ct));
+
+    /// <summary>Post-dated cheques from doctors, soonest due first.</summary>
+    [HttpGet("cheques")]
+    [ProducesResponseType(typeof(PagedResult<PaymentDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<PaymentDto>>> Cheques(
+        [FromQuery] PagedQuery query,
+        [FromQuery] ChequeStatus? status,
+        CancellationToken ct) =>
+        Ok(await paymentService.ListChequesAsync(query, status, ct));
+
+    /// <summary>The bank cleared the cheque: the amount moves from cheques under collection to the bank.</summary>
+    [HttpPost("{id:guid}/cheque/clear")]
+    [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PaymentDto>> ClearCheque(Guid id, [FromBody] ClearChequeRequest request, CancellationToken ct) =>
+        Ok(await paymentService.ClearChequeAsync(id, request, ct));
+
+    /// <summary>The cheque bounced: the payment is undone and the doctor owes the amount again.</summary>
+    [HttpPost("{id:guid}/cheque/bounce")]
+    [ProducesResponseType(typeof(PaymentDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PaymentDto>> BounceCheque(Guid id, CancellationToken ct) =>
+        Ok(await paymentService.BounceChequeAsync(id, ct));
 }
 
 [ApiController]

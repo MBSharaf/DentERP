@@ -50,7 +50,11 @@ public sealed class PaymentService(
                 p.Allocations.Select(a => new PaymentAllocationDto(
                     a.InvoiceId,
                     a.Invoice != null ? a.Invoice.InvoiceNumber : string.Empty,
-                    a.AllocatedAmount)).ToList()))
+                    a.AllocatedAmount)).ToList(),
+                p.ChequeDueDate,
+                p.ChequeBankName,
+                p.ChequeStatus,
+                p.ChequeSettledAtUtc))
             .AsSplitQuery()
             .ToListAsync(ct);
 
@@ -65,6 +69,12 @@ public sealed class PaymentService(
 
         var doctor = await db.Doctors.FirstOrDefaultAsync(d => d.Id == request.DoctorId, ct)
                      ?? throw new NotFoundException(nameof(Doctor), request.DoctorId);
+
+        var postDated = request.ChequeDueDate.HasValue;
+        if (postDated && request.Method != PaymentMethod.Cheque)
+            throw new DomainRuleException("Only a cheque can have a due date.", "cheque_fields_need_cheque");
+        if (request.ChequeBankName is { Length: > MaxBankNameLength })
+            throw new DomainRuleException("The bank name is up to 120 characters.", "invalid_bank_name");
 
         var amount = decimal.Round(request.Amount, 5, MidpointRounding.AwayFromZero);
         var paymentDate = request.PaymentDateUtc ?? DateTimeOffset.UtcNow;
@@ -82,6 +92,9 @@ public sealed class PaymentService(
             ReferenceNumber = request.ReferenceNumber?.Trim(),
             Notes = request.Notes?.Trim(),
             ReceivedByUserId = currentUser.UserId ?? Guid.Empty,
+            ChequeDueDate = request.ChequeDueDate,
+            ChequeBankName = string.IsNullOrWhiteSpace(request.ChequeBankName) ? null : request.ChequeBankName.Trim(),
+            ChequeStatus = postDated ? ChequeStatus.Pending : ChequeStatus.None,
         };
 
         var remaining = amount;
@@ -132,7 +145,8 @@ public sealed class PaymentService(
         payment.UnallocatedAmount = decimal.Round(remaining, 5, MidpointRounding.AwayFromZero);
         db.Payments.Add(payment);
 
-        var cashOrBankCode = SystemAccountCodes.ForMethod(request.Method);
+        // A post-dated cheque is not money in the bank yet: it waits in "cheques under collection".
+        var cashOrBankCode = postDated ? SystemAccountCodes.ChequesUnderCollection : SystemAccountCodes.ForMethod(request.Method);
 
         await accounting.PostJournalAsync(new PostJournalRequest(
             SourceType: "Payment",
@@ -170,12 +184,85 @@ public sealed class PaymentService(
 
     public async Task<PaymentDto> ReverseAsync(Guid paymentId, CancellationToken ct = default)
     {
-        var payment = await db.Payments
-                          .Include(p => p.Doctor)
-                          .Include(p => p.Allocations).ThenInclude(a => a.Invoice)
-                          .FirstOrDefaultAsync(p => p.Id == paymentId, ct)
-                      ?? throw new NotFoundException(nameof(Payment), paymentId);
+        var payment = await LoadForChangeAsync(paymentId, ct);
+        await ReverseCoreAsync(payment, "PaymentReversal", $"Reversed payment {payment.ReceiptNumber}", ct);
+        await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(payment.TenantId, ct);
+        return Map(payment);
+    }
 
+    public async Task<PagedResult<PaymentDto>> ListChequesAsync(PagedQuery query, ChequeStatus? status, CancellationToken ct = default)
+    {
+        var q = db.Payments.AsNoTracking().Include(p => p.Doctor).Where(p => p.ChequeDueDate != null);
+        if (status is { } s)
+            q = q.Where(p => p.ChequeStatus == s && (s == ChequeStatus.Bounced || !p.IsReversed));
+        var total = await q.CountAsync(ct);
+        var items = await q.OrderBy(p => p.ChequeDueDate).ThenBy(p => p.ReceiptNumber)
+            .Skip(query.Skip).Take(query.NormalizedPageSize)
+            .Include(p => p.Allocations).ThenInclude(a => a.Invoice)
+            .AsSplitQuery()
+            .ToListAsync(ct);
+        return PagedResult<PaymentDto>.Create(items.Select(Map).ToList(), query.NormalizedPage, query.NormalizedPageSize, total);
+    }
+
+    public async Task<PaymentDto> ClearChequeAsync(Guid paymentId, ClearChequeRequest request, CancellationToken ct = default)
+    {
+        var payment = await LoadForChangeAsync(paymentId, ct);
+        RequirePendingCheque(payment);
+        var today = LabClock.Today();
+        var date = request.Date ?? today;
+        if (date > today)
+            throw new DomainRuleException("The clearing date cannot be in the future.", "future_date");
+        if (date < LabClock.ToLocalDate(payment.PaymentDateUtc))
+            throw new DomainRuleException("A cheque cannot clear before it was received.", "invalid_date");
+
+        payment.ChequeStatus = ChequeStatus.Cleared;
+        payment.ChequeSettledAtUtc = DateTimeOffset.UtcNow;
+        await accounting.PostJournalAsync(new PostJournalRequest(
+            SourceType: "ChequeCleared",
+            SourceId: payment.Id,
+            Description: $"Cheque {payment.ReferenceNumber ?? payment.ReceiptNumber} cleared ({payment.ReceiptNumber})",
+            EntryDateUtc: date == today ? DateTimeOffset.UtcNow : LabClock.StartOfDayUtc(date).AddHours(MiddayHour),
+            Lines:
+            [
+                new(SystemAccountCodes.Bank, payment.Amount, 0m, payment.DoctorId),
+                new(SystemAccountCodes.ChequesUnderCollection, 0m, payment.Amount, payment.DoctorId),
+            ]), ct);
+        await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(payment.TenantId, ct);
+        return Map(payment);
+    }
+
+    public async Task<PaymentDto> BounceChequeAsync(Guid paymentId, CancellationToken ct = default)
+    {
+        var payment = await LoadForChangeAsync(paymentId, ct);
+        RequirePendingCheque(payment);
+        await ReverseCoreAsync(payment, "ChequeBounced", $"Cheque {payment.ReferenceNumber ?? payment.ReceiptNumber} bounced ({payment.ReceiptNumber})", ct);
+        payment.ChequeStatus = ChequeStatus.Bounced;
+        payment.ChequeSettledAtUtc = DateTimeOffset.UtcNow;
+        await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(payment.TenantId, ct);
+        return Map(payment);
+    }
+
+    private const int MaxBankNameLength = 120;
+    private const int MiddayHour = 12;
+
+    private static void RequirePendingCheque(Payment payment)
+    {
+        if (payment.ChequeStatus != ChequeStatus.Pending || payment.IsReversed)
+            throw new ConflictException("This payment is not a cheque waiting for collection.", "cheque_not_pending");
+    }
+
+    private async Task<Payment> LoadForChangeAsync(Guid paymentId, CancellationToken ct) =>
+        await db.Payments
+            .Include(p => p.Doctor)
+            .Include(p => p.Allocations).ThenInclude(a => a.Invoice)
+            .FirstOrDefaultAsync(p => p.Id == paymentId, ct)
+        ?? throw new NotFoundException(nameof(Payment), paymentId);
+
+    private async Task ReverseCoreAsync(Payment payment, string sourceType, string description, CancellationToken ct)
+    {
         if (payment.IsReversed)
             throw new ConflictException("Payment is already reversed.");
 
@@ -190,22 +277,21 @@ public sealed class PaymentService(
             alloc.Invoice.Status = alloc.Invoice.PaidAmount <= 0m ? InvoiceStatus.Issued : InvoiceStatus.PartiallyPaid;
         }
 
-        var cashOrBankCode = SystemAccountCodes.ForMethod(payment.Method);
+        // A cheque still waiting for collection comes back out of that account, not out of the bank.
+        var cashOrBankCode = payment.ChequeStatus == ChequeStatus.Pending
+            ? SystemAccountCodes.ChequesUnderCollection
+            : SystemAccountCodes.ForMethod(payment.Method);
 
         await accounting.PostJournalAsync(new PostJournalRequest(
-            SourceType: "PaymentReversal",
+            SourceType: sourceType,
             SourceId: payment.Id,
-            Description: $"Reversed payment {payment.ReceiptNumber}",
+            Description: description,
             EntryDateUtc: DateTimeOffset.UtcNow,
             Lines:
             [
                 new(SystemAccountCodes.AccountsReceivable, payment.Amount, 0m, payment.DoctorId),
                 new(cashOrBankCode, 0m, payment.Amount, payment.DoctorId),
             ]), ct);
-
-        await db.SaveChangesAsync(ct);
-        await cache.InvalidateDashboardAsync(payment.TenantId, ct);
-        return Map(payment);
     }
 
     private static void ApplyAllocation(Payment payment, Invoice inv, decimal amount, Guid tenantId)
@@ -239,7 +325,11 @@ public sealed class PaymentService(
         p.Allocations.Select(a => new PaymentAllocationDto(
             a.InvoiceId,
             a.Invoice?.InvoiceNumber ?? string.Empty,
-            a.AllocatedAmount)).ToList());
+            a.AllocatedAmount)).ToList(),
+        p.ChequeDueDate,
+        p.ChequeBankName,
+        p.ChequeStatus,
+        p.ChequeSettledAtUtc);
 }
 
 public sealed class ExpenseService(
@@ -448,10 +538,12 @@ public sealed class FinancialReportService(AppDbContext db) : IFinancialReportSe
         var start = from ?? new DateTimeOffset(DateTimeOffset.UtcNow.Year, DateTimeOffset.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero);
         var end = to ?? DateTimeOffset.UtcNow;
 
+        // The year-end closing entry empties revenue and expenses into retained earnings; it is not activity.
         var lines = await db.JournalLines.AsNoTracking()
             .Include(l => l.LedgerAccount)
             .Include(l => l.JournalEntry)
-            .Where(l => l.JournalEntry != null && l.JournalEntry.EntryDateUtc >= start && l.JournalEntry.EntryDateUtc <= end)
+            .Where(l => l.JournalEntry != null && l.JournalEntry.EntryDateUtc >= start && l.JournalEntry.EntryDateUtc <= end
+                        && l.JournalEntry.SourceType != FinancialStatementService.YearCloseSource)
             .ToListAsync(ct);
 
         decimal SumNetCredit(string code) =>
@@ -470,13 +562,22 @@ public sealed class FinancialReportService(AppDbContext db) : IFinancialReportSe
         var materials = decimal.Round(SumNetDebit(SystemAccountCodes.MaterialsExpense), 5, MidpointRounding.AwayFromZero);
         var wages = decimal.Round(SumNetDebit(SystemAccountCodes.TechnicianWages), 5, MidpointRounding.AwayFromZero);
         var operating = decimal.Round(SumNetDebit(SystemAccountCodes.OperatingExpenses), 5, MidpointRounding.AwayFromZero);
-        var totalExpenses = decimal.Round(materials + wages + operating, 5, MidpointRounding.AwayFromZero);
-        var netProfit = decimal.Round(netRevenue - totalExpenses, 5, MidpointRounding.AwayFromZero);
+        // Everything else on revenue and expense accounts: lab accounts, cash differences, depreciation, disposals.
+        string[] namedRevenue = [SystemAccountCodes.ProstheticRevenue, SystemAccountCodes.SalesDiscounts];
+        string[] namedExpenses = [SystemAccountCodes.MaterialsExpense, SystemAccountCodes.TechnicianWages, SystemAccountCodes.OperatingExpenses];
+        var otherIncome = decimal.Round(lines
+            .Where(l => l.LedgerAccount?.AccountType == AccountType.Revenue && !namedRevenue.Contains(l.LedgerAccount.Code))
+            .Sum(l => l.Credit - l.Debit), 5, MidpointRounding.AwayFromZero);
+        var otherExpenses = decimal.Round(lines
+            .Where(l => l.LedgerAccount?.AccountType == AccountType.Expense && !namedExpenses.Contains(l.LedgerAccount.Code))
+            .Sum(l => l.Debit - l.Credit), 5, MidpointRounding.AwayFromZero);
+        var totalExpenses = decimal.Round(materials + wages + operating + otherExpenses, 5, MidpointRounding.AwayFromZero);
+        var netProfit = decimal.Round(netRevenue + otherIncome - totalExpenses, 5, MidpointRounding.AwayFromZero);
 
         return new ProfitAndLossDto(
             start, end, grossRevenue, discounts, netRevenue,
             decimal.Round(collectedCash, 5, MidpointRounding.AwayFromZero),
-            materials, wages, operating, totalExpenses, netProfit);
+            materials, wages, operating, totalExpenses, netProfit, otherIncome, otherExpenses);
     }
 
     public async Task<AgingReceivablesDto> GetAgingReceivablesAsync(CancellationToken ct = default)

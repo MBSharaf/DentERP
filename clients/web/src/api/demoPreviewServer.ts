@@ -4479,6 +4479,27 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     return jsonRes({ items, page: 1, pageSize: items.length, totalCount: items.length, totalPages: 1 })
   }
 
+  // -------------------- CHEQUES, FIXED ASSETS, STATEMENTS (preview: read-only) --------------------
+  if (pathname === '/api/v1/payments/cheques' && method === 'GET') return jsonRes({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+  if (pathname === '/api/v1/fixed-assets' && method === 'GET') return jsonRes({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+  if (pathname === '/api/v1/accounting/year-close' && method === 'GET') return jsonRes([])
+  if (pathname === '/api/v1/accounting/balance-sheet' && method === 'GET') {
+    const cash = db.payments.filter((p) => p.tenantId === tenantId && !p.isReversed).reduce((s, p) => s + p.amount, 0)
+    const exp = db.expenses.filter((e) => e.tenantId === tenantId && !e.isReversed).reduce((s, e) => s + e.amount, 0)
+    const rev = Math.max(26800, db.invoices.filter((i) => i.tenantId === tenantId && i.status !== InvoiceStatus.Voided).reduce((s, i) => s + i.totalAmount, 0))
+    const assets = [
+      { code: '1101', nameAr: 'الخزنة (كاش)', nameEn: 'Cash drawer', amount: cash + 25000 - exp },
+      { code: '1200', nameAr: 'ذمم الدكاترة', nameEn: 'Doctors receivables', amount: Math.max(0, rev - cash) },
+    ]
+    const equity = [{ code: '3100', nameAr: 'أرصدة أول المدة (رأس المال)', nameEn: 'Opening balance equity', amount: 25000 }]
+    const totalAssets = assets.reduce((s, l) => s + l.amount, 0)
+    const earnings = totalAssets - 25000
+    return jsonRes({ asOf: qs.get('asOf') ?? cairoToday(), assets, liabilities: [], equity, totalAssets, totalLiabilities: 0, totalEquity: 25000, currentEarnings: earnings, isBalanced: true })
+  }
+  // Matches the write endpoints of fixed assets, cheques and the year close.
+  if (/^\/api\/v1\/(fixed-assets|payments\/[^/]+\/cheque|accounting\/year-close)/.test(pathname) && method === 'POST')
+    return jsonRes({ title: 'Not available in the preview.', code: 'preview_only' }, 400)
+
   if (pathname === '/api/v1/accounting/period-lock') {
     const lock = (db.periodLocks ??= {})
     if (method === 'PUT') {

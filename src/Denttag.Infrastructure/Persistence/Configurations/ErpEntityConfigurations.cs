@@ -195,6 +195,8 @@ public sealed class AccountingConfigs :
         b.HasIndex(x => new { x.TenantId, x.IsReversed, x.PaymentDateUtc });
         b.Property(x => x.ReceiptNumber).HasMaxLength(40).IsRequired();
         b.Property(x => x.ReferenceNumber).HasMaxLength(120);
+        b.Property(x => x.ChequeBankName).HasMaxLength(120);
+        b.HasIndex(x => new { x.TenantId, x.ChequeStatus, x.ChequeDueDate });
         b.HasOne(x => x.Doctor).WithMany().HasForeignKey(x => x.DoctorId).OnDelete(DeleteBehavior.Restrict);
     }
 
@@ -333,5 +335,16 @@ public sealed class CostCenterConfig : IEntityTypeConfiguration<CostCenter>
         b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
         b.Property(x => x.Code).HasMaxLength(24).IsRequired();
         b.Property(x => x.Name).HasMaxLength(120).IsRequired();
+    }
+}
+
+public sealed class FixedAssetConfig : IEntityTypeConfiguration<FixedAsset>
+{
+    public void Configure(EntityTypeBuilder<FixedAsset> b)
+    {
+        b.HasIndex(x => new { x.TenantId, x.IsDisposed });
+        b.Property(x => x.Name).HasMaxLength(160).IsRequired();
+        b.Property(x => x.Category).HasMaxLength(80);
+        b.Property(x => x.Notes).HasMaxLength(400);
     }
 }

@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, Bank, ChartBar, CheckCircle, ClockCountdown, CurrencyDollar, FileXls, Notebook, Plus, Scales, ShieldCheck, TreeStructure, Wallet } from '../components/icons'
+import { ArrowCounterClockwise, Bank, Buildings, ChartBar, CheckCircle, ClockCountdown, CurrencyDollar, Factory, FileXls, Notebook, Plus, Scales, ShieldCheck, TreeStructure, Wallet } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
@@ -11,7 +11,10 @@ import {
   fmtMoney,
   pickLang,
 } from '../api/enums'
+import { BalanceSheetPanel } from '../components/accounting/BalanceSheetPanel'
+import { ChequesPanel } from '../components/accounting/ChequesPanel'
 import { CostCentersPanel } from '../components/accounting/CostCentersPanel'
+import { FixedAssetsPanel } from '../components/accounting/FixedAssetsPanel'
 import { JournalsPanel } from '../components/accounting/JournalsPanel'
 import { LedgerDialog } from '../components/accounting/LedgerDialog'
 import { PeriodLockCard } from '../components/accounting/PeriodLockCard'
@@ -34,6 +37,8 @@ interface ProfitAndLossDto {
   operatingExpenses: number
   totalExpenses: number
   netProfit: number
+  otherIncome?: number
+  otherExpenses?: number
 }
 
 interface PaymentDto {
@@ -101,7 +106,7 @@ interface AccountingViewProps {
 
 export function AccountingView({ lang, financeLocked, isOwner = false }: AccountingViewProps) {
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'pnl' | 'treasury' | 'payments' | 'expenses' | 'aging' | 'trial' | 'journals' | 'centers' | 'control'>('pnl')
+  const [tab, setTab] = useState<'pnl' | 'treasury' | 'payments' | 'expenses' | 'aging' | 'trial' | 'journals' | 'centers' | 'assets' | 'statements' | 'control'>('pnl')
   const [ledgerOf, setLedgerOf] = useState<{ code: string; name: string } | null>(null)
   const [reversingExpense, setReversingExpense] = useState<ExpenseDto | null>(null)
   const [reversingPayment, setReversingPayment] = useState<PaymentDto | null>(null)
@@ -111,6 +116,8 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
   const [payDocId, setPayDocId] = useState('')
   const [payAmount, setPayAmount] = useState('')
   const [payMethod, setPayMethod] = useState<number>(PaymentMethod.Cash)
+  const [payChequeDue, setPayChequeDue] = useState('')
+  const [payChequeBank, setPayChequeBank] = useState('')
   const [payRef, setPayRef] = useState('')
 
   // New Expense state
@@ -178,11 +185,16 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
           method: payMethod,
           referenceNumber: payRef.trim() || null,
           autoAllocateFifo: true,
+          chequeDueDate: payMethod === PaymentMethod.Cheque && payChequeDue ? payChequeDue : null,
+          chequeBankName: payMethod === PaymentMethod.Cheque && payChequeBank.trim() ? payChequeBank.trim() : null,
         }),
       }),
     onSuccess: () => {
       setPayAmount('')
       setPayRef('')
+      setPayChequeDue('')
+      setPayChequeBank('')
+      void queryClient.invalidateQueries({ queryKey: ['cheques'] })
       invalidate()
       showToast(lang === 'ar' ? 'تم تسجيل التحصيل وتوزيعه تلقائياً (FIFO).' : 'Payment recorded & auto-allocated (FIFO).')
     },
@@ -244,6 +256,8 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
             ['aging', ClockCountdown, lang === 'ar' ? 'أعمار الديون' : 'Aging Receivables'],
             ['trial', Scales, lang === 'ar' ? 'ميزان المراجعة (القيد المزدوج)' : 'Trial Balance'],
             ['journals', Notebook, pickLang(lang, 'القيود اليومية', 'Journal entries', 'Écritures')],
+            ['statements', Buildings, pickLang(lang, 'الميزانية وقفل السنة', 'Balance sheet & year close', 'Bilan et clôture')],
+            ['assets', Factory, pickLang(lang, 'الأصول الثابتة', 'Fixed assets', 'Immobilisations')],
             ['centers', TreeStructure, pickLang(lang, 'مراكز التكلفة والحسابات', 'Cost centers & accounts', 'Centres et comptes')],
             ['control', ShieldCheck, pickLang(lang, 'الرقابة وقفل الفترة', 'Audit & period lock', 'Contrôle et clôture')],
           ] as const
@@ -275,6 +289,12 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
       </div>
 
       {tab === 'treasury' && <TreasuryPanel lang={lang} isOwner={isOwner} onToast={showToast} />}
+
+      {tab === 'assets' && <FixedAssetsPanel lang={lang} blur={financeLocked} onToast={showToast} />}
+
+      {tab === 'statements' && (
+        <BalanceSheetPanel lang={lang} blur={financeLocked} isOwner={isOwner} onOpenLedger={(code, name) => setLedgerOf({ code, name })} onToast={showToast} />
+      )}
 
       {tab === 'journals' && <JournalsPanel lang={lang} blur={financeLocked} onToast={showToast} />}
 
@@ -371,6 +391,10 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
               [lang === 'ar' ? 'خامات ومواد المعمل (5100)' : 'Materials Expense (5100)', -pnl.materialsExpense],
               [lang === 'ar' ? 'رواتب وعمولات الفنيين (5200)' : 'Technician Wages (5200)', -pnl.technicianWages],
               [lang === 'ar' ? 'مصروفات تشغيلية أخرى (5300)' : 'Operating Expenses (5300)', -pnl.operatingExpenses],
+              ...(pnl.otherIncome ? [[pickLang(lang, 'إيرادات أخرى (بيع أصول وغيرها)', 'Other income (asset sales etc.)', 'Autres produits'), pnl.otherIncome]] : []),
+              ...(pnl.otherExpenses
+                ? [[pickLang(lang, 'مصروفات أخرى (إهلاك، فروق خزنة، حسابات المعمل)', 'Other expenses (depreciation, cash differences, lab accounts)', 'Autres charges'), -pnl.otherExpenses]]
+                : []),
             ].map(([label, val]) => (
               <div key={String(label)} className="flex items-center justify-between border-b py-2" style={{ borderColor: 'var(--border-hairline)' }}>
                 <span>{label}</span>
@@ -443,7 +467,26 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
                 {lang === 'ar' ? 'تسجيل دفعة' : 'Record'}
               </button>
             </div>
+            {payMethod === PaymentMethod.Cheque && (
+              <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-[12rem_1fr]">
+                <label className="flex flex-col gap-1 text-[11px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {pickLang(lang, 'تاريخ استحقاق الشيك', 'Cheque due date', 'Échéance du chèque')}
+                  <input type="date" value={payChequeDue} onChange={(e) => setPayChequeDue(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+                </label>
+                <label className="flex flex-col gap-1 text-[11px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  {pickLang(lang, 'البنك المسحوب عليه (اختياري)', 'Drawn on bank (optional)', 'Banque tirée (facultatif)')}
+                  <input value={payChequeBank} maxLength={120} onChange={(e) => setPayChequeBank(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+                </label>
+                <p className="text-[11px] sm:col-span-2" style={{ color: 'var(--ink-muted)' }}>
+                  {payChequeDue
+                    ? pickLang(lang, 'الشيك هيفضل في "شيكات تحت التحصيل" لحد ما تعلّم إنه اتصرف أو ارتد.', 'The cheque waits in “cheques under collection” until you mark it cleared or bounced.', 'Le chèque reste « à l’encaissement » jusqu’à son encaissement ou rejet.')
+                    : pickLang(lang, 'من غير تاريخ استحقاق، الشيك بيتسجل كأنه اتصرف في البنك على طول.', 'Without a due date the cheque counts as already in the bank.', 'Sans échéance, le chèque est considéré comme encaissé.')}
+                </p>
+              </div>
+            )}
           </Card>
+
+          <ChequesPanel lang={lang} blur={financeLocked} onToast={showToast} />
 
           <Card className="overflow-hidden">
             <table className="w-full text-start text-xs">

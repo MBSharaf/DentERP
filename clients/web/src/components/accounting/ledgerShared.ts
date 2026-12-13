@@ -29,6 +29,12 @@ const SOURCE_LABELS: Record<string, Labels> = {
   TreasuryTransfer: ['تحويل بين الحسابات', 'Transfer', 'Virement interne'],
   OpeningBalance: ['رصيد أول المدة', 'Opening balance', "Solde d'ouverture"],
   CashOverShort: ['فرق جرد الخزنة', 'Cash count difference', 'Écart de caisse'],
+  ChequeCleared: ['صرف شيك', 'Cheque cleared', 'Chèque encaissé'],
+  ChequeBounced: ['شيك مرتد', 'Cheque bounced', 'Chèque rejeté'],
+  FixedAssetPurchase: ['شراء أصل ثابت', 'Fixed asset added', 'Acquisition d’immobilisation'],
+  Depreciation: ['إهلاك شهري', 'Monthly depreciation', 'Amortissement'],
+  FixedAssetDisposal: ['بيع / تخريد أصل', 'Asset disposal', 'Cession d’immobilisation'],
+  YearClose: ['قفل السنة المالية', 'Year-end close', 'Clôture annuelle'],
   Manual: ['قيد يدوي', 'Manual entry', 'Écriture manuelle'],
   ManualReversal: ['إلغاء قيد يدوي', 'Manual entry reversed', 'Écriture contrepassée'],
 }
