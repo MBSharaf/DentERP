@@ -23,8 +23,8 @@ const PAGE_SIZE = 20
 const CENTS = 100
 const MIN_LINES = 2
 const RECEIVABLES = '1200'
-const inputCls = 'h-9 w-full rounded-lg border px-2 text-xs'
-const inputStyle = { borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 const toCents = (v: string) => Math.round((Number(v.replaceAll(',', '')) || 0) * CENTS)
 

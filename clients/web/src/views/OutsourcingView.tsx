@@ -10,7 +10,6 @@ import {
   Trash,
   UploadSimple,
   WhatsappLogo,
-  X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -21,6 +20,7 @@ import { ListRowsSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 import { appHref } from '../lib/publicRoutes'
+import { Modal } from '../components/ui/Modal'
 
 interface OutsourcingOrder {
   id: string
@@ -56,8 +56,8 @@ interface OutsourcingOrder {
   payments: { id: string; receiptNumber: string; amount: number; method: number; referenceNumber?: string | null; paidByName: string; paymentDateUtc: string }[]
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean }) {
   const queryClient = useQueryClient()
@@ -490,16 +490,13 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
 
       {/* Modals: Partial Receiving / QC / Payment */}
       {selected && modalMode !== 'none' && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" onClick={() => setModalMode('none')}>
-          <div className="bento-card w-full max-w-md space-y-3 rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-surface-solid)' }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black">
-                {modalMode === 'receive' && pickLang(lang, 'تسجيل استلام من المورد', 'Record Supplier Receipt', 'Enregistrer réception')}
-                {modalMode === 'qc' && pickLang(lang, 'فحص الجودة (Quality Inspection)', 'Quality Inspection (QC)', 'Contrôle Qualité')}
-                {modalMode === 'pay' && pickLang(lang, 'تسجيل دفعة للمورد', 'Record Supplier Payment', 'Paiement fournisseur')}
-              </h3>
-              <button type="button" onClick={() => setModalMode('none')} className="cursor-pointer"><X size={16} /></button>
-            </div>
+        <Modal
+          open
+          onClose={() => setModalMode('none')}
+          size="md"
+          title={modalMode === 'receive' ? pickLang(lang, 'تسجيل استلام من المورد', 'Record supplier receipt', 'Enregistrer réception') : modalMode === 'qc' ? pickLang(lang, 'فحص الجودة', 'Quality inspection', 'Contrôle qualité') : pickLang(lang, 'تسجيل دفعة للمورد', 'Record supplier payment', 'Paiement fournisseur')}
+        >
+          <div className="space-y-3">
 
             {modalMode === 'receive' && (
               <>
@@ -564,7 +561,7 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
               </>
             )}
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

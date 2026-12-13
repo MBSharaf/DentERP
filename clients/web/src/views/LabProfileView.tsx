@@ -22,6 +22,8 @@ import { LAB_LOGO_QUERY_KEY } from '../components/LabLogo'
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 
 interface CustomField {
   key: string
@@ -494,7 +496,7 @@ export function LabProfileView({ lang }: { lang: Lang }) {
     return parts.includes(code) ? parts.filter((x) => x !== code).join(',') : [...parts, code].join(',')
   }
 
-  const fieldCls = 'w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
+  const fieldCls = 'ui-control w-full'
 
   const PERM_META: { key: keyof UserPermissions; ar: string; en: string }[] = [
     { key: 'onlyAssignedCases', ar: 'يرى حالاته المعيّنة له فقط', en: 'Only Assigned Cases' },
@@ -1305,16 +1307,22 @@ export function LabProfileView({ lang }: { lang: Lang }) {
 
       {/* Edit Staff Permissions Modal */}
       {editingStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setEditingStaff(null)}>
-          <div className="bento-card w-full max-w-xl space-y-3 p-5 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-              <h3 className="font-display text-base font-bold">
-                {lang === 'ar' ? `تعديل صلاحيات: ${editingStaff.fullName}` : `Edit Permissions: ${editingStaff.fullName}`}
-              </h3>
-              <button type="button" onClick={() => setEditingStaff(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-                <X size={14} />
-              </button>
-            </div>
+        <Modal
+          open
+          onClose={() => setEditingStaff(null)}
+          dismissible={!updateStaffMutation.isPending}
+          size="lg"
+          title={lang === 'ar' ? `تعديل صلاحيات: ${editingStaff.fullName}` : `Edit permissions: ${editingStaff.fullName}`}
+          footer={
+            <>
+            <Button onClick={() => setEditingStaff(null)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
+            <Button variant="primary" loading={updateStaffMutation.isPending} onClick={() => updateStaffMutation.mutate(editingStaff)}>
+              {lang === 'ar' ? 'حفظ الصلاحيات' : 'Save permissions'}
+            </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <div>
@@ -1425,21 +1433,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
               </button>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditingStaff(null)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold">
-                {lang === 'ar' ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                disabled={updateStaffMutation.isPending}
-                onClick={() => updateStaffMutation.mutate(editingStaff)}
-                className="btn-coral cursor-pointer rounded-xl px-5 py-2 text-xs font-bold"
-              >
-                {lang === 'ar' ? 'حفظ الصلاحيات' : 'Save Permissions'}
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

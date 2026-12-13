@@ -31,8 +31,8 @@ interface Ledger {
 }
 
 const PAGE_SIZE = 25
-const inputCls = 'h-9 rounded-lg border px-2 text-xs'
-const inputStyle = { borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }
+const inputCls = 'ui-control'
+const inputStyle = {}
 
 /** A balance shown as an amount plus its side, so liability and revenue accounts read naturally. */
 function Side({ lang, value, blur }: { lang: Lang; value: number; blur?: boolean }) {

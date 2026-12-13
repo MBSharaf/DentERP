@@ -21,6 +21,7 @@ import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
+import { Modal } from '../components/ui/Modal'
 
 interface SupportTicketsViewProps {
   lang: Lang
@@ -150,7 +151,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
 
   const tickets = ticketsQuery.data ?? []
   const activeTicket = detailQuery.data
-  const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs transition focus:border-[var(--brand-teal)]'
+  const inputCls = 'ui-control w-full'
 
   return (
     <div className="space-y-4">
@@ -432,30 +433,19 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
       </div>
 
       {previewImg && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={() => {
+        <Modal
+          open
+          onClose={() => {
             URL.revokeObjectURL(previewImg.url)
             setPreviewImg(null)
           }}
+          size="xl"
+          title={previewImg.name}
         >
-          <div className="bento-card w-full max-w-2xl p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-bold">{previewImg.name}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  URL.revokeObjectURL(previewImg.url)
-                  setPreviewImg(null)
-                }}
-                className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
-              >
-                <X size={15} />
-              </button>
-            </div>
+          <div className="space-y-3">
             <img src={previewImg.url} alt={previewImg.name} loading="lazy" decoding="async" className="max-h-[72vh] w-full rounded-xl object-contain" />
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

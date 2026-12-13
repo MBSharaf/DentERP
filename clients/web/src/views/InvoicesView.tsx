@@ -7,7 +7,6 @@ import {
   Printer,
   Prohibit,
   Receipt,
-  X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -24,7 +23,10 @@ import {
 } from '../api/enums'
 import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton } from '../components/Skeleton'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { Field } from '../components/ui/Field'
+import { Modal } from '../components/ui/Modal'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
@@ -416,89 +418,80 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
         isFetching={invoicesQuery.isFetching}
       />
 
-      {/* Payment Modal */}
-      {payTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setPayTarget(null)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">
-                {lang === 'ar' ? `تحصيل دفعة — ${payTarget.invoiceNumber}` : `Record Payment — ${payTarget.invoiceNumber}`}
-              </h3>
-              <button type="button" onClick={() => setPayTarget(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-                <X size={14} />
-              </button>
-            </div>
-            <input
-              type="number"
-              min={1}
-              max={payTarget.balanceDue}
-              value={payAmount}
-              onChange={(e) => setPayAmount(e.target.value)}
-              placeholder={lang === 'ar' ? 'المبلغ المدفوع (ج.م)' : 'Amount (EGP)'}
-              className="font-num w-full rounded-xl border px-3 py-2 text-sm font-bold"
-              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-            />
-            <select
-              value={payMethod}
-              onChange={(e) => setPayMethod(Number(e.target.value))}
-              className="w-full rounded-xl border px-3 py-2 text-xs"
-              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-            >
-              {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {lang === 'ar' ? v.ar : v.en}
-                </option>
-              ))}
-            </select>
-            <input
-              value={payRef}
-              onChange={(e) => setPayRef(e.target.value)}
-              placeholder={lang === 'ar' ? 'رقم مرجع التحويل / InstaPay (اختياري)' : 'Reference # (optional)'}
-              className="w-full rounded-xl border px-3 py-2 text-xs"
-              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-            />
-            <button
-              type="button"
-              disabled={!Number(payAmount) || payMutation.isPending}
-              onClick={() => payMutation.mutate()}
-              className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
-            >
-              {lang === 'ar' ? 'تأكيد التحصيل وترحيل القيد' : 'Confirm Payment'}
-            </button>
+      <Modal
+        open={payTarget !== null}
+        onClose={() => setPayTarget(null)}
+        dismissible={!payMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? `تحصيل دفعة — ${payTarget?.invoiceNumber ?? ''}` : `Record payment — ${payTarget?.invoiceNumber ?? ''}`}
+        description={
+          payTarget
+            ? lang === 'ar'
+              ? `المتبقي على الفاتورة: ${payTarget.balanceDue.toLocaleString('en-US')} ج.م`
+              : `Balance due: EGP ${payTarget.balanceDue.toLocaleString('en-US')}`
+            : undefined
+        }
+        footer={
+          <>
+            <Button onClick={() => setPayTarget(null)} disabled={payMutation.isPending}>
+              {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+            </Button>
+            <Button variant="primary" loading={payMutation.isPending} disabled={!Number(payAmount)} onClick={() => payMutation.mutate()}>
+              {lang === 'ar' ? 'تأكيد التحصيل وترحيل القيد' : 'Confirm payment'}
+            </Button>
+          </>
+        }
+      >
+        {payTarget && (
+          <div className="space-y-3">
+            <Field label={lang === 'ar' ? 'المبلغ المدفوع (ج.م)' : 'Amount paid (EGP)'} required>
+              <input
+                type="number"
+                min={1}
+                max={payTarget.balanceDue}
+                value={payAmount}
+                onChange={(e) => setPayAmount(e.target.value)}
+                className="ui-control font-num font-bold"
+              />
+            </Field>
+            <Field label={lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}>
+              <select value={payMethod} onChange={(e) => setPayMethod(Number(e.target.value))} className="ui-control">
+                {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {lang === 'ar' ? v.ar : v.en}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={lang === 'ar' ? 'رقم مرجع التحويل / InstaPay' : 'Reference #'} hint={lang === 'ar' ? 'اختياري' : 'Optional'}>
+              <input value={payRef} onChange={(e) => setPayRef(e.target.value)} className="ui-control" />
+            </Field>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
 
-      {/* Void Modal */}
-      {voidTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setVoidTarget(null)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display text-base font-bold">
-              {lang === 'ar' ? `إلغاء الفاتورة ${voidTarget.invoiceNumber}` : `Void Invoice ${voidTarget.invoiceNumber}`}
-            </h3>
-            <input
-              value={voidReason}
-              onChange={(e) => setVoidReason(e.target.value)}
-              placeholder={lang === 'ar' ? 'سبب الإلغاء...' : 'Void reason...'}
-              className="w-full rounded-xl border px-3 py-2 text-xs"
-              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
-            />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setVoidTarget(null)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold">
-                {lang === 'ar' ? 'تراجع' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                disabled={!voidReason.trim() || voidMutation.isPending}
-                onClick={() => voidMutation.mutate()}
-                className="btn-coral cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
-              >
-                {lang === 'ar' ? 'تأكيد الإلغاء' : 'Confirm Void'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Modal
+        open={voidTarget !== null}
+        onClose={() => setVoidTarget(null)}
+        dismissible={!voidMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? `إلغاء الفاتورة ${voidTarget?.invoiceNumber ?? ''}` : `Void invoice ${voidTarget?.invoiceNumber ?? ''}`}
+        description={lang === 'ar' ? 'هيتعمل قيد عكسي للفاتورة، والإلغاء مش بيترجع.' : 'A reversing entry is posted. Voiding cannot be undone.'}
+        footer={
+          <>
+            <Button onClick={() => setVoidTarget(null)} disabled={voidMutation.isPending}>
+              {lang === 'ar' ? 'تراجع' : 'Cancel'}
+            </Button>
+            <Button variant="danger" loading={voidMutation.isPending} disabled={!voidReason.trim()} onClick={() => voidMutation.mutate()}>
+              {lang === 'ar' ? 'تأكيد الإلغاء' : 'Confirm void'}
+            </Button>
+          </>
+        }
+      >
+        <Field label={lang === 'ar' ? 'سبب الإلغاء' : 'Reason'} required>
+          <input value={voidReason} onChange={(e) => setVoidReason(e.target.value)} className="ui-control" />
+        </Field>
+      </Modal>
     </div>
   )
 }

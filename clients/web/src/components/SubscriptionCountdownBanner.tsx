@@ -13,7 +13,6 @@ import {
   SignOut,
   Tag,
   WarningCircle,
-  X,
 } from './icons'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
@@ -28,6 +27,8 @@ import { fmtDate, fmtPrice } from '../api/enums'
 import { FlashSaleCountdown } from './FlashSaleCountdown'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
+import { Button } from './ui/Button'
+import { Modal } from './ui/Modal'
 
 interface CountdownParts {
   days: number
@@ -691,121 +692,91 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
         </div>
       </div>
 
-      {/* Automatic Daily Warning Pop-Up in Last 7 Days (Requirement #1) */}
-      {dailyPopupOpen && !isExpired && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm">
-          <div className="bento-card w-full max-w-md space-y-4 p-5 sm:p-6 text-center">
-            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
-              <BellRinging size={32} className="animate-bounce" />
-            </div>
-            <div className="space-y-1.5">
-              <h3 className="font-display text-lg font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
-                {lang === 'ar'
-                  ? `تنبيه يومي: متبقي ${countdown.days} يوم على إغلاق النظام!`
-                  : `Daily Reminder: ${countdown.days} day(s) until auto-lock!`}
-              </h3>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
-                {lang === 'ar'
-                  ? `ستنتهي ${activePlanLabel} بتاريخ ${fmtDate(subscription.endsAtUtc)} وسيقوم النظام بتسجيل الخروج والإغلاق تلقائياً إذا لم يتم التجديد.`
-                  : `Your ${activePlanLabel} ends on ${fmtDate(subscription.endsAtUtc)} and the system will auto-logout and lock if not renewed.`}
-              </p>
-              <p className="rounded-xl px-3 py-2 text-[11px] font-bold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
-                {lang === 'ar'
-                  ? 'يمكنك الدفع الآن مبكراً — ستُضاف الباقة الجديدة بعد انتهاء مدتك الحالية مباشرة بدون خسارة يوم واحد وبدون توقف السيستم!'
-                  : 'Pay early now — your new package automatically stacks right after your current expiry with zero downtime!'}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => {
-                  dismissDailyPopupForToday()
-                  setModalTab('packages')
-                  setModalOpen(true)
-                }}
-                className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-5 py-2.5 text-xs font-bold"
-              >
-                <CreditCard size={15} />
-                {lang === 'ar' ? 'اختيار باقة والدفع الآن' : 'Choose Plan & Pay Now'}
-              </button>
-              <button
-                type="button"
-                onClick={dismissDailyPopupForToday}
-                className="btn-surface cursor-pointer rounded-xl px-4 py-2.5 text-xs font-semibold"
-              >
-                {lang === 'ar' ? 'تذكيرني غداً' : 'Remind Me Tomorrow'}
-              </button>
-            </div>
-          </div>
+      <Modal
+        open={dailyPopupOpen && !isExpired}
+        onClose={dismissDailyPopupForToday}
+        size="sm"
+        title={
+          <span className="inline-flex items-center gap-2" style={{ color: 'var(--accent-coral-ink)' }}>
+            <BellRinging size={18} />
+            {lang === 'ar' ? `فاضل ${countdown.days} يوم على قفل النظام` : `${countdown.days} day(s) until the workspace locks`}
+          </span>
+        }
+        footer={
+          <>
+            <Button onClick={dismissDailyPopupForToday}>{lang === 'ar' ? 'فكّرني بكرة' : 'Remind me tomorrow'}</Button>
+            <Button
+              variant="primary"
+              icon={CreditCard}
+              onClick={() => {
+                dismissDailyPopupForToday()
+                setModalTab('packages')
+                setModalOpen(true)
+              }}
+            >
+              {lang === 'ar' ? 'اختار باقة وادفع' : 'Choose a plan and pay'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm">
+          <p style={{ color: 'var(--ink-secondary)' }}>
+            {lang === 'ar'
+              ? `${activePlanLabel} هتخلص يوم ${fmtDate(subscription.endsAtUtc)}، ولو متجددتش النظام هيقفل ويطلّع الكل.`
+              : `Your ${activePlanLabel} ends on ${fmtDate(subscription.endsAtUtc)}. If it is not renewed, the workspace locks and everyone is signed out.`}
+          </p>
+          <p className="rounded-[var(--radius-control)] px-3 py-2 text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}>
+            {lang === 'ar'
+              ? 'لو دفعت دلوقتي، الباقة الجديدة بتبدأ بعد ما مدتك الحالية تخلص، فمش هتخسر ولا يوم.'
+              : 'Pay now and the new plan starts when the current one ends, so you lose no days.'}
+          </p>
         </div>
-      )}
+      </Modal>
 
-      {/* MANDATORY FULL-SCREEN PAYWALL when Subscription / Trial / Grace Period is Expired (Requirement #2 & #3) */}
-      {isExpired && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5 backdrop-blur-md overflow-y-auto">
-          <div className="bento-card my-auto w-full max-w-2xl space-y-4 p-5 sm:p-6 max-h-[94vh] overflow-y-auto">
-            <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3.5" style={{ borderColor: 'var(--border-hairline)' }}>
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral)' }}>
-                  <LockSimple size={28} />
-                </div>
-                <div>
-                  <h2 className="font-display text-lg sm:text-xl font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
-                    {lang === 'ar' ? 'النظام مقفول — انتهت مدة الاشتراك' : 'Workspace Locked — Subscription Expired'}
-                  </h2>
-                  <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                    {lang === 'ar'
-                      ? `انتهت المدة في ${fmtDate(subscription.endsAtUtc)}. اختر باقة وأتمم الدفع لفتح السيستم فوراً${subscription.canRequestGracePeriod ? ' أو قدّم طلب مهلة لمرة واحدة (1–7 أيام).' : '.'}`
-                      : `Expired on ${fmtDate(subscription.endsAtUtc)}. Pay a package to unlock immediately.`}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
-                style={{ color: 'var(--accent-coral-ink)' }}
-              >
-                <SignOut size={14} />
-                {lang === 'ar' ? 'تسجيل الخروج' : 'Sign Out'}
-              </button>
-            </div>
-
-            {renderPackagesAndGracePanel()}
-          </div>
-        </div>
-      )}
+      <Modal
+        open={isExpired}
+        onClose={() => undefined}
+        dismissible={false}
+        hideCloseButton
+        size="lg"
+        title={
+          <span className="inline-flex items-center gap-2" style={{ color: 'var(--accent-coral-ink)' }}>
+            <LockSimple size={20} />
+            {lang === 'ar' ? 'النظام مقفول — الاشتراك انتهى' : 'Workspace locked — subscription expired'}
+          </span>
+        }
+        description={
+          lang === 'ar'
+            ? `المدة انتهت في ${fmtDate(subscription.endsAtUtc)}. اختار باقة وادفع عشان السيستم يفتح على طول${subscription.canRequestGracePeriod ? '، أو اطلب مهلة لمرة واحدة (من يوم لـ 7 أيام).' : '.'}`
+            : `Expired on ${fmtDate(subscription.endsAtUtc)}. Pay for a plan to unlock right away${subscription.canRequestGracePeriod ? ', or request a one-time grace period (1–7 days).' : '.'}`
+        }
+        footer={
+          <Button icon={SignOut} onClick={() => void logout()}>
+            {lang === 'ar' ? 'تسجيل الخروج' : 'Sign out'}
+          </Button>
+        }
+      >
+        {renderPackagesAndGracePanel()}
+      </Modal>
 
       {/* Interactive Subscription Modal (when active/trial and user clicks "الباقات وتجديد الاشتراك") */}
-      {modalOpen && !isExpired && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-sm"
-          onClick={() => setModalOpen(false)}
-        >
-          <div
-            className="bento-card w-full max-w-2xl space-y-4 p-5 sm:p-6 max-h-[92vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-2 border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-              <div>
-                <h3 className="font-display flex items-center gap-2 text-lg font-bold">
-                  <Crown size={22} style={{ color: 'var(--brand-teal-ink)' }} />
-                  {lang === 'ar' ? 'باقات دنت تاج والعد التنازلي' : 'Denttag Packages & Countdown'}
-                </h3>
-                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {lang === 'ar'
-                    ? 'يظهر لصاحب المعمل والمسئول فقط · الباقات: 3 شهور 4,700 ج.م · 6 شهور 9,000 ج.م · سنوي 18,750 ج.م (خصم 25% + شهور مجانية)'
-                    : 'Visible strictly to Lab Owner & Supervisor · 3-Mo 4,700 / 6-Mo 9,000 / Annual 18,750 EGP (25% off + free months)'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
-              >
-                <X size={15} />
-              </button>
-            </div>
+      <Modal
+        open={modalOpen && !isExpired}
+        onClose={() => setModalOpen(false)}
+        size="lg"
+        title={
+          <span className="inline-flex items-center gap-2">
+            <Crown size={20} style={{ color: 'var(--brand-teal-ink)' }} />
+            {lang === 'ar' ? 'باقات دنت تاج والعد التنازلي' : 'Denttag plans and countdown'}
+          </span>
+        }
+        description={
+          lang === 'ar'
+            ? 'باقة 3 شهور 4,700 ج.م · 6 شهور 9,000 ج.م · سنوي 18,750 ج.م (خصم 25% وشهور مجانية)'
+            : '3 months 4,700 · 6 months 9,000 · annual 18,750 EGP (25% off plus free months)'
+        }
+      >
+        <div className="space-y-3">
 
             {/* Big Live Countdown Hero */}
             <div className="bento-hero p-4 text-center space-y-3">
@@ -835,9 +806,8 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             </div>
 
             {renderPackagesAndGracePanel()}
-          </div>
         </div>
-      )}
+      </Modal>
     </>
   )
 }

@@ -4,7 +4,6 @@ import {
   FileXls,
   GearSix,
   Medal,
-  SlidersHorizontal,
   TrendUp,
   UserCheck,
   WarningCircle,
@@ -17,6 +16,8 @@ import { fmtDate, fmtMoney } from '../api/enums'
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 
 interface TechServiceBreakdown {
   labServiceId: string
@@ -517,37 +518,25 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
 
       {/* Technician Compensation Settings Modal */}
       {editingTechId && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
-          onClick={() => setEditingTechId(null)}
+        <Modal
+          open
+          onClose={() => setEditingTechId(null)}
+          dismissible={!saveConfigMutation.isPending}
+          size="md"
+          title={isAr ? 'نظام محاسبة وعمولة الفني' : 'Commission settings'}
+          description={editingTechName}
+          footer={
+            <>
+              <Button onClick={() => setEditingTechId(null)}>{isAr ? 'إلغاء' : 'Cancel'}</Button>
+              <Button variant="primary" loading={saveConfigMutation.isPending} onClick={() => saveConfigMutation.mutate()}>
+                {isAr ? 'حفظ الإعدادات' : 'Save'}
+              </Button>
+            </>
+          }
         >
-          <div
-            className="bento-card flex max-h-[88vh] w-full max-w-lg flex-col overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div
-              className="flex items-center justify-between border-b px-5 py-3.5"
-              style={{ borderColor: 'var(--border-hairline)' }}
-            >
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal size={20} style={{ color: 'var(--brand-teal-ink)' }} />
-                <div>
-                  <h3 className="text-sm font-extrabold">{isAr ? 'نظام محاسبة وعمولة الفني' : 'Commission Config'}</h3>
-                  <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    {editingTechName}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingTechId(null)}
-                className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
-              >
-                <X size={14} />
-              </button>
-            </div>
+          <div className="space-y-3">
 
-            <div className="space-y-3.5 overflow-y-auto p-5 text-xs">
+            <div className="space-y-3.5 text-xs">
               <div>
                 <label className="mb-1 block font-bold">{isAr ? 'طريقة المحاسبة' : 'Pay Model'}</label>
                 <select
@@ -653,28 +642,8 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               </div>
             </div>
 
-            <div
-              className="flex items-center justify-end gap-2 border-t px-5 py-3"
-              style={{ borderColor: 'var(--border-hairline)' }}
-            >
-              <button
-                type="button"
-                onClick={() => setEditingTechId(null)}
-                className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold"
-              >
-                {isAr ? 'إلغاء' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                disabled={saveConfigMutation.isPending}
-                onClick={() => saveConfigMutation.mutate()}
-                className="btn-primary cursor-pointer rounded-xl px-5 py-2 text-xs font-bold"
-              >
-                {saveConfigMutation.isPending ? (isAr ? 'جاري الحفظ...' : 'Saving...') : isAr ? 'حفظ الإعدادات' : 'Save'}
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

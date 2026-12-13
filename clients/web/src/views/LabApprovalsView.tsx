@@ -39,8 +39,8 @@ const TABS: { name: ApprovalName; ar: string; en: string }[] = [
   { name: 'Approved', ar: 'تمت الموافقة', en: 'Approved' },
 ]
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 function fmtDateTime(iso: string, lang: Lang) {
   return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })

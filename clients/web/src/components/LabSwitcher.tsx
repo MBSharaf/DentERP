@@ -31,8 +31,8 @@ interface OwnedLab {
   receivables: number
 }
 
-const inputCls = 'h-10 w-full rounded-xl border px-3 text-sm'
-const inputStyle = { borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 /** Sidebar button for a lab owner: see every lab they run, move between them, or open a new branch. */
 export function LabSwitcher({ lang, onToast, compact }: { lang: Lang; onToast?: (m: string) => void; compact?: boolean }) {

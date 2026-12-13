@@ -9,13 +9,14 @@ import {
   Play,
   ShieldCheck,
   WarningOctagon,
-  X,
 } from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
 import { STAGE_META, STAGE_STATUS_META, fmtDate, pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
+import { Button } from './ui/Button'
+import { Modal } from './ui/Modal'
 
 export interface DynamicCaseStage {
   id: string
@@ -444,12 +445,27 @@ export function DynamicCaseStagesPanel({
       )}
 
       {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setModal(null)}>
-          <div className="card-surface w-full max-w-md space-y-3 rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-black">{modal.title} — {modal.stageName}</h4>
-              <button type="button" onClick={() => setModal(null)} className="cursor-pointer"><X size={16} /></button>
-            </div>
+        <Modal
+          open
+          onClose={() => setModal(null)}
+          dismissible={!actionMutation.isPending}
+          size="md"
+          title={`${modal.title} — ${modal.stageName}`}
+          footer={
+            <>
+              <Button onClick={() => setModal(null)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+              <Button
+                variant="primary"
+                loading={actionMutation.isPending}
+                disabled={(modal.needsReason && !reason.trim()) || (!modal.needsReason && !notes.trim())}
+                onClick={() => actionMutation.mutate({ stageId: modal.stageId, payload: { actionType: modal.actionType, reason: reason.trim() || null, notes: notes.trim() || null } })}
+              >
+                {pickLang(lang, 'تأكيد', 'Confirm', 'Confirmer')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
             {modal.needsReason && (
               <textarea
                 rows={3}
@@ -468,26 +484,8 @@ export function DynamicCaseStagesPanel({
               className="w-full rounded-xl border px-3 py-2 text-xs"
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
             />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setModal(null)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-              </button>
-              <button
-                type="button"
-                disabled={(modal.needsReason && !reason.trim()) || (!modal.needsReason && !notes.trim()) || actionMutation.isPending}
-                onClick={() =>
-                  actionMutation.mutate({
-                    stageId: modal.stageId,
-                    payload: { actionType: modal.actionType, reason: reason.trim() || null, notes: notes.trim() || null },
-                  })
-                }
-                className="btn-coral cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
-              >
-                {pickLang(lang, 'تأكيد', 'Confirm', 'Confirmer')}
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

@@ -29,6 +29,9 @@ import { Card } from '../components/ui/Card'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Field } from '../components/ui/Field'
+import { Modal } from '../components/ui/Modal'
 
 
 interface DoctorClinicDto {
@@ -405,8 +408,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     createCaseMutation.mutate(null)
   }
 
-  const fieldCls =
-    'w-full rounded-xl border px-3.5 py-2.5 text-sm transition-all duration-150 hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)] focus:ring-2 focus:ring-[#76ABAE]/20'
+  const fieldCls = 'ui-control w-full'
 
   return (
     <div className="space-y-4">
@@ -893,61 +895,92 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
       </form>
 
 
-      {/* Quick Add Doctor Modal (Arabic Name + Clinic Name + Phone + Address — NO English name!) */}
-      {quickDocOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onClick={() => setQuickDocOpen(false)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة دكتور وعيادة جديدة' : 'Add New Doctor & Clinic'}</h3>
-              <button type="button" onClick={() => setQuickDocOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
-            </div>
-            <input placeholder={lang === 'ar' ? 'اسم الدكتور * (مثال: د. محمد علي)' : 'Doctor Name *'} value={qdNameAr} onChange={(e) => setQdNameAr(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input placeholder={lang === 'ar' ? 'اسم العيادة (مثال: عيادة سمايل — مدينة نصر)' : 'Clinic Name'} value={qdClinicName} onChange={(e) => setQdClinicName(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input dir="ltr" placeholder={lang === 'ar' ? 'رقم الهاتف * (010...)' : 'Phone *'} value={qdPhone} onChange={(e) => setQdPhone(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input placeholder={lang === 'ar' ? 'عنوان العيادة' : 'Clinic Address'} value={qdAddress} onChange={(e) => setQdAddress(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <button type="button" disabled={!qdNameAr.trim() || !qdPhone.trim() || createDoctorMutation.isPending} onClick={() => createDoctorMutation.mutate()} className="btn-coral flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
-              <Plus size={14} />
-              {lang === 'ar' ? 'حفظ واختيار الدكتور' : 'Save & Select Doctor'}
-            </button>
-          </div>
+      <Modal
+        open={quickDocOpen}
+        onClose={() => setQuickDocOpen(false)}
+        dismissible={!createDoctorMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? 'إضافة دكتور وعيادة جديدة' : 'Add a doctor and clinic'}
+        footer={
+          <>
+            <Button onClick={() => setQuickDocOpen(false)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
+            <Button variant="primary" icon={Plus} loading={createDoctorMutation.isPending} disabled={!qdNameAr.trim() || !qdPhone.trim()} onClick={() => createDoctorMutation.mutate()}>
+              {lang === 'ar' ? 'حفظ واختيار الدكتور' : 'Save and select'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label={lang === 'ar' ? 'اسم الدكتور' : 'Doctor name'} required>
+            <input value={qdNameAr} onChange={(e) => setQdNameAr(e.target.value)} placeholder={lang === 'ar' ? 'مثال: د. محمد علي' : 'e.g. Dr. Mohamed Ali'} className="ui-control w-full" />
+          </Field>
+          <Field label={lang === 'ar' ? 'اسم العيادة' : 'Clinic name'}>
+            <input value={qdClinicName} onChange={(e) => setQdClinicName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: عيادة سمايل — مدينة نصر' : 'e.g. Smile Clinic'} className="ui-control w-full" />
+          </Field>
+          <Field label={lang === 'ar' ? 'رقم الموبايل' : 'Mobile'} required>
+            <input dir="ltr" inputMode="tel" value={qdPhone} onChange={(e) => setQdPhone(e.target.value)} placeholder="01xxxxxxxxx" className="ui-control w-full" />
+          </Field>
+          <Field label={lang === 'ar' ? 'عنوان العيادة' : 'Clinic address'}>
+            <input value={qdAddress} onChange={(e) => setQdAddress(e.target.value)} className="ui-control w-full" />
+          </Field>
         </div>
-      )}
+      </Modal>
 
-      {/* Quick Add Clinic Branch Modal */}
-      {quickBranchOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onClick={() => setQuickBranchOpen(false)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة فرع عيادة جديد للدكتور' : 'Add Clinic Branch'}</h3>
-              <button type="button" onClick={() => setQuickBranchOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
-            </div>
-            <input placeholder={lang === 'ar' ? 'اسم الفرع * (مثال: فرع الشيخ زايد)' : 'Branch Name *'} value={qbName} onChange={(e) => setQbName(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input placeholder={lang === 'ar' ? 'المنطقة / المدينة' : 'City / Area'} value={qbCity} onChange={(e) => setQbCity(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input placeholder={lang === 'ar' ? 'عنوان الفرع بالتفصيل' : 'Branch Address'} value={qbAddr} onChange={(e) => setQbAddr(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <button type="button" disabled={!qbName.trim() || addBranchMutation.isPending} onClick={() => addBranchMutation.mutate()} className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
-              {lang === 'ar' ? 'حفظ واختيار الفرع' : 'Save & Select Branch'}
-            </button>
-          </div>
+      <Modal
+        open={quickBranchOpen}
+        onClose={() => setQuickBranchOpen(false)}
+        dismissible={!addBranchMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? 'إضافة فرع عيادة للدكتور' : 'Add a clinic branch'}
+        footer={
+          <>
+            <Button onClick={() => setQuickBranchOpen(false)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
+            <Button variant="primary" loading={addBranchMutation.isPending} disabled={!qbName.trim()} onClick={() => addBranchMutation.mutate()}>
+              {lang === 'ar' ? 'حفظ واختيار الفرع' : 'Save and select'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label={lang === 'ar' ? 'اسم الفرع' : 'Branch name'} required>
+            <input value={qbName} onChange={(e) => setQbName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: فرع الشيخ زايد' : 'e.g. Sheikh Zayed branch'} className="ui-control w-full" />
+          </Field>
+          <Field label={lang === 'ar' ? 'المنطقة / المدينة' : 'City / area'}>
+            <input value={qbCity} onChange={(e) => setQbCity(e.target.value)} className="ui-control w-full" />
+          </Field>
+          <Field label={lang === 'ar' ? 'العنوان بالتفصيل' : 'Address'}>
+            <input value={qbAddr} onChange={(e) => setQbAddr(e.target.value)} className="ui-control w-full" />
+          </Field>
         </div>
-      )}
+      </Modal>
 
-      {/* Quick Add Custom Restoration Service Modal */}
-      {quickSvcOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm" onClick={() => setQuickSvcOpen(false)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة نوع تركيبة جديد لمعملك' : 'Add Custom Restoration Type'}</h3>
-              <button type="button" onClick={() => setQuickSvcOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
-            </div>
-            <input placeholder={lang === 'ar' ? 'اسم التركيبة * (مثال: زيركون ألماني متعدد الطبقات)' : 'Restoration Name *'} value={qsName} onChange={(e) => setQsName(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input placeholder={lang === 'ar' ? 'التصنيف (مثال: بورسلين، زيركون، إيماكس، متحرك)' : 'Category'} value={qsCategory} onChange={(e) => setQsCategory(e.target.value)} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input type="number" min={0} placeholder={lang === 'ar' ? 'السعر الافتراضي للوحدة (ج.م) *' : 'Unit Price (EGP) *'} value={qsPrice} onChange={(e) => setQsPrice(e.target.value)} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <button type="button" disabled={!qsName.trim() || !Number(qsPrice) || addServiceMutation.isPending} onClick={() => addServiceMutation.mutate()} className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
-              {lang === 'ar' ? 'إضافة للكتالوج واختيارها الآن' : 'Add & Select Restoration'}
-            </button>
-          </div>
+      <Modal
+        open={quickSvcOpen}
+        onClose={() => setQuickSvcOpen(false)}
+        dismissible={!addServiceMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? 'إضافة نوع تركيبة جديد' : 'Add a restoration type'}
+        footer={
+          <>
+            <Button onClick={() => setQuickSvcOpen(false)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
+            <Button variant="primary" loading={addServiceMutation.isPending} disabled={!qsName.trim() || !Number(qsPrice)} onClick={() => addServiceMutation.mutate()}>
+              {lang === 'ar' ? 'إضافة للكتالوج واختيارها' : 'Add and select'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label={lang === 'ar' ? 'اسم التركيبة' : 'Restoration name'} required>
+            <input value={qsName} onChange={(e) => setQsName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: زيركون ألماني متعدد الطبقات' : 'e.g. Multilayer zirconia'} className="ui-control w-full" />
+          </Field>
+          <Field label={lang === 'ar' ? 'التصنيف' : 'Category'}>
+            <input value={qsCategory} onChange={(e) => setQsCategory(e.target.value)} placeholder={lang === 'ar' ? 'بورسلين، زيركون، إيماكس، متحرك' : 'Porcelain, zirconia, e.max…'} className="ui-control w-full" />
+          </Field>
+          <Field label={lang === 'ar' ? 'السعر الافتراضي للوحدة (ج.م)' : 'Unit price (EGP)'} required>
+            <input type="number" min={0} value={qsPrice} onChange={(e) => setQsPrice(e.target.value)} className="ui-control font-num w-full" />
+          </Field>
         </div>
-      )}
+      </Modal>
     </div>
   )
 }

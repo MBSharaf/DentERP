@@ -9,7 +9,6 @@ import {
   ShoppingCart,
   Trash,
   Warning,
-  X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
@@ -25,6 +24,9 @@ import {
 import { PageSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Field } from '../components/ui/Field'
+import { Modal } from '../components/ui/Modal'
 
 type PayMode = 'full' | 'partial' | 'credit'
 
@@ -298,9 +300,8 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
   const items = itemsQuery.data?.items ?? []
   const purchases = purchasesQuery.data?.items ?? []
 
-  const fieldCls =
-    'w-full rounded-xl border px-3 py-2 text-xs transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
-  const fieldStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
+  const fieldCls = 'ui-control w-full'
+  const fieldStyle = {}
   const labelCls = 'mb-1.5 block text-[11px] font-semibold'
   const canSavePurchase = Boolean(prodName.trim() && supplierName.trim() && Number(prodPrice) > 0) && !recordPurchaseMutation.isPending
 
@@ -814,44 +815,75 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
         </Card>
       )}
 
-      {/* Pay Supplier Modal */}
-      {paySupplierTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setPaySupplierTarget(null)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">
-                {lang === 'ar' ? `سداد دين — ${paySupplierTarget.name}` : `Pay Supplier — ${paySupplierTarget.name}`}
-              </h3>
-              <button type="button" onClick={() => setPaySupplierTarget(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
-            </div>
-            <input type="number" min={1} value={supPayAmt} onChange={(e) => setSupPayAmt(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount'} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <select value={supPayMethod} onChange={(e) => setSupPayMethod(Number(e.target.value))} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
-              {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => <option key={k} value={k}>{lang === 'ar' ? v.ar : v.en}</option>)}
+      <Modal
+        open={paySupplierTarget !== null}
+        onClose={() => setPaySupplierTarget(null)}
+        dismissible={!paySupplierMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? `سداد للمورد — ${paySupplierTarget?.name ?? ''}` : `Pay supplier — ${paySupplierTarget?.name ?? ''}`}
+        footer={
+          <>
+            <Button onClick={() => setPaySupplierTarget(null)} disabled={paySupplierMutation.isPending}>
+              {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+            </Button>
+            <Button variant="primary" loading={paySupplierMutation.isPending} disabled={!Number(supPayAmt)} onClick={() => paySupplierMutation.mutate()}>
+              {lang === 'ar' ? 'تأكيد السداد' : 'Confirm payment'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount (EGP)'} required>
+            <input type="number" min={1} value={supPayAmt} onChange={(e) => setSupPayAmt(e.target.value)} className="ui-control font-num" />
+          </Field>
+          <Field label={lang === 'ar' ? 'طريقة الدفع' : 'Payment method'}>
+            <select value={supPayMethod} onChange={(e) => setSupPayMethod(Number(e.target.value))} className="ui-control">
+              {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {lang === 'ar' ? v.ar : v.en}
+                </option>
+              ))}
             </select>
-            <input value={supPayRef} onChange={(e) => setSupPayRef(e.target.value)} placeholder={lang === 'ar' ? 'مرجع التحويل (اختياري)' : 'Reference #'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <button type="button" disabled={!Number(supPayAmt) || paySupplierMutation.isPending} onClick={() => paySupplierMutation.mutate()} className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
-              {lang === 'ar' ? 'تأكيد السداد وتقليل الدين' : 'Confirm Supplier Payment'}
-            </button>
-          </div>
+          </Field>
+          <Field label={lang === 'ar' ? 'مرجع التحويل' : 'Reference #'} hint={lang === 'ar' ? 'اختياري' : 'Optional'}>
+            <input value={supPayRef} onChange={(e) => setSupPayRef(e.target.value)} className="ui-control" />
+          </Field>
         </div>
-      )}
+      </Modal>
 
-      {/* Consume Stock Modal */}
-      {consumeTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setConsumeTarget(null)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">{lang === 'ar' ? `سحب من المخزن — ${consumeTarget.name}` : `Consume — ${consumeTarget.name}`}</h3>
-              <button type="button" onClick={() => setConsumeTarget(null)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"><X size={14} /></button>
-            </div>
-            <input type="number" min={0.1} max={consumeTarget.quantityOnHand} step="any" value={consumeQty} onChange={(e) => setConsumeQty(e.target.value)} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <input value={consumeNote} onChange={(e) => setConsumeNote(e.target.value)} placeholder={lang === 'ar' ? 'ملاحظة (مثال: تفريز حالات اليوم)' : 'Usage notes'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-            <button type="button" disabled={!Number(consumeQty) || consumeMutation.isPending} onClick={() => consumeMutation.mutate()} className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50">
-              {lang === 'ar' ? 'تأكيد الخصم من المخزن' : 'Confirm Withdrawal'}
-            </button>
-          </div>
+      <Modal
+        open={consumeTarget !== null}
+        onClose={() => setConsumeTarget(null)}
+        dismissible={!consumeMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? `سحب من المخزن — ${consumeTarget?.name ?? ''}` : `Use stock — ${consumeTarget?.name ?? ''}`}
+        description={
+          consumeTarget
+            ? lang === 'ar'
+              ? `المتاح: ${consumeTarget.quantityOnHand}`
+              : `On hand: ${consumeTarget.quantityOnHand}`
+            : undefined
+        }
+        footer={
+          <>
+            <Button onClick={() => setConsumeTarget(null)} disabled={consumeMutation.isPending}>
+              {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+            </Button>
+            <Button variant="primary" loading={consumeMutation.isPending} disabled={!Number(consumeQty)} onClick={() => consumeMutation.mutate()}>
+              {lang === 'ar' ? 'تأكيد الخصم من المخزن' : 'Confirm withdrawal'}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label={lang === 'ar' ? 'الكمية' : 'Quantity'} required>
+            <input type="number" min={0.1} max={consumeTarget?.quantityOnHand} step="any" value={consumeQty} onChange={(e) => setConsumeQty(e.target.value)} className="ui-control font-num" />
+          </Field>
+          <Field label={lang === 'ar' ? 'ملاحظة' : 'Note'} hint={lang === 'ar' ? 'مثال: تفريز حالات النهارده' : "e.g. today's milling"}>
+            <input value={consumeNote} onChange={(e) => setConsumeNote(e.target.value)} className="ui-control" />
+          </Field>
         </div>
-      )}
+      </Modal>
     </div>
   )
 }

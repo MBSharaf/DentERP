@@ -21,6 +21,8 @@ interface ModalProps {
   /** Blocks Esc, backdrop clicks and the close button, e.g. while a save is running. */
   dismissible?: boolean
   closeLabel?: string
+  /** Hide the close button, for blocking dialogs that the user must answer (with dismissible=false). */
+  hideCloseButton?: boolean
 }
 
 /**
@@ -42,6 +44,7 @@ export function Modal({
   size = 'md',
   dismissible = true,
   closeLabel,
+  hideCloseButton = false,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
@@ -116,6 +119,7 @@ export function Modal({
               </p>
             ) : null}
           </div>
+          {hideCloseButton ? null : (
           <button
             type="button"
             onClick={onClose}
@@ -125,6 +129,7 @@ export function Modal({
           >
             <X size={16} />
           </button>
+          )}
         </header>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer ? (

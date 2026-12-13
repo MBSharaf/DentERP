@@ -8,7 +8,6 @@ import {
   Sliders,
   Trash,
   WhatsappLogo,
-  X,
 } from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -16,6 +15,7 @@ import { authedJson } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
 import { appHref } from '../lib/publicRoutes'
+import { Modal } from './ui/Modal'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -58,12 +58,8 @@ const DEFAULT_SETTINGS: DoctorPortalSettingsDto = {
   showDeliveredCases: true,
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = {
-  backgroundColor: 'var(--bg-surface-2)',
-  borderColor: 'var(--border-hairline)',
-  color: 'var(--ink-primary)',
-}
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 type ModalTab = 'link' | 'settings' | 'login'
 
@@ -261,30 +257,14 @@ export function DoctorPortalAccess({
       </button>
 
       {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" onClick={() => setOpen(false)}>
-          <div
-            className="bento-card max-h-[90vh] w-full max-w-xl space-y-4 overflow-y-auto rounded-2xl p-5"
-            style={{ backgroundColor: 'var(--bg-surface-solid)' }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={22} style={{ color: 'var(--brand-teal-ink)' }} />
-                <div>
-                  <h3 className="text-base font-black">
-                    {pickLang(lang, 'بوابة الطبيب الخاصة', 'Doctor Private Portal', 'Portail Privé du Dentiste')}
-                  </h3>
-                  {doctorName && (
-                    <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                      {doctorName}
-                    </p>
-                  )}
-                </div>
-              </div>
-              <button type="button" onClick={() => setOpen(false)} className="cursor-pointer rounded-lg p-1" aria-label="close">
-                <X size={18} />
-              </button>
-            </div>
+        <Modal
+          open
+          onClose={() => setOpen(false)}
+          size="lg"
+          title={<span className="inline-flex items-center gap-2"><ShieldCheck size={20} style={{ color: 'var(--brand-teal-ink)' }} />{pickLang(lang, 'بوابة الطبيب الخاصة', 'Doctor private portal', 'Portail privé du dentiste')}</span>}
+          description={doctorName ?? undefined}
+        >
+          <div className="space-y-3">
 
             {/* 3 Tabs */}
             <div className="flex flex-wrap gap-1.5 border-b pb-2" style={{ borderColor: 'var(--border-hairline)' }}>
@@ -533,7 +513,7 @@ export function DoctorPortalAccess({
               </div>
             )}
           </div>
-        </div>
+        </Modal>
       )}
     </>
   )

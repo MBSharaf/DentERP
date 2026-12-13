@@ -1,12 +1,13 @@
 import {
   ArrowCounterClockwise,
-  X,
 } from './icons'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
 import { pickLang, REMAKE_FAULT_LABELS } from '../api/enums'
 import type { Lang } from '../i18n/translations'
+import { Button } from './ui/Button'
+import { Modal } from './ui/Modal'
 
 interface RemakeReasonOption {
   id: string
@@ -42,8 +43,8 @@ interface SupplierOption {
   name: string
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 export function AdvancedRemakeModal({
   lang,
@@ -149,17 +150,22 @@ export function AdvancedRemakeModal({
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" onClick={onClose}>
-      <div className="bento-card max-h-[92vh] w-full max-w-2xl space-y-3.5 overflow-y-auto rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-surface-solid)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <ArrowCounterClockwise size={20} style={{ color: 'var(--accent-coral)' }} />
-            <h3 className="text-base font-black">
-              {pickLang(lang, `إعادة تصنيع (Remake) — ${caseNumber}`, `Create Remake — ${caseNumber}`, `Créer une reprise — ${caseNumber}`)}
-            </h3>
-          </div>
-          <button type="button" onClick={onClose} className="cursor-pointer"><X size={18} /></button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      dismissible={!submitMutation.isPending}
+      size="lg"
+      title={<span className="inline-flex items-center gap-2"><ArrowCounterClockwise size={20} style={{ color: 'var(--accent-coral)' }} />{pickLang(lang, `إعادة تصنيع (Remake) — ${caseNumber}`, `Create remake — ${caseNumber}`, `Créer une reprise — ${caseNumber}`)}</span>}
+      footer={
+        <>
+          <Button onClick={onClose}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+          <Button variant="primary" loading={submitMutation.isPending} onClick={() => submitMutation.mutate()}>
+            {pickLang(lang, 'إنشاء طلب Remake', 'Create remake', 'Créer la reprise')}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
 
         {/* Scope Selector: Full Case vs Partial Item-Level */}
         <div className="grid grid-cols-2 gap-2">
@@ -331,15 +337,7 @@ export function AdvancedRemakeModal({
 
         {error && <p className="text-xs font-bold" style={{ color: 'var(--accent-coral-ink)' }}>{error}</p>}
 
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-            {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-          </button>
-          <button type="button" disabled={submitMutation.isPending} onClick={() => submitMutation.mutate()} className="btn-coral cursor-pointer rounded-xl px-5 py-2 text-xs font-bold disabled:opacity-50">
-            {pickLang(lang, 'إنشاء طلب Remake', 'Create Remake', 'Créer la reprise')}
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }

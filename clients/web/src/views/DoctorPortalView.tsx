@@ -116,12 +116,8 @@ interface PortalCaseDetailDto {
   messages: { id: string; senderType: number; senderName: string; body: string; hasAttachment: boolean; attachmentFileName?: string | null; createdAtUtc: string }[]
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = {
-  backgroundColor: 'var(--bg-surface-2)',
-  borderColor: 'var(--border-hairline)',
-  color: 'var(--ink-primary)',
-}
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 function ChangePasswordGate({ lang, onDone }: { lang: Lang; onDone: () => Promise<void> }) {
   const [current, setCurrent] = useState('')

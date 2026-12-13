@@ -18,7 +18,6 @@ import {
   Trash,
   UsersThree,
   WarningCircle,
-  X,
   XCircle,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -38,6 +37,8 @@ import { TenantProfile360Drawer } from '../components/TenantProfile360Drawer'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 
 export type PlatformControlSection =
   | 'tenants'
@@ -448,8 +449,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
     setStaffModalOpen(true)
   }
 
-  const inputCls =
-    'w-full rounded-xl border px-3 py-2 text-xs transition focus:border-[var(--brand-teal)]'
+  const inputCls = 'ui-control w-full'
 
   const labs = tenantsQuery.data?.items ?? []
   const graceRequests = graceQuery.data ?? []
@@ -1380,24 +1380,27 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
       {/* MODAL: CREATE / EDIT PLATFORM STAFF WITH GRANULAR CHECKBOXES          */}
       {/* ===================================================================== */}
       {staffModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-3 sm:p-4 backdrop-blur-sm"
-          onClick={() => setStaffModalOpen(false)}
+        <Modal
+          open
+          onClose={() => setStaffModalOpen(false)}
+          dismissible={!saveStaffMutation.isPending}
+          size="lg"
+          title={editingStaff ? (lang === 'ar' ? `تعديل صلاحيات: ${editingStaff.fullName}` : `Edit: ${editingStaff.fullName}`) : lang === 'ar' ? 'إضافة موظف لإدارة المنصة' : 'Add platform staff member'}
+          footer={
+            <>
+              <Button onClick={() => setStaffModalOpen(false)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
+              <Button
+                variant="primary"
+                loading={saveStaffMutation.isPending}
+                disabled={!sFullName.trim() || (!editingStaff && (!sEmail.trim() || sPassword.length < 8))}
+                onClick={() => saveStaffMutation.mutate()}
+              >
+                {lang === 'ar' ? 'حفظ بيانات وصلاحيات الموظف' : 'Save staff member'}
+              </Button>
+            </>
+          }
         >
-          <div
-            className="bento-card w-full max-w-xl max-h-[92vh] overflow-y-auto p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
-              <h3 className="font-display text-base font-bold">
-                {editingStaff
-                  ? lang === 'ar' ? `تعديل صلاحيات: ${editingStaff.fullName}` : `Edit: ${editingStaff.fullName}`
-                  : lang === 'ar' ? 'إضافة موظف لإدارة المنصة (بدون مبيعات)' : 'Add Platform Staff Member'}
-              </h3>
-              <button type="button" onClick={() => setStaffModalOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-                <X size={15} />
-              </button>
-            </div>
+          <div className="space-y-3">
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -1491,16 +1494,8 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
               </label>
             )}
 
-            <button
-              type="button"
-              disabled={!sFullName.trim() || (!editingStaff && (!sEmail.trim() || sPassword.length < 8)) || saveStaffMutation.isPending}
-              onClick={() => saveStaffMutation.mutate()}
-              className="btn-coral w-full cursor-pointer rounded-2xl py-2.5 text-xs font-bold disabled:opacity-50"
-            >
-              {lang === 'ar' ? 'حفظ بيانات وصلاحيات الموظف' : 'Save Platform Staff'}
-            </button>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* TENANT 360° DRAWER */}

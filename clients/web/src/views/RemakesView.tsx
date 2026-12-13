@@ -78,8 +78,8 @@ interface ReasonOption {
   isActive: boolean
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 export function RemakesView({
   lang,

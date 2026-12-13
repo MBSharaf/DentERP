@@ -389,8 +389,7 @@ export function CasesView({
   const technicians = techniciansQuery.data ?? []
   const stageAttributions = parseAttribution(detail?.originalStageAttributionJson)
 
-  const inputCls =
-    'rounded-xl border px-3 py-2 text-xs transition hover:border-[var(--border-strong)] focus:border-[var(--brand-teal)]'
+  const inputCls = 'ui-control'
 
   return (
     <div className="space-y-4">

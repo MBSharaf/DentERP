@@ -4,7 +4,6 @@ import {
   Factory,
   Plus,
   WhatsappLogo,
-  X,
 } from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -12,6 +11,8 @@ import { authedJson } from '../api/client'
 import { fmtDate, fmtMoney, OUTSOURCING_STATUS_META, pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
 import { appHref } from '../lib/publicRoutes'
+import { Button } from './ui/Button'
+import { Modal } from './ui/Modal'
 
 interface SupplierOption {
   id: string
@@ -53,12 +54,8 @@ interface OutsourcingSummary {
   items: { id: string; toothNumbersCsv: string; serviceName: string; quantitySent: number; quantityReceived: number }[]
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = {
-  backgroundColor: 'var(--bg-surface-2)',
-  borderColor: 'var(--border-hairline)',
-  color: 'var(--ink-primary)',
-}
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 /** Embedded inside Case Detail drawer: view & create partial/full External Manufacturing requests for this case. */
 export function CaseOutsourcingPanel({
@@ -240,12 +237,22 @@ export function CaseOutsourcingPanel({
       )}
 
       {creating && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs" onClick={() => setCreating(false)}>
-          <div className="bento-card max-h-[90vh] w-full max-w-xl space-y-3 overflow-y-auto rounded-2xl p-5" style={{ backgroundColor: 'var(--bg-surface-solid)' }} onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black">{pickLang(lang, 'إنشاء طلب تصنيع خارجي', 'Create Outsourcing Request', 'Créer une demande de sous-traitance')}</h3>
-              <button type="button" onClick={() => setCreating(false)} className="cursor-pointer"><X size={16} /></button>
-            </div>
+        <Modal
+          open
+          onClose={() => setCreating(false)}
+          dismissible={!createMutation.isPending}
+          size="lg"
+          title={pickLang(lang, 'إنشاء طلب تصنيع خارجي', 'Create outsourcing request', 'Créer une demande de sous-traitance')}
+          footer={
+            <>
+              <Button onClick={() => setCreating(false)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+              <Button variant="primary" loading={createMutation.isPending} disabled={!supplierId || selectedItemIds.length === 0} onClick={() => createMutation.mutate()}>
+                {pickLang(lang, 'إنشاء الطلب وتوليد رابط المورد', 'Create and get supplier link', 'Créer la demande')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
 
             <div>
               <label className="mb-1 block text-[11px] font-bold">{pickLang(lang, 'المورد / المعمل الخارجي *', 'Supplier / External Lab *', 'Fournisseur *')}</label>
@@ -323,21 +330,8 @@ export function CaseOutsourcingPanel({
 
             {error && <p className="text-xs font-bold" style={{ color: 'var(--accent-coral-ink)' }}>{error}</p>}
 
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setCreating(false)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-              </button>
-              <button
-                type="button"
-                disabled={!supplierId || selectedItemIds.length === 0 || createMutation.isPending}
-                onClick={() => createMutation.mutate()}
-                className="btn-coral cursor-pointer rounded-xl px-5 py-2 text-xs font-bold disabled:opacity-50"
-              >
-                {pickLang(lang, 'إنشاء الطلب وتوليد رابط المورد', 'Create & Generate Supplier Link', 'Créer la demande')}
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

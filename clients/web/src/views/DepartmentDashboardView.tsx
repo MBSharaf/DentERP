@@ -12,7 +12,6 @@ import {
   ShieldCheck,
   Warning,
   WarningOctagon,
-  X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
@@ -23,6 +22,8 @@ import { Card } from '../components/ui/Card'
 import { useDebounce } from '../hooks/useDebounce'
 import { renderDeptIcon, type DepartmentDto } from './DepartmentsAndWorkflowsView'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 
 interface DepartmentCaseCard {
   caseId: string
@@ -84,12 +85,8 @@ const StageAction = {
   ManagerApprove: 11,
 } as const
 
-const inputCls = 'rounded-xl border px-3 py-2 text-xs'
-const inputStyle = {
-  backgroundColor: 'var(--bg-surface-2)',
-  borderColor: 'var(--border-hairline)',
-  color: 'var(--ink-primary)',
-}
+const inputCls = 'ui-control'
+const inputStyle = {}
 
 export function DepartmentDashboardView({
   lang,
@@ -536,12 +533,33 @@ export function DepartmentDashboardView({
 
       {/* Action Reason / Note Modal */}
       {actionModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setActionModal(null)}>
-          <div className="card-surface w-full max-w-md space-y-3 rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black">{actionModal.title} — {actionModal.card.caseNumber}</h3>
-              <button type="button" onClick={() => setActionModal(null)} className="cursor-pointer"><X size={16} /></button>
-            </div>
+        <Modal
+          open
+          onClose={() => setActionModal(null)}
+          dismissible={!stageActionMutation.isPending}
+          size="md"
+          title={`${actionModal.title} — ${actionModal.card.caseNumber}`}
+          footer={
+            <>
+            <Button onClick={() => setActionModal(null)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button
+              variant="primary"
+              loading={stageActionMutation.isPending}
+              disabled={(actionModal.needsReason && !actionReason.trim()) || (!actionModal.needsReason && !actionNotes.trim())}
+              onClick={() =>
+                stageActionMutation.mutate({
+                  caseId: actionModal.card.caseId,
+                  stageId: actionModal.card.currentStageId,
+                  payload: { actionType: actionModal.actionType, reason: actionReason.trim() || null, notes: actionNotes.trim() || null },
+                })
+              }
+            >
+              {pickLang(lang, 'تنفيذ', 'Submit', 'Valider')}
+            </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
             {actionModal.needsReason && (
               <div>
                 <label className="mb-1 block text-xs font-bold">{pickLang(lang, 'السبب (إجباري) *', 'Reason (required) *', 'Motif (obligatoire) *')}</label>
@@ -552,31 +570,8 @@ export function DepartmentDashboardView({
               <label className="mb-1 block text-xs font-bold">{pickLang(lang, 'ملاحظات إضافية', 'Notes', 'Notes')}</label>
               <textarea rows={2} value={actionNotes} onChange={(e) => setActionNotes(e.target.value)} className={`w-full ${inputCls}`} style={inputStyle} />
             </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setActionModal(null)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-              </button>
-              <button
-                type="button"
-                disabled={(actionModal.needsReason && !actionReason.trim()) || (!actionModal.needsReason && !actionNotes.trim()) || stageActionMutation.isPending}
-                onClick={() =>
-                  stageActionMutation.mutate({
-                    caseId: actionModal.card.caseId,
-                    stageId: actionModal.card.currentStageId,
-                    payload: {
-                      actionType: actionModal.actionType,
-                      reason: actionReason.trim() || null,
-                      notes: actionNotes.trim() || null,
-                    },
-                  })
-                }
-                className="btn-coral cursor-pointer rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
-              >
-                {pickLang(lang, 'تنفيذ', 'Submit', 'Valider')}
-              </button>
-            </div>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

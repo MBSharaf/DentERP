@@ -160,6 +160,47 @@ html[lang='ar'] .font-display {
     transform: none;
   }
 
+  /* Text input, select and textarea. One look for every form field. */
+  .ui-control {
+    min-height: 2.5rem;
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--ink-primary);
+    background: var(--bg-surface-2);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    transition:
+      border-color var(--duration-fast) ease,
+      box-shadow var(--duration-fast) ease;
+  }
+
+  .ui-control::placeholder {
+    color: var(--ink-subtle);
+  }
+
+  .ui-control:hover:not(:disabled) {
+    border-color: var(--border-strong);
+  }
+
+  .ui-control:focus {
+    border-color: var(--brand-teal-solid);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-teal) 22%, transparent);
+  }
+
+  .ui-control:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .ui-control[aria-invalid='true'] {
+    border-color: var(--semantic-danger);
+  }
+
+  textarea.ui-control {
+    min-height: 5rem;
+    resize: vertical;
+  }
+
   /* Small square that holds an icon next to a heading. Used sparingly. */
   .icon-badge {
     display: inline-flex;

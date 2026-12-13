@@ -46,8 +46,8 @@ interface FixedAsset {
   disposalProceeds?: number | null
 }
 
-const inputCls = 'h-10 w-full rounded-xl border px-3 text-sm'
-const inputStyle = { borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 const MONTHS_PER_YEAR = 12
 const cairoToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })
 

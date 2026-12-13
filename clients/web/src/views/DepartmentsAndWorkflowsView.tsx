@@ -18,7 +18,6 @@ import {
   Tray,
   UsersThree,
   Wrench,
-  X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -27,6 +26,8 @@ import { fmtMoney, pickLang } from '../api/enums'
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 
 export interface DepartmentPermissionsDto {
   canStartWork: boolean
@@ -163,12 +164,8 @@ export function renderDeptIcon(name: string, size = 18) {
   return <Comp size={size} />
 }
 
-const inputCls = 'w-full rounded-xl border px-3 py-2 text-xs'
-const inputStyle = {
-  backgroundColor: 'var(--bg-surface-2)',
-  borderColor: 'var(--border-hairline)',
-  color: 'var(--ink-primary)',
-}
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
   const queryClient = useQueryClient()
@@ -897,17 +894,22 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
       )}
 
       {/* MODAL: ADD / EDIT DEPARTMENT */}
-      {deptModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setDeptModalOpen(false)}>
-          <div className="card-surface max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black">
-                {editingDeptId
-                  ? pickLang(lang, 'تعديل القسم', 'Edit Department', 'Modifier le département')
-                  : pickLang(lang, 'إضافة قسم جديد', 'New Department', 'Nouveau département')}
-              </h3>
-              <button type="button" onClick={() => setDeptModalOpen(false)} className="cursor-pointer"><X size={18} /></button>
-            </div>
+      <Modal
+        open={deptModalOpen}
+        onClose={() => setDeptModalOpen(false)}
+        dismissible={!saveDeptMutation.isPending}
+        size="lg"
+        title={editingDeptId ? pickLang(lang, 'تعديل القسم', 'Edit department', 'Modifier le département') : pickLang(lang, 'إضافة قسم جديد', 'New department', 'Nouveau département')}
+        footer={
+          <>
+            <Button onClick={() => setDeptModalOpen(false)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button variant="primary" icon={FloppyDisk} loading={saveDeptMutation.isPending} disabled={!dNameAr.trim()} onClick={() => saveDeptMutation.mutate()}>
+              {pickLang(lang, 'حفظ القسم', 'Save department', 'Enregistrer')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -971,7 +973,7 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
                     key={key}
                     type="button"
                     onClick={() => setDIcon(key)}
-                    className={`cursor-pointer rounded-lg border p-2 ${dIcon === key ? 'border-[#FF5722] bg-[#FFF1EC]' : ''}`}
+                    className={`cursor-pointer rounded-lg border p-2 ${dIcon === key ? 'bg-[var(--bg-coral-tint)]' : ''}`}
                     style={{ borderColor: dIcon === key ? 'var(--accent-coral)' : 'var(--border-hairline)' }}
                   >
                     <Icon size={16} />
@@ -1007,33 +1009,26 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setDeptModalOpen(false)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-              </button>
-              <button
-                type="button"
-                disabled={!dNameAr.trim() || saveDeptMutation.isPending}
-                onClick={() => saveDeptMutation.mutate()}
-                className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
-              >
-                <FloppyDisk size={14} /> {pickLang(lang, 'حفظ القسم', 'Save Department', 'Enregistrer')}
-              </button>
-            </div>
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* MODAL: DEPARTMENT MEMBERS */}
-      {membersDept && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setMembersDept(null)}>
-          <div className="card-surface max-h-[85vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black">
-                {pickLang(lang, `فريق قسم: ${membersDept.nameAr}`, `Department Team: ${membersDept.nameEn}`, `Équipe : ${membersDept.nameFr ?? membersDept.nameEn}`)}
-              </h3>
-              <button type="button" onClick={() => setMembersDept(null)} className="cursor-pointer"><X size={18} /></button>
-            </div>
+      <Modal
+        open={membersDept !== null}
+        onClose={() => setMembersDept(null)}
+        dismissible={!saveMembersMutation.isPending}
+        size="md"
+        title={pickLang(lang, `فريق قسم: ${membersDept?.nameAr ?? ''}`, `Department team: ${membersDept?.nameEn ?? ''}`, `Équipe : ${membersDept?.nameFr ?? membersDept?.nameEn ?? ''}`)}
+        footer={
+          <>
+            <Button onClick={() => setMembersDept(null)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button variant="primary" loading={saveMembersMutation.isPending} onClick={() => saveMembersMutation.mutate()}>
+              {pickLang(lang, 'حفظ الأعضاء', 'Save members', 'Enregistrer')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
 
             <div className="space-y-2">
               {staff.map((st) => {
@@ -1075,30 +1070,26 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
               })}
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setMembersDept(null)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-              </button>
-              <button type="button" disabled={saveMembersMutation.isPending} onClick={() => saveMembersMutation.mutate()} className="btn-coral cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'حفظ الأعضاء', 'Save Members', 'Enregistrer')}
-              </button>
-            </div>
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* MODAL: ADD / EDIT SERVICE */}
-      {svcModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setSvcModalOpen(false)}>
-          <div className="card-surface max-h-[90vh] w-full max-w-lg space-y-3 overflow-y-auto rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black">
-                {editingSvcId
-                  ? pickLang(lang, 'تعديل الخدمة وربط المسار', 'Edit Service & Workflow', 'Modifier le service')
-                  : pickLang(lang, 'إضافة خدمة جديدة', 'New Service', 'Nouveau service')}
-              </h3>
-              <button type="button" onClick={() => setSvcModalOpen(false)} className="cursor-pointer"><X size={18} /></button>
-            </div>
+      <Modal
+        open={svcModalOpen}
+        onClose={() => setSvcModalOpen(false)}
+        dismissible={!saveSvcMutation.isPending}
+        size="lg"
+        title={editingSvcId ? pickLang(lang, 'تعديل الخدمة وربط المسار', 'Edit service', 'Modifier le service') : pickLang(lang, 'إضافة خدمة جديدة', 'New service', 'Nouveau service')}
+        footer={
+          <>
+            <Button onClick={() => setSvcModalOpen(false)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button variant="primary" loading={saveSvcMutation.isPending} disabled={!sNameAr.trim()} onClick={() => saveSvcMutation.mutate()}>
+              {pickLang(lang, 'حفظ الخدمة', 'Save service', 'Enregistrer')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
@@ -1166,35 +1157,27 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
               </label>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setSvcModalOpen(false)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-              </button>
-              <button type="button" disabled={!sNameAr.trim() || saveSvcMutation.isPending} onClick={() => saveSvcMutation.mutate()} className="btn-coral cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'حفظ الخدمة', 'Save Service', 'Enregistrer')}
-              </button>
-            </div>
-          </div>
         </div>
-      )}
+      </Modal>
 
       {/* MODAL: WORKFLOW BUILDER */}
-      {wfModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3" onClick={() => setWfModalOpen(false)}>
-          <div className="card-surface max-h-[92vh] w-full max-w-4xl space-y-4 overflow-y-auto rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-black">
-                  {editingWfId
-                    ? pickLang(lang, 'تعديل مسار الإنتاج (Workflow Builder)', 'Edit Workflow Builder', 'Modifier le Flux')
-                    : pickLang(lang, 'تصميم مسار إنتاج جديد', 'Create Custom Workflow', 'Nouveau Flux de Production')}
-                </h3>
-                <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {pickLang(lang, 'اسحب المراحل لإعادة ترتيبها وحدد القسم والمدة وقواعد الاعتماد والانتقال لكل مرحلة.', 'Drag stages to reorder and configure department, duration, approvals, and allowed transitions.', 'Glissez les étapes pour les réordonner et configurez les règles de transition.')}
-                </p>
-              </div>
-              <button type="button" onClick={() => setWfModalOpen(false)} className="cursor-pointer"><X size={18} /></button>
-            </div>
+      <Modal
+        open={wfModalOpen}
+        onClose={() => setWfModalOpen(false)}
+        dismissible={!saveWfMutation.isPending}
+        size="xl"
+        title={editingWfId ? pickLang(lang, 'تعديل مسار الإنتاج', 'Edit workflow', 'Modifier le flux') : pickLang(lang, 'تصميم مسار إنتاج جديد', 'New workflow', 'Nouveau flux de production')}
+        description={pickLang(lang, 'اسحب المراحل لإعادة ترتيبها، وحدد لكل مرحلة القسم والمدة وقواعد الاعتماد والإرجاع.', 'Drag stages to reorder them; set each stage’s department, duration, approval and return rules.', 'Glissez les étapes pour les réordonner et configurez chaque étape.')}
+        footer={
+          <>
+            <Button onClick={() => setWfModalOpen(false)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button variant="primary" icon={CheckCircle} loading={saveWfMutation.isPending} disabled={!wNameAr.trim() || wStages.length === 0} onClick={() => saveWfMutation.mutate()}>
+              {pickLang(lang, 'حفظ المسار', 'Save workflow', 'Enregistrer le flux')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
@@ -1311,22 +1294,8 @@ export function DepartmentsAndWorkflowsView({ lang }: { lang: Lang }) {
               ))}
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setWfModalOpen(false)} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-bold">
-                {pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}
-              </button>
-              <button
-                type="button"
-                disabled={!wNameAr.trim() || wStages.length === 0 || saveWfMutation.isPending}
-                onClick={() => saveWfMutation.mutate()}
-                className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
-              >
-                <CheckCircle size={14} /> {pickLang(lang, 'حفظ المسار', 'Save Workflow', 'Enregistrer le flux')}
-              </button>
-            </div>
-          </div>
         </div>
-      )}
+      </Modal>
     </div>
   )
 }

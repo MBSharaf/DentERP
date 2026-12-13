@@ -90,8 +90,8 @@ const toNumber = (v: string) => {
   return Number.isFinite(n) ? n : NaN
 }
 
-const inputCls = 'h-10 w-full rounded-xl border px-3 text-sm focus:border-[var(--brand-teal)]'
-const inputStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
+const inputCls = 'ui-control w-full'
+const inputStyle = {}
 
 interface TreasuryPanelProps {
   lang: Lang

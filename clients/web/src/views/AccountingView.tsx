@@ -234,7 +234,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
   })
 
   const pnl = pnlQuery.data
-  const fieldCls = 'rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
+  const fieldCls = 'ui-control'
 
   return (
     <div className="space-y-4">

@@ -14,7 +14,6 @@ import {
   Square,
   Stethoscope,
   Trash,
-  X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, useMemo } from 'react'
@@ -27,6 +26,8 @@ import { useDebounce } from '../hooks/useDebounce'
 import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney, pickLang } from '../api/enums'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 
 interface DoctorClinicDto {
   id: string
@@ -357,8 +358,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
     setSelectedCaseIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
-  const inputCls =
-    'w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
+  const inputCls = 'ui-control w-full'
 
   const exportDoctorsWorkbook = async () => {
     try {
@@ -1097,14 +1097,22 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
 
       {/* Add Doctor Modal (Arabic Name + Clinic Name — NO English Name) */}
       {addModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setAddModalOpen(false)}>
-          <div className="bento-card w-full max-w-md space-y-3 p-5" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-base font-bold">{lang === 'ar' ? 'إضافة دكتور جديد' : 'Add New Doctor'}</h3>
-              <button type="button" onClick={() => setAddModalOpen(false)} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-                <X size={14} />
-              </button>
-            </div>
+        <Modal
+          open
+          onClose={() => setAddModalOpen(false)}
+          dismissible={!addDoctorMutation.isPending}
+          size="md"
+          title={lang === 'ar' ? 'إضافة دكتور جديد' : 'Add a doctor'}
+          footer={
+            <>
+            <Button onClick={() => setAddModalOpen(false)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
+            <Button variant="primary" loading={addDoctorMutation.isPending} disabled={!nameAr.trim() || !phone.trim()} onClick={() => addDoctorMutation.mutate()}>
+              {lang === 'ar' ? 'حفظ الدكتور والعيادة' : 'Save doctor and clinic'}
+            </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
             <input
               placeholder={lang === 'ar' ? 'اسم الدكتور * (مثال: د. محمد سامي)' : 'Doctor Name *'}
               value={nameAr}
@@ -1150,16 +1158,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               className={inputCls}
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             />
-            <button
-              type="button"
-              disabled={!nameAr.trim() || !phone.trim() || addDoctorMutation.isPending}
-              onClick={() => addDoctorMutation.mutate()}
-              className="btn-coral w-full cursor-pointer rounded-xl py-2.5 text-xs font-bold disabled:opacity-50"
-            >
-              {lang === 'ar' ? 'حفظ الدكتور والعيادة' : 'Save Doctor & Clinic'}
-            </button>
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   )

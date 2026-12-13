@@ -3,7 +3,6 @@ import {
   LinkSimple,
   MagnifyingGlass,
   Plus,
-  X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -11,6 +10,8 @@ import { authedJson } from '../api/client'
 import { Card } from '../components/ui/Card'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
+import { Button } from '../components/ui/Button'
+import { Modal } from '../components/ui/Modal'
 
 // Matches Denttag.Domain.Entities.BlockTranslucency
 const Translucency = { HtWhite: 0, StWhite: 1, Stc: 2, Multilayer: 3, ThreeDPro: 4, FourDPro: 5 } as const
@@ -85,8 +86,8 @@ interface CaseSummaryLite {
   doctorNameAr: string
 }
 
-const fieldCls = 'w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
-const fieldStyle = { backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }
+const fieldCls = 'ui-control w-full'
+const fieldStyle = {}
 
 function fmtDateTime(iso: string, lang: Lang) {
   return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })
@@ -404,16 +405,22 @@ function LinkCaseModal({
   })
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
-      <div className="w-full max-w-lg space-y-3 rounded-2xl border p-5" style={{ backgroundColor: 'var(--bg-surface-1)', borderColor: 'var(--border-hairline)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold">
-            {ar ? 'ربط حالة بالبلوك' : 'Link case to block'} <span className="font-mono-code" dir="ltr">{block.code}</span>
-          </h3>
-          <button type="button" onClick={onClose} className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl">
-            <X size={14} />
-          </button>
-        </div>
+    <Modal
+      open
+      onClose={onClose}
+      dismissible={!linkMutation.isPending}
+      size="md"
+      title={<>{ar ? 'ربط حالة بالبلوك' : 'Link case to block'} <span className="font-mono-code" dir="ltr">{block.code}</span></>}
+      footer={
+        <>
+          <Button onClick={onClose}>{ar ? 'إلغاء' : 'Cancel'}</Button>
+          <Button variant="primary" loading={linkMutation.isPending} disabled={!selected} onClick={() => linkMutation.mutate()}>
+            {ar ? 'ربط' : 'Link'}
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
         <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setSelected(null) }} placeholder={ar ? 'رقم الحالة أو اسم المريض…' : 'Case number or patient…'} className={fieldCls} style={fieldStyle} />
         <div className="max-h-56 space-y-1 overflow-y-auto">
           {(casesQuery.data?.items ?? []).map((c) => (
@@ -435,13 +442,7 @@ function LinkCaseModal({
           <input value={teeth} onChange={(e) => setTeeth(e.target.value)} dir="ltr" placeholder="11,21" className={fieldCls} style={fieldStyle} />
         </div>
         {error && <p className="text-xs font-semibold" style={{ color: 'var(--semantic-danger, #c0392b)' }}>{error}</p>}
-        <div className="flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="btn-surface cursor-pointer rounded-xl px-4 py-2 text-xs font-semibold">{ar ? 'إلغاء' : 'Cancel'}</button>
-          <button type="button" disabled={!selected || linkMutation.isPending} onClick={() => linkMutation.mutate()} className="btn-coral cursor-pointer rounded-xl px-5 py-2 text-xs font-bold disabled:opacity-50">
-            {ar ? 'ربط' : 'Link'}
-          </button>
-        </div>
       </div>
-    </div>
+    </Modal>
   )
 }
