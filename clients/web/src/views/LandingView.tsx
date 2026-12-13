@@ -17,7 +17,6 @@ import {
   EnvelopeSimple,
   Factory,
   FlowArrow,
-  Kanban,
   List,
   LockKey,
   MapPin,
@@ -41,11 +40,14 @@ import type { components } from '../api/schema'
 import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { LandingInteractivePreview } from '../components/LandingInteractivePreview'
 import { SiteFooter } from '../components/SiteFooter'
+import { FloatingContactDock } from '../components/landing/FloatingContactDock'
+import { GetStartedSteps } from '../components/landing/GetStartedSteps'
+import { JourneySection } from '../components/landing/JourneySection'
+import { WhyDenttagSection } from '../components/landing/WhyDenttagSection'
 import {
   ALL_PLAN_INCLUDES,
   FAQ_ITEMS,
   HERO_METRICS,
-  JOURNEY_STEPS,
   NAV_ANCHORS,
   PRICING_PLANS,
   tr3,
@@ -84,7 +86,6 @@ export function LandingView({
 }: LandingViewProps) {
   const [scrolled, setScrolled] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [activeJourney, setActiveJourney] = useState(0)
   const [openFaq, setOpenFaq] = useState<number | null>(0)
 
   // Live Demo / Contact form state wired to real POST /api/v1/public/contact
@@ -177,7 +178,6 @@ export function LandingView({
     }
   }
 
-  const currentStep = JOURNEY_STEPS[activeJourney] ?? JOURNEY_STEPS[0]
   const whatsappText = encodeURIComponent(
     t(
       'أهلاً فريق دنت تاج، أريد الاستفسار عن النظام وطلب عرض توضيحي لمعمل أسنان.',
@@ -429,7 +429,7 @@ export function LandingView({
               onClick={() => navigatePublic('/signup')}
               className="btn-coral inline-flex cursor-pointer items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-extrabold sm:text-base"
             >
-              <span>{t('ابدأ تجربتك المجانية 30 يوم', 'Start 30-Day Free Trial', 'Essai gratuit 30 jours')}</span>
+              <span>{t('سجّل معملك مجاناً', 'Register your lab free', 'Inscrire votre labo gratuitement')}</span>
               <ForwardArrow size={16} />
             </button>
 
@@ -449,7 +449,8 @@ export function LandingView({
             style={{ color: 'var(--ink-muted)' }}
           >
             {[
-              t('تجربة مجانية 30 يوماً بدون كارت', '30-day free trial · no credit card', 'Essai gratuit 30 jours sans carte'),
+              t('3 باقات · لحد 3 شهور مجاناً مع السنوية', '3 plans · up to 3 months free on annual', '3 offres · jusqu’à 3 mois offerts'),
+              t('تجربة مجانية بعد الموافقة · بدون كارت', 'Free trial once approved · no card', 'Essai gratuit après validation · sans carte'),
               t('يعمل على الكمبيوتر والموبايل (PWA)', 'Desktop, tablet & mobile PWA', 'PC, tablette et mobile PWA'),
               t('عربي · English · Français', 'العربية · English · Français', 'العربية · English · Français'),
               t('عزل كامل للبيانات ونسخ احتياطي يومي', 'Strict lab isolation & daily backups', 'Isolation stricte & sauvegardes'),
@@ -776,103 +777,8 @@ export function LandingView({
         </div>
       </section>
 
-      {/* ======================== INTERACTIVE CASE JOURNEY ======================== */}
-      <section id="journey" className="mx-auto max-w-[1240px] scroll-mt-20 px-4 py-14 sm:px-6 sm:py-20">
-        <div className="mx-auto max-w-3xl text-center">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold"
-            style={{ background: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
-          >
-            <Kanban size={14} />
-            {t('رحلة الحالة خطوة بخطوة', 'End-to-End Case Journey', 'Parcours complet d’un cas')}
-          </span>
-          <h2 className="font-display mt-3 text-2xl font-extrabold sm:text-4xl">
-            {t('من باب معملك وحتى عيادة الطبيب.. بكل وضوح', 'From lab intake to clinic delivery — every step accounted for', 'De la porte du laboratoire au cabinet du dentiste')}
-          </h2>
-        </div>
-
-        <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-[0.95fr_1.05fr] lg:items-start">
-          {/* Interactive Stepper List */}
-          <div className="space-y-2.5">
-            {JOURNEY_STEPS.map((step, idx) => {
-              const active = idx === activeJourney
-              return (
-                <button
-                  key={step.num}
-                  type="button"
-                  onClick={() => setActiveJourney(idx)}
-                  className="bento-card flex w-full cursor-pointer items-start gap-3.5 p-4 text-start transition"
-                  style={{
-                    borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
-                    background: active ? 'var(--bg-surface-solid)' : 'var(--bg-surface-1)',
-                    boxShadow: active ? '0 14px 32px -12px rgba(3, 171, 150, 0.28)' : undefined,
-                  }}
-                >
-                  <span
-                    className="font-mono-code flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border text-xs font-extrabold transition"
-                    style={{
-                      borderColor: active ? 'var(--brand-teal-ink)' : 'var(--border-strong)',
-                      background: active ? 'var(--brand-teal-ink)' : 'var(--bg-surface-2)',
-                      color: active ? '#ffffff' : 'var(--ink-primary)',
-                    }}
-                  >
-                    {step.num}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[11px] font-extrabold" style={{ color: active ? 'var(--brand-teal-ink)' : 'var(--ink-muted)' }}>
-                      {tr3(step.stageBadge, lang)}
-                    </span>
-                    <h3 className="mt-0.5 text-sm font-extrabold leading-snug">{tr3(step.title, lang)}</h3>
-                    {active && (
-                      <p className="mt-1.5 text-xs leading-6 lg:hidden" style={{ color: 'var(--ink-secondary)' }}>
-                        {tr3(step.desc, lang)}
-                      </p>
-                    )}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Sticky Detail Showcase Card */}
-          <div className="bento-hero sticky top-24 overflow-hidden rounded-3xl p-6 sm:p-8">
-            <div className="flex items-center justify-between gap-3">
-              <span className="rounded-full bg-teal/25 px-3 py-1 text-xs font-extrabold text-teal">
-                {currentStep.num} · {tr3(currentStep.stageBadge, lang)}
-              </span>
-              <BrandMark size={34} variant="dark" />
-            </div>
-
-            <h3 className="font-display mt-4 text-xl font-extrabold leading-snug text-white sm:text-2xl">
-              {tr3(currentStep.title, lang)}
-            </h3>
-            <p className="mt-3 text-sm leading-7 text-white/80">
-              {tr3(currentStep.desc, lang)}
-            </p>
-
-            <ul className="mt-6 space-y-3">
-              {currentStep.bullets.map((b) => (
-                <li key={b.en} className="flex items-start gap-2.5 text-xs font-semibold text-white/90 sm:text-sm">
-                  <CheckCircle size={18} className="mt-0.5 shrink-0 text-[#08C4B4]" />
-                  <span>{tr3(b, lang)}</span>
-                </li>
-              ))}
-            </ul>
-
-            <div className="mt-7 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/12 bg-white/6 px-4 py-3">
-              <span className="text-xs font-bold text-[#9FD0D3]">{tr3(currentStep.highlightMetric, lang)}</span>
-              <button
-                type="button"
-                onClick={() => setActiveJourney((activeJourney + 1) % JOURNEY_STEPS.length)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/14 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-white/22"
-              >
-                <span>{t('المرحلة التالية', 'Next step', 'Étape suivante')}</span>
-                <ForwardArrow size={13} />
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
+      {/* ======================== CASE JOURNEY (scroll-driven) ======================== */}
+      <JourneySection lang={lang} />
 
       {/* ======================== DOCTOR PORTAL SPOTLIGHT ======================== */}
       <section id="doctor-portal" className="mx-auto max-w-[1240px] scroll-mt-20 px-4 py-14 sm:px-6 sm:py-20">
@@ -1009,141 +915,11 @@ export function LandingView({
         </div>
       </section>
 
-      {/* ======================== 3 PILLARS: FULL ERP VS TRACKER ======================== */}
-      <section id="erp-pillars" className="mx-auto max-w-[1240px] scroll-mt-20 px-4 py-14 sm:px-6 sm:py-20">
-        <div className="mx-auto max-w-3xl text-center">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-extrabold"
-            style={{ background: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}
-          >
-            <ChartLineUp size={14} />
-            {t('لماذا دنت تاج؟', 'Why Denttag?', 'Pourquoi Denttag ?')}
-          </span>
-          <h2 className="font-display mt-3 text-2xl font-extrabold sm:text-4xl">
-            {t('ليس مجرد أداة تتبع حالات — بل نظام ERP مالي وإنتاجي متكامل', 'Not just a case tracker — a complete Production + Financial ERP', 'Bien plus qu’un suivi — un ERP complet de production et finance')}
-          </h2>
-        </div>
-
-        <div className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {[
-            {
-              icon: FlowArrow,
-              accent: 'var(--brand-teal-ink)',
-              tint: 'var(--bg-teal-tint)',
-              title: t('1. الإنتاج والـ CAD/CAM', '1. Production & CAD/CAM', '1. Production & CAD/CAM'),
-              points: [
-                t('مسارات إنتاج وأقسام قابلة للتخصيص 100%', '100% custom departments & workflows', 'Départements et workflows personnalisables'),
-                t('معاينة 3D STL وموافقات الطبيب وإصدارات التصميم', '3D STL preview, approvals & version history', 'Aperçu 3D STL, validations et versions'),
-                t('التصنيع الخارجي بـ 13 حالة + Partial Remake', '13-stage outsourcing + tooth-level remakes', 'Sous-traitance + reprises par dent'),
-              ],
-            },
-            {
-              icon: Coins,
-              accent: '#15803D',
-              tint: 'var(--semantic-success-bg)',
-              title: t('2. الحسابات والفواتير والرواتب', '2. Full Accounting & Payroll', '2. Comptabilité & Paie'),
-              points: [
-                t('فواتير مفردة ومجمعة بشعار وهوية معملك', 'Single & consolidated lab-branded invoices', 'Factures unitaires et groupées personnalisées'),
-                t('قيود محاسبية مزدوجة وكشوف حساب الأطباء والموردين', 'Double-entry ledger & doctor/supplier statements', 'Grand livre double entrée et relevés'),
-                t('حساب تلقائي لعمولات الفنيين + قفل مالي PIN', 'Automated tech commissions + PIN finance lock', 'Commissions automatiques + verrou PIN'),
-              ],
-            },
-            {
-              icon: Package,
-              accent: 'var(--accent-coral-ink)',
-              tint: 'var(--bg-coral-tint)',
-              title: t('3. المخزون وبلوكات الخراطة', '3. Inventory & Milling Blocks', '3. Stock & Blocs d’usinage'),
-              points: [
-                t('تتبع استهلاك بلوكات الزيركونيا والإيماكس لكل حالة', 'Track zirconia & Emax block usage per case', 'Suivi de consommation des blocs par cas'),
-                t('فواتير مشتريات الموردين وتكلفة الخامات الفعلية', 'Supplier purchases & real material costing', 'Achats fournisseurs et coûts réels'),
-                t('تنبيهات تلقائية قبل نفاد أي خامة أساسية', 'Automatic low-stock & reorder alerts', 'Alertes automatiques de stock bas'),
-              ],
-            },
-          ].map((col) => {
-            const Icon = col.icon
-            return (
-              <div key={col.title} className="bento-card bento-card-interactive p-6">
-                <span className="icon-badge mb-4 h-12 w-12" style={{ background: col.tint, color: col.accent }}>
-                  <Icon size={26} />
-                </span>
-                <h3 className="text-base font-extrabold">{col.title}</h3>
-                <ul className="mt-4 space-y-2.5 text-xs leading-6 sm:text-sm" style={{ color: 'var(--ink-secondary)' }}>
-                  {col.points.map((p) => (
-                    <li key={p} className="flex items-start gap-2">
-                      <CheckCircle size={16} className="mt-1 shrink-0" style={{ color: col.accent }} />
-                      <span>{p}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          })}
-        </div>
-      </section>
+      {/* ======================== WHY DENTTAG ======================== */}
+      <WhyDenttagSection lang={lang} />
 
       {/* ======================== GETTING STARTED IN 4 STEPS ======================== */}
-      <section className="mx-auto max-w-[1240px] px-4 py-12 sm:px-6 sm:py-16">
-        <div className="bento-card p-6 sm:p-10">
-          <div className="text-center">
-            <h2 className="font-display text-2xl font-extrabold sm:text-3xl">
-              {t('من التسجيل لأول حالة في 4 خطوات بسيطة', 'From sign-up to your first live case in 4 steps', 'De l’inscription à votre premier cas en 4 étapes')}
-            </h2>
-          </div>
-
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                num: '1',
-                title: t('سجّل معملك', 'Register your lab', 'Inscrivez votre labo'),
-                desc: t('أنشئ حساب معملك واحصل على شهر تجريبي مجاني بالكامل.', 'Create your workspace and unlock a full 30-day free trial.', 'Créez votre espace et démarrez l’essai de 30 jours.'),
-              },
-              {
-                num: '2',
-                title: t('اضبط أقسامك ومساراتك', 'Configure workflows', 'Configurez vos workflows'),
-                desc: t('ابدأ بالقوالب الجاهزة أو خصص أقسامك وخدماتك وصلاحيات فريقك.', 'Use ready-made lab templates or drag-and-drop your custom stages.', 'Utilisez nos modèles prêts ou personnalisez vos étapes.'),
-              },
-              {
-                num: '3',
-                title: t('استورد أطباءك', 'Import your doctors', 'Importez vos dentistes'),
-                desc: t('ارفع ملف Excel / CSV بالعربي أو الإنجليزي عبر معالج الاستيراد الذكي.', 'Upload your Excel / Google Sheets CSV with UTF-8 Arabic & English support.', 'Importez votre fichier CSV UTF-8 en quelques secondes.'),
-                tags: ['CSV', 'Excel', 'UTF-8'],
-              },
-              {
-                num: '4',
-                title: t('استلم حالاتك وانطلق', 'Receive cases & scale', 'Lancez la production'),
-                desc: t('اطبع باركود العلبة وشارك رابط بوابة الطبيب على واتساب فوراً.', 'Print QR tickets, assign technicians, and share doctor links on WhatsApp.', 'Imprimez les étiquettes QR et partagez les liens WhatsApp.'),
-              },
-            ].map((s) => (
-              <div
-                key={s.num}
-                className="rounded-2xl border p-4"
-                style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-2)' }}
-              >
-                <span className="font-mono-code inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--brand-teal-ink)] text-sm font-extrabold text-white">
-                  {s.num}
-                </span>
-                <h3 className="mt-3 text-sm font-extrabold">{s.title}</h3>
-                <p className="mt-1.5 text-xs leading-6" style={{ color: 'var(--ink-secondary)' }}>
-                  {s.desc}
-                </p>
-                {'tags' in s && s.tags && (
-                  <div className="mt-3 flex flex-wrap gap-1.5" dir="ltr">
-                    {s.tags.map((tag) => (
-                      <span
-                        key={tag}
-                        className="rounded-md border px-2 py-0.5 text-[11px] font-bold"
-                        style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-solid)', color: 'var(--brand-teal-ink)' }}
-                      >
-                        {tag}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
+      <GetStartedSteps lang={lang} />
 
       {/* ======================== SECURITY & DATA OWNERSHIP ======================== */}
       <section id="security" className="mx-auto max-w-[1240px] scroll-mt-20 px-4 py-12 sm:px-6 sm:py-16">
@@ -1221,13 +997,13 @@ export function LandingView({
             style={{ background: 'var(--accent-coral)' }}
           >
             <Tag size={13} />
-            {t('خصم 25% + شهور مجانية + شهر تجريبي مجاناً', '25% OFF + Bonus Free Months + 30-Day Free Trial', '-25 % + Mois offerts + Essai 30 jours')}
+            {t('3 باقات · خصم 25% · لحد 3 شهور مجاناً', '3 plans · 25% off · up to 3 months free', '3 offres · -25 % · jusqu’à 3 mois offerts')}
           </span>
           <h2 className="font-display mt-3 text-2xl font-extrabold sm:text-4xl">
             {t('باقات شفافة تشمل كل المميزات بدون تكاليف مخفية', 'Transparent plans — every ERP feature included', 'Tarifs transparents — toutes les fonctionnalités incluses')}
           </h2>
           <p className="mt-2 text-sm" style={{ color: 'var(--ink-secondary)' }}>
-            {t('جرّب النظام بالكامل مجاناً لمدة 30 يوماً قبل الدفع. بدون تجديد تلقائي مفاجئ، ومع ضمان استرداد 7 أيام.', 'Try every module free for 30 days before paying. Online payment via Paymob, zero auto-renewal surprises, 7-day money-back guarantee.', 'Testez tout gratuitement pendant 30 jours. Paiement Paymob, sans renouvellement surprise, garantie 7 jours.')}
+            {t('اختار باقة 3 أو 6 أو 12 شهر، وكل باقة معاها شهور مجانية: شهر مع الـ 3 شهور، شهرين مع الـ 6، و3 شهور مع السنوية. وقبل ما تدفع، تجربتك المجانية بتبدأ أول ما فريقنا يوافق على معملك. بدون تجديد تلقائي، ومع ضمان استرداد 7 أيام.', 'Pick a 3, 6 or 12-month plan; each comes with free months: 1 with the 3-month plan, 2 with the 6-month plan and 3 with the annual plan. Before you pay, your free trial starts as soon as our team approves your lab. No auto-renewal, 7-day money-back guarantee.', 'Choisissez 3, 6 ou 12 mois ; chaque offre inclut des mois offerts : 1, 2 ou 3 avec l’annuel. Avant de payer, l’essai gratuit démarre dès la validation de votre labo. Sans renouvellement automatique, remboursement sous 7 jours.')}
           </p>
         </div>
 
@@ -1287,7 +1063,7 @@ export function LandingView({
                   plan.highlight ? 'btn-coral' : 'btn-surface hover:border-teal'
                 }`}
               >
-                <span>{t('ابدأ الشهر التجريبي المجاني', 'Start 30-Day Free Trial', 'Démarrer l’essai gratuit')}</span>
+                <span>{t('سجّل وابدأ بالباقة دي', 'Register with this plan', 'S’inscrire avec cette offre')}</span>
                 <ForwardArrow size={15} />
               </button>
             </div>
@@ -1636,9 +1412,9 @@ export function LandingView({
             </h2>
             <p className="mt-3 text-sm leading-7 text-white/75 sm:text-base">
               {t(
-                'ابدأ تجربتك المجانية لمدة 30 يوماً الآن — شاملة كل مميزات الإنتاج وبوابة الطبيب والتصميمات 3D والمحاسبة.',
-                'Start your 30-day free trial today—with every production, Doctor Portal, 3D approval, and accounting module unlocked.',
-                'Commencez votre essai gratuit de 30 jours dès aujourd’hui avec tous les modules inclus.',
+                'سجّل معملك النهارده، وتجربتك المجانية تبدأ أول ما فريقنا يوافق. بعدها اختار باقة 3 أو 6 أو 12 شهر، ومع السنوية 3 شهور مجاناً.',
+                'Register your lab today; your free trial starts once our team approves it. Then pick a 3, 6 or 12-month plan, with 3 free months on the annual plan.',
+                'Inscrivez votre labo aujourd’hui ; l’essai gratuit démarre après validation. Choisissez ensuite 3, 6 ou 12 mois, avec 3 mois offerts sur l’annuel.',
               )}
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
@@ -1647,7 +1423,7 @@ export function LandingView({
                 onClick={() => navigatePublic('/signup')}
                 className="btn-coral inline-flex cursor-pointer items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-extrabold sm:text-base"
               >
-                <span>{t('ابدأ تجربتك المجانية 30 يوم', 'Start 30-Day Free Trial', 'Démarrer l’essai gratuit')}</span>
+                <span>{t('سجّل معملك مجاناً', 'Register your lab free', 'Inscrire votre labo gratuitement')}</span>
                 <ForwardArrow size={16} />
               </button>
               <a
@@ -1665,21 +1441,9 @@ export function LandingView({
       </section>
 
       {/* ======================== FOOTER ======================== */}
-      <div className="pb-16">
-        <SiteFooter lang={lang} />
-      </div>
+      <SiteFooter lang={lang} reserveDockSpace />
 
-      {/* ======================== FLOATING WHATSAPP AD CONVERSION BUTTON ======================== */}
-      <a
-        href={`https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappText}`}
-        target="_blank"
-        rel="noopener"
-        aria-label={t('تواصل معنا عبر واتساب', 'Chat with Denttag on WhatsApp', 'Contacter Denttag sur WhatsApp')}
-        className="fixed bottom-5 end-5 z-40 inline-flex items-center gap-2 rounded-full bg-[#15803D] px-4 py-3 text-xs font-extrabold text-white shadow-xl transition hover:-translate-y-0.5 hover:bg-[#166534]"
-      >
-        <WhatsappLogo size={20} />
-        <span className="hidden sm:inline">{t('استشارة واتساب', 'WhatsApp Sales', 'WhatsApp')}</span>
-      </a>
+      <FloatingContactDock lang={lang} whatsappHref={`https://wa.me/${WHATSAPP_NUMBER}?text=${whatsappText}`} />
     </div>
   )
 }

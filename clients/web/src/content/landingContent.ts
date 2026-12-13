@@ -300,14 +300,14 @@ export const FAQ_ITEMS: { q: LText; a: LText }[] = [
   },
   {
     q: {
-      ar: 'كيف تعمل الفترة التجريبية المجانية وطريقة الدفع؟',
-      en: 'How do the 30-day free trial and payments work?',
-      fr: 'Comment fonctionnent l’essai gratuit de 30 jours et le paiement ?',
+      ar: 'إزاي التجربة المجانية والباقات بتشتغل؟',
+      en: 'How do the free trial and plans work?',
+      fr: 'Comment fonctionnent l’essai gratuit et les offres ?',
     },
     a: {
-      ar: 'بعد تسجيل معملك وموافقة فريق دنت تاج تبدأ فترة تجريبية مجانية لمدة 30 يوماً شاملة كل المميزات بدون الحاجة لبطاقة بنكية. وعند الاشتراك يتم الدفع أونلاين بأمان عبر Paymob (كروت بنكية أو محافظ إلكترونية) بدون تجديد تلقائي مفاجئ، ومع ضمان استرداد خلال 7 أيام.',
-      en: 'Once your lab registration is approved, you get a full 30-day free trial with all features unlocked and no credit card required. When ready, pay securely online via Paymob (cards or mobile wallets) with no surprise auto-renewals and a 7-day money-back guarantee.',
-      fr: 'Après validation de votre inscription, profitez de 30 jours d’essai gratuit complet sans carte bancaire. Ensuite, réglez en ligne via Paymob sans renouvellement automatique surprise et avec garantie de remboursement de 7 jours.',
+      ar: 'بعد تسجيل معملك وموافقة فريق دنت تاج بتبدأ تجربة مجانية 30 يوم بكل المميزات ومن غير كارت. بعدها تختار باقة من 3: باقة 3 شهور ومعاها شهر مجاناً، أو 6 شهور ومعاها شهرين، أو الباقة السنوية ومعاها 3 شهور مجاناً، وكلهم بخصم 25%. الدفع أونلاين عن طريق Paymob (كارت أو محفظة)، من غير تجديد تلقائي، ومع ضمان استرداد خلال 7 أيام.',
+      en: 'Once our team approves your lab, you get a 30-day free trial with every feature and no card. Then pick one of 3 plans: 3 months with 1 month free, 6 months with 2 months free, or annual with 3 months free, all at 25% off. Pay online via Paymob (card or mobile wallet), with no auto-renewal and a 7-day money-back guarantee.',
+      fr: 'Après validation de votre labo, vous profitez de 30 jours d’essai gratuit complet sans carte. Choisissez ensuite une des 3 offres : 3 mois + 1 offert, 6 mois + 2 offerts, ou annuel + 3 offerts, toutes à -25 %. Paiement en ligne via Paymob, sans renouvellement automatique, remboursement sous 7 jours.',
     },
   },
   {

@@ -202,7 +202,7 @@ function AboutPage({ lang }: { lang: Lang }) {
           onClick={() => navigatePublic('/signup')}
           className="btn-surface cursor-pointer rounded-xl px-5 py-2.5 text-sm font-bold"
         >
-          {isAr ? 'جرّب مجاناً 30 يوم' : 'Try it free for 30 days'}
+          {isAr ? 'سجّل معملك مجاناً' : 'Register your lab free'}
         </button>
       </div>
     </div>
