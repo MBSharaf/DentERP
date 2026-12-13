@@ -1,4 +1,5 @@
-﻿using System.Net;
+using ClosedXML.Excel;
+using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Denttag.Application.Accounting;
@@ -47,13 +48,24 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
         var c2 = await MakeCase("Patient Two", "14, 15, 16"); // 3 * 1400 = 4200
         var c3 = await MakeCase("Patient Three", "26");       // 1 * 1400 = 1400
 
-        // 1. Export Doctor Cases to Excel (.xlsx) -> verify OpenXML "PK" magic bytes
+        // 1. Doctor cases workbook: cases sheet + per-branch summary; doctors workbook: doctors + branches.
         var excelRes = await client.GetAsync($"/api/v1/doctors/{doc!.Id}/cases/export-excel?lang=ar");
         Assert.Equal(HttpStatusCode.OK, excelRes.StatusCode);
-        var excelBytes = await excelRes.Content.ReadAsByteArrayAsync();
-        Assert.True(excelBytes.Length > 2000);
-        Assert.Equal((byte)'P', excelBytes[0]);
-        Assert.Equal((byte)'K', excelBytes[1]);
+        using (var casesBook = new XLWorkbook(new MemoryStream(await excelRes.Content.ReadAsByteArrayAsync())))
+        {
+            Assert.Equal(["الحالات", "ملخص الفروع"], casesBook.Worksheets.Select(w => w.Name).ToArray());
+            var sheet = casesBook.Worksheet("الحالات");
+            Assert.Equal("رقم الحالة", sheet.Cell(4, 1).GetString());
+            Assert.Equal(3, sheet.RowsUsed().Count(r => r.RowNumber() > 4 && r.Cell(1).GetString().StartsWith(c1.CaseNumber[..3])));
+        }
+
+        var doctorsRes = await client.GetAsync("/api/v1/doctors/export-excel");
+        Assert.Equal(HttpStatusCode.OK, doctorsRes.StatusCode);
+        using (var doctorsBook = new XLWorkbook(new MemoryStream(await doctorsRes.Content.ReadAsByteArrayAsync())))
+        {
+            Assert.Equal(["الدكاترة", "الفروع"], doctorsBook.Worksheets.Select(w => w.Name).ToArray());
+            Assert.Contains(doctorsBook.Worksheet("الدكاترة").CellsUsed(), c => c.GetString() == doc.Phone);
+        }
 
         // 2. Issue Consolidated Invoice for c1 + c2 (2800 + 4200 = 7000 EGP)
         var consRes = await client.PostAsJsonAsync("/api/v1/invoices/consolidated",
@@ -89,26 +101,27 @@ public sealed class InvoicingAccountingAndExportTests(WebApplicationFactory<Prog
         var inv2 = await singleRes.Content.ReadFromJsonAsync<InvoiceDetailDto>();
         Assert.Contains("Renamed Lab Brand", inv2!.LabProfileSnapshotJson);
 
-        // Verify Lab-Branded PDF Invoice (A4 + 80mm Egyptian Dental Lab Thermal Slip) & Job Ticket PDF start with "%PDF-"
-        var pdfRes = await client.GetAsync($"/api/v1/invoices/{inv1.Id}/pdf?format=a4&lang=ar");
-        var pdfBytes = await pdfRes.Content.ReadAsByteArrayAsync();
-        Assert.True(pdfRes.IsSuccessStatusCode, $"PDF failed ({pdfRes.StatusCode}): {Encoding.UTF8.GetString(pdfBytes)}");
-        Assert.Equal("%PDF-", Encoding.ASCII.GetString(pdfBytes, 0, 5));
+        // The three printed documents: A4 invoice, 80mm receipt listing the cases, A6 case ticket.
+        foreach (var url in new[]
+        {
+            $"/api/v1/invoices/{inv1.Id}/pdf?format=invoice&lang=ar",
+            $"/api/v1/invoices/{inv1.Id}/pdf?format=invoice&lang=en",
+            $"/api/v1/invoices/{inv1.Id}/pdf?format=receipt&lang=ar",
+            $"/api/v1/invoices/{inv2.Id}/pdf?format=receipt&lang=en",
+            $"/api/v1/invoices/{inv2.Id}/pdf?format=thermal80&lang=ar", // old links keep working
+            $"/api/v1/cases/{c1.Id}/job-ticket.pdf",
+        })
+        {
+            var res = await client.GetAsync(url);
+            var bytes = await res.Content.ReadAsByteArrayAsync();
+            Assert.True(res.IsSuccessStatusCode, $"{url} failed ({res.StatusCode}): {Encoding.UTF8.GetString(bytes)}");
+            Assert.Equal("%PDF-", Encoding.ASCII.GetString(bytes, 0, 5));
+        }
 
-        var thermalConsolidatedRes = await client.GetAsync($"/api/v1/invoices/{inv1.Id}/pdf?format=thermal80&lang=ar");
-        var thermalConsolidatedBytes = await thermalConsolidatedRes.Content.ReadAsByteArrayAsync();
-        Assert.True(thermalConsolidatedRes.IsSuccessStatusCode, $"Consolidated 80mm PDF failed ({thermalConsolidatedRes.StatusCode}): {Encoding.UTF8.GetString(thermalConsolidatedBytes)}");
-        Assert.Equal("%PDF-", Encoding.ASCII.GetString(thermalConsolidatedBytes, 0, 5));
-
-        var thermalSingleRes = await client.GetAsync($"/api/v1/invoices/{inv2.Id}/pdf?format=thermal80&lang=ar");
-        var thermalSingleBytes = await thermalSingleRes.Content.ReadAsByteArrayAsync();
-        Assert.True(thermalSingleRes.IsSuccessStatusCode, $"Single-case 80mm lab slip PDF failed ({thermalSingleRes.StatusCode}): {Encoding.UTF8.GetString(thermalSingleBytes)}");
-        Assert.Equal("%PDF-", Encoding.ASCII.GetString(thermalSingleBytes, 0, 5));
-
+        var receiptRes = await client.GetAsync($"/api/v1/invoices/{inv1.Id}/pdf?format=receipt");
+        Assert.EndsWith("-receipt.pdf", receiptRes.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
         var ticketRes = await client.GetAsync($"/api/v1/cases/{c1.Id}/job-ticket.pdf");
-        var ticketBytes = await ticketRes.Content.ReadAsByteArrayAsync();
-        Assert.True(ticketRes.IsSuccessStatusCode, $"Job ticket failed ({ticketRes.StatusCode}): {Encoding.UTF8.GetString(ticketBytes)}");
-        Assert.Equal("%PDF-", Encoding.ASCII.GetString(ticketBytes, 0, 5));
+        Assert.EndsWith("-ticket.pdf", ticketRes.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
 
         // 5. Review Focus #5: Over-allocation guard + FIFO payment + Expense + Balanced Trial Balance
         var badAlloc = await client.PostAsJsonAsync("/api/v1/payments", new RecordPaymentRequest(

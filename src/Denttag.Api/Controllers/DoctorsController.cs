@@ -90,6 +90,15 @@ public sealed class DoctorsController(
         CancellationToken ct) =>
         Ok(await doctorService.SetPriceListAsync(id, request, ct));
 
+    /// <summary>Every doctor with case counts and balances, plus a sheet of all clinic branches.</summary>
+    [HttpGet("export-excel")]
+    [Authorize(Policy = PermissionPolicies.FinanceAccess)]
+    public async Task<IActionResult> ExportDoctorsExcel([FromQuery] bool includeArchived = false, CancellationToken ct = default)
+    {
+        var (bytes, fileName) = await documentExport.ExportDoctorsExcelAsync(includeArchived, ct);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
     [HttpGet("{id:guid}/cases/export-excel")]
     [Authorize(Policy = PermissionPolicies.FinanceAccess)]
     public async Task<IActionResult> ExportCasesExcel(

@@ -1,3 +1,4 @@
+import { openInvoicePdf } from '../api/documents'
 import {
   CheckSquare,
   DownloadSimple,
@@ -23,7 +24,7 @@ import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton } from '../components/Skeleton'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
-import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney } from '../api/enums'
+import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney, pickLang } from '../api/enums'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 
@@ -302,7 +303,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
           ? `تم إصدار الفاتورة المجمّعة ${inv.invoiceNumber} — وتظل متاحة دائماً لإعادة التحميل!`
           : `Consolidated Invoice ${inv.invoiceNumber} issued — always available to re-download!`,
       )
-      await downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}.pdf`)
+      await openInvoicePdf(inv.id, 'invoice', lang)
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'Billing failed'),
   })
@@ -320,7 +321,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       void queryClient.invalidateQueries({ queryKey: ['invoices'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
       showToast(lang === 'ar' ? `تم إصدار الفاتورة ${inv.invoiceNumber}` : `Issued ${inv.invoiceNumber}`)
-      await downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}.pdf`)
+      await openInvoicePdf(inv.id, 'invoice', lang)
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'Billing failed'),
   })
@@ -359,6 +360,14 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   const inputCls =
     'w-full rounded-xl border px-3 py-2 text-xs focus:border-[var(--brand-teal)]'
 
+  const exportDoctorsWorkbook = async () => {
+    try {
+      await downloadAuthedFile('/api/v1/doctors/export-excel', 'denttag-doctors.xlsx')
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Export failed')
+    }
+  }
+
   return (
     <div className="space-y-4">
       {toast && (
@@ -385,6 +394,17 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               className="w-full bg-transparent text-xs"
             />
           </div>
+          {!financeLocked && (
+            <button
+              type="button"
+              onClick={() => void exportDoctorsWorkbook()}
+              aria-label={pickLang(lang, 'تصدير الدكاترة والفروع Excel', 'Export doctors & branches to Excel', 'Exporter dentistes et cabinets')}
+              className="btn-surface inline-flex shrink-0 cursor-pointer items-center justify-center rounded-xl px-3 py-2"
+              style={{ color: 'var(--brand-teal-ink)' }}
+            >
+              <FileXls size={16} />
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
@@ -426,6 +446,20 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               <Stethoscope size={20} style={{ color: 'var(--brand-teal-ink)' }} />
               {lang === 'ar' ? `الدكاترة (${doctors.length})` : `Doctors (${doctors.length})`}
             </h2>
+            <div className="flex items-center gap-1.5">
+            {!financeLocked && (
+              <button
+                type="button"
+                onClick={() => void exportDoctorsWorkbook()}
+                title={pickLang(lang, 'تصدير الدكاترة والفروع Excel', 'Export doctors & branches to Excel', 'Exporter dentistes et cabinets')}
+                aria-label={pickLang(lang, 'تصدير الدكاترة والفروع Excel', 'Export doctors & branches to Excel', 'Exporter dentistes et cabinets')}
+                className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-bold"
+                style={{ color: 'var(--brand-teal-ink)' }}
+              >
+                <FileXls size={15} />
+                Excel
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setAddModalOpen(true)}
@@ -434,6 +468,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               <Plus size={13} />
               {lang === 'ar' ? 'إضافة دكتور' : 'Add'}
             </button>
+            </div>
           </div>
 
           <div
@@ -550,7 +585,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
                     <FileXls size={16} />
-                    {lang === 'ar' ? 'تصدير كل الحالات Excel' : 'Export All Cases Excel'}
+                    {pickLang(lang, 'كشف حالات الدكتور Excel', 'Doctor cases Excel', 'Cas du dentiste Excel')}
                   </button>
 
                   {uninvoicedCases.length > 0 && (
@@ -580,10 +615,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                     <button
                       type="button"
                       onClick={() =>
-                        void downloadAuthedFile(
-                          `/api/v1/invoices/${latestConsolidated.id}/pdf?format=a4&lang=${lang}`,
-                          `${latestConsolidated.invoiceNumber}.pdf`,
-                        )
+                        void openInvoicePdf(latestConsolidated.id, 'invoice', lang)
                       }
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white transition hover:brightness-110"
                       style={{ backgroundColor: 'var(--brand-teal-solid)' }}
@@ -651,20 +683,20 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                             <button
                               type="button"
                               onClick={() =>
-                                void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)
+                                void openInvoicePdf(inv.id, 'invoice', lang)
                               }
                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#303841] px-2 py-0.5 text-[10px] font-bold text-white hover:opacity-90"
                             >
-                              <FilePdf size={12} /> A4
+                              <FilePdf size={12} /> {pickLang(lang, 'الفاتورة', 'Invoice', 'Facture')}
                             </button>
                             <button
                               type="button"
                               onClick={() =>
-                                void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)
+                                void openInvoicePdf(inv.id, 'receipt', lang)
                               }
                               className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#303841]/25 px-2 py-0.5 text-[10px] font-bold text-[#303841] hover:bg-black/5"
                             >
-                              <Printer size={12} /> 80mm
+                              <Printer size={12} /> {pickLang(lang, 'الإيصال', 'Receipt', 'Reçu')}
                             </button>
                           </div>
                         ))}
@@ -750,7 +782,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                                 {c.invoiceId ? (
                                   <button
                                     type="button"
-                                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${c.invoiceId}/pdf?format=a4&lang=${lang}`, `${c.invoiceNumber}.pdf`)}
+                                    onClick={() => void openInvoicePdf(c.invoiceId, 'invoice', lang)}
                                     className="font-mono-code inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-bold"
                                     style={{ backgroundColor: 'var(--semantic-success-bg)', color: 'var(--semantic-success)' }}
                                   >
@@ -840,19 +872,19 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                                 <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
-                                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=a4&lang=${lang}`, `${inv.invoiceNumber}-A4.pdf`)}
+                                    onClick={() => void openInvoicePdf(inv.id, 'invoice', lang)}
                                     className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
                                   >
                                     <FilePdf size={14} style={{ color: 'var(--accent-coral)' }} />
-                                    A4
+                                    {pickLang(lang, 'الفاتورة', 'Invoice', 'Facture')}
                                   </button>
                                   <button
                                     type="button"
-                                    onClick={() => void downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)}
+                                    onClick={() => void openInvoicePdf(inv.id, 'receipt', lang)}
                                     className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[10px] font-bold"
                                   >
                                     <Printer size={13} />
-                                    80mm
+                                    {pickLang(lang, 'الإيصال', 'Receipt', 'Reçu')}
                                   </button>
                                 </div>
                               </td>

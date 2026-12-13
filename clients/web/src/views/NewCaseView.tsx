@@ -11,7 +11,7 @@ import {
   X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useState, type FormEvent, useMemo } from 'react'
+import { useCallback, useEffect, useState, type FormEvent, useMemo } from 'react'
 import { authedFetch, authedJson } from '../api/client'
 import {
   AttachmentCategory,
@@ -23,16 +23,13 @@ import {
   fmtMoney,
   pickLang,
 } from '../api/enums'
-import type { StickerCaseInfo } from '../components/CaseStickerPrintModal'
+import { openCaseTicket } from '../api/documents'
 import { FdiOdontogram } from '../components/FdiOdontogram'
 import { Card } from '../components/ui/Card'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
 
-const CaseStickerPrintModal = lazy(() =>
-  import('../components/CaseStickerPrintModal').then((m) => ({ default: m.CaseStickerPrintModal })),
-)
 
 interface DoctorClinicDto {
   id: string
@@ -108,7 +105,6 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const [diagramImage, setDiagramImage] = useState<string | null>(null)
   const [diagramNotesJson, setDiagramNotesJson] = useState<string>('')
   const [diagramResetKey, setDiagramResetKey] = useState(0)
-  const [createdTicketInfo, setCreatedTicketInfo] = useState<{ caseId: string; info: StickerCaseInfo } | null>(null)
   const [serviceId, setServiceId] = useState('')
   const [isMockup, setIsMockup] = useState(false)
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>(['11', '12', '21'])
@@ -283,7 +279,8 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   })
 
   const createCaseMutation = useMutation({
-    mutationFn: async (printTicket: boolean) => {
+    /** ticketTab: a tab opened by the "save and print" click, filled with the A6 ticket once the case exists. */
+    mutationFn: async (ticketTab: Window | null) => {
       if (!doctorId) throw new Error(lang === 'ar' ? 'اختر الدكتور أولاً' : 'Select a doctor first')
       if (!patientName.trim()) throw new Error(lang === 'ar' ? 'اكتب اسم المريض' : 'Patient name is required')
       if (!activeService) throw new Error(lang === 'ar' ? 'اختر نوع التركيبة' : 'Select a restoration service')
@@ -344,53 +341,9 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         )
       }
 
-      const selectedDoc = doctors.find((d) => d.id === doctorId)
-      const selectedClinic = selectedDoc?.clinics?.find((c) => c.id === clinicId) ?? selectedDoc?.clinics?.[0]
-      const assignedTech = canAssignTech && initialTechId ? (techsQuery.data ?? []).find((t) => t.id === initialTechId) : null
-
-      const ticketSnapshot: StickerCaseInfo = {
-        caseNumber: created.caseNumber,
-        patientName: patientName.trim(),
-        doctorNameAr: selectedDoc?.fullNameAr ?? '',
-        doctorCode: selectedDoc?.code ?? null,
-        doctorPhone: selectedDoc?.phone ?? null,
-        clinicName: selectedClinic?.name ?? selectedDoc?.defaultClinicName ?? null,
-        clinicGovernorate: selectedClinic?.governorate ?? null,
-        clinicCity: selectedClinic?.city ?? null,
-        serviceSummary: activeService.nameAr,
-        toothNumbersSummary: selectedTeeth.join(', '),
-        totalUnits: selectedTeeth.length,
-        shade,
-        dueDateUtc: new Date(`${dueDate}T12:00:00Z`).toISOString(),
-        createdAtUtc: new Date().toISOString(),
-        isUrgent,
-        isRemake: false,
-        notes: notes.trim() || null,
-        shadeDiagramImageBase64: diagramImage,
-        shadeDiagramNotesJson: diagramNotesJson || null,
-        items: [
-          {
-            serviceNameAr: activeService.nameAr,
-            serviceNameEn: activeService.nameEn,
-            toothNumbersCsv: selectedTeeth.join(', '),
-            unitCount: selectedTeeth.length,
-            shade,
-          },
-        ],
-        stages: (selectedStages.length > 0 ? selectedStages : [ProductionStage.Design]).map((st, idx) => ({
-          stage: st,
-          assignedTechnicianName: idx === 0 && assignedTech ? assignedTech.fullName : null,
-        })),
-        labNameAr: user?.labNameAr ?? null,
-        labNameEn: user?.labNameEn ?? null,
-        totalAmount: created.totalAmount ?? null,
-        discountAmount: discount,
-        advanceDepositAmount: deposit,
-      }
-
-      return { created, printTicket, ticketSnapshot }
+      return { created, ticketTab }
     },
-    onSuccess: ({ created, printTicket, ticketSnapshot }) => {
+    onSuccess: ({ created, ticketTab }) => {
       void queryClient.invalidateQueries({ queryKey: ['cases'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
       void queryClient.invalidateQueries({ queryKey: ['doctors'] })
@@ -409,13 +362,11 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
       setStagedFiles([])
       setDeposit(0)
       setDiscount(0)
-      if (printTicket) {
-        setCreatedTicketInfo({ caseId: created.id, info: ticketSnapshot })
-      } else {
-        setTimeout(() => onCaseCreated(created.id), 750)
-      }
+      if (ticketTab) void openCaseTicket(created.id, lang, ticketTab).catch(() => undefined)
+      setTimeout(() => onCaseCreated(created.id), 750)
     },
-    onError: (err) => {
+    onError: (err, ticketTab) => {
+      ticketTab?.close()
       setStatusMessage({
         kind: 'err',
         text: err instanceof Error ? err.message : 'Failed to create case',
@@ -451,7 +402,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
     setStatusMessage(null)
-    createCaseMutation.mutate(false)
+    createCaseMutation.mutate(null)
   }
 
   const fieldCls =
@@ -468,7 +419,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           {t.casePreviewNote}
         </span>
         <span className="font-mono-code rounded-lg bg-black/10 px-2.5 py-0.5 font-bold">
-          {lang === 'ar' ? 'تذكرة A5 + مخطط سنترال' : 'A5 Ticket + Tooth Map'}
+          {pickLang(lang, 'تذكرة A6 للحالة', 'A6 case ticket', 'Fiche A6 du cas')}
         </span>
       </div>
 
@@ -911,7 +862,6 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               )}
             </div>
 
-            {/* Action CTAs — Unified A5 QR Ticket Print! */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button type="submit" disabled={createCaseMutation.isPending} className="btn-coral flex-1 cursor-pointer rounded-2xl px-5 py-3 text-sm font-bold disabled:opacity-60">
                 {createCaseMutation.isPending ? (lang === 'ar' ? 'جاري الحفظ...' : 'Saving...') : t.submitCaseBtn}
@@ -919,7 +869,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               <button
                 type="button"
                 disabled={createCaseMutation.isPending}
-                onClick={() => createCaseMutation.mutate(true)}
+                onClick={() => createCaseMutation.mutate(window.open('', '_blank'))}
                 className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold disabled:opacity-60"
               >
                 <Printer size={18} />
@@ -942,20 +892,6 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         </Card>
       </form>
 
-      {/* Unified A5 QR Ticket Modal opened immediately on "Save & Print A5 QR Ticket" */}
-      {createdTicketInfo && (
-        <Suspense fallback={null}>
-          <CaseStickerPrintModal
-            lang={lang}
-            info={createdTicketInfo.info}
-            onClose={() => {
-              const id = createdTicketInfo.caseId
-              setCreatedTicketInfo(null)
-              onCaseCreated(id)
-            }}
-          />
-        </Suspense>
-      )}
 
       {/* Quick Add Doctor Modal (Arabic Name + Clinic Name + Phone + Address — NO English name!) */}
       {quickDocOpen && (

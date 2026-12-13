@@ -217,9 +217,15 @@ Directly preserving the exact layout and workflow of the owner's proven `LabStag
 - **CSS classes** for legacy markup: `.bento-card`, `.bento-hero`, `.btn-coral`, `.btn-surface`, `.field`.
 - **Icons** (`clients/web/src/components/icons/`): Font Awesome Free (solid + brands), rendered as inline SVG with no runtime library. Shapes FA only ships in Pro (shield-check, shield-warning, octagon warning, up-right arrow, alarm) are hand-drawn on the same 512 grid and weight in `customPaths.ts`. Icons are decorative (`aria-hidden`) unless given a `title`.
 
-## 9. Print & Invoice Visual Spec (Lab-Branded Stationery)
-Every exported PDF Invoice & Excel Report follows a strict clean grid:
-- **Header Band:** Active Lab's Logo (up to `160×56px`) + Lab Name (AR/EN) + Address, Phone, WhatsApp, Commercial Register.
-- **Invoice Meta Box:** Invoice Number, Issue Date, Due Date, Invoice Type (`فاتورة حالة مفردة` / `فاتورة مجمعة`), Doctor Name & Clinic Address.
-- **Itemized Table:** Clean hairline borders, Slate `#303841` header band with white text (or lab's optional custom header accent color), columns: `# | Case # | Patient | Restoration | Teeth (FDI) | Qty | Unit Price | Total`.
-- **Totals & Payment Footer:** Subtotal, Discount, Net Payable, Paid Amount, Balance Due + Lab's Bank/InstaPay details + Lab Stamp/Signature image + Custom Footer Note.
+## 9. Printed Documents
+The lab prints exactly three documents, all rendered server-side with QuestPDF (`src/Denttag.Infrastructure/Documents`). No tax lines anywhere.
+
+| Document | Size | Endpoint | Contents |
+|---|---|---|---|
+| Invoice | A4 | `GET /invoices/{id}/pdf?format=invoice` | Charcoal `#303841` header band with a curved teal-crested edge; logo, lab name and tagline on the start side, contacts on the end side. Large title, "Invoice to" doctor block, details box (number, date, due date, case count), optional QR. Teal-ink `#3A7578` table header; each case is a tinted row (case #, patient, clinic, in/out dates, case total) followed by its zebra-striped lines. Totals with a charcoal GRAND TOTAL bar, paid and balance due. Payment info, terms, thanks, doctor and lab signature lines (lab stamp when enabled). |
+| Receipt | 80mm roll | `GET /invoices/{id}/pdf?format=receipt` | Lab, doctor, every case with its services and line totals, totals bar, signature line, footer note. Same for single and consolidated invoices. |
+| Case ticket | A6 | `GET /cases/{id}/job-ticket.pdf` | Case number, scannable QR, urgent/remake/try-in badges, doctor, clinic, patient, received and due dates, each restoration with shade, units and a Palmer tooth chart, notes, stage checklist. |
+
+Rules: Arabic renders right-to-left, tooth numbers stay left-to-right, the Palmer chart never mirrors. Use regular and bold weights only (the bundled Arabic font has no semibold). Lab display options (patient name, teeth, shade, stamp, payment info, QR) apply to the invoice and receipt.
+
+Excel exports use `ExcelReport` (`src/Denttag.Infrastructure/Exports`): right-to-left sheets, title and date rows, charcoal header, frozen header, filters, currency and date formats, a totals row with SUM formulas.

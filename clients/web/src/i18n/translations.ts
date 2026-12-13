@@ -150,7 +150,7 @@ export const translations = {
     summaryPriceBadgeDoctor: 'سعر خاص بالدكتور',
     summaryPriceBadgeLab: 'قائمة أسعار المعمل',
     submitCaseBtn: 'حفظ وتسجيل الحالة',
-    submitPrintBtn: 'حفظ وطباعة تذكرة A5 + QR',
+    submitPrintBtn: 'حفظ وطباعة التذكرة (A6)',
     currency: 'ج.م',
   },
   en: {
@@ -267,7 +267,7 @@ export const translations = {
     summaryPriceBadgeDoctor: 'Doctor Custom Rate',
     summaryPriceBadgeLab: 'Lab Catalog Rate',
     submitCaseBtn: 'Save & Register Case',
-    submitPrintBtn: 'Save & Print A5 QR Ticket',
+    submitPrintBtn: 'Save & print ticket (A6)',
     currency: 'EGP',
   },
   fr: {
@@ -384,7 +384,7 @@ export const translations = {
     summaryPriceBadgeDoctor: 'Tarif praticien',
     summaryPriceBadgeLab: 'Tarif catalogue labo',
     submitCaseBtn: 'Enregistrer le dossier',
-    submitPrintBtn: 'Enregistrer et imprimer fiche A5 + QR',
+    submitPrintBtn: 'Enregistrer et imprimer la fiche (A6)',
     currency: 'EGP',
   },
 } as const

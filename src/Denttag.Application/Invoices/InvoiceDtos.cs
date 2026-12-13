@@ -1,4 +1,4 @@
-﻿using Denttag.Application.Common;
+using Denttag.Application.Common;
 using Denttag.Domain.Entities;
 
 namespace Denttag.Application.Invoices;
@@ -91,9 +91,20 @@ public interface IInvoiceService
     Task<InvoiceDetailDto> IssueCreditNoteAsync(Guid originalInvoiceId, VoidInvoiceRequest request, CancellationToken ct = default);
 }
 
+/// <summary>The two printable forms of an invoice: the A4 invoice and the 80mm receipt that lists the cases.</summary>
+public static class InvoicePdfFormats
+{
+    public const string Invoice = "invoice";
+    public const string Receipt = "receipt";
+
+    /// <summary>"thermal80" and "slip" are the receipt's old names, still accepted from saved links.</summary>
+    public static bool IsReceipt(string? format) =>
+        format?.Trim().ToLowerInvariant() is Receipt or "thermal80" or "slip";
+}
+
 public interface IDocumentExportService
 {
-    Task<(byte[] Bytes, string FileName)> RenderInvoicePdfAsync(Guid invoiceId, string format = "a4", string lang = "ar", CancellationToken ct = default);
+    Task<(byte[] Bytes, string FileName)> RenderInvoicePdfAsync(Guid invoiceId, string format = InvoicePdfFormats.Invoice, string lang = "ar", CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> RenderCaseJobTicketPdfAsync(Guid caseId, string lang = "ar", CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> ExportDoctorCasesExcelAsync(
         Guid doctorId,
@@ -102,6 +113,8 @@ public interface IDocumentExportService
         string? billingState,
         string lang = "ar",
         CancellationToken ct = default);
+    /// <summary>All doctors with their case counts and balances, plus every clinic branch.</summary>
+    Task<(byte[] Bytes, string FileName)> ExportDoctorsExcelAsync(bool includeArchived, CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> ExportInvoicesExcelAsync(DateTimeOffset? fromDate, DateTimeOffset? toDate, CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> ExportInventoryExcelAsync(CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> ExportAccountingExcelAsync(DateTimeOffset? fromDate, DateTimeOffset? toDate, CancellationToken ct = default);

@@ -66,10 +66,11 @@ public sealed class InvoicesController(
         return Created($"/api/v1/invoices/{cn.Id}", cn);
     }
 
+    /// <summary>format=invoice (A4, default) or format=receipt (80mm, lists every case).</summary>
     [HttpGet("{id:guid}/pdf")]
     public async Task<IActionResult> DownloadPdf(
         Guid id,
-        [FromQuery] string format = "a4",
+        [FromQuery] string format = InvoicePdfFormats.Invoice,
         [FromQuery] string lang = "ar",
         CancellationToken ct = default)
     {

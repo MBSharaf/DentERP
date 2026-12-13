@@ -5187,6 +5187,14 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     })
   }
 
+  // The real API returns doctors and clinic branches as two formatted sheets; the preview returns the doctors as CSV.
+  if (pathname === '/api/v1/doctors/export-excel' && method === 'GET') {
+    const rows = db.doctors
+      .filter((d) => d.tenantId === tenantId)
+      .map((d) => [d.code, d.fullNameAr, d.phone, (d.clinics ?? []).map((c) => c.name).join(' | '), db.cases.filter((c) => c.doctorId === d.id).length])
+    return buildCsvExcelResponse('denttag-doctors.xlsx', ['الكود', 'الاسم', 'التليفون', 'الفروع', 'عدد الحالات'], rows)
+  }
+
   // The real API returns a formatted multi-sheet workbook; the in-browser preview returns the cases sheet as CSV.
   if (pathname === '/api/v1/data-transfer/lab-workbook' && method === 'GET') {
     if (me?.role !== 'LabOwner') return errRes('تحميل بيانات المعمل الكاملة متاح لصاحب المعمل فقط.', 403)

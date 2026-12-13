@@ -19,18 +19,6 @@ public sealed class DataTransferService(
     ITenantContext tenantContext,
     ICurrentUser currentUser) : IDataTransferService
 {
-    private static readonly IReadOnlyDictionary<CaseStatus, string> StatusAr = new Dictionary<CaseStatus, string>
-    {
-        [CaseStatus.Received] = "مستلمة",
-        [CaseStatus.InProduction] = "قيد التصنيع",
-        [CaseStatus.ReadyForDelivery] = "جاهزة للتسليم",
-        [CaseStatus.Delivered] = "تم التسليم",
-        [CaseStatus.Completed] = "مكتملة",
-        [CaseStatus.OnHold] = "معلقة",
-        [CaseStatus.Remake] = "إعادة تصنيع",
-        [CaseStatus.Cancelled] = "ملغاة",
-    };
-
     public async Task<ExportedFileResult> ExportLabWorkbookAsync(CancellationToken ct = default)
     {
         if (currentUser.Role != AppRoles.LabOwner)
@@ -100,7 +88,7 @@ public sealed class DataTransferService(
             new ExcelColumn<CaseRow>("العيادة / الفرع", c => c.Clinic),
             new ExcelColumn<CaseRow>("المريض", c => c.Patient),
             new ExcelColumn<CaseRow>("عدد الوحدات", c => c.Units, ExcelColumnKind.Integer, Sum: true),
-            new ExcelColumn<CaseRow>("الحالة", c => StatusAr.GetValueOrDefault(c.Status, c.Status.ToString())),
+            new ExcelColumn<CaseRow>("الحالة", c => CaseStatusLabels.Ar(c.Status)),
             new ExcelColumn<CaseRow>("المرحلة الحالية", c => c.CurrentStage),
             new ExcelColumn<CaseRow>("مستعجلة", c => c.IsUrgent, ExcelColumnKind.YesNo),
             new ExcelColumn<CaseRow>("إعادة", c => c.IsRemake, ExcelColumnKind.YesNo),

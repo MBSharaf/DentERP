@@ -1,3 +1,4 @@
+import { openCaseTicket, openInvoicePdf } from '../api/documents'
 import {
   ArrowCounterClockwise,
   Barcode,
@@ -48,9 +49,6 @@ import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 
 const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
-const CaseStickerPrintModal = lazy(() =>
-  import('../components/CaseStickerPrintModal').then((m) => ({ default: m.CaseStickerPrintModal })),
-)
 
 interface CaseSummaryDto {
   id: string
@@ -211,7 +209,6 @@ export function CasesView({
   const [remakeOnly, setRemakeOnly] = useState(false)
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(initialCaseId ?? null)
   const [previewAttachment, setPreviewAttachment] = useState<CaseDetailDto['attachments'][number] | null>(null)
-  const [stickerOpen, setStickerOpen] = useState(false)
   const [editingDiagram, setEditingDiagram] = useState(false)
   const [draftNotes, setDraftNotes] = useState('')
   const [draftDiagramImg, setDraftDiagramImg] = useState<string | null>(null)
@@ -317,13 +314,21 @@ export function CasesView({
       invalidateAll()
       showToast(
         lang === 'ar'
-          ? `تم إصدار الفاتورة ${inv.invoiceNumber} — جاري تحميل إيصال 80mm للدكتور...`
-          : `Invoice ${inv.invoiceNumber} issued — downloading 80mm doctor slip...`,
+          ? `تم إصدار الفاتورة ${inv.invoiceNumber} — جاري فتح الإيصال...`
+          : `Invoice ${inv.invoiceNumber} issued — opening the receipt...`,
       )
-      await downloadAuthedFile(`/api/v1/invoices/${inv.id}/pdf?format=thermal80&lang=${lang}`, `${inv.invoiceNumber}-80mm.pdf`)
+      await openInvoicePdf(inv.id, 'receipt', lang)
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'Error'),
   })
+
+  const printTicket = async (caseId: string) => {
+    try {
+      await openCaseTicket(caseId, lang)
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Error')
+    }
+  }
 
   const uploadAttachment = async (caseId: string, file: File) => {
     if (file.size > MAX_UPLOAD_BYTES) {
@@ -609,14 +614,11 @@ export function CasesView({
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedCaseId(c.id)
-                        setStickerOpen(true)
-                      }}
+                      onClick={() => void printTicket(c.id)}
                       className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
                       style={{ color: 'var(--brand-teal-ink)' }}
                     >
-                      <Barcode size={14} /> A5 QR
+                      <Barcode size={14} /> {pickLang(lang, 'التذكرة', 'Ticket', 'Fiche')}
                     </button>
                   </div>
                 </div>
@@ -752,11 +754,8 @@ export function CasesView({
                           </button>
                           <button
                             type="button"
-                            title={lang === 'ar' ? 'طباعة تذكرة المعمل A5 + QR / ستيكر' : 'Print Unified A5 QR Ticket / Sticker'}
-                            onClick={() => {
-                              setSelectedCaseId(c.id)
-                              setStickerOpen(true)
-                            }}
+                            title={pickLang(lang, 'طباعة تذكرة الحالة (A6)', 'Print case ticket (A6)', 'Imprimer la fiche (A6)')}
+                            onClick={() => void printTicket(c.id)}
                             className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                             style={{ color: 'var(--brand-teal-ink)' }}
                           >
@@ -886,16 +885,16 @@ export function CasesView({
                   </div>
                 )}
 
-                {/* Action Bar — Unified A5 QR Lab Ticket (Old separate Job Ticket PDF removed!) */}
+                
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    onClick={() => setStickerOpen(true)}
+                    onClick={() => void printTicket(detail.id)}
                     className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
                     <Barcode size={16} />
-                    {lang === 'ar' ? 'إيصال / فاتورة 80mm للدكتور & تذكرة' : '80mm Doctor Slip & Lab Ticket'}
+                    {pickLang(lang, 'تذكرة الحالة (A6)', 'Case ticket (A6)', 'Fiche du cas (A6)')}
                   </button>
 
                   {canManageInvoices && (
@@ -907,26 +906,26 @@ export function CasesView({
                         className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                       >
                         <Receipt size={15} />
-                        {lang === 'ar' ? 'إصدار فاتورة للحالة (80mm PDF)' : 'Issue Invoice (80mm PDF)'}
+                        {pickLang(lang, 'إصدار فاتورة للحالة', 'Issue invoice', 'Émettre la facture')}
                       </button>
                     ) : (
                       <>
                         <button
                           type="button"
-                          onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=thermal80&lang=${lang}`, `${detail.invoiceNumber}-80mm.pdf`)}
+                          onClick={() => void openInvoicePdf(detail.invoiceId, 'receipt', lang)}
                           className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                         >
                           <Receipt size={15} />
-                          {lang === 'ar' ? `فاتورة 80mm (${detail.invoiceNumber})` : `80mm Slip (${detail.invoiceNumber})`}
+                          {pickLang(lang, `الإيصال (${detail.invoiceNumber})`, `Receipt (${detail.invoiceNumber})`, `Reçu (${detail.invoiceNumber})`)}
                         </button>
                         <button
                           type="button"
-                          onClick={() => void downloadAuthedFile(`/api/v1/invoices/${detail.invoiceId}/pdf?format=a4&lang=${lang}`, `${detail.invoiceNumber}-A4.pdf`)}
+                          onClick={() => void openInvoicePdf(detail.invoiceId, 'invoice', lang)}
                           className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold"
                           style={{ color: 'var(--semantic-success)' }}
                         >
                           <FilePdf size={15} />
-                          A4
+                          {pickLang(lang, 'الفاتورة', 'Invoice', 'Facture')}
                         </button>
                       </>
                     )
@@ -1288,46 +1287,6 @@ export function CasesView({
         </Suspense>
       )}
 
-      {/* Unified A5 QR Lab Ticket & Box Sticker Print Modal (Lazy Loaded) */}
-      {stickerOpen && detail && (
-        <Suspense fallback={null}>
-          <CaseStickerPrintModal
-            lang={lang}
-            info={{
-              caseNumber: detail.caseNumber,
-              patientName: detail.patientName,
-              doctorNameAr: detail.doctorNameAr,
-              doctorCode: detail.doctorCode,
-              doctorPhone: detail.doctorPhone,
-              clinicName: detail.clinicName,
-              clinicGovernorate: detail.clinicGovernorate,
-              clinicCity: detail.clinicCity,
-              serviceSummary: detail.items.map((i) => i.serviceNameAr).join(' + '),
-              toothNumbersSummary: detail.items.map((i) => i.toothNumbersCsv).join(' · '),
-              totalUnits: detail.items.reduce((acc, i) => acc + i.unitCount, 0),
-              shade: detail.items[0]?.shade || 'A2',
-              dueDateUtc: detail.dueDateUtc,
-              createdAtUtc: detail.createdAtUtc,
-              isUrgent: detail.isUrgent,
-              isRemake: Boolean(detail.parentCaseId) || detail.status === CaseStatus.Remake,
-              parentCaseNumber: detail.parentCaseNumber,
-              remakeReason: detail.remakeReason,
-              notes: detail.notes,
-              shadeDiagramImageBase64: detail.shadeDiagramImageBase64,
-              shadeDiagramNotesJson: detail.shadeDiagramNotesJson,
-              items: detail.items,
-              stages: detail.stages,
-              labNameAr: user?.labNameAr,
-              labNameEn: user?.labNameEn,
-              invoiceNumber: detail.invoiceNumber,
-              totalAmount: canSeePrices ? detail.totalAmount : null,
-              discountAmount: detail.discountAmount,
-              advanceDepositAmount: detail.advanceDepositAmount,
-            }}
-            onClose={() => setStickerOpen(false)}
-          />
-        </Suspense>
-      )}
     </div>
   )
 }
