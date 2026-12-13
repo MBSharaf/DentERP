@@ -48,7 +48,9 @@ public sealed class EmailFlowTests(EmailTestFactory factory) : IClassFixture<Ema
     private static readonly Regex VerifyLink = new(@"uid=(?<uid>[0-9a-fA-F-]{36})&token=(?<token>[^\s&]+)", RegexOptions.Compiled);
 
     // Matches the six-digit code on its own line, e.g. "123456"; rejects longer digit runs.
-    private static readonly Regex ResetCode = new(@"(?<!\d)(?<code>\d{6})(?!\d)", RegexOptions.Compiled);
+    // The code sits on a line of its own; matching anywhere in the body also caught six digits
+    // that happened to appear in the owner's random test name ("Owner ab123456").
+    private static readonly Regex ResetCode = new(@"^(?<code>\d{6})\r?$", RegexOptions.Compiled | RegexOptions.Multiline);
 
     [Fact]
     public async Task NewLab_GetsAVerificationEmail_AndStaysUnverifiedUntilTheLinkIsUsed()

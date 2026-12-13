@@ -30,4 +30,11 @@ public static class LabClock
         var offset = Zone.GetUtcOffset(local);
         return new DateTimeOffset(local, offset).ToUniversalTime();
     }
+
+    /// <summary>The UTC instant at which the lab's (Cairo) calendar month containing <paramref name="now"/> starts.</summary>
+    public static DateTimeOffset StartOfMonthUtc(DateTimeOffset now)
+    {
+        var today = ToLocalDate(now);
+        return StartOfDayUtc(new DateOnly(today.Year, today.Month, 1));
+    }
 }

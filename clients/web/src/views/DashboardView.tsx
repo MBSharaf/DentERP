@@ -26,6 +26,7 @@ import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/AuthContext'
 import { translations, type Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
+import { FirstStepsCard } from '../components/dashboard/FirstStepsCard'
 
 interface ExecutiveDashboardDto {
   monthlyRevenue: number
@@ -80,6 +81,8 @@ interface DashboardViewProps {
   onOpenDoctor: (doctorId: string) => void
   onOpenInventory: () => void
   onOpenDispatch?: () => void
+  onOpenDoctors?: () => void
+  onOpenLabProfile?: () => void
 }
 
 export function DashboardView({
@@ -90,6 +93,8 @@ export function DashboardView({
   onOpenDoctor,
   onOpenInventory,
   onOpenDispatch,
+  onOpenDoctors,
+  onOpenLabProfile,
 }: DashboardViewProps) {
   const t = translations[lang]
   const { user } = useAuth()
@@ -154,13 +159,9 @@ export function DashboardView({
       ? user?.labNameAr || t.labWorkspace
       : user?.labNameEn || t.labWorkspace
 
-  const revDeltaPct = d
-    ? d.previousMonthRevenue > 0
-      ? Math.round(((d.monthlyRevenue - d.previousMonthRevenue) / d.previousMonthRevenue) * 100)
-      : d.monthlyRevenue > 0
-        ? 100
-        : 0
-    : 0
+  // A change is only meaningful against a month that had revenue; a new lab has nothing to compare with.
+  const revDeltaPct =
+    d && d.previousMonthRevenue > 0 ? Math.round(((d.monthlyRevenue - d.previousMonthRevenue) / d.previousMonthRevenue) * 100) : null
 
   const collectionRate =
     d && d.monthlyRevenue > 0 ? Math.min(100, Math.round((d.monthlyCollected / d.monthlyRevenue) * 100)) : 0
@@ -251,6 +252,18 @@ export function DashboardView({
         </Card>
       </div>
 
+      {user?.role === 'LabOwner' && user.tenantId && d && onOpenDoctors && onOpenLabProfile && (
+        <FirstStepsCard
+          lang={lang}
+          tenantId={user.tenantId}
+          hasDoctors={(d.totalDoctorsCount ?? 0) > 0}
+          hasCases={(d.activeCasesCount ?? 0) > 0}
+          onAddDoctor={onOpenDoctors}
+          onNewCase={onOpenNewCase}
+          onLabProfile={onOpenLabProfile}
+        />
+      )}
+
       {/* Row 1: 4 Live Bento KPI Stat Cards (Crisp 2x2 Mobile Bento Grid -> 4-col Desktop!) */}
       <div className="grid grid-cols-2 gap-2.5 sm:gap-4 xl:grid-cols-4">
         <div>
@@ -259,9 +272,14 @@ export function DashboardView({
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11 bg-white/12 text-[#8FC3C6]">
                 <Wallet size={20} />
               </span>
-              <span className="font-num rounded-full bg-[#4ADE80]/18 px-2 py-0.5 text-[10px] sm:text-xs font-semibold text-[#4ADE80]">
-                <bdi dir="ltr">{revDeltaPct >= 0 ? `+${revDeltaPct}%` : `${revDeltaPct}%`}</bdi>
-              </span>
+              {revDeltaPct !== null && (
+                <span
+                  className={`font-num rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold ${revDeltaPct >= 0 ? 'bg-[#4ADE80]/18 text-[#4ADE80]' : 'bg-[#F87171]/18 text-[#F87171]'}`}
+                  title={pickLang(lang, 'مقارنة بالشهر اللي فات', 'Compared with last month', 'Par rapport au mois dernier')}
+                >
+                  <bdi dir="ltr">{revDeltaPct >= 0 ? `+${revDeltaPct}%` : `${revDeltaPct}%`}</bdi>
+                </span>
+              )}
             </div>
             <div className="mt-3.5 sm:mt-5 flex items-end justify-between gap-2">
               <div className="min-w-0">
@@ -341,9 +359,11 @@ export function DashboardView({
               <span className="icon-badge h-9 w-9 sm:h-11 sm:w-11" style={{ backgroundColor: 'var(--bg-surface-subtle)', color: 'var(--ink-primary)' }}>
                 <TrendUp size={20} />
               </span>
-              <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}>
-                {`${collectionRate}%`}
-              </span>
+              {(d?.monthlyRevenue ?? 0) > 0 && (
+                <span className="rounded-full px-2 py-0.5 text-[10px] sm:text-xs font-semibold" style={{ backgroundColor: 'var(--semantic-warning-bg)', color: 'var(--semantic-warning)' }}>
+                  {`${collectionRate}%`}
+                </span>
+              )}
             </div>
             <div className="mt-3.5 sm:mt-5 flex items-end justify-between gap-2">
               <div className="min-w-0">
@@ -583,7 +603,7 @@ export function DashboardView({
 
             {(d?.urgentFeed ?? []).length === 0 ? (
               <p className="py-12 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {lang === 'ar' ? 'كل الحالات مكتملة — أضف حالة جديدة للبدء.' : 'All caught up — register a new case to start tracking.'}
+                {lang === 'ar' ? 'مفيش حالات متأخرة أو مستحقة قريب.' : 'No cases overdue or due soon.'}
               </p>
             ) : (
               <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">

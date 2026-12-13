@@ -291,9 +291,10 @@ export function LandingView({
                 <button
                   type="button"
                   onClick={() => navigatePublic('/signup')}
-                  className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold sm:px-4"
+                  className="btn-coral inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold sm:px-4"
                 >
-                  <span>{t('ابدأ مجاناً', 'Start Free', 'Essai gratuit')}</span>
+                  <span className="sm:hidden">{t('سجّل معملك', 'Sign up', 'Inscription')}</span>
+                  <span className="hidden sm:inline">{t('سجّل معملك مجاناً', 'Register your lab free', 'Inscrire votre labo gratuitement')}</span>
                   <ForwardArrow size={14} />
                 </button>
               </>
@@ -638,7 +639,7 @@ export function LandingView({
             <h3 className="text-sm font-extrabold">{t('مخطط 32 سن وباركود QR للعلب', '32-Tooth FDI Chart & QR Labels', 'Schéma 32 dents & QR')}</h3>
             <p className="mt-1.5 text-xs leading-6" style={{ color: 'var(--ink-secondary)' }}>
               {t(
-                'تحديد دقيق لكل سن ولون VITA وخامة، مع طباعة تذاكر QR / A5 ومسح العلبة بكاميرا الموبايل لتحديث المرحلة في ثانية.',
+                'تحديد دقيق لكل سن ولون VITA وخامة، مع طباعة تذاكر QR / A6 ومسح العلبة بكاميرا الموبايل لتحديث المرحلة في ثانية.',
                 'Select exact teeth, VITA shades & materials, print QR box stickers, and scan from any phone to pull up or advance cases instantly.',
                 'Sélection précise par dent et teinte VITA, étiquettes QR imprimables et scan instantané sur mobile.',
               )}

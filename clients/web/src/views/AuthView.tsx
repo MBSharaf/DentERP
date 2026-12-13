@@ -514,14 +514,38 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
               {mode === 'register' && (
                 <form onSubmit={handleRegister} className="space-y-3">
                   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <input required value={labNameAr} onChange={(e) => setLabNameAr(e.target.value)} placeholder={tr('اسم المعمل (عربي)', 'Lab name (Arabic)')} aria-label={tr('اسم المعمل (عربي)', 'Lab name (Arabic)')} className={`${inputCls} px-3.5`} style={inputStyle} />
-                    <input dir="ltr" value={labNameEn} onChange={(e) => setLabNameEn(e.target.value)} placeholder={tr('اسم المعمل (إنجليزي - اختياري)', 'Lab name (EN, optional)', 'Nom du labo (EN, optionnel)')} aria-label={tr('اسم المعمل بالإنجليزي', 'Lab name (English)')} className={`${inputCls} px-3.5`} style={inputStyle} />
-                    <input required value={governorate} onChange={(e) => setGovernorate(e.target.value)} placeholder={tr('المحافظة', 'Governorate')} aria-label={tr('المحافظة', 'Governorate')} className={`${inputCls} px-3.5`} style={inputStyle} />
-                    <input required value={city} onChange={(e) => setCity(e.target.value)} placeholder={tr('المدينة / المنطقة', 'City / area')} aria-label={tr('المدينة / المنطقة', 'City / area')} className={`${inputCls} px-3.5`} style={inputStyle} />
-                    <input required value={ownerFullName} onChange={(e) => setOwnerFullName(e.target.value)} placeholder={tr('اسم صاحب المعمل', 'Owner full name')} aria-label={tr('اسم صاحب المعمل', 'Owner full name')} className={`${inputCls} px-3.5`} style={inputStyle} />
-                    <input required dir="ltr" placeholder="010xxxxxxxx" value={phonePrimary} onChange={(e) => setPhonePrimary(e.target.value)} aria-label={tr('رقم الموبايل', 'Mobile number')} className={`${inputCls} px-3.5 text-start`} style={inputStyle} />
-                    <input type="email" required dir="ltr" autoComplete="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder={tr('البريد الإلكتروني', 'Email')} aria-label={tr('البريد الإلكتروني', 'Email')} className={`${inputCls} px-3.5 text-start placeholder:text-start`} style={inputStyle} />
-                    <input type="password" required minLength={8} dir="ltr" autoComplete="new-password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder={tr('كلمة المرور', 'Password (8+, Aa1)')} aria-label={tr('كلمة المرور', 'Password')} className={`${inputCls} px-3.5 text-start placeholder:text-start`} style={inputStyle} />
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('اسم المعمل بالعربي', 'Lab name (Arabic)', 'Nom du labo (arabe)')}</span>
+                      <input required value={labNameAr} onChange={(e) => setLabNameAr(e.target.value)} placeholder={tr('مثال: معمل النور', 'e.g. Al Nour Lab', 'ex. Labo Al Nour')} className={`${inputCls} px-3.5`} style={inputStyle} />
+                    </label>
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('اسم المعمل بالإنجليزي (اختياري)', 'Lab name in English (optional)', 'Nom du labo en anglais (optionnel)')}</span>
+                      <input dir="ltr" value={labNameEn} onChange={(e) => setLabNameEn(e.target.value)} placeholder="e.g. Al Nour Dental Lab" className={`${inputCls} px-3.5`} style={inputStyle} />
+                    </label>
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('المحافظة', 'Governorate', 'Gouvernorat')}</span>
+                      <input required value={governorate} onChange={(e) => setGovernorate(e.target.value)} placeholder={tr('مثال: القاهرة', 'e.g. Cairo', 'ex. Le Caire')} className={`${inputCls} px-3.5`} style={inputStyle} />
+                    </label>
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('المدينة / المنطقة', 'City / area', 'Ville / quartier')}</span>
+                      <input required value={city} onChange={(e) => setCity(e.target.value)} placeholder={tr('مثال: مدينة نصر', 'e.g. Nasr City', 'ex. Nasr City')} className={`${inputCls} px-3.5`} style={inputStyle} />
+                    </label>
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('اسمك (صاحب المعمل)', 'Your name (lab owner)', 'Votre nom (propriétaire)')}</span>
+                      <input required value={ownerFullName} onChange={(e) => setOwnerFullName(e.target.value)} placeholder={tr('مثال: د. أحمد محمد', 'e.g. Dr. Ahmed Mohamed', 'ex. Dr Ahmed Mohamed')} className={`${inputCls} px-3.5`} style={inputStyle} />
+                    </label>
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('رقم الموبايل', 'Mobile number', 'Mobile')}</span>
+                      <input required dir="ltr" placeholder="010xxxxxxxx" value={phonePrimary} onChange={(e) => setPhonePrimary(e.target.value)} className={`${inputCls} px-3.5 text-start`} style={inputStyle} />
+                    </label>
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('البريد الإلكتروني', 'Email', 'E-mail')}</span>
+                      <input type="email" required dir="ltr" autoComplete="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} placeholder="name@example.com" className={`${inputCls} px-3.5 text-start placeholder:text-start`} style={inputStyle} />
+                    </label>
+                    <label className="block text-start">
+                      <span className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{tr('كلمة المرور', 'Password', 'Mot de passe')}</span>
+                      <input type="password" required minLength={8} dir="ltr" autoComplete="new-password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder={tr('8 حروف على الأقل، فيها حرف كبير وصغير ورقم', '8+ characters with upper, lower case and a digit', '8+ caractères, majuscule, minuscule et chiffre')} className={`${inputCls} px-3.5 text-start placeholder:text-start`} style={inputStyle} />
+                    </label>
                   </div>
                   <p className="flex items-start gap-1.5 text-[11px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
                     <EnvelopeSimple size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--brand-teal-ink)' }} />

@@ -535,7 +535,7 @@ public sealed class FinancialReportService(AppDbContext db) : IFinancialReportSe
 
     public async Task<ProfitAndLossDto> GetProfitAndLossAsync(DateTimeOffset? from, DateTimeOffset? to, CancellationToken ct = default)
     {
-        var start = from ?? new DateTimeOffset(DateTimeOffset.UtcNow.Year, DateTimeOffset.UtcNow.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var start = from ?? LabClock.StartOfMonthUtc(DateTimeOffset.UtcNow);
         var end = to ?? DateTimeOffset.UtcNow;
 
         // The year-end closing entry empties revenue and expenses into retained earnings; it is not activity.
@@ -668,7 +668,7 @@ public sealed class DashboardService(
     private async Task<ExecutiveDashboardDto> ComputeExecutiveDashboardAsync(CancellationToken ct)
     {
         var now = DateTimeOffset.UtcNow;
-        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var monthStart = LabClock.StartOfMonthUtc(now);
         var prevMonthStart = monthStart.AddMonths(-1);
         var sixMonthsAgo = monthStart.AddMonths(-5);
         var endOfToday = new DateTimeOffset(now.Year, now.Month, now.Day, 23, 59, 59, TimeSpan.Zero);

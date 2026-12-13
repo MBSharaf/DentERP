@@ -1047,6 +1047,8 @@ export function App() {
                     onOpenDoctor={openDoctorById}
                     onOpenInventory={() => navigateTo('inventory')}
                     onOpenDispatch={canAssignTech ? () => navigateTo('dispatch') : undefined}
+                    onOpenDoctors={() => navigateTo('doctors')}
+                    onOpenLabProfile={() => navigateTo('lab-profile')}
                   />
                 )}
                 {activeNav === 'new-case' && canCreateCase && (

@@ -65,7 +65,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
   }, [debouncedSearch])
   const [payTarget, setPayTarget] = useState<InvoiceSummaryDto | null>(null)
   const [payAmount, setPayAmount] = useState('')
-  const [payMethod, setPayMethod] = useState<number>(PaymentMethod.InstaPay)
+  const [payMethod, setPayMethod] = useState<number>(PaymentMethod.Cash)
   const [payRef, setPayRef] = useState('')
   const [voidTarget, setVoidTarget] = useState<InvoiceSummaryDto | null>(null)
   const [voidReason, setVoidReason] = useState('')

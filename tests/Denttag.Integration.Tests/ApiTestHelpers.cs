@@ -15,6 +15,9 @@ public static class ApiTestHelpers
     private static readonly SemaphoreSlim AdminTokenLock = new(1, 1);
     private static AuthResponse? _adminAuth;
 
+    /// <summary>The password every lab registered by <see cref="RegisterAndAuthenticateLabAsync"/> uses.</summary>
+    public const string DefaultPassword = "Password123!";
+
     /// <summary>
     /// Registers a lab through the public sign-up. New labs wait for platform approval, so by default the
     /// platform admin approves it straight away (pass approve: false to keep it pending).
@@ -34,7 +37,7 @@ public static class ApiTestHelpers
             PhonePrimary: uniquePhone,
             OwnerFullName: $"Owner {tag}",
             OwnerEmail: $"{prefix}.{tag}@denttag.test",
-            Password: "Password123!",
+            Password: DefaultPassword,
             AcceptTerms: true);
 
         var res = await client.PostAsJsonAsync("/api/v1/auth/register-lab", req);

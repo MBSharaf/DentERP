@@ -25,6 +25,7 @@ import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Modal } from '../components/ui/Modal'
+import type { CostCenter } from '../components/accounting/ledgerShared'
 import type { Lang } from '../i18n/translations'
 
 interface ProfitAndLossDto {
@@ -123,6 +124,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
   // New Expense state
   const [expCat, setExpCat] = useState<number>(ExpenseCategory.Materials)
   const [expVendor, setExpVendor] = useState('')
+  const [expCenter, setExpCenter] = useState('')
   const [expDesc, setExpDesc] = useState('')
   const [expAmt, setExpAmt] = useState('')
   const [expMethod, setExpMethod] = useState<number>(PaymentMethod.Cash)
@@ -221,6 +223,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
           description: expDesc.trim(),
           amount: Number(expAmt),
           paymentMethod: expMethod,
+          costCenterId: expCenter || null,
         }),
       }),
     onSuccess: () => {
@@ -232,6 +235,13 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
     },
     onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
+
+  const centersQuery = useQuery({
+    queryKey: ['cost-centers'],
+    queryFn: () => authedJson<CostCenter[]>('/api/v1/accounting/cost-centers'),
+    enabled: tab === 'expenses',
+  })
+  const activeCenters = (centersQuery.data ?? []).filter((c) => c.isActive)
 
   const pnl = pnlQuery.data
   const fieldCls = 'ui-control'
@@ -551,6 +561,16 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
                   </option>
                 ))}
               </select>
+              {activeCenters.length > 0 && (
+                <select value={expCenter} onChange={(e) => setExpCenter(e.target.value)} aria-label={lang === 'ar' ? 'مركز التكلفة' : 'Cost center'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <option value="">{lang === 'ar' ? 'من غير مركز تكلفة' : 'No cost center'}</option>
+                  {activeCenters.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.code} · {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
                 disabled={!expVendor.trim() || !Number(expAmt) || createExpenseMutation.isPending}

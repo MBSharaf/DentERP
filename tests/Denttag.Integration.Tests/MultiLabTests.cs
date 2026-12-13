@@ -85,6 +85,41 @@ public sealed class MultiLabTests(WebApplicationFactory<Program> factory) : ICla
     }
 
     [Fact]
+    public async Task Branch_ListsItsOwner_AsStaff()
+    {
+        using var owner = factory.CreateClient();
+        var home = await ApiTestHelpers.RegisterAndAuthenticateLabAsync(owner, "branchstaff");
+        var res = await owner.PostAsJsonAsync("/api/v1/auth/labs", new CreateBranchLabRequest("فرع الهرم", null, "Giza", "Haram", NewPhone()));
+        var branch = (await res.Content.ReadFromJsonAsync<OwnedLabDto>())!;
+        await ApiTestHelpers.ApproveLabAsync(owner, branch.TenantId);
+        await Switch(owner, branch.TenantId, home.RefreshToken);
+
+        var staff = await owner.GetFromJsonAsync<PagedResult<StaffMemberDto>>("/api/v1/lab/staff");
+        var row = Assert.Single(staff!.Items);
+        Assert.Equal(home.User.UserId, row.Id);
+        Assert.Equal(AppRoles.LabOwner, row.Role);
+
+        var profile = await ApiTestHelpers.PlatformAdminGetAsync<TenantProfile360Dto>(owner, $"/api/v1/platform/tenants/{branch.TenantId}/profile-360");
+        Assert.Equal(1, profile.StaffCount);
+    }
+
+    [Fact]
+    public async Task Login_ReopensTheLabTheOwnerLastWorkedIn()
+    {
+        using var owner = factory.CreateClient();
+        var home = await ApiTestHelpers.RegisterAndAuthenticateLabAsync(owner, "lastlab");
+        var res = await owner.PostAsJsonAsync("/api/v1/auth/labs", new CreateBranchLabRequest("فرع الزمالك", null, "Cairo", "Zamalek", NewPhone()));
+        var branch = (await res.Content.ReadFromJsonAsync<OwnedLabDto>())!;
+        await ApiTestHelpers.ApproveLabAsync(owner, branch.TenantId);
+        await Switch(owner, branch.TenantId, home.RefreshToken);
+
+        using var again = factory.CreateClient();
+        var login = await (await again.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(home.User.Email, ApiTestHelpers.DefaultPassword)))
+            .Content.ReadFromJsonAsync<AuthResponse>();
+        Assert.Equal(branch.TenantId, login!.User.TenantId);
+    }
+
+    [Fact]
     public async Task OnlyTheOwner_CanSwitch_AndOnlyToTheirOwnLabs()
     {
         using var owner = factory.CreateClient();

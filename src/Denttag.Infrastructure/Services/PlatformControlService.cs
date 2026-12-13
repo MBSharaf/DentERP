@@ -74,7 +74,7 @@ public sealed class PlatformControlService(
             ct);
 
         var now = DateTimeOffset.UtcNow;
-        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var monthStart = LabClock.StartOfMonthUtc(now);
         var sixMonthsAgo = monthStart.AddMonths(-5);
 
         // Slim SQL projection on Laboratories (never pull branding JSON blobs across 5,000+ labs!)
@@ -334,7 +334,8 @@ public sealed class PlatformControlService(
                     : lab.SubscriptionStatus.ToString();
 
         var doctorsCount = await db.Doctors.AsNoTracking().CountAsync(d => d.TenantId == tenantId, ct);
-        var staffCount = await userManager.Users.AsNoTracking().CountAsync(u => u.TenantId == tenantId, ct);
+        var branchOwnerIds = await db.LabOwnerships.AsNoTracking().Where(o => o.TenantId == tenantId).Select(o => o.UserId).ToListAsync(ct);
+        var staffCount = await userManager.Users.AsNoTracking().CountAsync(u => u.TenantId == tenantId || branchOwnerIds.Contains(u.Id), ct);
         var totalCases = await db.DentalCases.AsNoTracking().CountAsync(c => c.TenantId == tenantId, ct);
         var activeCases = await db.DentalCases.AsNoTracking().CountAsync(
             c => c.TenantId == tenantId && c.Status != CaseStatus.Delivered && c.Status != CaseStatus.Completed && c.Status != CaseStatus.Cancelled, ct);
@@ -996,7 +997,7 @@ public sealed class PlatformControlService(
             ct);
 
         var now = DateTimeOffset.UtcNow;
-        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var monthStart = LabClock.StartOfMonthUtc(now);
         var quarterStart = monthStart.AddMonths(-2);
 
         var allPayments = await db.SubscriptionPayments.AsNoTracking()

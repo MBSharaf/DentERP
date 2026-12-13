@@ -21,7 +21,7 @@ public sealed class InventoryService(
     public async Task<InventoryOverviewDto> GetOverviewAsync(CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
-        var monthStart = new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var monthStart = LabClock.StartOfMonthUtc(now);
 
         // Pure SQL scalar aggregations (never materialize full InventoryItems / Purchases / SupplierPayments tables into RAM!)
         var activeItemsQ = db.InventoryItems.AsNoTracking().Where(i => i.IsActive);

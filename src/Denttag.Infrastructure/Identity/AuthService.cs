@@ -81,6 +81,11 @@ public sealed class AuthService(
 
         await userManager.ResetAccessFailedCountAsync(user);
 
+        // An owner of several labs carries on in the lab they last switched to, not always the home lab.
+        var lastLab = await LastSwitchedLabAsync(user, ct);
+        if (lastLab is not null)
+            return await IssueAuthResponseAsync(user, lastLab, request.DeviceInfo, ct, lastLab.Id);
+
         Laboratory? lab = null;
         if (user.TenantId.HasValue)
         {
@@ -100,6 +105,27 @@ public sealed class AuthService(
         }
 
         return await IssueAuthResponseAsync(user, lab, request.DeviceInfo, ct);
+    }
+
+    /// <summary>
+    /// The branch an owner last switched to, read from the <c>LabSwitched</c> audit entry; null when the owner
+    /// has no branches, last chose the home lab, or that branch is no longer theirs or no longer active.
+    /// </summary>
+    private async Task<Laboratory?> LastSwitchedLabAsync(AppUser user, CancellationToken ct)
+    {
+        if (user.Role != AppRoles.LabOwner || !await db.LabOwnerships.AnyAsync(o => o.UserId == user.Id, ct))
+            return null;
+
+        var lastId = await db.AuditLogs.AsNoTracking()
+            .Where(a => a.ActorUserId == user.Id && a.Action == "LabSwitched")
+            .OrderByDescending(a => a.CreatedAtUtc)
+            .Select(a => a.TenantId)
+            .FirstOrDefaultAsync(ct);
+        if (lastId is not { } tenantId || tenantId == user.TenantId || !await LabOwnershipRules.OwnsAsync(db, user, tenantId, ct))
+            return null;
+
+        var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, ct);
+        return lab is { IsActive: true } ? lab : null;
     }
 
     public async Task<AuthResponse> RegisterLabAsync(RegisterLabRequest request, CancellationToken ct = default)

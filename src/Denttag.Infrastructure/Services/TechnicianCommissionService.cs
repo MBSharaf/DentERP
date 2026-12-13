@@ -1,3 +1,4 @@
+using Denttag.Application.Common;
 using System.Text.Json;
 using ClosedXML.Excel;
 using Denttag.Application.Abstractions;
@@ -113,7 +114,7 @@ public sealed class TechnicianCommissionService(
     {
         var tenantId = tenantContext.GetRequiredTenantId();
         var now = DateTimeOffset.UtcNow;
-        var periodStart = fromUtc ?? new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var periodStart = fromUtc ?? LabClock.StartOfMonthUtc(now);
         var periodEnd = toUtc ?? now;
         if (periodEnd < periodStart)
             (periodStart, periodEnd) = (periodEnd, periodStart);

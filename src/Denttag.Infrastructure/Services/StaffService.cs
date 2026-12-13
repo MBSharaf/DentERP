@@ -24,7 +24,9 @@ public sealed class StaffService(
     public async Task<PagedResult<StaffMemberDto>> ListAsync(PagedQuery query, CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
-        var q = userManager.Users.AsNoTracking().Where(u => u.TenantId == tenantId);
+        // A branch has no accounts of its own for the owner: they are linked through LabOwnerships.
+        var ownerIds = await db.LabOwnerships.AsNoTracking().Where(o => o.TenantId == tenantId).Select(o => o.UserId).ToListAsync(ct);
+        var q = userManager.Users.AsNoTracking().Where(u => u.TenantId == tenantId || ownerIds.Contains(u.Id));
         var total = await q.CountAsync(ct);
 
         var users = await q

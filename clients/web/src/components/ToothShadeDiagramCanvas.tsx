@@ -437,8 +437,8 @@ export function ToothShadeDiagramCanvas({
         <div>
           <p className="text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
             {isAr
-              ? 'مخطط سنة سنترال للكتابة وتوزيع الألوان (يُحفظ ويُطبع على تذكرة A5 + QR)'
-              : 'Central Incisor Shade & Notes Diagram (Saved & Printed on A5 QR Ticket)'}
+              ? 'مخطط سنة سنترال للكتابة وتوزيع الألوان (يُحفظ ويُطبع على تذكرة A6 + QR)'
+              : 'Central Incisor Shade & Notes Diagram (Saved & Printed on A6 QR Ticket)'}
           </p>
           <p className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
             {tool === 'text'

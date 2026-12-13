@@ -1,3 +1,4 @@
+using Denttag.Application.Common;
 using System.Text.Json;
 using Denttag.Application.Abstractions;
 using Denttag.Application.Cases;
@@ -553,7 +554,7 @@ public sealed class RemakeService(
     public async Task<RemakeReportDto> GetReportAsync(DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, CancellationToken ct = default)
     {
         var now = DateTimeOffset.UtcNow;
-        var from = fromUtc ?? new DateTimeOffset(now.Year, now.Month, 1, 0, 0, 0, TimeSpan.Zero);
+        var from = fromUtc ?? LabClock.StartOfMonthUtc(now);
         var to = toUtc ?? now;
         if (to < from) (from, to) = (to, from);
 

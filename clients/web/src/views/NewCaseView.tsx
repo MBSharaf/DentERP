@@ -20,6 +20,7 @@ import {
   MAX_UPLOAD_BYTES,
   ProductionStage,
   VITA_SHADES,
+  fmtDate,
   fmtMoney,
   pickLang,
 } from '../api/enums'
@@ -85,6 +86,9 @@ interface NewCaseViewProps {
   onCaseCreated: (caseId: string) => void
 }
 
+const DEFAULT_TURNAROUND_DAYS = 4
+const MS_PER_DAY = 86_400_000
+
 export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const t = translations[lang]
   const queryClient = useQueryClient()
@@ -96,7 +100,9 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     user?.role === 'Supervisor' ||
     Boolean(user?.permissions?.canAssignTechnicians)
 
-  const defaultDue = new Date(Date.now() + 4 * 86_400_000).toISOString().slice(0, 10)
+  // Calendar days are the lab's (Cairo), not UTC: a case logged after 22:00 UTC belongs to the next day.
+  const [todayIso] = useState(() => fmtDate(new Date().toISOString()))
+  const [defaultDue] = useState(() => fmtDate(new Date(Date.now() + DEFAULT_TURNAROUND_DAYS * MS_PER_DAY).toISOString()))
   const [doctorId, setDoctorId] = useState('')
   const [clinicId, setClinicId] = useState('')
   const [initialTechId, setInitialTechId] = useState('')
@@ -110,7 +116,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const [diagramResetKey, setDiagramResetKey] = useState(0)
   const [serviceId, setServiceId] = useState('')
   const [isMockup, setIsMockup] = useState(false)
-  const [selectedTeeth, setSelectedTeeth] = useState<string[]>(['11', '12', '21'])
+  const [selectedTeeth, setSelectedTeeth] = useState<string[]>([])
   const [shade, setShade] = useState('A2')
   const [impression, setImpression] = useState<number>(0)
   const [deposit, setDeposit] = useState<number>(0)
@@ -432,7 +438,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
             <div className="flex items-center justify-between border-b pb-3" style={{ borderColor: 'var(--border-hairline)' }}>
               <h2 className="font-display text-lg font-bold">{t.caseTitle}</h2>
               <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {t.createdDate}: <bdi dir="ltr" className="font-mono-code font-medium">{new Date().toISOString().slice(0, 10)}</bdi>
+                {t.createdDate}: <bdi dir="ltr" className="font-mono-code font-medium">{todayIso}</bdi>
               </span>
             </div>
 

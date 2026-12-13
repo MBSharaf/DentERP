@@ -2238,13 +2238,26 @@ interface PreviewJournal {
   tenantId: string
   entryNumber: string
   entryDateUtc: string
-  sourceType: 'Manual' | 'ManualReversal'
+  /** 'Manual' and 'ManualReversal' are stored; the rest are derived from invoices, payments and expenses. */
+  sourceType: string
   description: string
   reversesEntryId: string | null
   lines: { accountCode: string; debit: number; credit: number; doctorId: string | null; costCenterId: string | null; memo: string | null }[]
 }
 
 /** The standard chart of accounts, as the server seeds it. */
+/** Treasury ledger codes by treasury account (cash, wallets, bank). */
+const TREASURY_CODES = ['1101', '1102', '1103'] as const
+const PREVIEW_CHEQUE_PENDING = 1
+const PREVIEW_CHEQUE_DUE_DAYS = 18
+const PREVIEW_MS_PER_DAY = 86_400_000
+
+/** Sample fixed assets shown in the preview (read-only). */
+const PREVIEW_FIXED_ASSETS = [
+  { id: 'fa-furnace', name: 'فرن زيركون', category: 'معدات', purchaseDate: '2026-01-10', cost: 180000, salvageValue: 20000, usefulLifeMonths: 60 },
+  { id: 'fa-scanner', name: 'سكانر موديلات', category: 'أجهزة رقمية', purchaseDate: '2026-04-01', cost: 95000, salvageValue: 5000, usefulLifeMonths: 36 },
+]
+
 const PREVIEW_ACCOUNTS: { code: string; nameAr: string; nameEn: string; accountType: number }[] = [
   { code: '1101', nameAr: 'الخزنة (كاش)', nameEn: 'Cash drawer', accountType: 0 },
   { code: '1102', nameAr: 'إنستا باي والمحافظ', nameEn: 'InstaPay & wallets', accountType: 0 },
@@ -4022,7 +4035,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   if (caseJobTicketMatch && method === 'GET') {
     const c = db.cases.find((x) => x.id === caseJobTicketMatch[1])
     const doc = db.doctors.find((d) => d.id === c?.doctorId)
-    return buildMinimalPdfResponse(`${c?.caseNumber || 'ticket'}-A5.pdf`, `JOB TICKET: ${c?.caseNumber || ''}`, [
+    return buildMinimalPdfResponse(`${c?.caseNumber || 'ticket'}-A6.pdf`, `JOB TICKET: ${c?.caseNumber || ''}`, [
       `Lab: ${db.tenants.find((t) => t.id === c?.tenantId)?.nameEn || 'Denttag Lab'}`,
       `Doctor: ${doc?.fullNameEn || ''}`,
       `Patient: ${c?.patientName || ''}`,
@@ -4363,6 +4376,20 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   ].sort((a, b) => a.code.localeCompare(b.code))
   const centersOf = () => (db.costCenters ??= []).filter((c) => c.tenantId === tenantId)
   const journalsOf = () => (db.manualJournals ??= []).filter((j) => j.tenantId === tenantId)
+  // The automatic entries the server posts for invoices, payments and expenses, derived on the fly.
+  const line = (accountCode: string, debit: number, credit: number, doctorId: string | null = null) => ({ accountCode, debit, credit, doctorId, costCenterId: null, memo: null })
+  const autoJournals = (): PreviewJournal[] => [
+    ...db.invoices
+      .filter((i) => i.tenantId === tenantId && i.status !== InvoiceStatus.Voided)
+      .map((i) => ({ id: `auto-${i.id}`, tenantId, entryNumber: `AUTO-${i.invoiceNumber}`, entryDateUtc: i.issueDateUtc, sourceType: 'Invoice', description: i.invoiceNumber, reversesEntryId: null, lines: [line('1200', i.totalAmount, 0, i.doctorId), line('4100', 0, i.totalAmount)] })),
+    ...db.payments
+      .filter((p) => p.tenantId === tenantId && !p.isReversed)
+      .map((p) => ({ id: `auto-${p.id}`, tenantId, entryNumber: `AUTO-${p.receiptNumber}`, entryDateUtc: p.paymentDateUtc, sourceType: 'Payment', description: p.receiptNumber, reversesEntryId: null, lines: [line(TREASURY_CODES[treasuryOfMethod(p.method)], p.amount, 0), line('1200', 0, p.amount, p.doctorId)] })),
+    ...db.expenses
+      .filter((e) => e.tenantId === tenantId && !e.isReversed)
+      .map((e) => ({ id: `auto-${e.id}`, tenantId, entryNumber: `AUTO-${e.id.slice(-6).toUpperCase()}`, entryDateUtc: e.expenseDateUtc, sourceType: 'Expense', description: `${e.vendorName} — ${e.description}`, reversesEntryId: null, lines: [line(e.accountCode, e.amount, 0), line(TREASURY_CODES[treasuryOfMethod(e.paymentMethod)], 0, e.amount)] })),
+  ]
+  const allJournals = () => [...journalsOf(), ...autoJournals()]
   const journalDto = (j: PreviewJournal) => {
     const accounts = allAccounts()
     return {
@@ -4435,7 +4462,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     const account = allAccounts().find((a) => a.code === code)
     if (!account) return jsonRes({ title: 'Not found' }, 404)
     let balance = 0
-    const items = journalsOf()
+    const items = allJournals()
       .sort((a, b) => a.entryDateUtc.localeCompare(b.entryDateUtc))
       .flatMap((j) => j.lines.filter((l) => l.accountCode === code).map((l) => ({ j, l })))
       .map(({ j, l }) => {
@@ -4477,12 +4504,12 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       return jsonRes(journalDto(entry), 201)
     }
     if (jrnMatch[1]) {
-      const j = journalsOf().find((x) => x.id === jrnMatch[1])
+      const j = allJournals().find((x) => x.id === jrnMatch[1])
       return j ? jsonRes(journalDto(j)) : jsonRes({ title: 'Not found' }, 404)
     }
     const source = qs.get('sourceType')
     const search = qs.get('search')?.trim()
-    const items = journalsOf()
+    const items = allJournals()
       .filter((j) => !source || j.sourceType === source)
       .filter((j) => !search || j.entryNumber.includes(search) || j.description.includes(search))
       .sort((a, b) => b.entryDateUtc.localeCompare(a.entryDateUtc))
@@ -4491,8 +4518,26 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   }
 
   // -------------------- CHEQUES, FIXED ASSETS, STATEMENTS (preview: read-only) --------------------
-  if (pathname === '/api/v1/payments/cheques' && method === 'GET') return jsonRes({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
-  if (pathname === '/api/v1/fixed-assets' && method === 'GET') return jsonRes({ items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0 })
+  if (pathname === '/api/v1/payments/cheques' && method === 'GET') {
+    const doc = db.doctors.find((d) => d.tenantId === tenantId)
+    const due = new Date(Date.now() + PREVIEW_CHEQUE_DUE_DAYS * PREVIEW_MS_PER_DAY).toISOString().slice(0, 10)
+    const items = doc
+      ? [{ id: 'chq-preview', receiptNumber: 'RCPT-2026-00042', doctorNameAr: doc.fullNameAr, doctorNameEn: doc.fullNameEn, amount: 12500, referenceNumber: '004417', chequeDueDate: due, chequeBankName: 'البنك الأهلي المصري', chequeStatus: PREVIEW_CHEQUE_PENDING, isReversed: false }]
+      : []
+    return jsonRes({ items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1 })
+  }
+  if (pathname === '/api/v1/fixed-assets' && method === 'GET') {
+    const today = cairoToday()
+    const items = PREVIEW_FIXED_ASSETS.map((a) => {
+      const monthly = Math.round(((a.cost - a.salvageValue) / a.usefulLifeMonths) * 100) / 100
+      const [ty, tm] = today.split('-').map(Number)
+      const [py, pm] = a.purchaseDate.split('-').map(Number)
+      const months = Math.min(a.usefulLifeMonths, Math.max(0, (ty - py) * 12 + (tm - pm)))
+      const accumulated = Math.round(monthly * months * 100) / 100
+      return { ...a, monthlyDepreciation: monthly, accumulatedDepreciation: accumulated, bookValue: a.cost - accumulated, depreciatedThrough: today, isFullyDepreciated: months >= a.usefulLifeMonths, isDisposed: false, disposedOn: null, disposalProceeds: null }
+    })
+    return jsonRes({ items, page: 1, pageSize: 20, totalCount: items.length, totalPages: 1 })
+  }
   if (pathname === '/api/v1/accounting/year-close' && method === 'GET') return jsonRes([])
   if (pathname === '/api/v1/accounting/balance-sheet' && method === 'GET') {
     const cash = db.payments.filter((p) => p.tenantId === tenantId && !p.isReversed).reduce((s, p) => s + p.amount, 0)
