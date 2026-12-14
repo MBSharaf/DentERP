@@ -6,30 +6,28 @@ using Denttag.Application.Platform;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
 using Denttag.Domain.Exceptions;
+using Denttag.Infrastructure.Identity;
 using Denttag.Infrastructure.Persistence;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
 
 namespace Denttag.Infrastructure.Payments;
 
 /// <summary>
-/// Online subscription payments through Paymob: the lab starts a checkout, pays on Paymob's hosted page,
-/// and Paymob's signed server callback activates the package. Nothing is activated from the browser redirect.
+/// Subscription payments by InstaPay or mobile wallet: the lab transfers the amount to the platform's number
+/// and reports the transaction number here; platform staff check their phone and approve or reject it.
+/// Only an approval activates the package.
 /// </summary>
 public sealed class SubscriptionCheckoutService(
     AppDbContext db,
     ICurrentUser currentUser,
-    IPaymobGateway gateway,
+    UserManager<AppUser> userManager,
     IPlatformControlService platform,
-    INotificationService notifications,
-    IOptions<PaymobOptions> options,
-    ILogger<SubscriptionCheckoutService> logger) : ISubscriptionCheckoutService
+    INotificationService notifications) : ISubscriptionCheckoutService
 {
-    public const string PaymentMethodName = "Paymob";
-    private const string NotApplicable = "NA";
+    private const string AllStatuses = "All";
 
-    public async Task<CheckoutSessionDto> StartAsync(StartCheckoutRequest request, CancellationToken ct = default)
+    public async Task<CheckoutStatusDto> SubmitAsync(SubmitPaymentRequest request, CancellationToken ct = default)
     {
         if (!AppRoles.CanViewSubscription(currentUser.Role))
             throw new TenantViolationException("فقط صاحب المعمل أو المسئول يقدر يدفع الاشتراك.");
@@ -37,12 +35,12 @@ public sealed class SubscriptionCheckoutService(
         var plan = SubscriptionPlanCatalog.FindPaidPlan(request.PlanCode)
                    ?? throw new DomainRuleException("كود الباقة غير صحيح. اختر QUARTERLY أو SEMIANNUAL أو ANNUAL.", "invalid_plan");
 
-        if (!gateway.IsConfigured)
-            throw new DomainRuleException("الدفع الأونلاين لسه مش متفعّل. تواصل مع الدعم الفني.", "payments_not_configured");
-
         var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
         var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                   ?? throw new NotFoundException(nameof(Laboratory), tenantId);
+
+        if (await db.SubscriptionCheckouts.AnyAsync(c => c.TenantId == tenantId && c.Status == CheckoutStatus.Pending, ct))
+            throw new DomainRuleException("عندك دفعة لسه بنراجعها. استنى تأكيدها قبل ما تبعت دفعة تانية.", "payment_already_pending");
 
         decimal discount = 0m;
         string? promoCode = null;
@@ -55,40 +53,25 @@ public sealed class SubscriptionCheckoutService(
             promoCode = promo.Code;
         }
 
-        var checkout = SubscriptionCheckout.Start(
-            tenantId, plan, promoCode, discount, currentUser.UserId ?? Guid.Empty, currentUser.FullName, DateTimeOffset.UtcNow);
-        if (checkout.AmountCents <= 0)
-            throw new DomainRuleException("قيمة الباقة بعد الخصم صفر، تواصل مع الدعم لتفعيلها.", "zero_amount_checkout");
-
-        var user = currentUser.UserId is { } userId
-            ? await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, ct)
-            : null;
-        var (firstName, lastName) = SplitName(user?.FullName ?? currentUser.FullName);
-
-        var intention = await gateway.CreateIntentionAsync(new PaymobIntentionRequest(
-            checkout.Id,
-            checkout.AmountCents,
-            $"Denttag {plan.NameEn}",
-            firstName,
-            lastName,
-            FirstFilled(user?.Email, lab.Email),
-            FirstFilled(user?.PhoneNumber, lab.PhonePrimary)), ct);
-
-        checkout.PaymobIntentionId = intention.IntentionId;
-        checkout.PaymobOrderId = intention.OrderId;
+        var checkout = SubscriptionCheckout.Submit(
+            tenantId, plan, promoCode, discount, request.Method, request.TransferReference, request.SenderPhone,
+            currentUser.UserId ?? Guid.Empty, currentUser.FullName, DateTimeOffset.UtcNow);
         db.SubscriptionCheckouts.Add(checkout);
+        db.AuditLogs.Add(Audit(checkout, "SubscriptionPaymentSubmitted", checkout.CreatedByUserId, checkout.CreatedByName, AppRoles.LabOwner, null));
         await db.SaveChangesAsync(ct);
 
-        return new CheckoutSessionDto(
-            checkout.Id, gateway.BuildCheckoutUrl(intention.ClientSecret), plan.Code, plan.NameAr, checkout.AmountEgp);
+        await notifications.NotifyPlatformTeamAsync(
+            "Billing", "Info",
+            $"دفعة جديدة للمراجعة — {lab.NameAr}",
+            $"معمل «{lab.NameAr}» بيقول إنه حوّل {checkout.AmountEgp:0} ج.م ({MethodNameAr(checkout.PaymentMethod)}) لـ «{plan.NameAr}». رقم العملية: {checkout.TransferReference}.",
+            "platform-finance", checkout.Id.ToString(), ct);
+
+        return MapStatus(checkout, null);
     }
 
     public async Task<CheckoutStatusDto> GetMyCheckoutAsync(Guid checkoutId, CancellationToken ct = default)
     {
-        if (!AppRoles.CanViewSubscription(currentUser.Role))
-            throw new TenantViolationException("Access restricted to Lab Owner or Supervisor.");
-
-        var tenantId = currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
+        var tenantId = RequireLabViewer();
         var checkout = await db.SubscriptionCheckouts.AsNoTracking()
                            .FirstOrDefaultAsync(c => c.Id == checkoutId && c.TenantId == tenantId, ct)
                        ?? throw new NotFoundException(nameof(SubscriptionCheckout), checkoutId);
@@ -101,98 +84,64 @@ public sealed class SubscriptionCheckoutService(
         return MapStatus(checkout, endsAt);
     }
 
-    public async Task<PaymobWebhookOutcome> HandlePaymobWebhookAsync(string rawJson, string? hmac, CancellationToken ct = default)
+    public async Task<PagedResult<CheckoutStatusDto>> ListMineAsync(PagedQuery query, CancellationToken ct = default)
     {
-        JsonDocument doc;
-        try
-        {
-            doc = JsonDocument.Parse(rawJson);
-        }
-        catch (JsonException)
-        {
-            return PaymobWebhookOutcome.Ignored;
-        }
+        var tenantId = RequireLabViewer();
+        var source = db.SubscriptionCheckouts.AsNoTracking().Where(c => c.TenantId == tenantId);
+        var total = await source.CountAsync(ct);
+        var rows = await source
+            .OrderByDescending(c => c.CreatedAtUtc)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .ToListAsync(ct);
 
-        using (doc)
-        {
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object
-                || !root.TryGetProperty("obj", out var obj)
-                || obj.ValueKind != JsonValueKind.Object
-                || !string.Equals(StringAt(root, "type"), "TRANSACTION", StringComparison.OrdinalIgnoreCase))
-                return PaymobWebhookOutcome.Ignored;
-
-            if (!PaymobSignature.VerifyTransaction(obj, hmac, options.Value.HmacSecret))
-            {
-                logger.LogWarning("Rejected a Paymob callback with an invalid HMAC.");
-                return PaymobWebhookOutcome.InvalidSignature;
-            }
-
-            var checkout = await FindCheckoutAsync(obj, ct);
-            if (checkout is null)
-                return PaymobWebhookOutcome.Ignored;
-
-            var transactionId = StringAt(obj, "id");
-            var succeeded = BoolAt(obj, "success") && !BoolAt(obj, "pending")
-                            && !BoolAt(obj, "is_refunded") && !BoolAt(obj, "is_voided");
-            if (!succeeded)
-            {
-                if (BoolAt(obj, "pending"))
-                    return PaymobWebhookOutcome.Ignored;
-                return await FailAsync(checkout, transactionId, FailureReasonOf(obj), ct);
-            }
-
-            var amountCents = obj.TryGetProperty("amount_cents", out var amount) && amount.TryGetInt64(out var cents) ? cents : -1;
-            bool firstSuccess;
-            try
-            {
-                firstSuccess = checkout.MarkPaid(transactionId, amountCents, DateTimeOffset.UtcNow);
-            }
-            catch (DomainRuleException ex) when (ex.Code == "checkout_amount_mismatch")
-            {
-                logger.LogError("Paymob paid {Paid} piastres for checkout {Checkout}, expected {Expected}.",
-                    amountCents, checkout.Id, checkout.AmountCents);
-                return await FailAsync(checkout, transactionId, $"Amount mismatch: paid {amountCents} piastres", ct);
-            }
-
-            if (!firstSuccess)
-                return PaymobWebhookOutcome.AlreadyProcessed;
-
-            return await ActivateAsync(checkout, ct);
-        }
+        return PagedResult<CheckoutStatusDto>.Create(
+            rows.Select(c => MapStatus(c, null)).ToList(), query.NormalizedPage, query.NormalizedPageSize, total);
     }
 
-    internal static CheckoutStatusDto MapStatus(SubscriptionCheckout c, DateTimeOffset? subscriptionEndsAt) => new(
-        c.Id, c.Status.ToString(), c.PlanCode, c.PlanNameAr, c.AmountEgp, c.FailureReason,
-        c.CreatedAtUtc, c.PaidAtUtc, subscriptionEndsAt);
-
-    private async Task<SubscriptionCheckout?> FindCheckoutAsync(JsonElement obj, CancellationToken ct)
+    public async Task<PagedResult<PaymentReviewDto>> ListForReviewAsync(PaymentReviewQuery query, CancellationToken ct = default)
     {
-        obj.TryGetProperty("order", out var order);
-        // special_reference (our checkout id) comes back as the order's merchant_order_id.
-        if (Guid.TryParse(StringAt(order, "merchant_order_id"), out var checkoutId))
+        await RequirePaymentApproverAsync(ct);
+
+        var source = db.SubscriptionCheckouts.AsNoTracking();
+        var status = string.IsNullOrWhiteSpace(query.Status) ? nameof(CheckoutStatus.Pending) : query.Status.Trim();
+        if (!string.Equals(status, AllStatuses, StringComparison.OrdinalIgnoreCase))
         {
-            var byId = await db.SubscriptionCheckouts.FirstOrDefaultAsync(c => c.Id == checkoutId, ct);
-            if (byId is not null)
-                return byId;
+            if (!Enum.TryParse<CheckoutStatus>(status, ignoreCase: true, out var parsed))
+                throw new DomainRuleException("حالة غير معروفة. استخدم Pending أو Paid أو Failed أو All.", "invalid_status");
+            source = source.Where(c => c.Status == parsed);
         }
 
-        var orderId = StringAt(order, "id");
-        return string.IsNullOrEmpty(orderId)
-            ? null
-            : await db.SubscriptionCheckouts.FirstOrDefaultAsync(c => c.PaymobOrderId == orderId, ct);
+        var total = await source.CountAsync(ct);
+        var rows = await source
+            .OrderBy(c => c.Status == CheckoutStatus.Pending ? 0 : 1)
+            .ThenByDescending(c => c.CreatedAtUtc)
+            .Skip(query.Skip)
+            .Take(query.NormalizedPageSize)
+            .Join(db.Laboratories.AsNoTracking(), c => c.TenantId, l => l.Id, (c, l) => new { Checkout = c, l.NameAr })
+            .ToListAsync(ct);
+
+        return PagedResult<PaymentReviewDto>.Create(
+            rows.Select(r => MapReview(r.Checkout, r.NameAr)).ToList(), query.NormalizedPage, query.NormalizedPageSize, total);
     }
 
-    private async Task<PaymobWebhookOutcome> ActivateAsync(SubscriptionCheckout checkout, CancellationToken ct)
+    public async Task<PaymentReviewDto> ApproveAsync(Guid checkoutId, CancellationToken ct = default)
     {
-        var plan = SubscriptionPlanCatalog.FindAnyPlan(checkout.PlanCode)
-                   ?? throw new DomainRuleException("Unknown plan on a paid checkout.", "invalid_plan");
+        await RequirePaymentApproverAsync(ct);
+
+        var checkout = await db.SubscriptionCheckouts.FirstOrDefaultAsync(c => c.Id == checkoutId, ct)
+                       ?? throw new NotFoundException(nameof(SubscriptionCheckout), checkoutId);
         var lab = await db.Laboratories.FirstOrDefaultAsync(l => l.Id == checkout.TenantId, ct)
                   ?? throw new NotFoundException(nameof(Laboratory), checkout.TenantId);
 
-        var now = checkout.PaidAtUtc ?? DateTimeOffset.UtcNow;
+        var now = DateTimeOffset.UtcNow;
+        if (!checkout.Approve(currentUser.FullName, now))
+            return MapReview(checkout, lab.NameAr);
+
+        var plan = SubscriptionPlanCatalog.FindAnyPlan(checkout.PlanCode)
+                   ?? throw new DomainRuleException("Unknown plan on a paid checkout.", "invalid_plan");
         var (wasEarly, starts, ends) = lab.ActivatePaidPlan(
-            plan, $"{plan.NameAr} · Paymob ({checkout.PaymobTransactionId}) — {checkout.AmountEgp:0} EGP", now);
+            plan, $"{plan.NameAr} · {checkout.PaymentMethod} ({checkout.TransferReference}) — {checkout.AmountEgp:0} EGP", now);
 
         if (!string.IsNullOrWhiteSpace(checkout.PromoCode))
         {
@@ -208,34 +157,16 @@ public sealed class SubscriptionCheckoutService(
             PlanNameAr = plan.NameAr,
             DurationDays = plan.DurationDays,
             AmountEgp = checkout.AmountEgp,
-            PaymentMethod = PaymentMethodName,
-            ReferenceNumber = checkout.PaymobTransactionId ?? checkout.Id.ToString(),
+            PaymentMethod = checkout.PaymentMethod,
+            ReferenceNumber = checkout.TransferReference,
             WasEarlyRenewal = wasEarly,
             PeriodStartsAtUtc = starts,
             PeriodEndsAtUtc = ends,
             PaidByName = checkout.CreatedByName,
             PaidAtUtc = now,
         });
-
-        db.AuditLogs.Add(new AuditLog
-        {
-            TenantId = lab.Id,
-            ActorUserId = checkout.CreatedByUserId,
-            ActorName = checkout.CreatedByName,
-            ActorRole = AppRoles.LabOwner,
-            Action = "SubscriptionPaid",
-            EntityType = nameof(SubscriptionCheckout),
-            EntityId = checkout.Id.ToString(),
-            DetailsJson = JsonSerializer.Serialize(new
-            {
-                plan = plan.Code,
-                amountEgp = checkout.AmountEgp,
-                method = PaymentMethodName,
-                transactionId = checkout.PaymobTransactionId,
-                wasEarly,
-                endsAtUtc = ends,
-            }),
-        });
+        db.AuditLogs.Add(Audit(checkout, "SubscriptionPaid", currentUser.UserId, currentUser.FullName, currentUser.Role,
+            new { wasEarly, endsAtUtc = ends }));
 
         try
         {
@@ -243,92 +174,103 @@ public sealed class SubscriptionCheckoutService(
         }
         catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => e.Entity is SubscriptionCheckout))
         {
-            // A parallel retry of the same callback won the race and already activated the package.
-            return PaymobWebhookOutcome.AlreadyProcessed;
+            // Two staff members approved at the same moment; the other one already activated the package.
+            throw new DomainRuleException("الدفعة دي اتراجعت من حد تاني في نفس اللحظة. حدّث الصفحة.", "payment_review_conflict");
         }
 
         await notifications.NotifyRoleAsync(
             lab.Id, AppRoles.LabOwner, "Billing", "Success",
-            $"تم الدفع وتفعيل {plan.NameAr}",
-            $"وصلنا دفعتك ({checkout.AmountEgp:0} ج.م) واتفعّلت «{plan.NameAr}» لحد {ends:yyyy-MM-dd}.",
+            $"وصلتنا دفعتك واتفعّلت {plan.NameAr}",
+            $"اتأكدنا من تحويل {checkout.AmountEgp:0} ج.م واتفعّلت «{plan.NameAr}» لحد {ends:yyyy-MM-dd}. شكراً ليك.",
             "lab-billing", checkout.Id.ToString(), ct);
-        await notifications.NotifyPlatformTeamAsync(
-            "Billing", "Success",
-            $"دفع أونلاين — {lab.NameAr}",
-            $"معمل «{lab.NameAr}» دفع {checkout.AmountEgp:0} ج.م عن طريق Paymob لـ «{plan.NameAr}».",
-            "platform-finance", lab.Id.ToString(), ct);
 
-        return PaymobWebhookOutcome.Activated;
+        return MapReview(checkout, lab.NameAr);
     }
 
-    private async Task<PaymobWebhookOutcome> FailAsync(SubscriptionCheckout checkout, string transactionId, string reason, CancellationToken ct)
+    public async Task<PaymentReviewDto> RejectAsync(Guid checkoutId, RejectPaymentRequest request, CancellationToken ct = default)
     {
-        if (checkout.Status == CheckoutStatus.Paid)
-            return PaymobWebhookOutcome.AlreadyProcessed;
+        await RequirePaymentApproverAsync(ct);
 
-        checkout.MarkFailed(transactionId, reason);
-        db.AuditLogs.Add(new AuditLog
-        {
-            TenantId = checkout.TenantId,
-            ActorUserId = checkout.CreatedByUserId,
-            ActorName = checkout.CreatedByName,
-            ActorRole = AppRoles.LabOwner,
-            Action = "PaymobPaymentFailed",
-            EntityType = nameof(SubscriptionCheckout),
-            EntityId = checkout.Id.ToString(),
-            DetailsJson = JsonSerializer.Serialize(new { plan = checkout.PlanCode, transactionId, reason }),
-        });
+        var checkout = await db.SubscriptionCheckouts.FirstOrDefaultAsync(c => c.Id == checkoutId, ct)
+                       ?? throw new NotFoundException(nameof(SubscriptionCheckout), checkoutId);
+        var labName = await db.Laboratories.AsNoTracking().Where(l => l.Id == checkout.TenantId)
+            .Select(l => l.NameAr).FirstOrDefaultAsync(ct) ?? string.Empty;
 
+        var wasPending = checkout.Status == CheckoutStatus.Pending;
+        checkout.Reject(currentUser.FullName, request.Reason, DateTimeOffset.UtcNow);
+        if (!wasPending)
+            return MapReview(checkout, labName);
+
+        db.AuditLogs.Add(Audit(checkout, "SubscriptionPaymentRejected", currentUser.UserId, currentUser.FullName, currentUser.Role,
+            new { reason = checkout.FailureReason }));
         try
         {
             await db.SaveChangesAsync(ct);
         }
         catch (DbUpdateConcurrencyException ex) when (ex.Entries.Any(e => e.Entity is SubscriptionCheckout))
         {
-            return PaymobWebhookOutcome.AlreadyProcessed;
+            throw new DomainRuleException("الدفعة دي اتراجعت من حد تاني في نفس اللحظة. حدّث الصفحة.", "payment_review_conflict");
         }
 
-        return PaymobWebhookOutcome.Failed;
+        await notifications.NotifyRoleAsync(
+            checkout.TenantId, AppRoles.LabOwner, "Billing", "Warning",
+            "مقدرناش نأكد دفعتك",
+            $"دفعة {checkout.AmountEgp:0} ج.م (رقم العملية {checkout.TransferReference}) مقدرناش نلاقيها: {checkout.FailureReason}. راجع البيانات وابعتها تاني أو كلمنا.",
+            "lab-billing", checkout.Id.ToString(), ct);
+
+        return MapReview(checkout, labName);
     }
 
-    private static string FailureReasonOf(JsonElement obj)
+    internal static CheckoutStatusDto MapStatus(SubscriptionCheckout c, DateTimeOffset? subscriptionEndsAt) => new(
+        c.Id, c.Status.ToString(), c.PlanCode, c.PlanNameAr, c.AmountEgp, c.PaymentMethod, c.TransferReference, c.SenderPhone,
+        c.FailureReason, c.CreatedAtUtc, c.PaidAtUtc, c.ReviewedAtUtc, subscriptionEndsAt);
+
+    private static PaymentReviewDto MapReview(SubscriptionCheckout c, string labName) => new(
+        c.Id, c.TenantId, labName, c.Status.ToString(), c.PlanCode, c.PlanNameAr, c.OriginalPriceEgp, c.DiscountEgp, c.AmountEgp,
+        c.PromoCode, c.PaymentMethod, c.TransferReference, c.SenderPhone, c.CreatedByName, c.CreatedAtUtc,
+        c.FailureReason, c.ReviewedByName, c.ReviewedAtUtc);
+
+    private static string MethodNameAr(string method) =>
+        method == ManualPaymentMethods.Wallet ? "محفظة" : "إنستا باي";
+
+    private Guid RequireLabViewer()
     {
-        if (obj.TryGetProperty("data", out var data))
-        {
-            var message = StringAt(data, "message");
-            if (!string.IsNullOrWhiteSpace(message))
-                return message;
-        }
-
-        return "Payment declined";
+        if (!AppRoles.CanViewSubscription(currentUser.Role))
+            throw new TenantViolationException("Access restricted to Lab Owner or Supervisor.");
+        return currentUser.TenantId ?? throw new TenantViolationException("Laboratory context required.");
     }
 
-    private static string StringAt(JsonElement element, string name)
+    private async Task RequirePaymentApproverAsync(CancellationToken ct)
     {
-        if (element.ValueKind != JsonValueKind.Object || !element.TryGetProperty(name, out var value))
-            return string.Empty;
-        return value.ValueKind switch
-        {
-            JsonValueKind.String => value.GetString() ?? string.Empty,
-            JsonValueKind.Null or JsonValueKind.Undefined => string.Empty,
-            _ => value.GetRawText(),
-        };
+        const string denied = "ليست لديك صلاحية مراجعة مدفوعات الاشتراكات.";
+        if (!AppRoles.IsPlatformRole(currentUser.Role))
+            throw new TenantViolationException(denied);
+        if (currentUser.Role == AppRoles.PlatformAdmin)
+            return;
+
+        var uid = currentUser.UserId ?? throw new UnauthorizedAccessException("Not authenticated.");
+        var user = await userManager.FindByIdAsync(uid.ToString())
+                   ?? throw new UnauthorizedAccessException("User not found.");
+        if (!user.IsActive || !user.ResolvePlatformPermissions().CanApprovePayments)
+            throw new TenantViolationException(denied);
     }
 
-    private static bool BoolAt(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
-
-    private static (string First, string Last) SplitName(string? fullName)
+    private static AuditLog Audit(SubscriptionCheckout c, string action, Guid? actorId, string actorName, string? actorRole, object? extra) => new()
     {
-        var parts = (fullName ?? string.Empty).Split(' ', 2, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return parts.Length switch
+        TenantId = c.TenantId,
+        ActorUserId = actorId,
+        ActorName = actorName,
+        ActorRole = actorRole ?? string.Empty,
+        Action = action,
+        EntityType = nameof(SubscriptionCheckout),
+        EntityId = c.Id.ToString(),
+        DetailsJson = JsonSerializer.Serialize(new
         {
-            0 => (NotApplicable, NotApplicable),
-            1 => (parts[0], parts[0]),
-            _ => (parts[0], parts[1]),
-        };
-    }
-
-    private static string FirstFilled(params string?[] values) =>
-        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v))?.Trim() ?? NotApplicable;
+            plan = c.PlanCode,
+            amountEgp = c.AmountEgp,
+            method = c.PaymentMethod,
+            reference = c.TransferReference,
+            extra,
+        }),
+    };
 }

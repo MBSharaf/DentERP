@@ -149,26 +149,54 @@ export interface PlatformStaffItem {
 
 export type CheckoutStatusName = 'Pending' | 'Paid' | 'Failed'
 
-/** A Paymob payment attempt for a subscription package. */
+export type PaymentMethodName = 'InstaPay' | 'Wallet'
+
+/** A subscription payment the lab sent by InstaPay or wallet. Pending = under review, Failed = rejected. */
 export interface CheckoutStatus {
   checkoutId: string
   status: CheckoutStatusName
   planCode: string
   planNameAr: string
   amountEgp: number
+  paymentMethod: string
+  transferReference: string
+  senderPhone?: string | null
   failureReason?: string | null
   createdAtUtc: string
   paidAtUtc?: string | null
+  reviewedAtUtc?: string | null
   subscriptionEndsAtUtc?: string | null
 }
 
-/** Where to send the browser to pay on Paymob's hosted checkout. */
-export interface CheckoutSession {
+/** A reported transfer in the platform's review queue. */
+export interface PaymentReview {
   checkoutId: string
-  checkoutUrl: string
+  tenantId: string
+  labNameAr: string
+  status: CheckoutStatusName
   planCode: string
   planNameAr: string
+  originalPriceEgp: number
+  discountEgp: number
   amountEgp: number
+  promoCode?: string | null
+  paymentMethod: string
+  transferReference: string
+  senderPhone?: string | null
+  createdByName: string
+  createdAtUtc: string
+  failureReason?: string | null
+  reviewedByName?: string | null
+  reviewedAtUtc?: string | null
+}
+
+/** Body of every paginated list endpoint (PagedResult<T> on the server). */
+export interface PagedResult<T> {
+  items: T[]
+  page: number
+  pageSize: number
+  totalCount: number
+  totalPages: number
 }
 
 export interface PromoCodeItem {

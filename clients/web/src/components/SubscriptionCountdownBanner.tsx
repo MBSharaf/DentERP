@@ -9,7 +9,6 @@ import {
   HourglassHigh,
   LockSimple,
   PaperPlaneTilt,
-  ShieldCheck,
   SignOut,
   Tag,
   WarningCircle,
@@ -18,13 +17,13 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import {
   authedJson,
-  type CheckoutSession,
   type PromoValidationResult,
   type SubscriptionPlan,
   type TenantSubscription,
 } from '../api/client'
 import { fmtDate, fmtPrice } from '../api/enums'
 import { FlashSaleCountdown } from './FlashSaleCountdown'
+import { ManualPaymentForm } from './ManualPaymentForm'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 import { Button } from './ui/Button'
@@ -105,7 +104,7 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
   const [modalTab, setModalTab] = useState<'packages' | 'grace'>('packages')
   const [dailyPopupOpen, setDailyPopupOpen] = useState(false)
 
-  // Package checkout state (payment itself happens on Paymob's hosted page)
+  // Package choice; the lab then pays by InstaPay or wallet and reports the transfer
   const [selectedPlanCode, setSelectedPlanCode] = useState<string>(
     subscription.planCode && subscription.planCode !== 'TRIAL' && subscription.planCode !== 'MONTHLY' ? subscription.planCode : 'SEMIANNUAL',
   )
@@ -203,19 +202,6 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
       }
     },
     onError: (err) => setErrorMsg(err instanceof Error ? err.message : 'Promo check failed'),
-  })
-
-  const checkoutMutation = useMutation({
-    mutationFn: () =>
-      authedJson<CheckoutSession>('/api/v1/lab/subscription/checkout', {
-        method: 'POST',
-        body: JSON.stringify({
-          planCode: selectedPlan.code,
-          promoCode: appliedPromo?.isValid && appliedPromo.code ? appliedPromo.code : null,
-        }),
-      }),
-    // Leave the app for Paymob's hosted checkout; Paymob sends the browser back to /?checkout=<id>.
-    onSuccess: (session) => window.location.assign(session.checkoutUrl),
   })
 
   const effectiveFinalPrice =
@@ -419,49 +405,14 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
             )}
           </div>
 
-          {/* Online payment through Paymob: cards and mobile wallets, activated automatically */}
-          <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)' }}>
-            <p className="flex items-center gap-1.5 text-xs font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-              <ShieldCheck size={16} />
-              {lang === 'ar'
-                ? 'ادفع أونلاين بأمان عن طريق Paymob: كارت (فيزا / ماستركارد / ميزة) أو محفظة موبايل.'
-                : 'Pay securely online through Paymob: card (Visa / Mastercard / Meeza) or mobile wallet.'}
-            </p>
-            <p className="text-[11px] leading-5" style={{ color: 'var(--ink-secondary)' }}>
-              {lang === 'ar'
-                ? 'هتتحول لصفحة الدفع الخاصة بـ Paymob، وبعد نجاح الدفع الباقة بتتفعل تلقائياً في ثواني. بيانات الكارت مبتعديش على سيرفرات دنت تاج خالص.'
-                : "You'll be taken to Paymob's payment page; once it succeeds your package activates automatically within seconds. Card details never touch Denttag's servers."}
-            </p>
-            <button
-              type="button"
-              disabled={checkoutMutation.isPending || checkoutMutation.isSuccess}
-              onClick={() => {
-                setErrorMsg(null)
-                checkoutMutation.mutate()
-              }}
-              className="btn-coral inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-xs font-bold disabled:opacity-50"
-            >
-              <CreditCard size={16} />
-              {checkoutMutation.isPending || checkoutMutation.isSuccess
-                ? lang === 'ar' ? 'جاري التحويل لصفحة الدفع...' : 'Opening the payment page...'
-                : lang === 'ar'
-                  ? `ادفع ${fmtPrice(effectiveFinalPrice, lang)} أونلاين الآن`
-                  : `Pay ${fmtPrice(effectiveFinalPrice, lang)} online now`}
-            </button>
-            {/* Shown next to the button so it is visible on small screens without scrolling up */}
-            {checkoutMutation.isError && (
-              <div
-                role="alert"
-                className="rounded-xl border px-3.5 py-2.5 text-xs font-semibold leading-6"
-                style={{ backgroundColor: 'var(--bg-coral-tint)', borderColor: 'var(--accent-coral)', color: 'var(--accent-coral-ink)' }}
-              >
-                <WarningCircle size={15} className="inline me-1.5" />
-                {checkoutMutation.error instanceof Error
-                  ? checkoutMutation.error.message
-                  : lang === 'ar' ? 'تعذّر فتح صفحة الدفع' : 'Could not open the payment page'}
-              </div>
-            )}
-          </div>
+          {/* Payment by InstaPay or mobile wallet, confirmed by the platform team */}
+          <ManualPaymentForm
+            lang={lang}
+            planCode={selectedPlan.code}
+            planName={lang === 'ar' ? selectedPlan.nameAr : selectedPlan.nameEn}
+            promoCode={appliedPromo?.isValid && appliedPromo.code ? appliedPromo.code : null}
+            amountEgp={effectiveFinalPrice}
+          />
         </div>
       )}
 

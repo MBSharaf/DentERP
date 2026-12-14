@@ -169,7 +169,7 @@ export function CeoDashboardView({ lang, financeLocked = false, onNavigate }: Ce
           </p>
         </Card>
 
-        {/* 3. Grace-period requests waiting for a decision (payments themselves are automatic through Paymob) */}
+        {/* 3. Grace-period requests waiting for a decision (transfers are confirmed on the Platform Finance page) */}
         <Card
           className="cursor-pointer p-5"
           {...pressable(() => onNavigate('platform-grace'))}

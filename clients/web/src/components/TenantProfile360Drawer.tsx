@@ -358,21 +358,21 @@ export function TenantProfile360Drawer({
                     </div>
                   )}
 
-                  {/* Online payment attempts (Paymob) */}
+                  {/* Transfers the lab reported (InstaPay / wallet) */}
                   <div className="space-y-2">
-                    <h4 className="text-xs font-bold">{lang === 'ar' ? `محاولات الدفع أونلاين (${p.checkouts.length})` : `Online Payment Attempts (${p.checkouts.length})`}</h4>
+                    <h4 className="text-xs font-bold">{lang === 'ar' ? `التحويلات اللي بعتها المعمل (${p.checkouts.length})` : `Reported transfers (${p.checkouts.length})`}</h4>
                     {p.checkouts.length === 0 ? (
                       <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                        {lang === 'ar' ? 'المعمل ده لسه ما بدأش أي عملية دفع أونلاين.' : 'No online payment attempts yet.'}
+                        {lang === 'ar' ? 'المعمل ده لسه ما بعتش أي تحويل.' : 'No transfers reported yet.'}
                       </p>
                     ) : (
                       <div className="space-y-1.5">
                         {p.checkouts.map((c) => (
                           <div key={c.checkoutId} className="flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                             <div className="min-w-0">
-                              <p className="font-bold truncate">{c.planNameAr} · Paymob</p>
+                              <p className="font-bold truncate">{c.planNameAr} · {c.paymentMethod}</p>
                               <p className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                                {fmtDate(c.createdAtUtc)}
+                                {fmtDate(c.createdAtUtc)} · {c.transferReference}
                                 {c.failureReason ? ` · ${c.failureReason}` : ''}
                               </p>
                             </div>

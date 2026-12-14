@@ -1,67 +1,74 @@
+using Denttag.Application.Common;
+
 namespace Denttag.Application.Payments;
 
-/// <summary>Lab Owner/Supervisor starts paying for a package online.</summary>
-public sealed record StartCheckoutRequest(string PlanCode, string? PromoCode);
-
-/// <summary>Where to send the browser to pay: Paymob's hosted Unified Checkout.</summary>
-public sealed record CheckoutSessionDto(
-    Guid CheckoutId,
-    string CheckoutUrl,
+/// <summary>
+/// Lab Owner/Supervisor reports a subscription payment sent by InstaPay or mobile wallet.
+/// <paramref name="Method"/> is "InstaPay" or "Wallet"; <paramref name="TransferReference"/> is the receipt's transaction number.
+/// </summary>
+public sealed record SubmitPaymentRequest(
     string PlanCode,
-    string PlanNameAr,
-    decimal AmountEgp);
+    string? PromoCode,
+    string Method,
+    string TransferReference,
+    string? SenderPhone);
 
+/// <summary>One subscription payment as the lab sees it. Status: Pending (under review), Paid, or Failed (rejected).</summary>
 public sealed record CheckoutStatusDto(
     Guid CheckoutId,
     string Status,
     string PlanCode,
     string PlanNameAr,
     decimal AmountEgp,
+    string PaymentMethod,
+    string TransferReference,
+    string? SenderPhone,
     string? FailureReason,
     DateTimeOffset CreatedAtUtc,
     DateTimeOffset? PaidAtUtc,
+    DateTimeOffset? ReviewedAtUtc,
     DateTimeOffset? SubscriptionEndsAtUtc);
 
-/// <summary>What the gateway needs to open a Paymob payment intention.</summary>
-public sealed record PaymobIntentionRequest(
+/// <summary>A payment in the platform's review queue.</summary>
+public sealed record PaymentReviewDto(
     Guid CheckoutId,
-    long AmountCents,
-    string ItemName,
-    string BillingFirstName,
-    string BillingLastName,
-    string BillingEmail,
-    string BillingPhone);
+    Guid TenantId,
+    string LabNameAr,
+    string Status,
+    string PlanCode,
+    string PlanNameAr,
+    decimal OriginalPriceEgp,
+    decimal DiscountEgp,
+    decimal AmountEgp,
+    string? PromoCode,
+    string PaymentMethod,
+    string TransferReference,
+    string? SenderPhone,
+    string CreatedByName,
+    DateTimeOffset CreatedAtUtc,
+    string? FailureReason,
+    string? ReviewedByName,
+    DateTimeOffset? ReviewedAtUtc);
 
-public sealed record PaymobIntention(string IntentionId, string ClientSecret, string? OrderId);
-
-/// <summary>Talks to Paymob's Intention API. Implemented in Infrastructure; faked in tests.</summary>
-public interface IPaymobGateway
+/// <summary>Review queue filter. Status defaults to Pending; "All" lists everything.</summary>
+public sealed class PaymentReviewQuery : PagedQuery
 {
-    /// <summary>False until the Paymob keys are set (user-secrets or environment).</summary>
-    bool IsConfigured { get; }
-
-    Task<PaymobIntention> CreateIntentionAsync(PaymobIntentionRequest request, CancellationToken ct = default);
-
-    string BuildCheckoutUrl(string clientSecret);
+    public string? Status { get; set; }
 }
 
-public enum PaymobWebhookOutcome
-{
-    /// <summary>Signature failed: the request did not come from Paymob.</summary>
-    InvalidSignature = 0,
-    /// <summary>Not a transaction callback, or no checkout of ours matches it.</summary>
-    Ignored = 1,
-    Activated = 2,
-    AlreadyProcessed = 3,
-    Failed = 4,
-}
+public sealed record RejectPaymentRequest(string Reason);
 
 public interface ISubscriptionCheckoutService
 {
-    Task<CheckoutSessionDto> StartAsync(StartCheckoutRequest request, CancellationToken ct = default);
+    Task<CheckoutStatusDto> SubmitAsync(SubmitPaymentRequest request, CancellationToken ct = default);
 
     Task<CheckoutStatusDto> GetMyCheckoutAsync(Guid checkoutId, CancellationToken ct = default);
 
-    /// <summary>Paymob's "Transaction Processed" callback: raw JSON body plus the hmac query value.</summary>
-    Task<PaymobWebhookOutcome> HandlePaymobWebhookAsync(string rawJson, string? hmac, CancellationToken ct = default);
+    Task<PagedResult<CheckoutStatusDto>> ListMineAsync(PagedQuery query, CancellationToken ct = default);
+
+    Task<PagedResult<PaymentReviewDto>> ListForReviewAsync(PaymentReviewQuery query, CancellationToken ct = default);
+
+    Task<PaymentReviewDto> ApproveAsync(Guid checkoutId, CancellationToken ct = default);
+
+    Task<PaymentReviewDto> RejectAsync(Guid checkoutId, RejectPaymentRequest request, CancellationToken ct = default);
 }

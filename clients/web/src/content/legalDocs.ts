@@ -33,6 +33,8 @@ export const LEGAL_UPDATED_AT = '2026-12-07'
 
 export const SUPPORT_EMAIL = 'support@denttag.com'
 export const SUPPORT_PHONE = '01024549574'
+/** Subscriptions are paid by InstaPay or mobile wallet to this number. */
+export const PAYMENT_PHONE = SUPPORT_PHONE
 /** International form of SUPPORT_PHONE for tel: and WhatsApp links. */
 export const SUPPORT_PHONE_INTL = '+201024549574'
 export const OFFICE_ADDRESS: Record<Lang, string> = {

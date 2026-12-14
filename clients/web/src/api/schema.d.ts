@@ -6657,52 +6657,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/payments/paymob/webhook": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query?: {
-                    hmac?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Unauthorized */
-                401: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "text/plain": components["schemas"]["ProblemDetails"];
-                        "application/json": components["schemas"]["ProblemDetails"];
-                        "text/json": components["schemas"]["ProblemDetails"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/platform/ceo-dashboard": {
         parameters: {
             query?: never;
@@ -8742,6 +8696,130 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/subscription-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Status?: string;
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfPaymentReviewDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/subscription-payments/{checkoutId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    checkoutId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentReviewDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/subscription-payments/{checkoutId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    checkoutId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RejectPaymentRequest"];
+                    "text/json": components["schemas"]["RejectPaymentRequest"];
+                    "application/*+json": components["schemas"]["RejectPaymentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PaymentReviewDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/lab-approvals": {
         parameters: {
             query?: never;
@@ -9142,14 +9220,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/lab/subscription/checkout": {
+    "/api/v1/lab/subscription/payments": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        get: {
+            parameters: {
+                query?: {
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PagedResultOfCheckoutStatusDto"];
+                    };
+                };
+            };
+        };
         put?: never;
         post: {
             parameters: {
@@ -9160,9 +9265,9 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["StartCheckoutRequest"];
-                    "text/json": components["schemas"]["StartCheckoutRequest"];
-                    "application/*+json": components["schemas"]["StartCheckoutRequest"];
+                    "application/json": components["schemas"]["SubmitPaymentRequest"];
+                    "text/json": components["schemas"]["SubmitPaymentRequest"];
+                    "application/*+json": components["schemas"]["SubmitPaymentRequest"];
                 };
             };
             responses: {
@@ -9172,7 +9277,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["CheckoutSessionDto"];
+                        "application/json": components["schemas"]["CheckoutStatusDto"];
                     };
                 };
             };
@@ -9183,7 +9288,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/lab/subscription/checkouts/{checkoutId}": {
+    "/api/v1/lab/subscription/payments/{checkoutId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -10930,15 +11035,6 @@ export interface components {
             currentPassword: string;
             newPassword: string;
         };
-        CheckoutSessionDto: {
-            /** Format: uuid */
-            checkoutId: string;
-            checkoutUrl: string;
-            planCode: string;
-            planNameAr: string;
-            /** Format: double */
-            amountEgp: number | string;
-        };
         CheckoutStatusDto: {
             /** Format: uuid */
             checkoutId: string;
@@ -10947,11 +11043,16 @@ export interface components {
             planNameAr: string;
             /** Format: double */
             amountEgp: number | string;
+            paymentMethod: string;
+            transferReference: string;
+            senderPhone: null | string;
             failureReason: null | string;
             /** Format: date-time */
             createdAtUtc: string;
             /** Format: date-time */
             paidAtUtc: null | string;
+            /** Format: date-time */
+            reviewedAtUtc: null | string;
             /** Format: date-time */
             subscriptionEndsAtUtc: null | string;
         };
@@ -12436,6 +12537,19 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PagedResultOfCheckoutStatusDto: {
+            items: components["schemas"]["CheckoutStatusDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
         PagedResultOfContactMessageDto: {
             items: components["schemas"]["ContactMessageDto"][];
             /** Format: int32 */
@@ -12618,6 +12732,19 @@ export interface components {
             hasPreviousPage?: boolean;
             hasNextPage?: boolean;
         };
+        PagedResultOfPaymentReviewDto: {
+            items: components["schemas"]["PaymentReviewDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
         PagedResultOfPlatformAuditLogItemDto: {
             items: components["schemas"]["PlatformAuditLogItemDto"][];
             /** Format: int32 */
@@ -12777,6 +12904,33 @@ export interface components {
             count: number | string;
             /** Format: double */
             totalEgp: number | string;
+        };
+        PaymentReviewDto: {
+            /** Format: uuid */
+            checkoutId: string;
+            /** Format: uuid */
+            tenantId: string;
+            labNameAr: string;
+            status: string;
+            planCode: string;
+            planNameAr: string;
+            /** Format: double */
+            originalPriceEgp: number | string;
+            /** Format: double */
+            discountEgp: number | string;
+            /** Format: double */
+            amountEgp: number | string;
+            promoCode: null | string;
+            paymentMethod: string;
+            transferReference: string;
+            senderPhone: null | string;
+            createdByName: string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            failureReason: null | string;
+            reviewedByName: null | string;
+            /** Format: date-time */
+            reviewedAtUtc: null | string;
         };
         PayOutsourcingRequest: {
             /** Format: double */
@@ -13262,6 +13416,9 @@ export interface components {
         RejectLabRequest: {
             reason: string;
         };
+        RejectPaymentRequest: {
+            reason: string;
+        };
         RemakeBreakdownRowDto: {
             key: string;
             label: string;
@@ -13517,10 +13674,6 @@ export interface components {
         };
         StageActionType: number;
         StageStatus: number;
-        StartCheckoutRequest: {
-            planCode: string;
-            promoCode: null | string;
-        };
         StockAdjustmentRequest: {
             /** Format: uuid */
             inventoryItemId: string;
@@ -13565,6 +13718,13 @@ export interface components {
             subject: null | string;
             message: null | string;
             website: null | string;
+        };
+        SubmitPaymentRequest: {
+            planCode: string;
+            promoCode: null | string;
+            method: string;
+            transferReference: string;
+            senderPhone: null | string;
         };
         SubscriptionPaymentDto: {
             /** Format: uuid */

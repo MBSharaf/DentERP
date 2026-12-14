@@ -153,21 +153,21 @@ public sealed class AppDbContext(
         {
             b.HasKey(x => x.Id);
             b.HasIndex(x => new { x.TenantId, x.CreatedAtUtc });
-            b.HasIndex(x => x.PaymobOrderId);
+            b.HasIndex(x => new { x.Status, x.CreatedAtUtc });
             b.Property(x => x.PlanCode).HasMaxLength(32).IsRequired();
             b.Property(x => x.PlanNameAr).HasMaxLength(120).IsRequired();
             b.Property(x => x.OriginalPriceEgp).HasPrecision(18, 5);
             b.Property(x => x.DiscountEgp).HasPrecision(18, 5);
             b.Property(x => x.AmountEgp).HasPrecision(18, 5);
             b.Property(x => x.PromoCode).HasMaxLength(40);
-            b.Property(x => x.PaymobIntentionId).HasMaxLength(120);
-            b.Property(x => x.PaymobOrderId).HasMaxLength(60);
-            b.Property(x => x.PaymobTransactionId).HasMaxLength(60);
+            b.Property(x => x.PaymentMethod).HasMaxLength(20).IsRequired();
+            b.Property(x => x.TransferReference).HasMaxLength(SubscriptionCheckout.ReferenceMaxLength).IsRequired();
+            b.Property(x => x.SenderPhone).HasMaxLength(SubscriptionCheckout.PhoneMaxLength);
+            b.Property(x => x.ReviewedByName).HasMaxLength(160);
             b.Property(x => x.FailureReason).HasMaxLength(400);
             b.Property(x => x.CreatedByName).HasMaxLength(160);
-            // Paymob retries callbacks; two arriving together must not both activate the plan.
+            // Two staff members approving at the same moment must not both activate the plan.
             b.Property(x => x.Status).IsConcurrencyToken();
-            b.Ignore(x => x.AmountCents);
         });
 
         modelBuilder.Entity<PromoCode>(b =>

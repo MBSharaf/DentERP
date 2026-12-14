@@ -87,8 +87,33 @@ public sealed class AuditLogsController(IAuditLogQueryService auditService) : Co
 [Route("api/v1/admin/tenants")]
 [Authorize(Policy = PermissionPolicies.PlatformTeam)]
 [Produces("application/json")]
-public sealed class AdminTenantsController(ITenantOnboardingService onboardingService, ILabApprovalService labApprovals) : ControllerBase
+public sealed class AdminTenantsController(
+    ITenantOnboardingService onboardingService,
+    ILabApprovalService labApprovals,
+    ISubscriptionCheckoutService payments) : ControllerBase
 {
+    /// <summary>Subscription transfers the labs reported (status defaults to Pending).</summary>
+    [HttpGet("/api/v1/admin/subscription-payments")]
+    [ProducesResponseType(typeof(PagedResult<PaymentReviewDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<PaymentReviewDto>>> ListSubscriptionPayments(
+        [FromQuery] PaymentReviewQuery query,
+        CancellationToken ct) =>
+        Ok(await payments.ListForReviewAsync(query, ct));
+
+    /// <summary>The money arrived: activates the package.</summary>
+    [HttpPost("/api/v1/admin/subscription-payments/{checkoutId:guid}/approve")]
+    [ProducesResponseType(typeof(PaymentReviewDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PaymentReviewDto>> ApproveSubscriptionPayment(Guid checkoutId, CancellationToken ct) =>
+        Ok(await payments.ApproveAsync(checkoutId, ct));
+
+    [HttpPost("/api/v1/admin/subscription-payments/{checkoutId:guid}/reject")]
+    [ProducesResponseType(typeof(PaymentReviewDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PaymentReviewDto>> RejectSubscriptionPayment(
+        Guid checkoutId,
+        [FromBody] RejectPaymentRequest request,
+        CancellationToken ct) =>
+        Ok(await payments.RejectAsync(checkoutId, request, ct));
+
     /// <summary>New lab sign-ups waiting for the platform (status defaults to PendingApproval).</summary>
     [HttpGet("/api/v1/admin/lab-approvals")]
     [ProducesResponseType(typeof(PagedResult<LabApprovalRequestDto>), StatusCodes.Status200OK)]
@@ -179,18 +204,25 @@ public sealed class LabSubscriptionController(
     public async Task<ActionResult<TenantSubscriptionDto>> Get(CancellationToken ct) =>
         Ok(await onboardingService.GetMySubscriptionAsync(ct));
 
-    /// <summary>Starts an online payment; the browser is then sent to Paymob's hosted checkout.</summary>
-    [HttpPost("checkout")]
-    [ProducesResponseType(typeof(CheckoutSessionDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<CheckoutSessionDto>> StartCheckout(
-        [FromBody] StartCheckoutRequest request,
-        CancellationToken ct) =>
-        Ok(await checkouts.StartAsync(request, ct));
-
-    /// <summary>Status of one of this lab's payments, polled by the page Paymob returns to.</summary>
-    [HttpGet("checkouts/{checkoutId:guid}")]
+    /// <summary>Reports an InstaPay / wallet transfer. The package activates once the platform confirms it.</summary>
+    [HttpPost("payments")]
     [ProducesResponseType(typeof(CheckoutStatusDto), StatusCodes.Status200OK)]
-    public async Task<ActionResult<CheckoutStatusDto>> GetCheckout(Guid checkoutId, CancellationToken ct) =>
+    public async Task<ActionResult<CheckoutStatusDto>> SubmitPayment(
+        [FromBody] SubmitPaymentRequest request,
+        CancellationToken ct) =>
+        Ok(await checkouts.SubmitAsync(request, ct));
+
+    /// <summary>This lab's reported payments, newest first.</summary>
+    [HttpGet("payments")]
+    [ProducesResponseType(typeof(PagedResult<CheckoutStatusDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<PagedResult<CheckoutStatusDto>>> ListPayments(
+        [FromQuery] PagedQuery query,
+        CancellationToken ct) =>
+        Ok(await checkouts.ListMineAsync(query, ct));
+
+    [HttpGet("payments/{checkoutId:guid}")]
+    [ProducesResponseType(typeof(CheckoutStatusDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CheckoutStatusDto>> GetPayment(Guid checkoutId, CancellationToken ct) =>
         Ok(await checkouts.GetMyCheckoutAsync(checkoutId, ct));
 
     [HttpGet("validate-promo")]

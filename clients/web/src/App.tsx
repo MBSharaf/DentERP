@@ -59,7 +59,6 @@ import { LabLogo } from './components/LabLogo'
 import { EmailUnverifiedBanner, EmailVerifyLinkNotice } from './components/EmailVerification'
 import { isValidNavKey, NotificationBell } from './components/NotificationBell'
 import { SiteFooter } from './components/SiteFooter'
-import { PaymobReturnNotice } from './components/PaymobReturnNotice'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { PageSkeleton } from './components/Skeleton'
 import { canRoleViewSubscription, SubscriptionCountdownBanner, subscriptionNeedsAttention } from './components/SubscriptionCountdownBanner'
@@ -1028,8 +1027,6 @@ export function App() {
             <SubscriptionCountdownBanner lang={lang} subscription={user.subscription} />
           )}
 
-          {/* Result of a Paymob checkout after the hosted payment page sends the browser back */}
-          {!isPlatformTeam && <PaymobReturnNotice lang={lang} />}
 
           {/* Email confirmation: the result of an emailed link, or a reminder with a resend button */}
           <EmailVerifyLinkNotice lang={lang} />

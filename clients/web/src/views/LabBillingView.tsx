@@ -1,5 +1,9 @@
-import { CreditCard, Crown, Headset, ShieldCheck } from '../components/icons'
+import { useQuery } from '@tanstack/react-query'
+import { Crown, DeviceMobile, Headset, Receipt } from '../components/icons'
+import { authedJson, type CheckoutStatus, type PagedResult } from '../api/client'
 import { fmtDate, fmtMoney } from '../api/enums'
+import { CHECKOUT_STATUS_LABEL, CHECKOUT_STATUS_STYLE, MY_PAYMENTS_KEY } from '../lib/checkoutStatus'
+import { PAYMENT_PHONE } from '../content/legalDocs'
 import { Card } from '../components/ui/Card'
 import { SubscriptionCountdownBanner, subscriptionNeedsAttention } from '../components/SubscriptionCountdownBanner'
 import { useAuth } from '../context/AuthContext'
@@ -13,6 +17,11 @@ interface LabBillingViewProps {
 export function LabBillingView({ lang, onContactBillingSupport }: LabBillingViewProps) {
   const { user } = useAuth()
   const payments = user?.subscription?.paymentHistory ?? []
+  const reported = useQuery({
+    queryKey: [...MY_PAYMENTS_KEY, 'history'],
+    queryFn: () => authedJson<PagedResult<CheckoutStatus>>('/api/v1/lab/subscription/payments?pageSize=10'),
+  })
+  const transfers = reported.data?.items ?? []
 
   return (
     <div className="space-y-4">
@@ -51,19 +60,66 @@ export function LabBillingView({ lang, onContactBillingSupport }: LabBillingView
         </button>
       </div>
 
-      {/* How paying works: online only, through Paymob */}
+      {/* How paying works: InstaPay or mobile wallet to the platform's number, confirmed by the team */}
       <Card className="p-4 sm:p-5 space-y-2">
         <h3 className="font-display flex items-center gap-1.5 text-sm font-bold">
-          <ShieldCheck size={18} style={{ color: 'var(--brand-teal-ink)' }} />
-          {lang === 'ar' ? 'الدفع أونلاين عن طريق Paymob' : 'Online payment through Paymob'}
+          <DeviceMobile size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+          {lang === 'ar' ? 'الدفع بإنستا باي أو المحفظة' : 'Paying by InstaPay or mobile wallet'}
         </h3>
-        <p className="flex items-start gap-1.5 text-xs leading-6" style={{ color: 'var(--ink-secondary)' }}>
-          <CreditCard size={16} className="mt-1 shrink-0" />
-          {lang === 'ar'
-            ? 'اختار باقتك من زرار "الباقات وتجديد الاشتراك" فوق، وادفع بالكارت (فيزا / ماستركارد / ميزة) أو محفظة الموبايل على صفحة Paymob الآمنة. الباقة بتتفعل تلقائياً أول ما الدفع ينجح، ولو دفعت قبل ما اشتراكك يخلص المدة الجديدة بتتضاف بعد الحالية.'
-            : 'Pick a package from "Packages & Renewal" above and pay by card (Visa / Mastercard / Meeza) or mobile wallet on the secure Paymob page. The package activates automatically once the payment succeeds; paying early adds the new period after the current one.'}
+        <p className="text-xs leading-6" style={{ color: 'var(--ink-secondary)' }}>
+          {lang === 'ar' ? (
+            <>
+              اختار باقتك من زرار "الباقات وتجديد الاشتراك" فوق، وحوّل المبلغ على الرقم{' '}
+              <span dir="ltr" className="font-num font-bold">{PAYMENT_PHONE}</span>{' '}
+              بإنستا باي أو أي محفظة موبايل، وبعدين اكتب رقم العملية. بنأكد التحويل ونفعّل الباقة في نفس اليوم في مواعيد العمل، ولو دفعت قبل ما اشتراكك يخلص المدة الجديدة بتتضاف بعد الحالية.
+            </>
+          ) : (
+            <>
+              Pick a package from "Packages & Renewal" above, send the amount to{' '}
+              <span dir="ltr" className="font-num font-bold">{PAYMENT_PHONE}</span>{' '}
+              by InstaPay or any mobile wallet, then enter the transaction number. We confirm the transfer and activate the package the same day during working hours; paying early adds the new period after the current one.
+            </>
+          )}
         </p>
       </Card>
+
+      {/* Transfers the lab reported, with their review status */}
+      {transfers.length > 0 && (
+        <Card className="p-4 sm:p-5 space-y-3">
+          <h3 className="font-display flex items-center gap-1.5 text-sm font-bold">
+            <Receipt size={17} style={{ color: 'var(--brand-teal-ink)' }} />
+            {lang === 'ar' ? 'التحويلات اللي بعتها' : 'Transfers you reported'}
+          </h3>
+          <ul className="space-y-2">
+            {transfers.map((c) => (
+              <li
+                key={c.checkoutId}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border p-3 text-xs"
+                style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+              >
+                <div className="min-w-0">
+                  <p className="font-bold">{c.planNameAr}</p>
+                  <p className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                    {fmtDate(c.createdAtUtc)} · {c.paymentMethod === 'Wallet' ? (lang === 'ar' ? 'محفظة' : 'Wallet') : 'InstaPay'} ({c.transferReference})
+                  </p>
+                  {c.status === 'Failed' && c.failureReason && (
+                    <p className="mt-0.5 text-[11px] font-semibold" style={{ color: 'var(--accent-coral-ink)' }}>
+                      {lang === 'ar' ? 'سبب الرفض: ' : 'Reason: '}
+                      {c.failureReason}
+                    </p>
+                  )}
+                </div>
+                <div className="shrink-0 text-end">
+                  <p className="font-num font-bold">{fmtMoney(c.amountEgp, lang)}</p>
+                  <span className="rounded-full px-2 py-0.5 text-[9px] font-bold" style={CHECKOUT_STATUS_STYLE[c.status]}>
+                    {CHECKOUT_STATUS_LABEL[c.status][lang]}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {/* Confirmed Subscription Payments Ledger */}
       <Card className="p-4 sm:p-5 space-y-3">

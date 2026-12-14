@@ -1914,8 +1914,8 @@ function buildInitialDb(): PreviewDb {
       planNameAr: 'الباقة الشهرية',
       durationDays: 30,
       amountEgp: 2000,
-      paymentMethod: 'Paymob',
-      referenceNumber: 'PMB-9948217',
+      paymentMethod: 'InstaPay',
+      referenceNumber: 'IPN-9948217',
       wasEarlyRenewal: false,
       periodStartsAtUtc: isoOffsetDays(-7),
       periodEndsAtUtc: isoOffsetDays(23),
@@ -1929,8 +1929,8 @@ function buildInitialDb(): PreviewDb {
       planNameAr: 'باقة 6 شهور',
       durationDays: 180,
       amountEgp: 9500,
-      paymentMethod: 'Paymob',
-      referenceNumber: 'PMB-2026-4410',
+      paymentMethod: 'Wallet',
+      referenceNumber: 'VC-2026-4410',
       wasEarlyRenewal: false,
       periodStartsAtUtc: isoOffsetDays(-55),
       periodEndsAtUtc: isoOffsetDays(125),
@@ -1947,9 +1947,24 @@ function buildInitialDb(): PreviewDb {
       planCode: 'MONTHLY',
       planNameAr: 'الباقة الشهرية',
       amountEgp: 2000,
+      paymentMethod: 'InstaPay',
+      transferReference: 'IPN-9948217',
       createdAtUtc: isoOffsetDays(-7, 10),
       paidAtUtc: isoOffsetDays(-7, 10),
+      reviewedAtUtc: isoOffsetDays(-7, 12),
       subscriptionEndsAtUtc: isoOffsetDays(23),
+    },
+    {
+      checkoutId: 'chk-pending-1',
+      tenantId: 'tenant-cairo',
+      status: 'Pending',
+      planCode: 'QUARTERLY',
+      planNameAr: 'باقة 3 شهور',
+      amountEgp: 4700,
+      paymentMethod: 'Wallet',
+      transferReference: 'VC-771204',
+      senderPhone: '01011112222',
+      createdAtUtc: isoOffsetDays(0, 9),
     },
   ]
 
@@ -2058,10 +2073,10 @@ function buildInitialDb(): PreviewDb {
       targetScope: 'platform',
       category: 'Payment',
       severity: 'Warning',
-      titleAr: 'دفعة أونلاين جديدة عبر Paymob',
-      bodyAr: 'دفع «معمل النيل الرقمي للأسنان» 2,000 ج.م أونلاين واتفعّلت الباقة تلقائياً.',
+      titleAr: 'دفعة جديدة للمراجعة — معمل القاهرة الدقيق',
+      bodyAr: '«معمل القاهرة الدقيق» بيقول إنه حوّل 4,700 ج.م (محفظة) لباقة 3 شهور. رقم العملية: VC-771204.',
       actionRoute: 'platform-finance',
-      entityId: 'chk-paid-1',
+      entityId: 'chk-pending-1',
       isRead: false,
       createdAtUtc: isoOffsetDays(0, 8),
     },
@@ -5024,7 +5039,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     return buildCsvExcelResponse('Denttag-Technician-Commissions.csv', ['Technician', 'Specialty', 'Cases', 'Units', 'Remakes', 'Quality %', 'Gross EGP', 'Remake Deduction', 'Net Payout EGP'], rows)
   }
 
-  // -------------------- LAB SUBSCRIPTION & PAYMOB CHECKOUT --------------------
+  // -------------------- LAB SUBSCRIPTION & WALLET PAYMENTS --------------------
 
   if (pathname === '/api/v1/lab/subscription/validate-promo' && method === 'GET') {
     const code = (qs.get('code') ?? '').trim().toUpperCase()
@@ -5047,12 +5062,64 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
     } satisfies PromoValidationResult)
   }
 
-  // The preview has no payment gateway, so it never activates a plan: real payment only happens on Paymob's page.
-  if (pathname === '/api/v1/lab/subscription/checkout' && method === 'POST') {
-    return errRes('دي نسخة عرض تجريبية ومفيهاش دفع حقيقي. في النسخة الرسمية بيتم تحويلك لصفحة Paymob الآمنة تدخل بيانات الكارت أو المحفظة، والباقة مش بتتفعل غير بعد ما Paymob يأكد إن الفلوس اتدفعت فعلاً.', 503)
+  // The preview only records the report: a plan activates when the platform team confirms the transfer.
+  if (pathname === '/api/v1/lab/subscription/payments' && method === 'POST') {
+    const body = getJsonBody<{ planCode?: string; method?: string; transferReference?: string; senderPhone?: string | null }>(init)
+    if (db.checkouts.some((c) => c.tenantId === tenantId && c.status === 'Pending')) {
+      return errRes('عندك دفعة لسه بنراجعها. استنى تأكيدها قبل ما تبعت دفعة تانية.')
+    }
+    const plan = AVAILABLE_PLANS.find((p) => p.code === body.planCode) ?? AVAILABLE_PLANS[0]
+    const record: CheckoutStatus & { tenantId: string } = {
+      checkoutId: uid('chk'),
+      tenantId,
+      status: 'Pending',
+      planCode: plan.code,
+      planNameAr: plan.nameAr,
+      amountEgp: plan.priceEgp,
+      paymentMethod: body.method === 'Wallet' ? 'Wallet' : 'InstaPay',
+      transferReference: (body.transferReference ?? '').trim(),
+      senderPhone: body.senderPhone ?? null,
+      createdAtUtc: new Date().toISOString(),
+    }
+    db.checkouts.unshift(record)
+    const { tenantId: _owner, ...dto } = record
+    return jsonRes(dto)
   }
 
-  const checkoutMatch = /^\/api\/v1\/lab\/subscription\/checkouts\/([^/]+)$/.exec(pathname)
+  if (pathname === '/api/v1/lab/subscription/payments' && method === 'GET') {
+    const mine = db.checkouts.filter((c) => c.tenantId === tenantId).map(({ tenantId: _owner, ...c }) => c)
+    const pageSize = Number(qs.get('pageSize') ?? '20')
+    return jsonRes({ items: mine.slice(0, pageSize), page: 1, pageSize, totalCount: mine.length, totalPages: 1 })
+  }
+
+  if (pathname === '/api/v1/admin/subscription-payments' && method === 'GET') {
+    const pending = db.checkouts.filter((c) => c.status === 'Pending')
+    const items = pending.map((c) => ({
+      ...c,
+      labNameAr: db.tenants.find((t) => t.id === c.tenantId)?.nameAr ?? '',
+      originalPriceEgp: c.amountEgp,
+      discountEgp: 0,
+      createdByName: db.tenants.find((t) => t.id === c.tenantId)?.ownerFullName ?? '',
+    }))
+    return jsonRes({ items, page: 1, pageSize: items.length, totalCount: items.length, totalPages: 1 })
+  }
+
+  const reviewMatch = /^\/api\/v1\/admin\/subscription-payments\/([^/]+)\/(approve|reject)$/.exec(pathname)
+  if (reviewMatch && method === 'POST') {
+    const c = db.checkouts.find((x) => x.checkoutId === reviewMatch[1])
+    if (!c) return errRes('الدفعة غير موجودة', 404)
+    if (reviewMatch[2] === 'approve') {
+      c.status = 'Paid'
+      c.paidAtUtc = new Date().toISOString()
+    } else {
+      c.status = 'Failed'
+      c.failureReason = getJsonBody<{ reason?: string }>(init).reason ?? ''
+    }
+    c.reviewedAtUtc = new Date().toISOString()
+    return jsonRes(c)
+  }
+
+  const checkoutMatch = /^\/api\/v1\/lab\/subscription\/payments\/([^/]+)$/.exec(pathname)
   if (checkoutMatch && method === 'GET') {
     const c = db.checkouts.find((x) => x.checkoutId === checkoutMatch[1] && x.tenantId === tenantId)
     if (!c) return errRes('عملية الدفع غير موجودة', 404)
@@ -5222,7 +5289,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
 
   if (pathname === '/api/v1/platform/finance' && method === 'GET') {
     const cashAll = db.subscriptionPayments.reduce((s, p) => s + p.amountEgp, 0)
-    const paymob = db.subscriptionPayments.filter((p) => p.paymentMethod === 'Paymob')
+    const byMethod = (m: string) => db.subscriptionPayments.filter((p) => p.paymentMethod === m)
     const fin: PlatformFinanceSummary = {
       mrrEgp: db.tenants.filter((t) => !t.isTrial).reduce((s, t) => s + t.monthlyPriceEgp, 0) + 6000,
       cashCollectedThisMonthEgp: cashAll,
@@ -5231,7 +5298,7 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
       totalPromoDiscountsGivenEgp: 500,
       confirmedPaymentsCount: db.subscriptionPayments.length,
       methodBreakdown: [
-        { method: 'Paymob', count: paymob.length, totalEgp: paymob.reduce((s, p) => s + p.amountEgp, 0) },
+        ...['InstaPay', 'Wallet'].map((m) => ({ method: m, count: byMethod(m).length, totalEgp: byMethod(m).reduce((s, p) => s + p.amountEgp, 0) })),
       ],
       planBreakdown: [
         { planCode: 'MONTHLY', planNameAr: 'الباقة الشهرية', labsCount: 1, revenueEgp: 2000 },

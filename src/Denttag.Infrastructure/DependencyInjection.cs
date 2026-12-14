@@ -187,10 +187,8 @@ public static class DependencyInjection
         services.AddScoped<IDataTransferService, DataTransferService>();
         services.AddHostedService<SmartReminderHostedService>();
 
-        services.Configure<PaymobOptions>(configuration.GetSection(PaymobOptions.SectionName));
         services.Configure<EmailOptions>(configuration.GetSection(EmailOptions.SectionName));
         services.AddSingleton<IEmailSender, SmtpEmailSender>();
-        services.AddHttpClient<IPaymobGateway, PaymobGateway>(client => client.Timeout = TimeSpan.FromSeconds(30));
         services.AddScoped<ISubscriptionCheckoutService, SubscriptionCheckoutService>();
 
         return services;

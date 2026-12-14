@@ -88,6 +88,40 @@ public static class ApiTestHelpers
         }
     }
 
+    /// <summary>POST as the seeded platform admin, without touching the client's own auth.</summary>
+    public static async Task<HttpResponseMessage> PlatformAdminPostAsync(HttpClient client, string url, object body)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var token = await PlatformAdminTokenAsync(client, forceNew: attempt > 0);
+            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            var res = await client.SendAsync(req);
+            if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized && attempt == 0)
+            {
+                res.Dispose();
+                continue;
+            }
+            return res;
+        }
+    }
+
+    /// <summary>Reports an InstaPay transfer as the lab, then confirms it as the platform admin.</summary>
+    public static async Task<Denttag.Application.Payments.CheckoutStatusDto> PaySubscriptionAsync(
+        HttpClient lab, string planCode, string? promoCode = null)
+    {
+        var submitted = await lab.PostAsJsonAsync("/api/v1/lab/subscription/payments",
+            new Denttag.Application.Payments.SubmitPaymentRequest(planCode, promoCode, "InstaPay", $"IPN-{Guid.NewGuid():N}"[..20], null));
+        if (!submitted.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Payment report failed ({(int)submitted.StatusCode}): {await submitted.Content.ReadAsStringAsync()}");
+        var payment = (await submitted.Content.ReadFromJsonAsync<Denttag.Application.Payments.CheckoutStatusDto>())!;
+
+        using var approved = await PlatformAdminPostAsync(lab, $"/api/v1/admin/subscription-payments/{payment.CheckoutId}/approve", new { });
+        if (!approved.IsSuccessStatusCode)
+            throw new InvalidOperationException($"Payment approval failed ({(int)approved.StatusCode}): {await approved.Content.ReadAsStringAsync()}");
+        return payment;
+    }
+
     // One admin sign-in shared by all tests (JWTs are valid on every test host), to stay under the auth rate limit.
     private static async Task<string> PlatformAdminTokenAsync(HttpClient client, bool forceNew)
     {

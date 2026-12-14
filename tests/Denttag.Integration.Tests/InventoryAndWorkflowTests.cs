@@ -8,6 +8,7 @@ using Denttag.Application.Cases;
 using Denttag.Application.Common;
 using Denttag.Application.Doctors;
 using Denttag.Application.Inventory;
+using Denttag.Application.Payments;
 using Denttag.Application.Platform;
 using Denttag.Application.Services;
 using Denttag.Application.Staff;
@@ -21,8 +22,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Denttag.Integration.Tests;
 
-public sealed class InventoryAndWorkflowTests(PaymobTestFactory factory)
-    : IClassFixture<PaymobTestFactory>
+public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> factory)
+    : IClassFixture<WebApplicationFactory<Program>>
 {
     [Fact]
     public void FileSignatureValidator_EnforcesStrict50MbMaxCap()
@@ -281,8 +282,8 @@ public sealed class InventoryAndWorkflowTests(PaymobTestFactory factory)
         var expiredTechLogin = await techClient.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest(techEmail, "Staff@123"));
         Assert.Equal(HttpStatusCode.Unauthorized, expiredTechLogin.StatusCode);
 
-        // 6. Owner pays the 6-Month Package online (9,000 EGP = 6 paid + 2 free months) -> unlocks immediately (240 days)
-        var pay6 = await factory.PayAsync(ownerClient, "SEMIANNUAL");
+        // 6. Owner pays the 6-Month Package by InstaPay (9,000 EGP = 6 paid + 2 free months) -> unlocks immediately (240 days)
+        var pay6 = await ApiTestHelpers.PaySubscriptionAsync(ownerClient, "SEMIANNUAL");
         Assert.Equal(9_000m, pay6.AmountEgp);
         var paid6Sub = await ownerClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
         Assert.Equal("SEMIANNUAL", paid6Sub!.PlanCode);
@@ -291,7 +292,7 @@ public sealed class InventoryAndWorkflowTests(PaymobTestFactory factory)
         Assert.Equal(HttpStatusCode.OK, (await ownerClient.GetAsync("/api/v1/cases")).StatusCode);
 
         // 7. Early payment stacking: paying Annual (18,750 EGP, 15 months) BEFORE expiry stacks +455 days AFTER the existing 240 (~695 days)
-        await factory.PayAsync(ownerClient, "ANNUAL");
+        await ApiTestHelpers.PaySubscriptionAsync(ownerClient, "ANNUAL");
         var stackedSub = await ownerClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
         Assert.Equal("ANNUAL", stackedSub!.PlanCode);
         Assert.Equal(18_750m, stackedSub.CurrentPlanPriceEgp);
@@ -300,7 +301,7 @@ public sealed class InventoryAndWorkflowTests(PaymobTestFactory factory)
     }
 
     [Fact]
-    public async Task PlatformControlCenter_CeoDashboard_Rbac_OnlinePayment_Promo_And_Broadcast_WorkEndToEnd()
+    public async Task PlatformControlCenter_CeoDashboard_Rbac_WalletPayment_Promo_And_Broadcast_WorkEndToEnd()
     {
         // 1. Login as CEO (PlatformAdmin)
         using var ceoClient = factory.CreateClient();
@@ -371,9 +372,14 @@ public sealed class InventoryAndWorkflowTests(PaymobTestFactory factory)
         Assert.Equal(1000m, promoCheck.DiscountAmountEgp);
         Assert.Equal(8000m, promoCheck.FinalPriceEgp); // 9,000 package - 1,000 promo
 
-        // Lab pays online with the promo code; Paymob's signed callback activates the 6-Month plan
-        var promoPayment = await factory.PayAsync(labClient, "SEMIANNUAL", promoCode);
+        // Lab reports an InstaPay transfer with the promo code; Billing confirms it and the 6-Month plan activates
+        var submitted = await labClient.PostAsJsonAsync("/api/v1/lab/subscription/payments",
+            new SubmitPaymentRequest("SEMIANNUAL", promoCode, "InstaPay", "IPN-PROMO-1", "01012345678"));
+        Assert.Equal(HttpStatusCode.OK, submitted.StatusCode);
+        var promoPayment = (await submitted.Content.ReadFromJsonAsync<CheckoutStatusDto>())!;
         Assert.Equal(8000m, promoPayment.AmountEgp);
+        var approved = await billingClient.PostAsync($"/api/v1/admin/subscription-payments/{promoPayment.CheckoutId}/approve", null);
+        Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
 
         var labSubAfter = await labClient.GetFromJsonAsync<TenantSubscriptionDto>("/api/v1/lab/subscription");
         Assert.Equal("SEMIANNUAL", labSubAfter!.PlanCode);

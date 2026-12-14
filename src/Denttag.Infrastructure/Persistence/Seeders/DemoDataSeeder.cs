@@ -431,8 +431,8 @@ public static class DemoDataSeeder
             {
                 db.PlatformAnnouncements.Add(new PlatformAnnouncement
                 {
-                    Title = "تحديث دنت تاج — الدفع أونلاين وكوبونات الخصم",
-                    Message = "تقدر دلوقتي تدفع اشتراكك أونلاين (كارت أو محفظة) من نافذة الاشتراك والباقة بتتفعل فوراً، واستخدم كود WELCOME500 لخصم 500 ج.م.",
+                    Title = "تحديث دنت تاج — الدفع بإنستا باي وكوبونات الخصم",
+                    Message = "تقدر تدفع اشتراكك بإنستا باي أو أي محفظة موبايل من نافذة الاشتراك، وبنفعّل الباقة أول ما نأكد التحويل. استخدم كود WELCOME500 لخصم 500 ج.م.",
                     Severity = "Info",
                     TargetTenantId = null,
                     IsActive = true,
@@ -500,7 +500,7 @@ public static class DemoDataSeeder
                         TargetRole = "PlatformTeam",
                         Category = "Billing",
                         Severity = "Info",
-                        TitleAr = "دفعة أونلاين جديدة عبر Paymob — معمل القاهرة الدقيق",
+                        TitleAr = "دفعة إنستا باي جديدة للمراجعة — معمل القاهرة الدقيق",
                         BodyAr = "تم دفع 9,500 ج.م أونلاين (باقة 6 شهور) واتفعّلت الباقة تلقائياً.",
                         ActionRoute = "platform-finance",
                     },

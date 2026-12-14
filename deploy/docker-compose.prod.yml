@@ -85,12 +85,6 @@ services:
       Storage__RootPath: "/data/storage"
       # Error tracking: empty DSN keeps Sentry off.
       Sentry__Dsn: "${SENTRY_DSN_API:-}"
-      # Online payments: empty keys keep the "Pay online" button off (the API answers payments_not_configured).
-      Paymob__SecretKey: "${PAYMOB_SECRET_KEY:-}"
-      Paymob__PublicKey: "${PAYMOB_PUBLIC_KEY:-}"
-      Paymob__HmacSecret: "${PAYMOB_HMAC_SECRET:-}"
-      Paymob__IntegrationIds: "${PAYMOB_INTEGRATION_IDS:-}"
-      Paymob__PublicAppUrl: "https://${DOMAIN}"
       # Transactional email (verification links, password-reset codes). Empty host keeps email off and
       # password resets go through the lab owner / platform team instead.
       Email__SmtpHost: "${SMTP_HOST:-}"

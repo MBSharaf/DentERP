@@ -304,7 +304,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
               </div>
               <p className="flex items-center gap-1.5 text-[11px] text-white/75">
                 <ShieldCheck size={15} className="shrink-0 text-[#9FD0D3]" />
-                {tr('شهر تجريبي مجاني · الدفع أونلاين بالكارت أو المحفظة عن طريق Paymob', '30-day free trial · pay online by card or wallet via Paymob')}
+                {tr('شهر تجريبي مجاني · الدفع بإنستا باي أو أي محفظة موبايل', '30-day free trial · pay by InstaPay or any mobile wallet')}
               </p>
             </div>
           </section>

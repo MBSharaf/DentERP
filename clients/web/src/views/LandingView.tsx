@@ -1076,9 +1076,9 @@ export function LandingView({
 
         <p className="mt-6 text-center text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
           {t(
-            'الدفع أونلاين بأمان تام عبر بوابة Paymob المرخصة (Visa / Mastercard / محافظ إلكترونية).',
-            'Secure online checkout via licensed Paymob gateway (Visa / Mastercard / Mobile Wallets).',
-            'Paiement sécurisé en ligne via Paymob (Visa / Mastercard / portefeuilles mobiles).',
+            'الدفع بإنستا باي أو أي محفظة موبايل (فودافون كاش، اتصالات كاش، أورانج كاش، وي باي)، من غير تجديد تلقائي.',
+            'Pay by InstaPay or any Egyptian mobile wallet (Vodafone Cash, Etisalat Cash, Orange Cash, WE Pay), with no auto-renewal.',
+            'Paiement par InstaPay ou portefeuille mobile égyptien, sans renouvellement automatique.',
           )}
         </p>
       </section>

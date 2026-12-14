@@ -33,7 +33,7 @@ public sealed class PlatformControlService(
     {
         "SubscriptionUpdated",
         "SubscriptionExtended",
-        "PaymobPaymentFailed",
+        "SubscriptionPaymentRejected",
         "GracePeriodApproved",
         "PlatformStaffCreated",
         "PlatformStaffUpdated",
@@ -254,13 +254,13 @@ public sealed class PlatformControlService(
 
         var alerts = recentSensitiveLogs.Select(a => new CeoSecurityAlertDto(
             a.Id,
-            a.Action is "SubscriptionUpdated" or "PlatformStaffRevoked" or "PaymobPaymentFailed" ? "High" : "Medium",
+            a.Action is "SubscriptionUpdated" or "PlatformStaffRevoked" or "SubscriptionPaymentRejected" ? "High" : "Medium",
             a.Action switch
             {
                 "SubscriptionUpdated" => "تعديل يدوي على اشتراك / تاريخ معمل",
                 "SubscriptionExtended" => "تمديد اشتراك يدوي من الإدارة",
                 "GracePeriodApproved" => "موافقة على مهلة دفع استثنائية",
-                "PaymobPaymentFailed" => "عملية دفع أونلاين مرفوضة من Paymob",
+                "SubscriptionPaymentRejected" => "دفعة اشتراك اترفضت (التحويل مش موجود)",
                 "PlatformStaffCreated" => "إضافة موظف جديد لإدارة المنصة",
                 "PlatformStaffUpdated" => "تعديل صلاحيات موظف منصة",
                 "PlatformStaffRevoked" => "طرد جلسات / إيقاف موظف منصة",

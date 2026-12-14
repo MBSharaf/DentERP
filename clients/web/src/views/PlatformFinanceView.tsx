@@ -16,9 +16,11 @@ import {
 } from '../api/client'
 import { fmtDate, fmtMoney } from '../api/enums'
 import { Card } from '../components/ui/Card'
+import { PaymentReviewQueue } from '../components/PaymentReviewQueue'
 import type { Lang } from '../i18n/translations'
 
-const PAYMOB_METHOD = 'Paymob'
+/** Subscription payments that arrive on the platform's phone. */
+const TRANSFER_METHODS = new Set(['InstaPay', 'Wallet'])
 
 export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lang; financeLocked?: boolean }) {
   const [methodFilter, setMethodFilter] = useState('')
@@ -43,7 +45,9 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
   }
 
   const f = financeQuery.data
-  const paymobBreakdown = f?.methodBreakdown.find((m) => m.method === PAYMOB_METHOD)
+  const transfers = (f?.methodBreakdown ?? []).filter((m) => TRANSFER_METHODS.has(m.method))
+  const transferTotal = transfers.reduce((sum, m) => sum + m.totalEgp, 0)
+  const transferCount = transfers.reduce((sum, m) => sum + m.count, 0)
   const chartData = (f?.monthlySeries ?? []).map((m) => ({
     name: lang === 'ar' ? m.labelAr : m.labelEn,
     cash: m.cashCollectedEgp,
@@ -71,8 +75,8 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
           </h2>
           <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
             {lang === 'ar'
-              ? 'متابعة كل الأموال الداخلة للمنصة، التحصيلات أونلاين عبر Paymob حسب الباقة، وخصومات الأكواد'
-              : 'Full incoming revenue ledger, online Paymob collections by plan, and promo discounts'}
+              ? 'تأكيد تحويلات المعامل، ومتابعة كل الأموال الداخلة للمنصة حسب الباقة، وخصومات الأكواد'
+              : 'Confirm lab transfers, and follow every payment by plan and promo discount'}
           </p>
         </div>
         <button
@@ -87,6 +91,9 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
             : lang === 'ar' ? 'تصدير التقرير المالي Excel' : 'Export Finance Excel'}
         </button>
       </div>
+
+      {/* Transfers waiting for confirmation come first: a lab is waiting on each one */}
+      <PaymentReviewQueue lang={lang} />
 
       {/* 4 Financial KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -117,16 +124,14 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
 
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
-            <span>{lang === 'ar' ? 'المحصّل أونلاين عن طريق Paymob' : 'Collected online via Paymob'}</span>
+            <span>{lang === 'ar' ? 'المحصّل بإنستا باي والمحافظ' : 'Collected by InstaPay & wallets'}</span>
             <CreditCard size={19} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
           <p className="font-num mt-2 text-2xl font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-            {fmtMoney(paymobBreakdown?.totalEgp ?? 0, lang)}
+            {fmtMoney(transferTotal, lang)}
           </p>
           <p className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            {lang === 'ar'
-              ? `${paymobBreakdown?.count ?? 0} عملية · التفعيل تلقائي بدون مراجعة يدوية`
-              : `${paymobBreakdown?.count ?? 0} payments · activated automatically`}
+            {lang === 'ar' ? `${transferCount} تحويل اتأكد` : `${transferCount} confirmed transfers`}
           </p>
         </Card>
 
@@ -228,7 +233,8 @@ export function PlatformFinanceView({ lang, financeLocked = false }: { lang: Lan
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             >
               <option value="">{lang === 'ar' ? 'كل وسائل الدفع' : 'All Methods'}</option>
-              <option value="Paymob">{lang === 'ar' ? 'أونلاين (Paymob)' : 'Online (Paymob)'}</option>
+              <option value="InstaPay">{lang === 'ar' ? 'إنستا باي' : 'InstaPay'}</option>
+              <option value="Wallet">{lang === 'ar' ? 'محفظة' : 'Wallet'}</option>
               <option value="Admin">Admin Activation</option>
             </select>
             <input
