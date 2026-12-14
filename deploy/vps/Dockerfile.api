@@ -1,0 +1,20 @@
+# Runtime-only API image for a shared server: the app is published on the build machine
+# (dotnet publish -c Release -o deploy/out/api) so the server never runs the .NET SDK.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /data/storage /data/dataprotection /data/logs && chown -R app:app /data /app
+USER app
+
+COPY --chown=app:app out/api/ ./
+
+ENV ASPNETCORE_URLS=http://+:8080 \
+    ASPNETCORE_ENVIRONMENT=Production \
+    Storage__RootPath=/data/storage
+
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD curl -fsS http://localhost:8080/health || exit 1
+
+ENTRYPOINT ["dotnet", "Denttag.Api.dll"]

@@ -15,7 +15,7 @@ mkdir -p "$BACKUP_DIR"
 echo "[1/3] Running SQL Server compressed CHECKSUM backup inside denttag-sql..."
 docker exec denttag-sql /opt/mssql-tools18/bin/sqlcmd \
   -S localhost -U sa -P "${SQL_SA_PASSWORD:?SQL_SA_PASSWORD is required}" -C -b \
-  -Q "BACKUP DATABASE [${DB_NAME}] TO DISK = N'/var/opt/mssql/backups/${BAK_NAME}' WITH COMPRESSION, CHECKSUM, INIT; RESTORE VERIFYONLY FROM DISK = N'/var/opt/mssql/backups/${BAK_NAME}' WITH CHECKSUM;"
+  -Q "BACKUP DATABASE [${DB_NAME}] TO DISK = N'/var/opt/mssql/backups/${BAK_NAME}' WITH CHECKSUM, INIT; RESTORE VERIFYONLY FROM DISK = N'/var/opt/mssql/backups/${BAK_NAME}' WITH CHECKSUM;"
 
 echo "[2/3] Writing last-backup.json for CEO System Health dashboard..."
 SIZE_BYTES=$(stat -c%s "${BACKUP_DIR}/${BAK_NAME}" 2>/dev/null || echo 0)

@@ -1,0 +1,36 @@
+# Override for a server that already runs other sites behind its own nginx (ports 80/443 taken).
+#   - Caddy is disabled; the host nginx terminates TLS and proxies to 127.0.0.1:${WEB_PORT}.
+#   - Images are built from pre-published output in deploy/out (no SDK builds on the server).
+#   - SQL Server is private to this stack (not published) and memory-capped next to the other sites.
+# Usage, from /opt/denttag/deploy:
+#   docker compose -p denttag -f docker-compose.prod.yml -f vps/docker-compose.vps.yml --env-file .env up -d --build
+services:
+  sqlserver:
+    environment:
+      MSSQL_MEMORY_LIMIT_MB: "${SQL_MEMORY_LIMIT_MB:-1536}"
+    mem_limit: 2g
+
+  redis:
+    mem_limit: 320m
+
+  denttag-api:
+    build:
+      context: .
+      dockerfile: vps/Dockerfile.api
+    mem_limit: 1g
+    environment:
+      # The host nginx is the TLS edge; the domain answers on both apex and www.
+      AllowedHosts: "${DOMAIN};www.${DOMAIN};localhost"
+      Cors__AllowedOrigins__1: "https://www.${DOMAIN}"
+
+  denttag-web:
+    build:
+      context: .
+      dockerfile: vps/Dockerfile.web
+      args: {}
+    mem_limit: 128m
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8090}:80"
+
+  caddy:
+    profiles: ["disabled"]

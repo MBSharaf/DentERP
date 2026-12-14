@@ -11,11 +11,6 @@ Never commit secrets to Git. Configure production settings via environment varia
 | `Storage__RootPath` | Dedicated SSD/network volume for tenant STL/PDF/logo files |
 | `Cors__AllowedOrigins__0` | Production HTTPS origin of React web client |
 | `ASPNETCORE_ENVIRONMENT` | `Production` |
-| `Paymob__SecretKey` | Paymob dashboard → Settings → Account info → Secret key (server only) |
-| `Paymob__PublicKey` | Paymob dashboard → Settings → Account info → Public key |
-| `Paymob__HmacSecret` | Paymob dashboard → Settings → Account info → HMAC; verifies transaction callbacks |
-| `Paymob__IntegrationIds` | Comma-separated payment integration ids to offer (card, mobile wallet), e.g. `123456,234567` |
-| `Paymob__PublicAppUrl` | Public HTTPS address of the app, e.g. `https://erp.example.com` (callback and return URLs are built from it) |
 | `Email__SmtpHost` / `Email__SmtpPort` | SMTP server of your mail provider (port 587 with STARTTLS). Empty host turns email off |
 | `Email__SmtpUsername` / `Email__SmtpPassword` | SMTP login (secret) |
 | `Email__FromAddress` | Sender, e.g. `no-reply@example.com` (the domain needs SPF/DKIM records at the provider) |
@@ -26,19 +21,9 @@ Never commit secrets to Git. Configure production settings via environment varia
 > new accounts are not asked to verify, and reset requests go to the lab owner (staff) or the platform
 > team (lab owners), who issue the code by hand.
 
-> **Paymob callback:** in the Paymob dashboard set the *Transaction processed callback* to
-> `{PublicAppUrl}/api/v1/payments/paymob/webhook`. The API rejects callbacks whose HMAC does not match
-> `Paymob__HmacSecret`, and it only activates a package when the paid amount matches the checkout.
-> Paymob cannot reach `localhost`, so test the full flow on a public URL (or a tunnel) with Paymob's test keys.
->
-> Local development uses user-secrets (placeholders shown, never commit real values):
-> ```powershell
-> dotnet user-secrets set "Paymob:SecretKey" "<secret-key>" --project src/Denttag.Api
-> dotnet user-secrets set "Paymob:PublicKey" "<public-key>" --project src/Denttag.Api
-> dotnet user-secrets set "Paymob:HmacSecret" "<hmac-secret>" --project src/Denttag.Api
-> dotnet user-secrets set "Paymob:IntegrationIds" "<card-id>,<wallet-id>" --project src/Denttag.Api
-> dotnet user-secrets set "Paymob:PublicAppUrl" "https://<your-tunnel-or-domain>" --project src/Denttag.Api
-> ```
+> **Subscription payments:** labs pay by InstaPay or mobile wallet to the platform number and report the
+> transaction number in the app. Staff with *Approve payments* confirm or reject each report on
+> Platform Finance; confirming activates the plan. There is no payment gateway and nothing to configure.
 
 > **Data Protection Key Ring:** Persist ASP.NET Core DataProtection keys to a durable encrypted volume or Azure Key Vault (`PersistKeysToFileSystem` / `ProtectKeysWithCertificate`) so encrypted data and sign-in tokens remain readable across container/server restarts.
 
@@ -76,3 +61,29 @@ dotnet ef database update --project src/Denttag.Infrastructure --startup-project
 - Every tenant-owned entity enforces `ITenantEntity` via EF Core Global Query Filters + `TenantAndAuditSaveChangesInterceptor`.
 - All invoices freeze `LabProfileSnapshotJson` at issuance so subsequent lab branding changes never mutate historical invoices.
 - Case attachments are validated by magic bytes (`.exe` renamed to `.stl`/`.png` is rejected) and streamed strictly inside the authenticated tenant scope.
+
+## Shared Hostinger VPS (denttag.com, live since 2026-12-14)
+
+The server also runs other sites (its own nginx on 80/443, other containers). Denttag stays inside
+`/opt/denttag` and the `denttag-*` containers; never edit other sites' nginx files, containers or databases.
+
+- **Stack:** `deploy/docker-compose.prod.yml` + `deploy/vps/docker-compose.vps.yml` (Caddy off, web on
+  `127.0.0.1:8090`, private SQL Server capped at 1.5 GB). Secrets live only in `/opt/denttag/deploy/.env` (root, 600).
+- **Edge:** host nginx site `/etc/nginx/sites-available/denttag` (from `deploy/vps/nginx-denttag.conf`),
+  certificate by certbot (`certbot --nginx -d denttag.com -d www.denttag.com`), renewed by the existing certbot timer.
+- **Release:** build on a workstation, upload only the output, rebuild the two light images:
+  ```powershell
+  dotnet publish src/Denttag.Api/Denttag.Api.csproj -c Release -o deploy/out/api
+  cd clients/web; npm.cmd run build; Copy-Item -Recurse -Force dist ../../deploy/out/web; cd ../..
+  tar czf - deploy/docker-compose.prod.yml deploy/nginx.conf deploy/sql-init.sql deploy/vps deploy/out | ssh root@<server> 'tar xzf - -C /opt/denttag'
+  ssh root@<server> 'cd /opt/denttag/deploy && docker compose -p denttag -f docker-compose.prod.yml -f vps/docker-compose.vps.yml --env-file .env up -d --build'
+  ```
+  Delete `deploy/out/web` before copying so old bundles do not pile up. Migrations run on API start.
+- **Backups:** `deploy/vps/backup-denttag.sh`, root cron at 02:30 Cairo time. Database backup (checksummed,
+  verified) and uploaded files, gzip + AES-256 (`BACKUP_PASSPHRASE` in `.env`), kept 35 days in
+  `/opt/denttag/deploy/backups`. The encrypted database file is emailed to `BACKUP_EMAIL_TO` through Gmail
+  SMTP once `BACKUP_SMTP_APP_PASSWORD` (a Google App Password) is set; failures send an alert email.
+  Log: `/var/log/denttag-backup.log`. **Keep a copy of `BACKUP_PASSPHRASE` off the server**, or the
+  emailed backups cannot be opened if the server is lost.
+- **Restore:** `deploy/vps/restore-denttag.sh <file.bak.gz.enc>` (asks to type RESTORE). To open a backup
+  elsewhere: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in <file> | gunzip > DenttagProdDb.bak`.

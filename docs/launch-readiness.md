@@ -43,9 +43,8 @@ doctor-portal allow-list.
    service container in `ci.yml`.
 9. **No email/SMS.** Password resets go through the lab owner / platform team manually. Acceptable
    for the first labs, but someone must watch the reset-request and lab-approval queues daily.
-10. **Paymob must be configured before labs can pay.** Payment is online only (no manual receipts).
-    Until the five `Paymob__*` settings are set, checkout returns `payments_not_configured`, and
-    the transaction callback URL must be set in the Paymob dashboard (see the deployment runbook).
+10. ✅ **Payments are manual.** Labs pay by InstaPay or wallet and staff confirm each transfer on
+    Platform Finance. Someone with *Approve payments* must check the queue every working day.
 11. **Set up SMTP for email verification and self-service password resets.** With the `Email__*`
     settings filled in, new labs must confirm their email from an emailed link and *Forgot password*
     emails a 6-digit code. Without them nothing is emailed and resets fall back to the lab owner /
