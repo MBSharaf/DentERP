@@ -87,3 +87,10 @@ The server also runs other sites (its own nginx on 80/443, other containers). De
   emailed backups cannot be opened if the server is lost.
 - **Restore:** `deploy/vps/restore-denttag.sh <file.bak.gz.enc>` (asks to type RESTORE). To open a backup
   elsewhere: `openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in <file> | gunzip > DenttagProdDb.bak`.
+- **Email:** the site sends from `denttag1@gmail.com` through Gmail SMTP (`SMTP_HOST=smtp.gmail.com`, port 587).
+  The Google App Password lives only in `.env`. Set or change any secret without it showing on screen:
+  `ssh -t root@<server> /opt/denttag/deploy/vps/set-secret.sh SMTP_PASSWORD` (or `BACKUP_SMTP_APP_PASSWORD`).
+  Gmail allows about 500 messages a day; move to a transactional provider if signups grow past that.
+- **Monitoring:** UptimeRobot (account denttag1@gmail.com) checks `https://denttag.com/health` and the home page
+  every 5 minutes and emails on failure. Errors go to Sentry (web and API share one project).
+- **Search:** Google Search Console property `https://denttag.com/` (owner's Google account), sitemap submitted.
