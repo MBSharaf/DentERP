@@ -1,6 +1,6 @@
-import { EnvelopeSimple, MapPin, Phone, WhatsappLogo } from './icons'
+import { Phone, WhatsappLogo } from './icons'
 import type { MouseEvent, ReactNode } from 'react'
-import { LEGAL_DOCS, OFFICE_ADDRESS, OFFICE_MAP_URL, pickLegal, SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
+import { LEGAL_DOCS, pickLegal, SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'
 import { pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
 import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
@@ -175,9 +175,6 @@ function FullFooter({ lang, companyLinks, legalLinks, copyright, reserveDockSpac
             <ContactCoin href={`tel:${SUPPORT_PHONE_INTL}`} label={pickLang(lang, 'اتصل بينا', 'Call us', 'Appelez-nous')}>
               <Phone size={16} />
             </ContactCoin>
-            <ContactCoin href={`mailto:${SUPPORT_EMAIL}`} label={pickLang(lang, 'ابعت إيميل', 'Email us', 'Écrivez-nous')}>
-              <EnvelopeSimple size={16} />
-            </ContactCoin>
           </div>
         </div>
 
@@ -205,21 +202,17 @@ function FullFooter({ lang, companyLinks, legalLinks, copyright, reserveDockSpac
           ))}
         </FooterColumn>
 
-        <FooterColumn title={pickLang(lang, 'العنوان', 'Office', 'Bureau')} className="col-span-2 sm:col-span-1 lg:col-span-2">
-          <li className="flex items-start gap-2">
-            <MapPin size={15} className="mt-1 shrink-0" />
-            <a href={OFFICE_MAP_URL} target="_blank" rel="noopener" className="leading-6 transition-colors hover:text-white">
-              {OFFICE_ADDRESS[lang]}
-            </a>
-          </li>
-          <li dir="ltr" className="text-start">
-            <a href={`tel:${SUPPORT_PHONE_INTL}`} className="font-num transition-colors hover:text-white">
+        <FooterColumn title={pickLang(lang, 'تواصل معنا', 'Contact', 'Contact')} className="col-span-2 sm:col-span-1 lg:col-span-2">
+          <li className="flex items-center gap-2">
+            <Phone size={15} className="shrink-0" />
+            <a dir="ltr" href={`tel:${SUPPORT_PHONE_INTL}`} className="font-num transition-colors hover:text-white">
               {SUPPORT_PHONE}
             </a>
           </li>
-          <li dir="ltr" className="text-start">
-            <a href={`mailto:${SUPPORT_EMAIL}`} className="break-all transition-colors hover:text-white">
-              {SUPPORT_EMAIL}
+          <li className="flex items-center gap-2">
+            <WhatsappLogo size={15} className="shrink-0" />
+            <a href={whatsappHref} target="_blank" rel="noopener" className="transition-colors hover:text-white">
+              {pickLang(lang, 'واتساب على نفس الرقم', 'WhatsApp, same number', 'WhatsApp, même numéro')}
             </a>
           </li>
         </FooterColumn>

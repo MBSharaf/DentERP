@@ -110,7 +110,7 @@ public sealed partial class TenantOnboardingService(
             IsPhoneVerified = !isSelfRegistration,
             IsEmailVerified = !isSelfRegistration,
             TermsAcceptedAtUtc = request.AcceptTerms ? now : null,
-            TermsVersion = request.AcceptTerms ? "2026-12-v1" : null,
+            TermsVersion = request.AcceptTerms ? LegalTerms.CurrentVersion : null,
             Email = request.OwnerEmail.Trim(),
             SubscriptionPlanCode = SubscriptionPlanCatalog.TrialCode,
             SubscriptionPlan = "فترة تجريبية مجانية (شهر)",

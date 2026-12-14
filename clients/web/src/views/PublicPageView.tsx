@@ -3,9 +3,7 @@ import {
   ArrowRight,
   ChartLineUp,
   CheckCircle,
-  EnvelopeSimple,
   Factory,
-  MapPin,
   Moon,
   PaperPlaneTilt,
   Phone,
@@ -24,10 +22,7 @@ import {
   LEGAL_DOCS,
   LEGAL_UPDATED_AT,
   LEGAL_VERSION,
-  OFFICE_ADDRESS,
-  OFFICE_MAP_URL,
   pickLegal,
-  SUPPORT_EMAIL,
   SUPPORT_PHONE,
   SUPPORT_PHONE_INTL,
   type LegalSlug,
@@ -322,12 +317,6 @@ function ContactPage({ lang }: { lang: Lang }) {
 
   const contactCards = [
     {
-      icon: <EnvelopeSimple size={22} />,
-      label: isAr ? 'البريد الإلكتروني' : 'Email',
-      value: SUPPORT_EMAIL,
-      href: `mailto:${SUPPORT_EMAIL}`,
-    },
-    {
       icon: <Phone size={22} />,
       label: isAr ? 'التليفون' : 'Phone',
       value: SUPPORT_PHONE,
@@ -338,13 +327,6 @@ function ContactPage({ lang }: { lang: Lang }) {
       label: isAr ? 'واتساب' : 'WhatsApp',
       value: SUPPORT_PHONE,
       href: `https://wa.me/${SUPPORT_PHONE_INTL.replace('+', '')}`,
-    },
-    {
-      icon: <MapPin size={22} />,
-      label: isAr ? 'العنوان' : 'Address',
-      value: OFFICE_ADDRESS[lang],
-      href: OFFICE_MAP_URL,
-      isText: true,
     },
   ]
 
@@ -377,7 +359,7 @@ function ContactPage({ lang }: { lang: Lang }) {
                 <span className="block text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {c.label}
                 </span>
-                <span className="block text-sm font-bold" dir={'isText' in c ? undefined : 'ltr'}>
+                <span className="block text-sm font-bold" dir="ltr">
                   {c.value}
                 </span>
               </span>

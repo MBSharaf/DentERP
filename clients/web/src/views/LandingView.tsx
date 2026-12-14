@@ -14,12 +14,10 @@ import {
   Cube,
   Database,
   DeviceMobile,
-  EnvelopeSimple,
   Factory,
   FlowArrow,
   List,
   LockKey,
-  MapPin,
   MoonStars,
   Package,
   PaperPlaneTilt,
@@ -54,9 +52,6 @@ import {
   WORKFLOW_MARQUEE_STAGES,
 } from '../content/landingContent'
 import {
-  OFFICE_ADDRESS,
-  OFFICE_MAP_URL,
-  SUPPORT_EMAIL,
   SUPPORT_PHONE,
   SUPPORT_PHONE_INTL,
 } from '../content/legalDocs'
@@ -1125,22 +1120,6 @@ export function LandingView({
                   value: SUPPORT_PHONE,
                   href: `tel:${SUPPORT_PHONE_INTL}`,
                   ltr: true,
-                },
-                {
-                  icon: EnvelopeSimple,
-                  color: 'var(--brand-teal-ink)',
-                  label: t('البريد الإلكتروني', 'Email', 'E-mail'),
-                  value: SUPPORT_EMAIL,
-                  href: `mailto:${SUPPORT_EMAIL}`,
-                  ltr: true,
-                },
-                {
-                  icon: MapPin,
-                  color: 'var(--accent-coral)',
-                  label: t('المقر', 'Office', 'Bureau'),
-                  value: OFFICE_ADDRESS[lang],
-                  href: OFFICE_MAP_URL,
-                  ltr: false,
                 },
               ].map((c) => {
                 const Icon = c.icon
