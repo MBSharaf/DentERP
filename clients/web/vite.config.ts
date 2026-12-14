@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import { seoPrerender } from './seo/prerender.ts'
 
 const DEV_PORT = 5173
 const PREVIEW_PORT = 4173
@@ -32,7 +33,7 @@ const MOTION = /node_modules[\\/]framer-motion/
 
 export default defineConfig({
   base: process.env.VITE_BASE_PATH || '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), seoPrerender()],
   server: {
     host: true,
     port: DEV_PORT,
