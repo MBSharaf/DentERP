@@ -133,6 +133,9 @@ interface LabGlobalSearchResult {
   tickets?: SearchHit[]
 }
 
+/** Each public page ships its own Arabic title from the build (seo/prerender.ts); keep it instead of a generic one. */
+const ARABIC_PAGE_TITLE = document.title || 'دنت تاج (Denttag) — نظام ERP السحابي المتكامل لإدارة معامل الأسنان'
+
 export function App() {
   const { isAuthenticated, user, logout } = useAuth()
   const [lang, setLang] = useState<Lang>(() => {
@@ -255,7 +258,7 @@ export function App() {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
     document.title = pickLang(
       lang,
-      'دنت تاج (Denttag) — نظام ERP السحابي المتكامل لإدارة معامل الأسنان',
+      ARABIC_PAGE_TITLE,
       'Denttag — Cloud Dental Lab ERP System',
       'Denttag — ERP Cloud pour Laboratoires Dentaires',
     )
