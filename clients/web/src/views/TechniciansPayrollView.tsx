@@ -157,6 +157,13 @@ function startOfMonthYmd(): string {
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-01`
 }
 
+function lastMonthRangeYmd(): [string, string] {
+  const now = new Date()
+  const ymd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+  // Day 0 of this month is the last day of the previous one.
+  return [ymd(new Date(now.getFullYear(), now.getMonth() - 1, 1)), ymd(new Date(now.getFullYear(), now.getMonth(), 0))]
+}
+
 function shiftDaysYmd(daysBack: number): string {
   const d = new Date()
   d.setDate(d.getDate() - daysBack)
@@ -418,6 +425,17 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             >
               {pickLang(lang, 'هذا الشهر', 'This Month', 'Ce mois')}
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                const [from, to] = lastMonthRangeYmd()
+                setFromDate(from)
+                setToDate(to)
+              }}
+              className="btn-surface cursor-pointer rounded-xl px-2.5 py-2 text-xs font-bold"
+            >
+              {pickLang(lang, 'الشهر اللي فات', 'Last Month', 'Mois dernier')}
+            </button>
             <input
               type="date"
               dir="ltr"
@@ -528,7 +546,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             {money(report?.totalNetPayoutEgp ?? 0)}
           </div>
           <div className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-            {pickLang(lang, 'يُرحّل للأرباح والخسائر', 'Posts to P&L salaries')}
+            {pickLang(lang, 'الراتب الشهري محسوب على أيام الفترة المختارة', 'Monthly pay counts only the selected days', 'Salaire mensuel au prorata des jours choisis')}
           </div>
         </Card>
       </div>

@@ -221,6 +221,7 @@ public sealed class CasesController(
     [HttpGet("{id:guid}/receipt.pdf")]
     public async Task<IActionResult> DownloadCaseReceipt(Guid id, [FromQuery] string lang = "ar", CancellationToken ct = default)
     {
+        await caseService.GetByIdAsync(id, ct); // 404s for staff limited to their own cases
         var (bytes, fileName) = await documentExport.RenderCaseReceiptPdfAsync(id, lang, ct);
         return File(bytes, "application/pdf", fileName);
     }

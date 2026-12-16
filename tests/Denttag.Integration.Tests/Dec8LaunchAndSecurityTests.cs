@@ -12,6 +12,7 @@ using Denttag.Application.Staff;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
 using Microsoft.AspNetCore.Hosting;
+using Denttag.Domain.Rules;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 
@@ -97,7 +98,7 @@ public sealed class Dec8LaunchAndSecurityTests(WebApplicationFactory<Program> fa
                 ReassignToTechnicianId: tech.Id));
         remakeRes.EnsureSuccessStatusCode();
 
-        // 3. Query report: Base 3000 + (4 units * 50 = 200) - (1 remake * 100 = 100) = 3100 EGP, Quality = 50% (1 good / 2 total)
+        // 3. Query report: 3 days of a 3000 salary + (4 units * 50 = 200) - (1 remake * 100 = 100), Quality = 50% (1 good / 2 total)
         var fromUtc = DateTimeOffset.UtcNow.AddDays(-1);
         var toUtc = DateTimeOffset.UtcNow.AddDays(1);
         var report = (await client.GetFromJsonAsync<TechnicianProductivityReportDto>(
@@ -110,7 +111,9 @@ public sealed class Dec8LaunchAndSecurityTests(WebApplicationFactory<Program> fa
         Assert.Equal(50.0m, row.QualityRatePercent);
         Assert.Equal(200m, row.GrossCommissionAmount);
         Assert.Equal(100m, row.RemakeDeductionAmount);
-        Assert.Equal(3100m, row.NetPayoutAmount);
+        var salary = PayrollProration.MonthlySalaryFor(
+            3000m, DateOnly.FromDateTime(fromUtc.Date), DateOnly.FromDateTime(toUtc.Date));
+        Assert.Equal(salary + 100m, row.NetPayoutAmount);
 
         // 4. Post settlement to expenses -> succeeds once, second time fails 409 Conflict (double-post guard!)
         var post1 = await client.PostAsJsonAsync("/api/v1/lab/technician-commissions/post-expense",

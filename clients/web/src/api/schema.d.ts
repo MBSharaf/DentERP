@@ -731,6 +731,236 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/lab-stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProductionStageDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateLabProductionStageRequest"];
+                    "text/json": components["schemas"]["CreateLabProductionStageRequest"];
+                    "application/*+json": components["schemas"]["CreateLabProductionStageRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LabProductionStageDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/lab-stages/{stageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    stageId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/try-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    Q?: string;
+                    Status?: components["schemas"]["TryInStatus"];
+                    FromDate?: string;
+                    ToDate?: string;
+                    Page?: number | string;
+                    PageSize?: number | string;
+                    SortBy?: string;
+                    SortDir?: string;
+                    NormalizedPage?: number | string;
+                    NormalizedPageSize?: number | string;
+                    Skip?: number | string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TryInDashboardDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/try-in/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendCaseForTryInRequest"];
+                    "text/json": components["schemas"]["SendCaseForTryInRequest"];
+                    "application/*+json": components["schemas"]["SendCaseForTryInRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/try-in/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReturnCaseFromTryInRequest"];
+                    "text/json": components["schemas"]["ReturnCaseFromTryInRequest"];
+                    "application/*+json": components["schemas"]["ReturnCaseFromTryInRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["CaseDetailDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{id}": {
         parameters: {
             query?: never;
@@ -1261,6 +1491,45 @@ export interface paths {
         trace?: never;
     };
     "/api/v1/cases/{id}/job-ticket.pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    lang?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{id}/receipt.pdf": {
         parameters: {
             query?: never;
             header?: never;
@@ -2787,6 +3056,43 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/doctors/by-code/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    code: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["DoctorDetailDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -10665,6 +10971,15 @@ export interface components {
             linkedByName: string;
             /** Format: date-time */
             linkedAtUtc: string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            unitsCount: number | string;
+            /** @default  */
+            primaryServiceAr: string;
+            /** @default  */
+            primaryServiceEn: string;
         };
         CaseDesignDto: {
             /** Format: uuid */
@@ -10767,6 +11082,22 @@ export interface components {
             clinicGovernorate?: null | string;
             clinicCity?: null | string;
             parentCaseNumber?: null | string;
+            clinicAddress?: null | string;
+            doctorWhatsApp?: null | string;
+            /** @default false */
+            hasTryIn: boolean;
+            tryInStatus?: components["schemas"]["TryInStatus"];
+            /** Format: date-time */
+            tryInSentAtUtc?: null | string;
+            /** Format: date-time */
+            tryInReturnedAtUtc?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            tryInCount: number | string;
+            tryInNotes?: null | string;
+            tryInLogs?: null | components["schemas"]["CaseTryInLogDto"][];
         };
         CaseHistoryDto: {
             /** Format: uuid */
@@ -10795,6 +11126,7 @@ export interface components {
             priceSource: components["schemas"]["PriceSource"];
             /** Format: double */
             lineTotal: null | number | string;
+            odontogramJson?: null | string;
         };
         CaseItemInput: {
             /** Format: uuid */
@@ -10807,6 +11139,7 @@ export interface components {
             explicitUnits?: null | number | string;
             /** Format: double */
             manualUnitPriceOverride?: null | number | string;
+            odontogramJson?: null | string;
         };
         CaseMessageDto: {
             /** Format: uuid */
@@ -10943,6 +11276,62 @@ export interface components {
             currentStageNameEn?: null | string;
             /** @default false */
             isOnHold: boolean;
+            currentStageCode?: null | string;
+            doctorCode?: null | string;
+            /** @default false */
+            hasTryIn: boolean;
+            tryInStatus?: components["schemas"]["TryInStatus"];
+            /** Format: date-time */
+            tryInSentAtUtc?: null | string;
+            /** Format: date-time */
+            tryInReturnedAtUtc?: null | string;
+        };
+        CaseTryInLogDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            attemptNumber: number | string;
+            /** Format: date-time */
+            sentAtUtc: string;
+            /** Format: date-time */
+            returnedAtUtc: null | string;
+            approvedAfterTryIn: boolean;
+            sentByName: string;
+            returnedByName: null | string;
+            doctorFeedback: null | string;
+            notes: null | string;
+        };
+        CaseTryInRowDto: {
+            /** Format: uuid */
+            caseId: string;
+            caseNumber: string;
+            /** Format: uuid */
+            doctorId: string;
+            doctorCode: string;
+            doctorNameAr: string;
+            doctorNameEn: string;
+            doctorPhone: string;
+            clinicName: null | string;
+            clinicAddress: null | string;
+            patientName: string;
+            primaryServiceAr: string;
+            primaryServiceEn: string;
+            toothNumbersSummary: string;
+            /** Format: int32 */
+            totalUnits: number | string;
+            primaryShade: string;
+            caseStatus: components["schemas"]["CaseStatus"];
+            tryInStatus: components["schemas"]["TryInStatus"];
+            /** Format: date-time */
+            tryInSentAtUtc: null | string;
+            /** Format: date-time */
+            tryInReturnedAtUtc: null | string;
+            /** Format: int32 */
+            tryInCount: number | string;
+            tryInNotes: null | string;
+            /** Format: date-time */
+            dueDateUtc: string;
+            logs: components["schemas"]["CaseTryInLogDto"][];
         };
         CashCloseDto: {
             /** Format: uuid */
@@ -11171,6 +11560,7 @@ export interface components {
             initialTechnicianId?: null | string;
             /** Format: uuid */
             workflowTemplateId?: null | string;
+            stageCodes?: null | string[];
         };
         CreateFixedAssetRequest: {
             name: string;
@@ -11195,6 +11585,14 @@ export interface components {
              * @default 0
              */
             openingAccumulatedDepreciation: number | string;
+        };
+        CreateLabProductionStageRequest: {
+            nameAr: string;
+            nameEn?: null | string;
+            nameFr?: null | string;
+            colorHex?: null | string;
+            /** Format: int32 */
+            sortOrder?: null | number | string;
         };
         CreateLabTenantRequest: {
             labNameAr: string;
@@ -12047,6 +12445,20 @@ export interface components {
             reviewedAtUtc: null | string;
         };
         LabApprovalStatus: number;
+        LabProductionStageDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            nameAr: string;
+            nameEn: string;
+            nameFr: null | string;
+            colorHex: string;
+            /** Format: int32 */
+            sortOrder: number | string;
+            mappedLegacyStage: components["schemas"]["ProductionStage"];
+            isBuiltIn: boolean;
+            isActive: boolean;
+        };
         LabProfileDto: {
             /** Format: uuid */
             id: string;
@@ -12271,12 +12683,21 @@ export interface components {
             createdAtUtc: string;
             /** Format: int32 */
             casesCount: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            totalUnitsMilled: number | string;
         };
         MillingBlockStatus: number;
         MoveCaseStageRequest: {
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @default 0
+             */
             targetStage: number | string;
             notes?: null | string;
+            targetStageCode?: null | string;
         };
         NotificationPreferencesDto: {
             enabledCategories: string[];
@@ -12513,6 +12934,19 @@ export interface components {
         };
         PagedResultOfCaseSummaryDto: {
             items: components["schemas"]["CaseSummaryDto"][];
+            /** Format: int32 */
+            page: number | string;
+            /** Format: int32 */
+            pageSize: number | string;
+            /** Format: int32 */
+            totalCount: number | string;
+            /** Format: int32 */
+            totalPages: number | string;
+            hasPreviousPage?: boolean;
+            hasNextPage?: boolean;
+        };
+        PagedResultOfCaseTryInRowDto: {
+            items: components["schemas"]["CaseTryInRowDto"][];
             /** Format: int32 */
             page: number | string;
             /** Format: int32 */
@@ -13548,6 +13982,14 @@ export interface components {
             /** Format: double */
             revenue: number | string;
         };
+        ReturnCaseFromTryInRequest: {
+            /** Format: date-time */
+            returnedAtUtc?: null | string;
+            /** @default false */
+            approvedAfterTryIn: boolean;
+            doctorFeedback?: null | string;
+            notes?: null | string;
+        };
         RevenueSeriesPointDto: {
             labelAr: string;
             labelEn: string;
@@ -13579,6 +14021,11 @@ export interface components {
         RunDepreciationRequest: {
             /** Format: date */
             throughDate: string;
+        };
+        SendCaseForTryInRequest: {
+            /** Format: date-time */
+            sentAtUtc?: null | string;
+            notes?: null | string;
         };
         ServiceUnitType: number;
         SetDepartmentMembersRequest: {
@@ -13958,6 +14405,16 @@ export interface components {
             /** Format: double */
             remakePenaltyValue: number | string;
             notes: null | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            weeklySalary: number | string;
+            /** @default Technician */
+            role: string;
+            /** @default true */
+            isActive: boolean;
+            phone?: null | string;
         };
         TechnicianPayModel: number;
         TechnicianProductivityReportDto: {
@@ -13980,6 +14437,16 @@ export interface components {
             topTechnicianName: null | string;
             rows: components["schemas"]["TechnicianProductivityRowDto"][];
             recentSettlements: components["schemas"]["TechnicianSettlementDto"][];
+            /**
+             * Format: int32
+             * @default 0
+             */
+            activeEmployeesCount: number | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            inactiveEmployeesCount: number | string;
         };
         TechnicianProductivityRowDto: {
             /** Format: uuid */
@@ -14014,6 +14481,21 @@ export interface components {
             /** Format: uuid */
             existingSettlementId: null | string;
             serviceBreakdown: components["schemas"]["TechnicianServiceBreakdownDto"][];
+            /**
+             * Format: double
+             * @default 0
+             */
+            weeklySalary: number | string;
+            /** @default Technician */
+            role: string;
+            /** @default true */
+            isActive: boolean;
+            phone?: null | string;
+            /**
+             * Format: int32
+             * @default 0
+             */
+            activeCasesCount: number | string;
         };
         TechnicianServiceBreakdownDto: {
             /** Format: uuid */
@@ -14249,6 +14731,19 @@ export interface components {
             /** Format: double */
             netBalance: number | string;
         };
+        TryInDashboardDto: {
+            /** Format: int32 */
+            totalTryInCases: number | string;
+            /** Format: int32 */
+            outAtClinicCount: number | string;
+            /** Format: int32 */
+            returnedToLabCount: number | string;
+            /** Format: int32 */
+            approvedCount: number | string;
+            items: components["schemas"]["PagedResultOfCaseTryInRowDto"];
+        };
+        /** @default 0 */
+        TryInStatus: number;
         UpdateCaseRequest: {
             /** Format: uuid */
             clinicId: null | string;
@@ -14265,6 +14760,12 @@ export interface components {
             status?: null | components["schemas"]["CaseStatus"];
             shadeDiagramImageBase64?: null | string;
             shadeDiagramNotesJson?: null | string;
+            /** Format: uuid */
+            doctorId?: null | string;
+            /** Format: double */
+            advanceDepositAmount?: null | number | string;
+            isMockup?: null | boolean;
+            items?: null | components["schemas"]["CaseItemInput"][];
         };
         UpdateCaseStageRequest: {
             status: components["schemas"]["StageStatus"];
@@ -14409,6 +14910,7 @@ export interface components {
             initialClinicGovernorate?: null | string;
             initialClinicCity?: null | string;
             initialClinicAddress?: null | string;
+            code?: null | string;
         };
         UpsertExpenseRequest: {
             category: components["schemas"]["ExpenseCategory"];
@@ -14523,6 +15025,11 @@ export interface components {
             /** Format: double */
             remakePenaltyValue: number | string;
             notes: null | string;
+            /**
+             * Format: double
+             * @default 0
+             */
+            weeklySalary: number | string;
         };
         UpsertWorkflowTemplateRequest: {
             code: null | string;
@@ -14578,6 +15085,10 @@ export interface components {
             canManageBlocks: boolean;
             /** @default false */
             canLinkCaseBlocks: boolean;
+            /** @default false */
+            canEditCases: boolean;
+            /** @default false */
+            canDeleteCases: boolean;
         };
         VerifyEmailRequest: {
             /** Format: uuid */

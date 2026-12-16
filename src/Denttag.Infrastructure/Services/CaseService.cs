@@ -610,6 +610,7 @@ public sealed class CaseService(
         if (string.IsNullOrWhiteSpace(request.PatientName))
             throw new DomainRuleException("اسم المريض مطلوب.", "patient_required");
 
+        var doctorChanged = false;
         if (request.DoctorId.HasValue && request.DoctorId.Value != Guid.Empty && request.DoctorId.Value != entity.DoctorId)
         {
             if (entity.InvoiceId.HasValue)
@@ -617,6 +618,7 @@ public sealed class CaseService(
             var newDoctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == request.DoctorId.Value, ct)
                             ?? throw new NotFoundException(nameof(Doctor), request.DoctorId.Value);
             entity.DoctorId = newDoctor.Id;
+            doctorChanged = true;
         }
 
         entity.ClinicId = request.ClinicId;
@@ -649,6 +651,8 @@ public sealed class CaseService(
 
             var resolvedPrices = await priceResolver.ResolveUnitPricesBatchAsync(entity.DoctorId, distinctServiceIds, ct);
 
+            var isFreeWarranty = entity.ParentCaseId.HasValue && entity.RemakeFaultParty == RemakeFaultParty.LabFault;
+            var previousItems = entity.Items.ToList();
             db.CaseItems.RemoveRange(entity.Items);
             replacedItems = [];
 
@@ -657,6 +661,10 @@ public sealed class CaseService(
                 var service = servicesById[input.LabServiceId];
                 var validTeeth = FdiToothValidator.ParseAndValidate(input.ToothNumbersCsv, service.UnitType);
                 var units = CasePricingCalculator.ComputeUnitCount(service.UnitType, validTeeth, input.ExplicitUnits);
+                var teethCsv = FdiToothValidator.FormatCsv(validTeeth);
+                var previous = previousItems.FirstOrDefault(i => i.LabServiceId == service.Id && i.ToothNumbersCsv == teethCsv)
+                               ?? previousItems.FirstOrDefault(i => i.LabServiceId == service.Id);
+                if (previous is not null) previousItems.Remove(previous);
                 var resolved = resolvedPrices[service.Id];
                 decimal unitPrice;
                 PriceSource source;
@@ -666,6 +674,17 @@ public sealed class CaseService(
                         throw new DomainRuleException("Only Lab Owner or Manager can manually override unit prices.", "price_override_denied");
                     unitPrice = decimal.Round(Math.Max(0m, input.ManualUnitPriceOverride.Value), 5, MidpointRounding.AwayFromZero);
                     source = PriceSource.ManualOverride;
+                }
+                else if (isFreeWarranty)
+                {
+                    unitPrice = 0m;
+                    source = PriceSource.ManualOverride;
+                }
+                else if (previous is not null && (!doctorChanged || previous.PriceSource == PriceSource.ManualOverride))
+                {
+                    // Same restoration: changing teeth or shade must not change the price already agreed.
+                    unitPrice = previous.UnitPrice;
+                    source = previous.PriceSource;
                 }
                 else
                 {
@@ -683,7 +702,7 @@ public sealed class CaseService(
                     MaterialSnapshot = service.Material ?? service.Category,
                     ServiceNameSnapshotAr = service.NameAr,
                     ServiceNameSnapshotEn = service.NameEn,
-                    ToothNumbersCsv = FdiToothValidator.FormatCsv(validTeeth),
+                    ToothNumbersCsv = teethCsv,
                     UnitCount = units,
                     Shade = string.IsNullOrWhiteSpace(input.Shade) ? "A2" : input.Shade.Trim().ToUpperInvariant(),
                     ShadeNotes = input.ShadeNotes?.Trim(),
@@ -702,11 +721,12 @@ public sealed class CaseService(
         {
             var (subtotal, discount, total) = CasePricingCalculator.ComputeTotals(
                 effectiveItems.Select(i => i.LineTotal),
-                request.DiscountAmount);
+                ShowMoney ? request.DiscountAmount : entity.DiscountAmount);
             entity.Subtotal = subtotal;
             entity.DiscountAmount = discount;
             entity.TotalAmount = total;
-            if (request.AdvanceDepositAmount.HasValue)
+            // An editor who cannot see money submits zeros for it; keep the stored amounts.
+            if (ShowMoney && request.AdvanceDepositAmount.HasValue)
                 entity.AdvanceDepositAmount = Math.Clamp(decimal.Round(request.AdvanceDepositAmount.Value, 5, MidpointRounding.AwayFromZero), 0m, total);
         }
 
@@ -1447,6 +1467,10 @@ public sealed class CaseService(
         var baseQ = db.DentalCases.AsNoTracking()
             .Where(c => (c.HasTryIn || c.IsMockup || c.TryInLogs.Any()) && c.Status != CaseStatus.Cancelled);
 
+        var userScope = await ResolveCurrentUserScopeAsync(ct);
+        if (userScope is not null && userScope.RestrictToOwnCases)
+            baseQ = baseQ.Where(c => c.Stages.Any(s => s.AssignedTechnicianId == userScope.UserId));
+
         var totalAll = await baseQ.CountAsync(ct);
         var outCount = await baseQ.CountAsync(c => c.TryInStatus == TryInStatus.SentForTryIn, ct);
         var returnedCount = await baseQ.CountAsync(c => c.TryInStatus == TryInStatus.ReturnedFromTryIn, ct);
@@ -1530,6 +1554,7 @@ public sealed class CaseService(
         var entity = await db.DentalCases.Include(c => c.TryInLogs).FirstOrDefaultAsync(c => c.Id == caseId, ct)
                      ?? throw new NotFoundException(nameof(DentalCase), caseId);
 
+        await EnsureCaseInScopeAsync(caseId, ct);
         var sentAt = request.SentAtUtc ?? DateTimeOffset.UtcNow;
         var nextAttempt = entity.TryInLogs.Count == 0 ? 1 : entity.TryInLogs.Max(l => l.AttemptNumber) + 1;
 
@@ -1570,6 +1595,7 @@ public sealed class CaseService(
         var entity = await db.DentalCases.Include(c => c.TryInLogs).FirstOrDefaultAsync(c => c.Id == caseId, ct)
                      ?? throw new NotFoundException(nameof(DentalCase), caseId);
 
+        await EnsureCaseInScopeAsync(caseId, ct);
         var returnedAt = request.ReturnedAtUtc ?? DateTimeOffset.UtcNow;
         entity.HasTryIn = true;
         entity.TryInReturnedAtUtc = returnedAt;
@@ -1733,6 +1759,15 @@ public sealed class CaseService(
         var hasApprovedDesign = await db.CaseDesigns.AsNoTracking().AnyAsync(d =>
             d.CaseId == entity.Id && d.Direction == DesignDirection.LabToDoctor && d.Status == DesignReviewStatus.Approved, ct);
         foreach (var s in open) WorkflowTransitionGuard.EnsureCanComplete(s, hasApprovedDesign);
+    }
+
+    /// <summary>Users limited to their own cases get "not found" for anyone else's, as in <see cref="GetByIdAsync"/>.</summary>
+    private async Task EnsureCaseInScopeAsync(Guid caseId, CancellationToken ct)
+    {
+        var scope = await ResolveCurrentUserScopeAsync(ct);
+        if (scope is { RestrictToOwnCases: true } &&
+            !await db.CaseStages.AnyAsync(s => s.CaseId == caseId && s.AssignedTechnicianId == scope.UserId, ct))
+            throw new NotFoundException(nameof(DentalCase), caseId);
     }
 
     private async Task<UserScopeInfo?> ResolveCurrentUserScopeAsync(CancellationToken ct)

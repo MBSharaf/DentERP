@@ -71,6 +71,7 @@ export interface EditableCaseDetail {
     toothNumbersCsv: string
     unitCount: number
     shade: string
+    shadeNotes?: string | null
     odontogramJson?: string | null
   }[]
 }
@@ -89,6 +90,8 @@ export function EditCaseModal({
   const ar = lang === 'ar'
   const isInvoiced = Boolean(detail.invoiceId)
   const primaryItem = detail.items[0]
+  // The API hides money from users without price access.
+  const canSeeMoney = detail.discountAmount != null
 
   const [doctorId, setDoctorId] = useState(detail.doctorId)
   const [clinicId, setClinicId] = useState(detail.clinicId ?? '')
@@ -130,6 +133,9 @@ export function EditCaseModal({
   const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data])
   const selectedDoctor = doctors.find((d) => d.id === doctorId)
   const clinics = selectedDoctor?.clinics ?? []
+  const [initialItemKey] = useState(() =>
+    JSON.stringify([primaryItem?.labServiceId ?? '', selectedTeeth, shade, serializeOdontogramState(odontogramState)]),
+  )
   const resolvedServiceId = serviceId || primaryItem?.labServiceId || services[0]?.id || ''
 
   const saveMutation = useMutation({
@@ -140,6 +146,10 @@ export function EditCaseModal({
       if (!isInvoiced && selectedTeeth.length === 0) {
         throw new Error(ar ? 'حدد سناً واحداً على الأقل' : 'Select at least one tooth')
       }
+      const odontogramJson = serializeOdontogramState(odontogramState)
+      // Restorations are only sent when they were edited, so fixing a name or date never touches them.
+      const itemsChanged =
+        JSON.stringify([resolvedServiceId, selectedTeeth, shade, odontogramJson]) !== initialItemKey
       return authedJson(`/api/v1/cases/${detail.id}`, {
         method: 'PUT',
         body: JSON.stringify({
@@ -155,14 +165,24 @@ export function EditCaseModal({
           discountAmount: Number(discountAmount) || 0,
           advanceDepositAmount: Number(advanceDepositAmount) || 0,
           items:
-            !isInvoiced && resolvedServiceId
+            !isInvoiced && resolvedServiceId && itemsChanged
               ? [
                   {
                     labServiceId: resolvedServiceId,
                     toothNumbersCsv: selectedTeeth.join(', '),
                     shade,
-                    odontogramJson: serializeOdontogramState(odontogramState),
+                    shadeNotes: primaryItem?.shadeNotes ?? null,
+                    odontogramJson,
                   },
+                  // This form edits the first restoration; the others go back unchanged.
+                  ...detail.items.slice(1).map((item) => ({
+                    labServiceId: item.labServiceId,
+                    toothNumbersCsv: item.toothNumbersCsv,
+                    shade: item.shade,
+                    shadeNotes: item.shadeNotes ?? null,
+                    explicitUnits: item.unitCount,
+                    odontogramJson: item.odontogramJson ?? null,
+                  })),
                 ]
               : null,
         }),
@@ -386,7 +406,7 @@ export function EditCaseModal({
               }}
             />
 
-            <div className="grid grid-cols-2 gap-3">
+            {canSeeMoney && <div className="grid grid-cols-2 gap-3">
               <Field label={pickLang(lang, 'الخصم (ج.م)', 'Discount (EGP)')}>
                 <input
                   type="number"
@@ -405,7 +425,7 @@ export function EditCaseModal({
                   className="ui-control font-num w-full"
                 />
               </Field>
-            </div>
+            </div>}
           </div>
         )}
 

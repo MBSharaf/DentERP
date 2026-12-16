@@ -7,6 +7,7 @@ using Denttag.Application.Staff;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
 using Denttag.Domain.Exceptions;
+using Denttag.Domain.Rules;
 using Denttag.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -215,6 +216,12 @@ public sealed class TechnicianCommissionService(
             .Take(30)
             .ToListAsync(ct);
 
+        // Separate from the recent list above: an older settlement still marks its period as paid.
+        var paidSettlements = await ActiveSettlements()
+            .Where(s => s.PeriodStartUtc.Date <= periodStart.Date && s.PeriodEndUtc.Date >= periodEnd.Date)
+            .Select(s => new { s.Id, s.TechnicianUserId })
+            .ToListAsync(ct);
+
         var rows = new List<TechnicianProductivityRowDto>();
 
         foreach (var tech in techs)
@@ -278,7 +285,9 @@ public sealed class TechnicianCommissionService(
 
             var salaryPart = payModel switch
             {
-                TechnicianPayModel.BaseSalaryPlusPerUnit or TechnicianPayModel.FixedSalaryOnly => baseSalary,
+                TechnicianPayModel.BaseSalaryPlusPerUnit or TechnicianPayModel.FixedSalaryOnly =>
+                    PayrollProration.MonthlySalaryFor(
+                        baseSalary, DateOnly.FromDateTime(periodStart.Date), DateOnly.FromDateTime(periodEnd.Date)),
                 TechnicianPayModel.WeeklySalaryOnly or TechnicianPayModel.WeeklySalaryPlusPerUnit =>
                     decimal.Round(weeklySalary * periodWeeks, 2, MidpointRounding.AwayFromZero),
                 _ => 0m,
@@ -291,10 +300,7 @@ public sealed class TechnicianCommissionService(
                 ? 100m
                 : decimal.Round((decimal)distinctCaseIds.Count / totalWorkDenominator * 100m, 1, MidpointRounding.AwayFromZero);
 
-            var existingSettlement = settlements.FirstOrDefault(s =>
-                s.TechnicianUserId == tech.Id &&
-                s.PeriodStartUtc.Date == periodStart.Date &&
-                s.PeriodEndUtc.Date == periodEnd.Date);
+            var existingSettlement = paidSettlements.FirstOrDefault(s => s.TechnicianUserId == tech.Id);
 
             rows.Add(new TechnicianProductivityRowDto(
                 tech.Id,
@@ -367,13 +373,22 @@ public sealed class TechnicianCommissionService(
         CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
-        var alreadySettled = await db.TechnicianPayrollSettlements.AnyAsync(s =>
-            s.TechnicianUserId == request.TechnicianUserId &&
-            s.PeriodStartUtc.Date == request.PeriodStartUtc.Date &&
-            s.PeriodEndUtc.Date == request.PeriodEndUtc.Date, ct);
+        if (request.PeriodEndUtc < request.PeriodStartUtc)
+            throw new DomainRuleException("تاريخ نهاية الفترة لازم يكون بعد بدايتها.", "invalid_payroll_period");
 
-        if (alreadySettled)
-            throw new ConflictException("تم اعتماد وترحيل مستحقات هذا الفني لنفس الفترة بالفعل.", "payroll_already_settled");
+        // Any shared day would pay the same salary and commissions twice.
+        var overlap = await ActiveSettlements()
+            .Where(s => s.TechnicianUserId == request.TechnicianUserId &&
+                        s.PeriodStartUtc.Date <= request.PeriodEndUtc.Date &&
+                        s.PeriodEndUtc.Date >= request.PeriodStartUtc.Date)
+            .OrderByDescending(s => s.PeriodEndUtc)
+            .Select(s => new { s.PeriodStartUtc, s.PeriodEndUtc })
+            .FirstOrDefaultAsync(ct);
+
+        if (overlap is not null)
+            throw new ConflictException(
+                $"اتسجل راتب للموظف ده قبل كده عن الفترة من {overlap.PeriodStartUtc:yyyy-MM-dd} إلى {overlap.PeriodEndUtc:yyyy-MM-dd}. اختار فترة تبدأ بعدها.",
+                "payroll_already_settled");
 
         var report = await GetReportAsync(request.PeriodStartUtc, request.PeriodEndUtc, ct);
         var row = report.Rows.FirstOrDefault(r => r.TechnicianUserId == request.TechnicianUserId)
@@ -443,7 +458,7 @@ public sealed class TechnicianCommissionService(
         string[] headers =
         [
             "الفني", "التخصص", "الحالات المنجزة", "إجمالي الوحدات",
-            "حالات الإعادة (Remake)", "مؤشر الجودة %", "الراتب الأساسي",
+            "حالات الإعادة (Remake)", "مؤشر الجودة %", "راتب الفترة",
             "إجمالي العمولات", "خصم الإعادة", "صافي المستحقات (ج.م)"
         ];
         for (var i = 0; i < headers.Length; i++)
@@ -488,6 +503,11 @@ public sealed class TechnicianCommissionService(
         wb.SaveAs(ms);
         return (ms.ToArray(), $"Technician-Commissions-{report.PeriodStartUtc:yyyyMMdd}-{report.PeriodEndUtc:yyyyMMdd}.xlsx");
     }
+
+    /// <summary>Settlements still in force: reversing the salary expense frees its period to be posted again.</summary>
+    private IQueryable<TechnicianPayrollSettlement> ActiveSettlements() =>
+        db.TechnicianPayrollSettlements.AsNoTracking()
+            .Where(s => s.ExpenseId == null || db.Expenses.Any(e => e.Id == s.ExpenseId && !e.IsReversed));
 
     private static Dictionary<string, decimal> ParseRates(string? json)
     {

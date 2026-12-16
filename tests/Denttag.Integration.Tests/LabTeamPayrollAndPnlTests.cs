@@ -4,6 +4,7 @@ using Denttag.Application.Accounting;
 using Denttag.Application.Staff;
 using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
+using Denttag.Domain.Rules;
 using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Denttag.Integration.Tests;
@@ -77,7 +78,7 @@ public sealed class LabTeamPayrollAndPnlTests(WebApplicationFactory<Program> fac
                 Notes: "راتب شهري استقبال"));
         Assert.Equal(HttpStatusCode.OK, cfgRec.StatusCode);
 
-        // 3. Query 14-day period -> Technician earns 2 weeks * 1500 = 3000; Receptionist earns 4000; 2 active + 1 inactive
+        // 3. Query 14-day period -> Technician earns 2 weeks * 1500 = 3000; Receptionist earns 14 days of 4000/month; 2 active + 1 inactive
         var periodEnd = DateTimeOffset.UtcNow;
         var periodStart = periodEnd.AddDays(-13); // 14 inclusive days = 2.0 weeks
         var report = (await owner.GetFromJsonAsync<TechnicianProductivityReportDto>(
@@ -95,12 +96,14 @@ public sealed class LabTeamPayrollAndPnlTests(WebApplicationFactory<Program> fac
 
         var recRow = Assert.Single(report.Rows, r => r.TechnicianUserId == rec.Id);
         Assert.Equal(AppRoles.Receptionist, recRow.Role);
-        Assert.Equal(4000m, recRow.NetPayoutAmount);
+        var recSalary = PayrollProration.MonthlySalaryFor(
+            4000m, DateOnly.FromDateTime(periodStart.Date), DateOnly.FromDateTime(periodEnd.Date));
+        Assert.Equal(recSalary, recRow.NetPayoutAmount);
 
         var mgrRow = Assert.Single(report.Rows, r => r.TechnicianUserId == mgr.Id);
         Assert.False(mgrRow.IsActive);
 
-        // 4. Snapshot P&L before posting salaries, then post Receptionist (4000) & Technician (3000) -> P&L Expenses increases by 7000!
+        // 4. Snapshot P&L before posting salaries, then post both -> P&L expenses increase by exactly their sum
         var pnlBefore = (await owner.GetFromJsonAsync<ProfitAndLossDto>("/api/v1/accounting/pnl"))!;
 
         var postRec = await owner.PostAsJsonAsync("/api/v1/lab/technician-commissions/post-expense",
@@ -112,7 +115,7 @@ public sealed class LabTeamPayrollAndPnlTests(WebApplicationFactory<Program> fac
         Assert.Equal(HttpStatusCode.Created, postTech.StatusCode);
 
         var pnlAfter = (await owner.GetFromJsonAsync<ProfitAndLossDto>("/api/v1/accounting/pnl"))!;
-        Assert.Equal(pnlBefore.TechnicianWages + 7000m, pnlAfter.TechnicianWages);
-        Assert.Equal(pnlBefore.TotalExpenses + 7000m, pnlAfter.TotalExpenses);
+        Assert.Equal(pnlBefore.TechnicianWages + recSalary + 3000m, pnlAfter.TechnicianWages);
+        Assert.Equal(pnlBefore.TotalExpenses + recSalary + 3000m, pnlAfter.TotalExpenses);
     }
 }
