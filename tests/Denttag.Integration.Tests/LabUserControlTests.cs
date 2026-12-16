@@ -114,6 +114,63 @@ public sealed class LabUserControlTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
+    public async Task CaseEditAndDelete_RestrictedToOwnerAndManager_UnlessOwnerDelegatesPermission()
+    {
+        using var owner = factory.CreateClient();
+        await ApiTestHelpers.RegisterAndAuthenticateLabAsync(owner, "casedel");
+
+        var (_, managerClient) = await CreateAndLoginAsync(owner, AppRoles.LabManager);
+        var (recStaff, recClient) = await CreateAndLoginAsync(owner, AppRoles.Receptionist);
+
+        var (_, case1) = await ApiTestHelpers.CreateDoctorAndCaseAsync(owner);
+        var (_, case2) = await ApiTestHelpers.CreateDoctorAndCaseAsync(owner);
+
+        var editPayload = new UpdateCaseRequest(
+            ClinicId: case1.ClinicId,
+            PatientName: "مريض معدّل",
+            ImpressionMode: ImpressionMode.IntraoralDigitalScan,
+            DeliveryMethod: DeliveryMethod.LabCourier,
+            PickupAddress: "المعادي الجديد",
+            DueDateUtc: DateTimeOffset.UtcNow.AddDays(5),
+            IsUrgent: true,
+            Notes: "Updated notes",
+            DiscountAmount: 0m,
+            Items: [new CaseItemInput(case1.Items[0].LabServiceId, "11, 12, 21", "3M2")]);
+
+        // 1. Receptionist CANNOT edit or delete by default
+        Assert.Equal(HttpStatusCode.Forbidden, (await recClient.PutAsJsonAsync($"/api/v1/cases/{case1.Id}", editPayload)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await recClient.DeleteAsync($"/api/v1/cases/{case1.Id}")).StatusCode);
+
+        // 2. LabManager CAN edit and delete by default
+        var mgrEdit = await managerClient.PutAsJsonAsync($"/api/v1/cases/{case1.Id}", editPayload);
+        Assert.Equal(HttpStatusCode.OK, mgrEdit.StatusCode);
+        var updated = (await mgrEdit.Content.ReadFromJsonAsync<CaseDetailDto>())!;
+        Assert.Equal("مريض معدّل", updated.PatientName);
+        Assert.Equal("3M2", updated.Items[0].Shade);
+        Assert.Equal(3, updated.Items[0].UnitCount);
+
+        // 3. LabManager CANNOT delegate permissions (UserManagement is LabOwner only)
+        var mgrGrant = await managerClient.PutAsJsonAsync($"/api/v1/lab/staff/{recStaff.Id}",
+            new UpdateStaffMemberRequest(recStaff.FullName, recStaff.Phone, recStaff.Role, recStaff.CanViewPrices, true,
+                Permissions: recStaff.Permissions with { CanEditCases = true, CanDeleteCases = true }));
+        Assert.Equal(HttpStatusCode.Forbidden, mgrGrant.StatusCode);
+
+        // 4. LabOwner delegates CanEditCases + CanDeleteCases to Receptionist -> succeeds immediately
+        await UpdatePermissionsAsync(owner, recStaff, recStaff.Permissions with { CanEditCases = true, CanDeleteCases = true });
+        var recEdit = await recClient.PutAsJsonAsync($"/api/v1/cases/{case2.Id}", editPayload with { PatientName = "معدّل بالصلاحية" });
+        Assert.Equal(HttpStatusCode.OK, recEdit.StatusCode);
+        var recDel = await recClient.DeleteAsync($"/api/v1/cases/{case2.Id}");
+        Assert.Equal(HttpStatusCode.NoContent, recDel.StatusCode);
+
+        // 5. Revoking CanDeleteCases blocks Receptionist on the very next call
+        await UpdatePermissionsAsync(owner, recStaff, recStaff.Permissions with { CanEditCases = false, CanDeleteCases = false });
+        Assert.Equal(HttpStatusCode.Forbidden, (await recClient.DeleteAsync($"/api/v1/cases/{case1.Id}")).StatusCode);
+
+        // 6. Owner deletes case1 cleanly
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.DeleteAsync($"/api/v1/cases/{case1.Id}")).StatusCode);
+    }
+
+    [Fact]
     public async Task StaffApi_CannotCreateASecondLabOwner()
     {
         using var owner = factory.CreateClient();

@@ -20,31 +20,53 @@ public sealed class TechnicianCommissionService(
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
+    private static readonly string[] TeamRoles =
+    [
+        AppRoles.LabManager,
+        AppRoles.Supervisor,
+        AppRoles.Technician,
+        AppRoles.Receptionist,
+        AppRoles.Accountant,
+        AppRoles.Milling,
+        AppRoles.DataEntry,
+        AppRoles.Courier,
+    ];
+
+    private static bool IsProductionRole(string role) =>
+        role is AppRoles.Technician or AppRoles.Supervisor or AppRoles.Milling;
+
     public async Task<IReadOnlyList<TechnicianCompensationConfigDto>> ListConfigsAsync(CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
-        var techs = await db.Users.AsNoTracking()
-            .Where(u => u.TenantId == tenantId && u.IsActive && (u.Role == AppRoles.Technician || u.Role == AppRoles.Supervisor))
-            .OrderBy(u => u.FullName)
+        var staff = await db.Users.AsNoTracking()
+            .Where(u => u.TenantId == tenantId && TeamRoles.Contains(u.Role))
+            .OrderByDescending(u => u.IsActive)
+            .ThenBy(u => u.FullName)
             .ToListAsync(ct);
 
         var profiles = await db.TechnicianCompensationProfiles.AsNoTracking()
             .ToDictionaryAsync(p => p.TechnicianUserId, ct);
 
-        return techs.Select(t =>
+        return staff.Select(t =>
         {
             profiles.TryGetValue(t.Id, out var p);
+            var defaultModel = IsProductionRole(t.Role) ? TechnicianPayModel.PerUnitFixed : TechnicianPayModel.FixedSalaryOnly;
+            var defaultRate = IsProductionRole(t.Role) ? 35m : 0m;
             return new TechnicianCompensationConfigDto(
                 t.Id,
                 t.FullName,
                 t.SpecialtyLabel,
-                p?.PayModel ?? TechnicianPayModel.PerUnitFixed,
+                p?.PayModel ?? defaultModel,
                 p?.BaseMonthlySalary ?? 0m,
-                p?.DefaultRatePerUnit ?? 35m,
+                p?.DefaultRatePerUnit ?? defaultRate,
                 ParseRates(p?.ServiceRatesJson),
                 p?.RemakePenaltyModel ?? RemakePenaltyModel.None,
                 p?.RemakePenaltyValue ?? 0m,
-                p?.Notes);
+                p?.Notes,
+                p?.WeeklySalary ?? 0m,
+                t.Role,
+                t.IsActive,
+                t.PhoneNumber);
         }).ToList();
     }
 
@@ -54,12 +76,12 @@ public sealed class TechnicianCommissionService(
         CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
-        if (request.BaseMonthlySalary < 0 || request.DefaultRatePerUnit < 0 || request.RemakePenaltyValue < 0)
+        if (request.BaseMonthlySalary < 0 || request.WeeklySalary < 0 || request.DefaultRatePerUnit < 0 || request.RemakePenaltyValue < 0)
             throw new DomainRuleException("القيم المالية لا يمكن أن تكون سالبة.", "negative_compensation");
 
         var tech = await db.Users.AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == technicianUserId && u.TenantId == tenantId, ct)
-            ?? throw new NotFoundException("Technician", technicianUserId);
+            ?? throw new NotFoundException("Employee", technicianUserId);
 
         var sanitizedRates = new Dictionary<string, decimal>();
         if (request.ServiceRates is not null)
@@ -86,6 +108,7 @@ public sealed class TechnicianCommissionService(
 
         profile.PayModel = request.PayModel;
         profile.BaseMonthlySalary = decimal.Round(request.BaseMonthlySalary, 2, MidpointRounding.AwayFromZero);
+        profile.WeeklySalary = decimal.Round(request.WeeklySalary, 2, MidpointRounding.AwayFromZero);
         profile.DefaultRatePerUnit = decimal.Round(request.DefaultRatePerUnit, 2, MidpointRounding.AwayFromZero);
         profile.ServiceRatesJson = JsonSerializer.Serialize(sanitizedRates, JsonOpts);
         profile.RemakePenaltyModel = request.RemakePenaltyModel;
@@ -104,7 +127,11 @@ public sealed class TechnicianCommissionService(
             sanitizedRates,
             profile.RemakePenaltyModel,
             profile.RemakePenaltyValue,
-            profile.Notes);
+            profile.Notes,
+            profile.WeeklySalary,
+            tech.Role,
+            tech.IsActive,
+            tech.PhoneNumber);
     }
 
     public async Task<TechnicianProductivityReportDto> GetReportAsync(
@@ -120,9 +147,25 @@ public sealed class TechnicianCommissionService(
             (periodStart, periodEnd) = (periodEnd, periodStart);
 
         var techs = await db.Users.AsNoTracking()
-            .Where(u => u.TenantId == tenantId && (u.Role == AppRoles.Technician || u.Role == AppRoles.Supervisor))
-            .OrderBy(u => u.FullName)
+            .Where(u => u.TenantId == tenantId && TeamRoles.Contains(u.Role))
+            .OrderByDescending(u => u.IsActive)
+            .ThenBy(u => u.FullName)
             .ToListAsync(ct);
+
+        var activeCasesByUser = (await db.CaseStages.AsNoTracking()
+            .Where(s => s.AssignedTechnicianId != null
+                        && (s.Status == StageStatus.NotStarted || s.Status == StageStatus.InProgress || s.Status == StageStatus.RevisionRequired)
+                        && s.Case != null
+                        && (s.Case.Status == CaseStatus.Received || s.Case.Status == CaseStatus.InProduction || s.Case.Status == CaseStatus.Remake))
+            .Select(s => new { TechId = s.AssignedTechnicianId!.Value, s.CaseId })
+            .ToListAsync(ct))
+            .GroupBy(x => x.TechId)
+            .ToDictionary(g => g.Key, g => g.Select(x => x.CaseId).Distinct().Count());
+
+        var totalPeriodDays = Math.Max(1, (periodEnd.Date - periodStart.Date).Days + 1);
+        var periodWeeks = totalPeriodDays <= 7
+            ? 1m
+            : decimal.Round(totalPeriodDays / 7m, 2, MidpointRounding.AwayFromZero);
 
         var profiles = await db.TechnicianCompensationProfiles.AsNoTracking()
             .ToDictionaryAsync(p => p.TechnicianUserId, ct);
@@ -177,18 +220,23 @@ public sealed class TechnicianCommissionService(
         foreach (var tech in techs)
         {
             profiles.TryGetValue(tech.Id, out var profile);
-            var payModel = profile?.PayModel ?? TechnicianPayModel.PerUnitFixed;
+            var defaultModel = IsProductionRole(tech.Role) ? TechnicianPayModel.PerUnitFixed : TechnicianPayModel.FixedSalaryOnly;
+            var payModel = profile?.PayModel ?? defaultModel;
             var baseSalary = profile?.BaseMonthlySalary ?? 0m;
-            var defaultRate = profile?.DefaultRatePerUnit ?? 35m;
+            var weeklySalary = profile?.WeeklySalary ?? 0m;
+            var defaultRate = profile?.DefaultRatePerUnit ?? (IsProductionRole(tech.Role) ? 35m : 0m);
             var serviceRates = ParseRates(profile?.ServiceRatesJson);
             var penaltyModel = profile?.RemakePenaltyModel ?? RemakePenaltyModel.None;
             var penaltyValue = profile?.RemakePenaltyValue ?? 0m;
+            activeCasesByUser.TryGetValue(tech.Id, out var activeCasesCount);
 
             var techStages = completedStages.Where(s => s.TechId == tech.Id).ToList();
             var distinctCaseIds = techStages.Select(s => s.CaseId).Distinct().ToList();
 
             var breakdownMap = new Dictionary<Guid, (string NameAr, int Cases, int Units, decimal Rate, decimal Commission)>();
             var totalUnits = 0;
+
+            var isSalaryOnly = payModel is TechnicianPayModel.FixedSalaryOnly or TechnicianPayModel.WeeklySalaryOnly;
 
             foreach (var cid in distinctCaseIds)
             {
@@ -197,12 +245,13 @@ public sealed class TechnicianCommissionService(
                 foreach (var item in items)
                 {
                     totalUnits += item.Units;
-                    var rate = payModel switch
-                    {
-                        TechnicianPayModel.FixedSalaryOnly => 0m,
-                        TechnicianPayModel.PerServiceRate => serviceRates.TryGetValue(item.ServiceId.ToString(), out var r) ? r : defaultRate,
-                        _ => serviceRates.TryGetValue(item.ServiceId.ToString(), out var customR) ? customR : defaultRate,
-                    };
+                    var rate = isSalaryOnly
+                        ? 0m
+                        : payModel switch
+                        {
+                            TechnicianPayModel.PerServiceRate => serviceRates.TryGetValue(item.ServiceId.ToString(), out var r) ? r : defaultRate,
+                            _ => serviceRates.TryGetValue(item.ServiceId.ToString(), out var customR) ? customR : defaultRate,
+                        };
                     var comm = decimal.Round(rate * item.Units, 2, MidpointRounding.AwayFromZero);
 
                     if (breakdownMap.TryGetValue(item.ServiceId, out var cur))
@@ -212,7 +261,7 @@ public sealed class TechnicianCommissionService(
                 }
             }
 
-            var grossCommission = payModel == TechnicianPayModel.FixedSalaryOnly
+            var grossCommission = isSalaryOnly
                 ? 0m
                 : decimal.Round(breakdownMap.Values.Sum(v => v.Commission), 2, MidpointRounding.AwayFromZero);
 
@@ -227,9 +276,13 @@ public sealed class TechnicianCommissionService(
                 _ => 0m,
             };
 
-            var salaryPart = payModel is TechnicianPayModel.BaseSalaryPlusPerUnit or TechnicianPayModel.FixedSalaryOnly
-                ? baseSalary
-                : 0m;
+            var salaryPart = payModel switch
+            {
+                TechnicianPayModel.BaseSalaryPlusPerUnit or TechnicianPayModel.FixedSalaryOnly => baseSalary,
+                TechnicianPayModel.WeeklySalaryOnly or TechnicianPayModel.WeeklySalaryPlusPerUnit =>
+                    decimal.Round(weeklySalary * periodWeeks, 2, MidpointRounding.AwayFromZero),
+                _ => 0m,
+            };
 
             var netPayout = Math.Max(0m, decimal.Round(salaryPart + grossCommission - deduction, 2, MidpointRounding.AwayFromZero));
 
@@ -265,10 +318,20 @@ public sealed class TechnicianCommissionService(
                 breakdownMap.Select(kv => new TechnicianServiceBreakdownDto(
                     kv.Key, kv.Value.NameAr, kv.Value.Cases, kv.Value.Units, kv.Value.Rate, kv.Value.Commission))
                     .OrderByDescending(b => b.UnitsCount)
-                    .ToList()));
+                    .ToList(),
+                weeklySalary,
+                tech.Role,
+                tech.IsActive,
+                tech.PhoneNumber,
+                activeCasesCount));
         }
 
-        var orderedRows = rows.OrderByDescending(r => r.TotalUnitsProduced).ThenBy(r => r.TechnicianName).ToList();
+        var orderedRows = rows
+            .OrderByDescending(r => r.IsActive)
+            .ThenByDescending(r => r.TotalUnitsProduced)
+            .ThenByDescending(r => r.NetPayoutAmount)
+            .ThenBy(r => r.TechnicianName)
+            .ToList();
         var totalCases = orderedRows.Sum(r => r.CompletedCasesCount);
         var totalUnitsAll = orderedRows.Sum(r => r.TotalUnitsProduced);
         var totalRemakesAll = orderedRows.Sum(r => r.RemakesCausedCount);
@@ -276,6 +339,8 @@ public sealed class TechnicianCommissionService(
             ? 100m
             : decimal.Round((decimal)totalCases / (totalCases + totalRemakesAll) * 100m, 1, MidpointRounding.AwayFromZero);
         var topTech = orderedRows.FirstOrDefault(r => r.TotalUnitsProduced > 0)?.TechnicianName;
+        var activeEmployeesCount = orderedRows.Count(r => r.IsActive);
+        var inactiveEmployeesCount = orderedRows.Count(r => !r.IsActive);
 
         return new TechnicianProductivityReportDto(
             periodStart,
@@ -292,7 +357,9 @@ public sealed class TechnicianCommissionService(
                 s.Id, s.TechnicianUserId, s.TechnicianNameSnapshot, s.PeriodStartUtc, s.PeriodEndUtc,
                 s.TotalCases, s.TotalUnits, s.RemakesCaused, s.QualityRatePercent,
                 s.BaseSalaryAmount, s.GrossCommissionAmount, s.RemakeDeductionAmount, s.NetPayoutAmount,
-                s.ExpenseId, s.PostedByName, s.PostedAtUtc, s.Notes)).ToList());
+                s.ExpenseId, s.PostedByName, s.PostedAtUtc, s.Notes)).ToList(),
+            activeEmployeesCount,
+            inactiveEmployeesCount);
     }
 
     public async Task<TechnicianSettlementDto> PostSettlementToExpensesAsync(
@@ -315,7 +382,9 @@ public sealed class TechnicianCommissionService(
         if (row.NetPayoutAmount <= 0)
             throw new DomainRuleException("صافي المستحقات صفر — لا يمكن ترحيل مصروف بقيمة صفر.", "zero_payout");
 
-        var description = $"مستحقات وعمولات الفني {row.TechnicianName} ({request.PeriodStartUtc:yyyy-MM-dd} إلى {request.PeriodEndUtc:yyyy-MM-dd}) — {row.TotalUnitsProduced} وحدة · جودة {row.QualityRatePercent}%";
+        var description = IsProductionRole(row.Role)
+            ? $"راتب وعمولات {row.TechnicianName} ({request.PeriodStartUtc:yyyy-MM-dd} إلى {request.PeriodEndUtc:yyyy-MM-dd}) — {row.TotalUnitsProduced} وحدة · جودة {row.QualityRatePercent}%"
+            : $"راتب الموظف {row.TechnicianName} ({row.Role}) للفترة ({request.PeriodStartUtc:yyyy-MM-dd} إلى {request.PeriodEndUtc:yyyy-MM-dd})";
         var expense = await expenseService.CreateAsync(new UpsertExpenseRequest(
             Category: ExpenseCategory.Salaries,
             VendorName: row.TechnicianName,

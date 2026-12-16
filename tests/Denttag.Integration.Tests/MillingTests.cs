@@ -63,6 +63,11 @@ public sealed class MillingTests(WebApplicationFactory<Program> factory)
         Assert.Equal(HttpStatusCode.BadRequest, badShade.StatusCode);
         var badScale = await owner.PostAsJsonAsync("/api/v1/milling/blocks", Katana() with { ScaleFactor = 3m });
         Assert.Equal(HttpStatusCode.BadRequest, badScale.StatusCode);
+
+        // VITA 3D-Master shade (e.g. 3M2, 2L1.5) must be accepted cleanly
+        var masterBlock = await CreateBlockAsync(owner, Katana("3M2"));
+        Assert.Equal("3M2", masterBlock.VitaShade);
+        Assert.Contains("-3M2-", masterBlock.Code);
     }
 
     [Fact]
@@ -95,7 +100,21 @@ public sealed class MillingTests(WebApplicationFactory<Program> factory)
 
         var refreshed = (await owner.GetFromJsonAsync<MillingBlockDto>($"/api/v1/milling/blocks/{block.Id}"))!;
         Assert.Equal(1, refreshed.CasesCount);
+        Assert.Equal(1, refreshed.TotalUnitsMilled);
         Assert.Equal(MillingBlockStatus.InUse, refreshed.Status);
+
+        // Linking a second case without explicit TeethFdi derives milled units automatically from the case items
+        var (_, case2) = await ApiTestHelpers.CreateDoctorAndCaseAsync(owner);
+        var link2 = await owner.PostAsJsonAsync($"/api/v1/milling/blocks/{block.Id}/cases",
+            new LinkCaseToBlockRequest(case2.Id, null, "auto units from case"));
+        Assert.Equal(HttpStatusCode.Created, link2.StatusCode);
+        var usage2 = (await link2.Content.ReadFromJsonAsync<CaseBlockUsageDto>())!;
+        Assert.Equal(case2.Items.Sum(i => i.UnitCount), usage2.UnitsCount);
+        Assert.False(string.IsNullOrWhiteSpace(usage2.PrimaryServiceAr));
+
+        var refreshed2 = (await owner.GetFromJsonAsync<MillingBlockDto>($"/api/v1/milling/blocks/{block.Id}"))!;
+        Assert.Equal(2, refreshed2.CasesCount);
+        Assert.Equal(1 + case2.Items.Sum(i => i.UnitCount), refreshed2.TotalUnitsMilled);
     }
 
     [Fact]

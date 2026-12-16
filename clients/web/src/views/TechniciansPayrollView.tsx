@@ -4,20 +4,24 @@ import {
   FileXls,
   GearSix,
   Medal,
+  Plus,
   TrendUp,
   UserCheck,
+  UserPlus,
+  UsersThree,
   WarningCircle,
   X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
-import { fmtDate, fmtMoney } from '../api/enums'
+import { ROLE_LABELS, fmtDate, fmtMoney, pickLang } from '../api/enums'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { Field } from '../components/ui/Field'
+import { Modal } from '../components/ui/Modal'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
-import { Button } from '../components/ui/Button'
-import { Modal } from '../components/ui/Modal'
 
 interface TechServiceBreakdown {
   labServiceId: string
@@ -34,6 +38,7 @@ interface TechProductivityRow {
   specialtyLabel: string
   payModel: number
   baseMonthlySalary: number
+  weeklySalary?: number
   defaultRatePerUnit: number
   remakePenaltyModel: number
   remakePenaltyValue: number
@@ -48,6 +53,10 @@ interface TechProductivityRow {
   isSettledForPeriod: boolean
   existingSettlementId?: string | null
   serviceBreakdown: TechServiceBreakdown[]
+  role?: string
+  isActive?: boolean
+  phone?: string | null
+  activeCasesCount?: number
 }
 
 interface TechSettlementItem {
@@ -77,6 +86,8 @@ interface TechReportDto {
   topTechnicianName?: string | null
   rows: TechProductivityRow[]
   recentSettlements: TechSettlementItem[]
+  activeEmployeesCount?: number
+  inactiveEmployeesCount?: number
 }
 
 interface TechConfigDto {
@@ -85,11 +96,15 @@ interface TechConfigDto {
   specialtyLabel: string
   payModel: number
   baseMonthlySalary: number
+  weeklySalary?: number
   defaultRatePerUnit: number
   serviceRates: Record<string, number>
   remakePenaltyModel: number
   remakePenaltyValue: number
   notes?: string | null
+  role?: string
+  isActive?: boolean
+  phone?: string | null
 }
 
 interface LabServiceOption {
@@ -98,36 +113,87 @@ interface LabServiceOption {
   category: string
 }
 
-const PAY_MODEL_LABELS: Record<number, { ar: string; en: string }> = {
-  0: { ar: 'عمولة ثابتة بالوحدة', en: 'Fixed Per Unit' },
-  1: { ar: 'سعر مختلف لكل نوع تركيبة', en: 'Per Service Rate' },
-  2: { ar: 'راتب أساسي + عمولة بالوحدة', en: 'Base Salary + Per Unit' },
-  3: { ar: 'راتب شهري ثابت فقط', en: 'Fixed Monthly Salary' },
+const PAY_MODEL_LABELS: Record<number, { ar: string; en: string; fr: string }> = {
+  0: { ar: 'بالوحدة فقط (Unit)', en: 'Per Unit Only', fr: 'À l’unité' },
+  1: { ar: 'سعر مختلف لكل تركيبة', en: 'Per Service Rate', fr: 'Tarif par service' },
+  2: { ar: 'راتب شهري + بالوحدة', en: 'Monthly + Per Unit', fr: 'Mensuel + Unité' },
+  3: { ar: 'راتب شهري ثابت', en: 'Fixed Monthly Salary', fr: 'Salaire mensuel' },
+  4: { ar: 'راتب أسبوعي ثابت', en: 'Fixed Weekly Salary', fr: 'Salaire hebdomadaire' },
+  5: { ar: 'راتب أسبوعي + بالوحدة', en: 'Weekly + Per Unit', fr: 'Hebdomadaire + Unité' },
 }
 
-const PENALTY_LABELS: Record<number, { ar: string; en: string }> = {
-  0: { ar: 'بدون خصم على الـ Remake', en: 'No Remake Penalty' },
-  1: { ar: 'خصم عمولة وحدات الإعادة', en: 'Deduct Unit Commission' },
-  2: { ar: 'خصم مبلغ ثابت لكل حالة إعادة', en: 'Fixed Amount Per Remake' },
+const PENALTY_LABELS: Record<number, { ar: string; en: string; fr: string }> = {
+  0: { ar: 'بدون خصم على الـ Remake', en: 'No Remake Penalty', fr: 'Aucune pénalité' },
+  1: { ar: 'خصم عمولة وحدات الإعادة', en: 'Deduct Unit Commission', fr: 'Déduire commission' },
+  2: { ar: 'خصم مبلغ ثابت لكل إعادة', en: 'Fixed Amount Per Remake', fr: 'Montant fixe' },
+}
+
+const TEAM_ROLE_OPTIONS = [
+  { value: 'Technician', ar: 'فني معمل', en: 'Technician' },
+  { value: 'Supervisor', ar: 'مشرف إنتاج', en: 'Supervisor' },
+  { value: 'Receptionist', ar: 'موظف / موظفة استقبال', en: 'Receptionist' },
+  { value: 'LabManager', ar: 'مدير المعمل', en: 'Lab Manager' },
+  { value: 'Accountant', ar: 'محاسب', en: 'Accountant' },
+  { value: 'Milling', ar: 'فني خرط وبلوكات', en: 'Milling Specialist' },
+  { value: 'DataEntry', ar: 'مدخل بيانات', en: 'Data Entry' },
+  { value: 'Courier', ar: 'مندوب توصيل', en: 'Courier' },
+]
+
+function isProductionRole(role?: string): boolean {
+  return role === 'Technician' || role === 'Supervisor' || role === 'Milling' || !role
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0')
+}
+
+function todayYmd(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
+}
+
+function startOfMonthYmd(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-01`
+}
+
+function shiftDaysYmd(daysBack: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - daysBack)
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`
 }
 
 export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; financeLocked: boolean }) {
   const isAr = lang === 'ar'
   const { user } = useAuth()
   const qc = useQueryClient()
-  const canManage = user?.role === 'LabOwner' || user?.role === 'LabManager'
+  const isOwner = user?.role === 'LabOwner'
+  const canManage = isOwner || user?.role === 'LabManager'
 
-  const [fromDate, setFromDate] = useState(() => `${new Date().toISOString().slice(0, 8)}01`)
-  const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [fromDate, setFromDate] = useState(startOfMonthYmd)
+  const [toDate, setToDate] = useState(todayYmd)
+  const [teamFilter, setTeamFilter] = useState<'all' | 'active' | 'inactive' | 'techs' | 'staff'>('all')
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; msg: string } | null>(null)
+
+  // Compensation Plan modal
   const [editingTechId, setEditingTechId] = useState<string | null>(null)
   const [cfgPayModel, setCfgPayModel] = useState(0)
   const [cfgBaseSalary, setCfgBaseSalary] = useState('0')
-  const [cfgDefaultRate, setCfgDefaultRate] = useState('40')
+  const [cfgWeeklySalary, setCfgWeeklySalary] = useState('0')
+  const [cfgDefaultRate, setCfgDefaultRate] = useState('35')
   const [cfgPenaltyModel, setCfgPenaltyModel] = useState(0)
   const [cfgPenaltyVal, setCfgPenaltyVal] = useState('0')
   const [cfgNotes, setCfgNotes] = useState('')
   const [cfgServiceRates, setCfgServiceRates] = useState<Record<string, string>>({})
+
+  // Quick Add Employee modal (Owner only)
+  const [addEmpOpen, setAddEmpOpen] = useState(false)
+  const [empName, setEmpName] = useState('')
+  const [empEmail, setEmpEmail] = useState('')
+  const [empPhone, setEmpPhone] = useState('')
+  const [empPassword, setEmpPassword] = useState('')
+  const [empRole, setEmpRole] = useState('Receptionist')
+  const [empSpecialty, setEmpSpecialty] = useState('')
 
   const fromIso = `${fromDate}T00:00:00Z`
   const toIso = `${toDate}T23:59:59Z`
@@ -154,10 +220,13 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
 
   const openConfigModal = (techId: string) => {
     const existing = configsQuery.data?.find((c) => c.technicianUserId === techId)
+    const row = reportQuery.data?.rows.find((r) => r.technicianUserId === techId)
+    const defaultModel = isProductionRole(existing?.role ?? row?.role) ? 0 : 3
     setEditingTechId(techId)
-    setCfgPayModel(existing?.payModel ?? 0)
+    setCfgPayModel(existing?.payModel ?? row?.payModel ?? defaultModel)
     setCfgBaseSalary(String(existing?.baseMonthlySalary ?? 0))
-    setCfgDefaultRate(String(existing?.defaultRatePerUnit ?? 40))
+    setCfgWeeklySalary(String(existing?.weeklySalary ?? row?.weeklySalary ?? 0))
+    setCfgDefaultRate(String(existing?.defaultRatePerUnit ?? (defaultModel === 0 ? 35 : 0)))
     setCfgPenaltyModel(existing?.remakePenaltyModel ?? 0)
     setCfgPenaltyVal(String(existing?.remakePenaltyValue ?? 0))
     setCfgNotes(existing?.notes ?? '')
@@ -181,6 +250,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
         body: JSON.stringify({
           payModel: cfgPayModel,
           baseMonthlySalary: Number(cfgBaseSalary) || 0,
+          weeklySalary: Number(cfgWeeklySalary) || 0,
           defaultRatePerUnit: Number(cfgDefaultRate) || 0,
           serviceRates: parsedRates,
           remakePenaltyModel: cfgPenaltyModel,
@@ -191,7 +261,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
     },
     onSuccess: () => {
       setEditingTechId(null)
-      setToast({ kind: 'ok', msg: isAr ? 'تم حفظ نظام عمولة الفني بنجاح ✓' : 'Technician commission plan saved ✓' })
+      setToast({ kind: 'ok', msg: pickLang(lang, 'تم حفظ نظام الراتب والمستحقات بنجاح ✓', 'Payroll plan saved ✓', 'Plan de paie enregistré ✓') })
       void qc.invalidateQueries({ queryKey: ['tech-commissions-configs'] })
       void qc.invalidateQueries({ queryKey: ['tech-commissions-report'] })
     },
@@ -206,17 +276,71 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
           technicianUserId: techId,
           periodStartUtc: fromIso,
           periodEndUtc: toIso,
-          notes: `تسوية عمولات الفترة ${fromDate} إلى ${toDate}`,
+          notes: `راتب ومستحقات الفترة ${fromDate} إلى ${toDate}`,
         }),
       }),
     onSuccess: () => {
       setToast({
         kind: 'ok',
-        msg: isAr ? 'تم اعتماد المستحقات وترحيلها للمصروفات والمحاسبة بنجاح ✓' : 'Posted to Expenses & Accounting ✓',
+        msg: pickLang(lang, 'تم ترحيل الراتب إلى مصروفات الرواتب والأرباح والخسائر (P&L) بنجاح ✓', 'Salary posted to Expenses & P&L ✓', 'Salaire enregistré en comptabilité ✓'),
       })
       void qc.invalidateQueries({ queryKey: ['tech-commissions-report'] })
+      void qc.invalidateQueries({ queryKey: ['accounting-pnl'] })
+      void qc.invalidateQueries({ queryKey: ['accounting-expenses'] })
+      void qc.invalidateQueries({ queryKey: ['dashboard-executive'] })
     },
     onError: (err) => setToast({ kind: 'err', msg: err instanceof Error ? err.message : 'Post failed' }),
+  })
+
+  const addEmployeeMutation = useMutation({
+    mutationFn: () =>
+      authedJson('/api/v1/lab/staff', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: empName.trim(),
+          email: empEmail.trim(),
+          phone: empPhone.trim(),
+          password: empPassword,
+          role: empRole,
+          canViewPrices: empRole === 'LabManager' || empRole === 'Accountant',
+          specialtyLabel: empSpecialty.trim() || null,
+        }),
+      }),
+    onSuccess: () => {
+      setAddEmpOpen(false)
+      setEmpName('')
+      setEmpEmail('')
+      setEmpPhone('')
+      setEmpPassword('')
+      setEmpSpecialty('')
+      setToast({ kind: 'ok', msg: pickLang(lang, 'تمت إضافة الموظف لفريق المعمل بنجاح ✓', 'Employee added to Lab Team ✓') })
+      void qc.invalidateQueries({ queryKey: ['tech-commissions-report'] })
+      void qc.invalidateQueries({ queryKey: ['tech-commissions-configs'] })
+      void qc.invalidateQueries({ queryKey: ['lab-staff'] })
+    },
+    onError: (err) => setToast({ kind: 'err', msg: err instanceof Error ? err.message : 'Error' }),
+  })
+
+  const toggleActiveMutation = useMutation({
+    mutationFn: (row: TechProductivityRow) =>
+      authedJson(`/api/v1/lab/staff/${row.technicianUserId}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          fullName: row.technicianName,
+          phone: row.phone ?? '',
+          role: row.role ?? 'Technician',
+          canViewPrices: row.role === 'LabManager' || row.role === 'Accountant',
+          isActive: row.isActive === false,
+          specialtyLabel: row.specialtyLabel || null,
+        }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['tech-commissions-report'] })
+      void qc.invalidateQueries({ queryKey: ['tech-commissions-configs'] })
+      void qc.invalidateQueries({ queryKey: ['lab-staff'] })
+      setToast({ kind: 'ok', msg: pickLang(lang, 'تم تحديث حالة الموظف (شغال / غير شغال) ✓', 'Employee status updated ✓') })
+    },
+    onError: (err) => setToast({ kind: 'err', msg: err instanceof Error ? err.message : 'Error' }),
   })
 
   const editingTechName = useMemo(
@@ -229,61 +353,108 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
 
   const report = reportQuery.data
   const money = (v: number) => (financeLocked ? '••••••' : fmtMoney(v, lang))
+  const allRows = report?.rows ?? []
+  const activeCount = report?.activeEmployeesCount ?? allRows.filter((r) => r.isActive !== false).length
+  const inactiveCount = report?.inactiveEmployeesCount ?? allRows.filter((r) => r.isActive === false).length
+
+  const filteredRows = useMemo(() => {
+    return allRows.filter((r) => {
+      if (teamFilter === 'active') return r.isActive !== false
+      if (teamFilter === 'inactive') return r.isActive === false
+      if (teamFilter === 'techs') return isProductionRole(r.role)
+      if (teamFilter === 'staff') return !isProductionRole(r.role)
+      return true
+    })
+  }, [allRows, teamFilter])
+
+  const showMonthlyField = cfgPayModel === 2 || cfgPayModel === 3
+  const showWeeklyField = cfgPayModel === 4 || cfgPayModel === 5
+  const showUnitField = cfgPayModel === 0 || cfgPayModel === 1 || cfgPayModel === 2 || cfgPayModel === 5
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header & Period Filter */}
-      <Card className="p-5">
+      <Card className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div
               className="flex h-11 w-11 items-center justify-center rounded-2xl"
               style={{ background: 'rgba(118, 171, 174, 0.14)', color: 'var(--brand-teal-ink)' }}
             >
-              <Medal size={24} />
+              <UsersThree size={24} />
             </div>
             <div>
               <h1 className="text-lg font-extrabold">
-                {isAr ? 'إنتاجية وعمولات الفنيين ومؤشر الجودة (Remake Rate)' : 'Technician Productivity, Commissions & Quality'}
+                {pickLang(lang, 'فريق المعمل والرواتب', 'Lab Team & Payroll', 'Équipe du labo & Paie')}
               </h1>
               <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {isAr
-                  ? 'حساب الوحدات المنجزة ونسبة الجودة والـ Remake وصافي المستحقات مع الترحيل المباشر للمحاسبة وتصدير Excel'
-                  : 'Automated units, Remake quality score, net payout & 1-click accounting posting'}
+                {pickLang(
+                  lang,
+                  'كل موظفين المعمل (فنيين، استقبال، مديرين، محاسبين، مناديب) — شغال / غير شغال، حساب بالوحدة أو أسبوعي أو شهري مع الترحيل المباشر للأرباح والخسائر',
+                  'All lab staff (technicians, reception, managers, accountants, couriers) with unit, weekly, or monthly pay posted straight to P&L',
+                )}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setFromDate(shiftDaysYmd(6))
+                setToDate(todayYmd())
+              }}
+              className="btn-surface cursor-pointer rounded-xl px-2.5 py-2 text-xs font-bold"
+            >
+              {pickLang(lang, 'أسبوع', 'Week', 'Semaine')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setFromDate(startOfMonthYmd())
+                setToDate(todayYmd())
+              }}
+              className="btn-surface cursor-pointer rounded-xl px-2.5 py-2 text-xs font-bold"
+            >
+              {pickLang(lang, 'هذا الشهر', 'This Month', 'Ce mois')}
+            </button>
             <input
               type="date"
+              dir="ltr"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
-              className="rounded-xl border px-3 py-2 text-xs font-bold"
-              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
+              className="ui-control font-num h-9 text-xs font-bold"
             />
-            <span className="text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
-              →
-            </span>
+            <span className="text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>→</span>
             <input
               type="date"
+              dir="ltr"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
-              className="rounded-xl border px-3 py-2 text-xs font-bold"
-              style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
+              className="ui-control font-num h-9 text-xs font-bold"
             />
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => setAddEmpOpen(true)}
+                className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+              >
+                <UserPlus size={15} />
+                {pickLang(lang, 'إضافة موظف', 'Add Staff', 'Ajouter')}
+              </button>
+            )}
             <button
               type="button"
               onClick={() =>
                 void downloadAuthedFile(
                   `/api/v1/lab/technician-commissions/export-excel?fromUtc=${encodeURIComponent(fromIso)}&toUtc=${encodeURIComponent(toIso)}`,
-                  `Technician-Commissions-${fromDate}-${toDate}.xlsx`,
+                  `Lab-Team-Payroll-${fromDate}-${toDate}.xlsx`,
                 )
               }
               className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
             >
               <FileXls size={16} className="text-success" />
-              {isAr ? 'تصدير Excel' : 'Export Excel'}
+              Excel
             </button>
           </div>
         </div>
@@ -291,9 +462,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
         {toast && (
           <div
             className={`mt-4 flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-bold ${
-              toast.kind === 'ok'
-                ? 'bg-success-tint text-success'
-                : 'bg-danger-tint text-danger'
+              toast.kind === 'ok' ? 'bg-success-tint text-success' : 'bg-danger-tint text-danger'
             }`}
           >
             <span>{toast.msg}</span>
@@ -304,97 +473,147 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
         )}
       </Card>
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Lab Team Mini-Dashboard KPIs */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
-            <span>{isAr ? 'إجمالي الوحدات المنجزة' : 'Units Produced'}</span>
-            <TrendUp size={18} style={{ color: 'var(--brand-teal-ink)' }} />
+            <span>{pickLang(lang, 'إجمالي الفريق', 'Total Team')}</span>
+            <UsersThree size={17} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
-          <div className="mt-2 text-2xl font-black">{report?.totalUnitsProduced ?? 0}</div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            {report?.totalCasesCompleted ?? 0} {isAr ? 'حالة مكتملة' : 'cases completed'}
+          <div className="font-num mt-1.5 text-2xl font-black">{report?.totalTechnicians ?? 0}</div>
+          <div className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+            {pickLang(lang, 'كل موظفين وفنيين المعمل', 'All lab staff & techs')}
+          </div>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold text-success">
+            <span>{pickLang(lang, 'شغال حالياً', 'Active Now')}</span>
+            <UserCheck size={17} className="text-success" />
+          </div>
+          <div className="font-num mt-1.5 text-2xl font-black text-success">{activeCount}</div>
+          <div className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+            {pickLang(lang, 'حساب نشط بالمعمل', 'Active accounts')}
+          </div>
+        </Card>
+
+        <Card className="p-4">
+          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--accent-coral-ink)' }}>
+            <span>{pickLang(lang, 'غير شغال', 'Inactive')}</span>
+            <WarningCircle size={17} style={{ color: 'var(--accent-coral-ink)' }} />
+          </div>
+          <div className="font-num mt-1.5 text-2xl font-black" style={{ color: 'var(--accent-coral-ink)' }}>{inactiveCount}</div>
+          <div className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+            {pickLang(lang, 'حساب موقوف / إجازة', 'Deactivated / paused')}
           </div>
         </Card>
 
         <Card className="p-4">
           <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
-            <span>{isAr ? 'مؤشر جودة المعمل العام' : 'Overall Quality Score'}</span>
-            <UserCheck size={18} className="text-success" />
+            <span>{pickLang(lang, 'الوحدات والجودة', 'Units & Quality')}</span>
+            <TrendUp size={17} style={{ color: 'var(--brand-teal-ink)' }} />
           </div>
-          <div className="mt-2 text-2xl font-black text-success">
-            {report ? `${report.overallQualityRatePercent}%` : '—'}
-          </div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            {report?.totalRemakesCaused ?? 0} {isAr ? 'حالة Remake (خطأ معمل)' : 'lab-fault remakes'}
+          <div className="font-num mt-1.5 text-2xl font-black">{report?.totalUnitsProduced ?? 0}</div>
+          <div className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+            {report ? `${report.overallQualityRatePercent}% ${pickLang(lang, 'جودة', 'quality')}` : '—'}
           </div>
         </Card>
 
-        <Card className="p-4">
+        <Card className="col-span-2 p-4 lg:col-span-1">
           <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
-            <span>{isAr ? 'إجمالي صافي المستحقات' : 'Total Net Payout'}</span>
-            <Coins size={18} style={{ color: 'var(--accent-coral)' }} />
+            <span>{pickLang(lang, 'إجمالي الرواتب والمستحقات', 'Total Payroll')}</span>
+            <Coins size={17} style={{ color: 'var(--accent-coral)' }} />
           </div>
-          <div className="mt-2 text-2xl font-black">{money(report?.totalNetPayoutEgp ?? 0)}</div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            {report?.totalTechnicians ?? 0} {isAr ? 'فني / مشرف' : 'technicians'}
+          <div className="font-num mt-1.5 text-xl font-black" style={{ color: 'var(--brand-teal-ink)' }}>
+            {money(report?.totalNetPayoutEgp ?? 0)}
           </div>
-        </Card>
-
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-bold" style={{ color: 'var(--ink-muted)' }}>
-            <span>{isAr ? 'الأعلى إنتاجية في الفترة' : 'Top Producer'}</span>
-            <Medal size={18} className="text-warning" />
-          </div>
-          <div className="mt-2 truncate text-base font-extrabold">{report?.topTechnicianName || '—'}</div>
-          <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-            {isAr ? 'بناءً على عدد الوحدات المنجزة' : 'By completed units'}
+          <div className="mt-0.5 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+            {pickLang(lang, 'يُرحّل للأرباح والخسائر', 'Posts to P&L salaries')}
           </div>
         </Card>
       </div>
 
-      {/* Main Technician Table */}
+      {/* Team Directory & Payroll Table */}
       <Card className="overflow-hidden p-0">
-        <div className="border-b px-5 py-3.5" style={{ borderColor: 'var(--border-hairline)' }}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3" style={{ borderColor: 'var(--border-hairline)' }}>
           <h2 className="text-sm font-extrabold">
-            {isAr ? 'تفصيل الإنتاجية والعمولات لكل فني' : 'Per-Technician Breakdown'}
+            {pickLang(lang, `قائمة فريق المعمل (${filteredRows.length})`, `Lab Team Directory (${filteredRows.length})`)}
           </h2>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                ['all', pickLang(lang, 'الكل', 'All')],
+                ['active', pickLang(lang, `شغال (${activeCount})`, `Active (${activeCount})`)],
+                ['inactive', pickLang(lang, `غير شغال (${inactiveCount})`, `Inactive (${inactiveCount})`)],
+                ['techs', pickLang(lang, 'الفنيين والإنتاج', 'Technicians')],
+                ['staff', pickLang(lang, 'الاستقبال والإدارة والموظفين', 'Admin & Reception')],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setTeamFilter(k)}
+                className="cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-bold transition"
+                style={{
+                  backgroundColor: teamFilter === k ? 'var(--nav-active-bg)' : 'var(--bg-surface-2)',
+                  color: teamFilter === k ? 'var(--nav-active-fg)' : 'var(--ink-secondary)',
+                }}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] text-start text-xs">
+          <table className="w-full min-w-[860px] text-start text-xs">
             <thead>
               <tr
                 className="border-b text-[11px] font-bold"
                 style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)', color: 'var(--ink-muted)' }}
               >
-                <th className="px-4 py-3 text-start">{isAr ? 'الفني والنظام' : 'Technician'}</th>
-                <th className="px-3 py-3 text-center">{isAr ? 'الحالات / الوحدات' : 'Cases / Units'}</th>
-                <th className="px-3 py-3 text-center">{isAr ? 'حالات Remake' : 'Remakes'}</th>
-                <th className="px-3 py-3 text-center">{isAr ? 'مؤشر الجودة' : 'Quality %'}</th>
-                <th className="px-3 py-3 text-end">{isAr ? 'الأساسي + العمولة' : 'Base + Comm.'}</th>
-                <th className="px-3 py-3 text-end">{isAr ? 'خصم Remake' : 'Deduction'}</th>
-                <th className="px-3 py-3 text-end">{isAr ? 'صافي المستحق' : 'Net Payout'}</th>
-                <th className="px-4 py-3 text-center">{isAr ? 'إجراءات' : 'Actions'}</th>
+                <th className="px-4 py-3 text-start">{pickLang(lang, 'الموظف والوظيفة', 'Employee & Role')}</th>
+                <th className="px-3 py-3 text-center">{pickLang(lang, 'الحالة', 'Status')}</th>
+                <th className="px-3 py-3 text-start">{pickLang(lang, 'طريقة المرتب', 'Pay Mode')}</th>
+                <th className="px-3 py-3 text-center">{pickLang(lang, 'حالات / وحدات', 'Cases / Units')}</th>
+                <th className="px-3 py-3 text-center">{pickLang(lang, 'الجودة', 'Quality')}</th>
+                <th className="px-3 py-3 text-end">{pickLang(lang, 'الراتب + العمولة', 'Salary + Comm.')}</th>
+                <th className="px-3 py-3 text-end">{pickLang(lang, 'صافي المستحق', 'Net Payout')}</th>
+                <th className="px-4 py-3 text-center">{pickLang(lang, 'إجراءات', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--border-hairline)' }}>
-              {(report?.rows ?? []).map((row) => {
+              {filteredRows.map((row) => {
+                const isTech = isProductionRole(row.role)
+                const roleMeta = row.role ? ROLE_LABELS[row.role] : null
+                const roleName = roleMeta ? pickLang(lang, roleMeta.ar, roleMeta.en, roleMeta.fr) : row.role || 'فني'
+                const payMeta = PAY_MODEL_LABELS[row.payModel] ?? PAY_MODEL_LABELS[0]
+                const active = row.isActive !== false
                 const qualityColor =
                   row.qualityRatePercent >= 95
                     ? 'bg-success-tint text-success'
                     : row.qualityRatePercent >= 85
                       ? 'bg-warning-tint text-warning'
                       : 'bg-danger-tint text-danger'
+
                 return (
-                  <tr key={row.technicianUserId} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                    <td className="px-4 py-3.5">
-                      <div className="font-extrabold">{row.technicianName}</div>
+                  <tr key={row.technicianUserId} className={`hover:bg-black/[0.02] dark:hover:bg-white/[0.02] ${!active ? 'opacity-65' : ''}`}>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-extrabold">{row.technicianName}</span>
+                        <span
+                          className="rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+                          style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
+                        >
+                          {roleName}
+                        </span>
+                      </div>
                       <div className="mt-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                        {row.specialtyLabel || 'فني معمل'} · {PAY_MODEL_LABELS[row.payModel]?.[lang]}
+                        {row.specialtyLabel || roleName}
+                        {row.phone ? ` · ${row.phone}` : ''}
                       </div>
                       {row.serviceBreakdown.length > 0 && (
-                        <div className="mt-1.5 flex flex-wrap gap-1">
+                        <div className="mt-1 flex flex-wrap gap-1">
                           {row.serviceBreakdown.map((b) => (
                             <span
                               key={b.labServiceId}
@@ -407,77 +626,115 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-3.5 text-center">
-                      <div className="font-extrabold">{row.totalUnitsProduced}</div>
-                      <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                        {row.completedCasesCount} {isAr ? 'حالة' : 'cases'}
-                      </div>
-                    </td>
-                    <td className="px-3 py-3.5 text-center">
-                      {row.remakesCausedCount > 0 ? (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-danger-tint px-2 py-0.5 font-extrabold text-danger">
-                          <WarningCircle size={12} /> {row.remakesCausedCount}
-                        </span>
-                      ) : (
-                        <span className="font-bold text-success">0</span>
-                      )}
-                    </td>
-                    <td className="px-3 py-3.5 text-center">
-                      <span className={`inline-block rounded-lg px-2.5 py-1 font-black ${qualityColor}`}>
-                        {row.qualityRatePercent}%
+                    <td className="px-3 py-3 text-center">
+                      <span
+                        className="inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold"
+                        style={{
+                          backgroundColor: active ? 'var(--semantic-success-bg)' : 'var(--bg-coral-tint)',
+                          color: active ? 'var(--semantic-success)' : 'var(--accent-coral-ink)',
+                        }}
+                      >
+                        {active ? pickLang(lang, 'شغال', 'Active') : pickLang(lang, 'غير شغال', 'Inactive')}
                       </span>
                     </td>
-                    <td className="px-3 py-3.5 text-end font-semibold">
+                    <td className="px-3 py-3">
+                      <div className="font-semibold">{pickLang(lang, payMeta.ar, payMeta.en, payMeta.fr)}</div>
+                      {row.payModel === 4 || row.payModel === 5 ? (
+                        <div className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                          {money(row.weeklySalary ?? 0)} / {pickLang(lang, 'أسبوع', 'wk')}
+                        </div>
+                      ) : row.payModel === 0 || row.payModel === 1 ? (
+                        <div className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                          {money(row.defaultRatePerUnit)} / {pickLang(lang, 'وحدة', 'unit')}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="px-3 py-3 text-center">
+                      {isTech ? (
+                        <>
+                          <div className="font-num font-extrabold">{row.totalUnitsProduced} {pickLang(lang, 'وحدة', 'u')}</div>
+                          <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                            {row.completedCasesCount} {pickLang(lang, 'مكتملة', 'done')}
+                            {(row.activeCasesCount ?? 0) > 0 ? ` · ${row.activeCasesCount} ${pickLang(lang, 'جارية', 'active')}` : ''}
+                          </div>
+                        </>
+                      ) : (
+                        <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-center">
+                      {isTech ? (
+                        <span className={`inline-block rounded-lg px-2 py-0.5 font-black ${qualityColor}`}>
+                          {row.qualityRatePercent}%
+                        </span>
+                      ) : (
+                        <span style={{ color: 'var(--ink-muted)' }}>—</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3 text-end font-semibold">
                       {row.baseMonthlySalary > 0 && (
                         <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                          {isAr ? 'أساسي:' : 'Base:'} {money(row.baseMonthlySalary)}
+                          {pickLang(lang, 'راتب:', 'Salary:')} {money(row.baseMonthlySalary)}
                         </div>
                       )}
-                      <div>{money(row.grossCommissionAmount)}</div>
+                      {row.grossCommissionAmount > 0 && <div>{pickLang(lang, 'عمولة:', 'Comm:')} {money(row.grossCommissionAmount)}</div>}
+                      {row.remakeDeductionAmount > 0 && (
+                        <div className="text-[10px] text-danger">-{money(row.remakeDeductionAmount)}</div>
+                      )}
+                      {row.baseMonthlySalary === 0 && row.grossCommissionAmount === 0 && <span style={{ color: 'var(--ink-muted)' }}>0</span>}
                     </td>
-                    <td className="px-3 py-3.5 text-end font-bold text-danger">
-                      {row.remakeDeductionAmount > 0 ? `-${money(row.remakeDeductionAmount)}` : '—'}
-                    </td>
-                    <td className="px-3 py-3.5 text-end text-sm font-black" style={{ color: 'var(--brand-teal-ink)' }}>
+                    <td className="px-3 py-3 text-end font-num text-sm font-black" style={{ color: 'var(--brand-teal-ink)' }}>
                       {money(row.netPayoutAmount)}
                     </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex items-center justify-center gap-1.5">
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-center gap-1.5">
                         {canManage && (
                           <button
                             type="button"
                             onClick={() => openConfigModal(row.technicianUserId)}
                             className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold"
                           >
-                            <GearSix size={14} />
-                            {isAr ? 'إعدادات' : 'Config'}
+                            <GearSix size={13} />
+                            {pickLang(lang, 'الراتب', 'Pay')}
                           </button>
                         )}
                         {canManage &&
                           (row.isSettledForPeriod ? (
                             <span className="inline-flex items-center gap-1 rounded-lg bg-success-tint px-2.5 py-1.5 text-[11px] font-bold text-success">
                               <CheckCircle size={13} />
-                              {isAr ? 'مُرحّل للمصروفات' : 'Posted'}
+                              {pickLang(lang, 'مُرحّل للأرباح', 'In P&L')}
                             </span>
                           ) : (
                             <button
                               type="button"
                               disabled={row.netPayoutAmount <= 0 || postExpenseMutation.isPending}
                               onClick={() => postExpenseMutation.mutate(row.technicianUserId)}
-                              className="btn-primary cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-40"
+                              title={pickLang(lang, 'اعتماد وترحيل الراتب إلى مصروفات الرواتب في الأرباح والخسائر', 'Post salary to P&L Expenses')}
+                              className="btn-coral cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-40"
                             >
-                              {isAr ? 'ترحيل للمصروفات' : 'Post Expense'}
+                              {pickLang(lang, 'ترحيل للأرباح', 'Post to P&L')}
                             </button>
                           ))}
+                        {isOwner && (
+                          <button
+                            type="button"
+                            disabled={toggleActiveMutation.isPending}
+                            onClick={() => toggleActiveMutation.mutate(row)}
+                            className="btn-surface cursor-pointer rounded-lg px-2 py-1.5 text-[10px] font-bold"
+                            style={{ color: active ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}
+                          >
+                            {active ? pickLang(lang, 'إيقاف', 'Pause') : pickLang(lang, 'تشغيل', 'Activate')}
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>
                 )
               })}
-              {report && report.rows.length === 0 && (
+              {filteredRows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
-                    {isAr ? 'لا يوجد فنيون مسجلون حالياً في المعمل.' : 'No technicians found.'}
+                    {pickLang(lang, 'لا يوجد موظفين في هذا التصنيف — اضغط «إضافة موظف» لإضافة فريق المعمل.', 'No team members match this filter.')}
                   </td>
                 </tr>
               )}
@@ -489,9 +746,12 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
       {/* Recent Posted Settlements */}
       {report && report.recentSettlements.length > 0 && (
         <Card className="p-5">
-          <h3 className="mb-3 text-sm font-extrabold">
-            {isAr ? 'سجل التسويات المعتمدة والمرحّلة للمحاسبة' : 'Posted Commission Settlements'}
-          </h3>
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="flex items-center gap-1.5 text-sm font-extrabold">
+              <Medal size={16} style={{ color: 'var(--brand-teal-ink)' }} />
+              {pickLang(lang, 'الرواتب والمستحقات المرحّلة للأرباح والخسائر (P&L)', 'Salaries Posted to P&L')}
+            </h3>
+          </div>
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {report.recentSettlements.map((s) => (
               <div
@@ -504,11 +764,11 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                   <span style={{ color: 'var(--brand-teal-ink)' }}>{money(s.netPayoutAmount)}</span>
                 </div>
                 <div className="mt-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  {fmtDate(s.periodStartUtc)} → {fmtDate(s.periodEndUtc)} · {s.totalUnits} {isAr ? 'وحدة' : 'u'} ·{' '}
-                  {s.qualityRatePercent}%
+                  {fmtDate(s.periodStartUtc)} → {fmtDate(s.periodEndUtc)}
+                  {s.totalUnits > 0 ? ` · ${s.totalUnits} ${isAr ? 'وحدة' : 'u'}` : ''}
                 </div>
                 <div className="mt-1 text-[10px]" style={{ color: 'var(--ink-muted)' }}>
-                  {isAr ? 'بواسطة:' : 'By:'} {s.postedByName}
+                  {pickLang(lang, 'بواسطة:', 'By:')} {s.postedByName}
                 </div>
               </div>
             ))}
@@ -516,135 +776,197 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
         </Card>
       )}
 
-      {/* Technician Compensation Settings Modal */}
+      {/* Employee Compensation Plan Modal (Unit / Weekly / Monthly / Hybrid) */}
       {editingTechId && (
         <Modal
           open
           onClose={() => setEditingTechId(null)}
           dismissible={!saveConfigMutation.isPending}
           size="md"
-          title={isAr ? 'نظام محاسبة وعمولة الفني' : 'Commission settings'}
+          title={pickLang(lang, 'تحديد طريقة المرتب والمستحقات', 'Employee Pay & Salary Settings')}
           description={editingTechName}
           footer={
             <>
-              <Button onClick={() => setEditingTechId(null)}>{isAr ? 'إلغاء' : 'Cancel'}</Button>
+              <Button onClick={() => setEditingTechId(null)}>{pickLang(lang, 'إلغاء', 'Cancel')}</Button>
               <Button variant="primary" loading={saveConfigMutation.isPending} onClick={() => saveConfigMutation.mutate()}>
-                {isAr ? 'حفظ الإعدادات' : 'Save'}
+                {pickLang(lang, 'حفظ نظام المرتب', 'Save Pay Plan')}
               </Button>
             </>
           }
         >
-          <div className="space-y-3">
+          <div className="space-y-3.5 text-xs">
+            <div>
+              <label className="mb-1 block font-bold">{pickLang(lang, 'طريقة حساب المرتب', 'Pay Mode')}</label>
+              <select
+                value={cfgPayModel}
+                onChange={(e) => setCfgPayModel(Number(e.target.value))}
+                className="ui-control w-full font-semibold"
+              >
+                {Object.entries(PAY_MODEL_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {pickLang(lang, v.ar, v.en, v.fr)}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-            <div className="space-y-3.5 text-xs">
-              <div>
-                <label className="mb-1 block font-bold">{isAr ? 'طريقة المحاسبة' : 'Pay Model'}</label>
-                <select
-                  value={cfgPayModel}
-                  onChange={(e) => setCfgPayModel(Number(e.target.value))}
-                  className="w-full rounded-xl border px-3 py-2.5 font-semibold"
-                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
-                >
-                  {Object.entries(PAY_MODEL_LABELS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v[lang]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {showMonthlyField && (
                 <div>
-                  <label className="mb-1 block font-bold">{isAr ? 'الراتب الأساسي (ج.م)' : 'Base Salary (EGP)'}</label>
+                  <label className="mb-1 block font-bold">{pickLang(lang, 'الراتب الشهري (ج.م)', 'Monthly Salary (EGP)')}</label>
                   <input
                     type="number"
                     min="0"
+                    dir="ltr"
                     value={cfgBaseSalary}
                     onChange={(e) => setCfgBaseSalary(e.target.value)}
-                    className="w-full rounded-xl border px-3 py-2 font-bold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
+                    className="ui-control font-num w-full font-bold"
                   />
                 </div>
+              )}
+              {showWeeklyField && (
                 <div>
-                  <label className="mb-1 block font-bold">{isAr ? 'عمولة الوحدة الافتراضية (ج.م)' : 'Default Rate / Unit'}</label>
+                  <label className="mb-1 block font-bold">{pickLang(lang, 'الراتب الأسبوعي (ج.م / أسبوع)', 'Weekly Salary (EGP / week)')}</label>
                   <input
                     type="number"
                     min="0"
-                    value={cfgDefaultRate}
-                    onChange={(e) => setCfgDefaultRate(e.target.value)}
-                    className="w-full rounded-xl border px-3 py-2 font-bold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
+                    dir="ltr"
+                    value={cfgWeeklySalary}
+                    onChange={(e) => setCfgWeeklySalary(e.target.value)}
+                    className="ui-control font-num w-full font-bold"
                   />
                 </div>
-              </div>
+              )}
+              {showUnitField && (
+                <div>
+                  <label className="mb-1 block font-bold">{pickLang(lang, 'سعر الوحدة / Unit (ج.م)', 'Rate per Unit (EGP)')}</label>
+                  <input
+                    type="number"
+                    min="0"
+                    dir="ltr"
+                    value={cfgDefaultRate}
+                    onChange={(e) => setCfgDefaultRate(e.target.value)}
+                    className="ui-control font-num w-full font-bold"
+                  />
+                </div>
+              )}
+            </div>
 
+            {showUnitField && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="mb-1 block font-bold">{isAr ? 'سياسة خصم الـ Remake' : 'Remake Penalty'}</label>
+                  <label className="mb-1 block font-bold">{pickLang(lang, 'سياسة خصم الإعادة (Remake)', 'Remake Penalty')}</label>
                   <select
                     value={cfgPenaltyModel}
                     onChange={(e) => setCfgPenaltyModel(Number(e.target.value))}
-                    className="w-full rounded-xl border px-3 py-2 font-semibold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
+                    className="ui-control w-full font-semibold"
                   >
                     {Object.entries(PENALTY_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>
-                        {v[lang]}
+                        {pickLang(lang, v.ar, v.en, v.fr)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-bold">{isAr ? 'قيمة الخصم (لو مبلغ ثابت)' : 'Fixed Penalty (EGP)'}</label>
+                  <label className="mb-1 block font-bold">{pickLang(lang, 'قيمة الخصم الثابت', 'Fixed Penalty (EGP)')}</label>
                   <input
                     type="number"
                     min="0"
+                    dir="ltr"
                     value={cfgPenaltyVal}
                     onChange={(e) => setCfgPenaltyVal(e.target.value)}
-                    className="w-full rounded-xl border px-3 py-2 font-bold"
-                    style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
+                    className="ui-control font-num w-full font-bold"
                   />
                 </div>
               </div>
+            )}
 
-              {cfgPayModel === 1 && servicesQuery.data && servicesQuery.data.length > 0 && (
-                <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)' }}>
-                  <div className="font-extrabold">
-                    {isAr ? 'تخصيص سعر العمولة لكل نوع تركيبة (اختياري):' : 'Custom Rate per Service (optional):'}
-                  </div>
-                  <div className="max-h-40 space-y-2 overflow-y-auto pe-1">
-                    {servicesQuery.data.map((s) => (
-                      <div key={s.id} className="flex items-center justify-between gap-2">
-                        <span className="truncate">{s.nameAr}</span>
-                        <input
-                          type="number"
-                          min="0"
-                          placeholder={cfgDefaultRate}
-                          value={cfgServiceRates[s.id] ?? ''}
-                          onChange={(e) => setCfgServiceRates((prev) => ({ ...prev, [s.id]: e.target.value }))}
-                          className="w-24 rounded-lg border px-2 py-1 text-end font-bold"
-                          style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
-                        />
-                      </div>
-                    ))}
-                  </div>
+            {cfgPayModel === 1 && servicesQuery.data && servicesQuery.data.length > 0 && (
+              <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)' }}>
+                <div className="font-extrabold">
+                  {pickLang(lang, 'تخصيص سعر العمولة لكل نوع تركيبة:', 'Custom Rate per Service:')}
                 </div>
-              )}
-
-              <div>
-                <label className="mb-1 block font-bold">{isAr ? 'ملاحظات' : 'Notes'}</label>
-                <input
-                  value={cfgNotes}
-                  onChange={(e) => setCfgNotes(e.target.value)}
-                  className="w-full rounded-xl border px-3 py-2"
-                  style={{ borderColor: 'var(--border-hairline)', background: 'var(--bg-surface-subtle)' }}
-                />
+                <div className="max-h-40 space-y-2 overflow-y-auto pe-1">
+                  {servicesQuery.data.map((s) => (
+                    <div key={s.id} className="flex items-center justify-between gap-2">
+                      <span className="truncate">{s.nameAr}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        dir="ltr"
+                        placeholder={cfgDefaultRate}
+                        value={cfgServiceRates[s.id] ?? ''}
+                        onChange={(e) => setCfgServiceRates((prev) => ({ ...prev, [s.id]: e.target.value }))}
+                        className="ui-control font-num w-24 text-end font-bold"
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
+            <div>
+              <label className="mb-1 block font-bold">{pickLang(lang, 'ملاحظات', 'Notes')}</label>
+              <input value={cfgNotes} onChange={(e) => setCfgNotes(e.target.value)} className="ui-control w-full" />
+            </div>
           </div>
         </Modal>
       )}
+
+      {/* Quick Add Employee Modal (Owner Only) */}
+      <Modal
+        open={addEmpOpen}
+        onClose={() => setAddEmpOpen(false)}
+        dismissible={!addEmployeeMutation.isPending}
+        size="md"
+        title={pickLang(lang, 'إضافة موظف جديد لفريق المعمل', 'Add Lab Team Member')}
+        footer={
+          <>
+            <Button onClick={() => setAddEmpOpen(false)}>{pickLang(lang, 'إلغاء', 'Cancel')}</Button>
+            <Button
+              variant="primary"
+              icon={Plus}
+              loading={addEmployeeMutation.isPending}
+              disabled={!empName.trim() || !empEmail.trim() || empPassword.length < 8}
+              onClick={() => addEmployeeMutation.mutate()}
+            >
+              {pickLang(lang, 'إضافة للفريق', 'Add Employee')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label={pickLang(lang, 'الاسم بالكامل', 'Full Name')} required>
+            <input value={empName} onChange={(e) => setEmpName(e.target.value)} placeholder={pickLang(lang, 'مثال: سارة أحمد — استقبال', 'e.g. Sara Ahmed')} className="ui-control w-full" />
+          </Field>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={pickLang(lang, 'الوظيفة / الدور', 'Role')} required>
+              <select value={empRole} onChange={(e) => setEmpRole(e.target.value)} className="ui-control w-full">
+                {TEAM_ROLE_OPTIONS.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {isAr ? r.ar : r.en}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label={pickLang(lang, 'التخصص / المسمى (اختياري)', 'Title / Specialty')}>
+              <input value={empSpecialty} onChange={(e) => setEmpSpecialty(e.target.value)} placeholder={pickLang(lang, 'مثال: استقبال / زيركون / مدير', 'Reception / Zirconia / Manager')} className="ui-control w-full" />
+            </Field>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label={pickLang(lang, 'البريد الإلكتروني', 'Email')} required>
+              <input type="email" dir="ltr" value={empEmail} onChange={(e) => setEmpEmail(e.target.value)} className="ui-control w-full" />
+            </Field>
+            <Field label={pickLang(lang, 'رقم الهاتف', 'Phone')}>
+              <input dir="ltr" value={empPhone} onChange={(e) => setEmpPhone(e.target.value)} placeholder="01xxxxxxxxx" className="ui-control w-full" />
+            </Field>
+          </div>
+          <Field label={pickLang(lang, 'كلمة المرور (8 أحرف على الأقل)', 'Password (min 8 chars)')} required>
+            <input type="password" dir="ltr" value={empPassword} onChange={(e) => setEmpPassword(e.target.value)} className="ui-control w-full" />
+          </Field>
+        </div>
+      </Modal>
     </div>
   )
 }

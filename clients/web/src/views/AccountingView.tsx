@@ -399,7 +399,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
               [lang === 'ar' ? 'خصومات الدكاترة (4200)' : 'Sales Discounts (4200)', -pnl.salesDiscounts],
               [lang === 'ar' ? 'صافي الإيرادات' : 'Net Revenue', pnl.netRevenue],
               [lang === 'ar' ? 'خامات ومواد المعمل (5100)' : 'Materials Expense (5100)', -pnl.materialsExpense],
-              [lang === 'ar' ? 'رواتب وعمولات الفنيين (5200)' : 'Technician Wages (5200)', -pnl.technicianWages],
+              [lang === 'ar' ? 'رواتب وأجور فريق المعمل (5200)' : 'Lab Team Salaries & Wages (5200)', -pnl.technicianWages],
               [lang === 'ar' ? 'مصروفات تشغيلية أخرى (5300)' : 'Operating Expenses (5300)', -pnl.operatingExpenses],
               ...(pnl.otherIncome ? [[pickLang(lang, 'إيرادات أخرى (بيع أصول وغيرها)', 'Other income (asset sales etc.)', 'Autres produits'), pnl.otherIncome]] : []),
               ...(pnl.otherExpenses

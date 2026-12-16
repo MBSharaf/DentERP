@@ -28,8 +28,10 @@ public sealed class AppDbContext(
     public DbSet<DentalCase> DentalCases => Set<DentalCase>();
     public DbSet<CaseItem> CaseItems => Set<CaseItem>();
     public DbSet<CaseStage> CaseStages => Set<CaseStage>();
+    public DbSet<LabProductionStage> LabProductionStages => Set<LabProductionStage>();
     public DbSet<CaseHistory> CaseHistories => Set<CaseHistory>();
     public DbSet<CaseAttachment> CaseAttachments => Set<CaseAttachment>();
+    public DbSet<CaseTryInLog> CaseTryInLogs => Set<CaseTryInLog>();
     public DbSet<Invoice> Invoices => Set<Invoice>();
     public DbSet<InvoiceLine> InvoiceLines => Set<InvoiceLine>();
     public DbSet<Payment> Payments => Set<Payment>();
@@ -330,6 +332,30 @@ public sealed class AppDbContext(
             b.HasKey(x => x.Id);
             b.HasIndex(x => new { x.UserId, x.TenantId }).IsUnique();
             b.HasIndex(x => x.TenantId);
+        });
+
+        modelBuilder.Entity<LabProductionStage>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.Code }).IsUnique();
+            b.HasIndex(x => new { x.TenantId, x.SortOrder });
+            b.Property(x => x.Code).HasMaxLength(64).IsRequired();
+            b.Property(x => x.NameAr).HasMaxLength(120).IsRequired();
+            b.Property(x => x.NameEn).HasMaxLength(120).IsRequired();
+            b.Property(x => x.NameFr).HasMaxLength(120);
+            b.Property(x => x.ColorHex).HasMaxLength(16).IsRequired();
+        });
+
+        modelBuilder.Entity<CaseTryInLog>(b =>
+        {
+            b.HasKey(x => x.Id);
+            b.HasIndex(x => new { x.TenantId, x.CaseId, x.AttemptNumber });
+            b.HasIndex(x => new { x.TenantId, x.SentAtUtc });
+            b.Property(x => x.SentByName).HasMaxLength(160);
+            b.Property(x => x.ReturnedByName).HasMaxLength(160);
+            b.Property(x => x.DoctorFeedback).HasMaxLength(1000);
+            b.Property(x => x.Notes).HasMaxLength(1000);
+            b.HasOne(x => x.Case).WithMany(c => c.TryInLogs).HasForeignKey(x => x.CaseId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<AuditLog>(b =>

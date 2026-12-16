@@ -28,6 +28,48 @@ public sealed class CasesController(
     public async Task<ActionResult<GlobalSearchResultDto>> Search([FromQuery] string q, CancellationToken ct) =>
         Ok(await caseService.GlobalSearchAsync(q, ct));
 
+    [HttpGet("lab-stages")]
+    [ProducesResponseType(typeof(IReadOnlyList<LabProductionStageDto>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<LabProductionStageDto>>> ListLabStages(CancellationToken ct) =>
+        Ok(await caseService.ListLabStagesAsync(ct));
+
+    [HttpPost("lab-stages")]
+    [Authorize(Policy = PermissionPolicies.CaseIntake)]
+    [ProducesResponseType(typeof(LabProductionStageDto), StatusCodes.Status201Created)]
+    public async Task<ActionResult<LabProductionStageDto>> CreateLabStage(
+        [FromBody] CreateLabProductionStageRequest request,
+        CancellationToken ct)
+    {
+        var created = await caseService.CreateLabStageAsync(request, ct);
+        return Created($"/api/v1/cases/lab-stages/{created.Id}", created);
+    }
+
+    [HttpDelete("lab-stages/{stageId:guid}")]
+    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    public async Task<IActionResult> DeleteLabStage(Guid stageId, CancellationToken ct)
+    {
+        await caseService.DeleteLabStageAsync(stageId, ct);
+        return NoContent();
+    }
+
+    [HttpGet("try-ins")]
+    [ProducesResponseType(typeof(TryInDashboardDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<TryInDashboardDto>> ListTryIns([FromQuery] TryInFilterQuery query, CancellationToken ct) =>
+        Ok(await caseService.ListTryInsAsync(query, ct));
+
+    [HttpPost("{id:guid}/try-in/send")]
+    [Authorize(Policy = PermissionPolicies.ProductionAccess)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> SendForTryIn(Guid id, [FromBody] SendCaseForTryInRequest request, CancellationToken ct) =>
+        Ok(await caseService.SendForTryInAsync(id, request, ct));
+
+    [HttpPost("{id:guid}/try-in/return")]
+    [Authorize(Policy = PermissionPolicies.ProductionAccess)]
+    [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<CaseDetailDto>> ReturnFromTryIn(Guid id, [FromBody] ReturnCaseFromTryInRequest request, CancellationToken ct) =>
+        Ok(await caseService.ReturnFromTryInAsync(id, request, ct));
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<CaseDetailDto>> GetById(Guid id, CancellationToken ct) =>
@@ -55,7 +97,7 @@ public sealed class CasesController(
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = PermissionPolicies.CaseIntake)]
+    [Authorize(Policy = PermissionPolicies.CaseEdit)]
     [ProducesResponseType(typeof(CaseDetailDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<CaseDetailDto>> Update(Guid id, [FromBody] UpdateCaseRequest request, CancellationToken ct) =>
         Ok(await caseService.UpdateAsync(id, request, ct));
@@ -120,7 +162,7 @@ public sealed class CasesController(
         Ok(await caseService.MarkDeliveredAsync(id, request?.Note, ct));
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = PermissionPolicies.LabManagement)]
+    [Authorize(Policy = PermissionPolicies.CaseDelete)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
@@ -173,6 +215,13 @@ public sealed class CasesController(
     public async Task<IActionResult> DownloadJobTicket(Guid id, [FromQuery] string lang = "ar", CancellationToken ct = default)
     {
         var (bytes, fileName) = await documentExport.RenderCaseJobTicketPdfAsync(id, lang, ct);
+        return File(bytes, "application/pdf", fileName);
+    }
+
+    [HttpGet("{id:guid}/receipt.pdf")]
+    public async Task<IActionResult> DownloadCaseReceipt(Guid id, [FromQuery] string lang = "ar", CancellationToken ct = default)
+    {
+        var (bytes, fileName) = await documentExport.RenderCaseReceiptPdfAsync(id, lang, ct);
         return File(bytes, "application/pdf", fileName);
     }
 

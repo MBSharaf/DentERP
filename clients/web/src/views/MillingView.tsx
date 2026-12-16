@@ -7,6 +7,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { authedJson } from '../api/client'
+import { VITA_3D_MASTER_SHADES, VITA_CLASSICAL_SHADES } from '../api/enums'
 import { Card } from '../components/ui/Card'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
@@ -37,7 +38,7 @@ const MIN_SEARCH_CHARS = 2
 /** Keeps a left-to-right code intact inside Arabic text (Unicode LTR isolate). */
 const ltr = (text: string) => `⁦${text}⁩`
 
-export const VITA_SHADES = ['A1', 'A2', 'A3', 'A3.5', 'A4', 'B1', 'B2', 'B3', 'B4', 'C1', 'C2', 'C3', 'C4', 'D2', 'D3', 'D4', 'BL1', 'BL2', 'BL3', 'BL4']
+export const VITA_SHADES = [...VITA_CLASSICAL_SHADES.map((s) => s.code), ...VITA_3D_MASTER_SHADES.map((s) => s.code)]
 
 const STATUS_META: Record<number, { ar: string; en: string; bg: string; fg: string }> = {
   [BlockStatus.InStock]: { ar: 'في المخزن', en: 'In stock', bg: 'var(--semantic-success-bg)', fg: 'var(--semantic-success)' },
@@ -65,6 +66,7 @@ interface MillingBlockDto {
   createdByName: string
   createdAtUtc: string
   casesCount: number
+  totalUnitsMilled?: number
 }
 
 interface CaseBlockUsageDto {
@@ -77,6 +79,9 @@ interface CaseBlockUsageDto {
   notes?: string | null
   linkedByName: string
   linkedAtUtc: string
+  unitsCount?: number
+  primaryServiceAr?: string
+  primaryServiceEn?: string
 }
 
 interface CaseSummaryLite {
@@ -84,6 +89,9 @@ interface CaseSummaryLite {
   caseNumber: string
   patientName: string
   doctorNameAr: string
+  primaryServiceAr?: string
+  totalUnits?: number
+  toothNumbersSummary?: string
 }
 
 const fieldCls = 'ui-control w-full'
@@ -93,7 +101,15 @@ function fmtDateTime(iso: string, lang: Lang) {
   return new Date(iso).toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' })
 }
 
-export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBlocks: boolean }) {
+export function MillingView({
+  lang,
+  canManageBlocks,
+  onOpenCase,
+}: {
+  lang: Lang
+  canManageBlocks: boolean
+  onOpenCase?: (caseId: string) => void
+}) {
   const ar = lang === 'ar'
   const queryClient = useQueryClient()
   const [toast, setToast] = useState<string | null>(null)
@@ -179,9 +195,16 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
             <div>
               <label className="mb-1 block text-[11px] font-semibold">{ar ? 'لون VITA' : 'VITA shade'}</label>
               <select value={form.vitaShade} onChange={(e) => setForm({ ...form, vitaShade: e.target.value })} className={fieldCls} style={fieldStyle}>
-                {VITA_SHADES.map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
+                <optgroup label="VITA Classical">
+                  {VITA_CLASSICAL_SHADES.map((s) => (
+                    <option key={s.code} value={s.code}>{s.code}</option>
+                  ))}
+                </optgroup>
+                <optgroup label="VITA 3D-Master">
+                  {VITA_3D_MASTER_SHADES.map((s) => (
+                    <option key={s.code} value={s.code}>{s.code}</option>
+                  ))}
+                </optgroup>
               </select>
             </div>
             <div>
@@ -226,6 +249,7 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
                 <th className="px-4 py-2 text-start">{ar ? 'التاريخ والساعة' : 'Date & time'}</th>
                 <th className="px-4 py-2 text-start">{ar ? 'الحالة' : 'Status'}</th>
                 <th className="px-4 py-2 text-start">{ar ? 'الحالات' : 'Cases'}</th>
+                <th className="px-4 py-2 text-start">{ar ? 'الأسنان المتخرطة' : 'Teeth Milled'}</th>
                 <th className="px-4 py-2 text-end" />
               </tr>
             </thead>
@@ -244,12 +268,13 @@ export function MillingView({ lang, canManageBlocks }: { lang: Lang; canManageBl
                     onLink={() => setLinkBlock(b)}
                     canManage={canManageBlocks}
                     onStatus={(status) => statusMutation.mutate({ id: b.id, status })}
+                    onOpenCase={onOpenCase}
                   />
                 )
               })}
               {blocks.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center" style={{ color: 'var(--ink-muted)' }}>
+                  <td colSpan={10} className="px-4 py-8 text-center" style={{ color: 'var(--ink-muted)' }}>
                     {emptyText(blocksQuery.isLoading, ar, 'لا توجد بلوكات مسجلة بعد.', 'No blocks yet.')}
                   </td>
                 </tr>
@@ -286,6 +311,7 @@ function BlockRow({
   onLink,
   canManage,
   onStatus,
+  onOpenCase,
 }: {
   block: MillingBlockDto
   lang: Lang
@@ -296,6 +322,7 @@ function BlockRow({
   onLink: () => void
   canManage: boolean
   onStatus: (status: number) => void
+  onOpenCase?: (caseId: string) => void
 }) {
   const ar = lang === 'ar'
   const casesQuery = useQuery({
@@ -337,6 +364,17 @@ function BlockRow({
             {block.casesCount}
           </button>
         </td>
+        <td className="px-4 py-2.5">
+          <span
+            className="font-num inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+            style={{
+              backgroundColor: (block.totalUnitsMilled ?? 0) > 0 ? 'var(--bg-teal-tint)' : 'var(--bg-surface-subtle)',
+              color: (block.totalUnitsMilled ?? 0) > 0 ? 'var(--brand-teal-ink)' : 'var(--ink-muted)',
+            }}
+          >
+            {block.totalUnitsMilled ?? 0} {ar ? 'سن' : 'u'}
+          </span>
+        </td>
         <td className="px-4 py-2.5 text-end">
           {block.status !== BlockStatus.Finished && (
             <button type="button" onClick={onLink} className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-bold">
@@ -348,17 +386,37 @@ function BlockRow({
       </tr>
       {open && (
         <tr style={{ backgroundColor: 'var(--bg-surface-subtle)' }}>
-          <td colSpan={9} className="px-6 py-3">
+          <td colSpan={10} className="px-6 py-3">
             {(casesQuery.data?.items ?? []).length === 0 ? (
               <span style={{ color: 'var(--ink-muted)' }}>{emptyText(casesQuery.isLoading, ar, 'مفيش حالات اتخرطت من البلوك ده.', 'No cases milled from this block.')}</span>
             ) : (
-              <ul className="space-y-1">
+              <ul className="space-y-1.5">
                 {casesQuery.data!.items.map((u) => (
-                  <li key={u.id} className="flex flex-wrap gap-x-3">
-                    <span className="font-mono-code font-bold" dir="ltr">{u.caseNumber}</span>
-                    <span>{u.patientName}</span>
+                  <li key={u.id} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    {onOpenCase ? (
+                      <button
+                        type="button"
+                        onClick={() => onOpenCase(u.caseId)}
+                        className="font-mono-code cursor-pointer font-bold underline transition-opacity hover:opacity-80"
+                        style={{ color: 'var(--brand-teal-ink)' }}
+                        dir="ltr"
+                      >
+                        {u.caseNumber}
+                      </button>
+                    ) : (
+                      <span className="font-mono-code font-bold" dir="ltr">{u.caseNumber}</span>
+                    )}
+                    <span className="font-semibold">{u.patientName}</span>
                     <span style={{ color: 'var(--ink-muted)' }}>{u.doctorName}</span>
-                    {u.teethFdi && <span dir="ltr">#{u.teethFdi}</span>}
+                    {(u.primaryServiceAr || u.primaryServiceEn) && (
+                      <span className="rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ backgroundColor: 'var(--bg-surface-solid)' }}>
+                        {ar ? u.primaryServiceAr : u.primaryServiceEn}
+                      </span>
+                    )}
+                    <span className="font-num rounded-full px-2 py-0.5 text-[10px] font-bold" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                      {u.unitsCount ?? 0} {ar ? 'أسنان' : 'teeth'}
+                    </span>
+                    {u.teethFdi && <span dir="ltr" className="font-mono-code text-[11px]">#{u.teethFdi}</span>}
                     <span style={{ color: 'var(--ink-muted)' }}>{u.linkedByName} · {fmtDateTime(u.linkedAtUtc, lang)}</span>
                   </li>
                 ))}
@@ -427,13 +485,19 @@ function LinkCaseModal({
             <button
               key={c.id}
               type="button"
-              onClick={() => setSelected(c)}
-              className="flex w-full cursor-pointer justify-between rounded-xl border px-3 py-2 text-start text-xs"
+              onClick={() => {
+                setSelected(c)
+                if (c.toothNumbersSummary && !teeth) setTeeth(c.toothNumbersSummary)
+              }}
+              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2 text-start text-xs"
               style={{ borderColor: selected?.id === c.id ? 'var(--brand-teal)' : 'var(--border-hairline)', backgroundColor: selected?.id === c.id ? 'var(--bg-teal-tint)' : 'transparent' }}
             >
               <span className="font-mono-code font-bold" dir="ltr">{c.caseNumber}</span>
-              <span>{c.patientName}</span>
-              <span style={{ color: 'var(--ink-muted)' }}>{c.doctorNameAr}</span>
+              <span className="truncate">{c.patientName}</span>
+              <span className="shrink-0 text-[10px] font-semibold" style={{ color: 'var(--brand-teal-ink)' }}>
+                {c.primaryServiceAr ? `${c.primaryServiceAr} · ` : ''}{c.totalUnits ?? 0} {ar ? 'سن' : 'u'}
+              </span>
+              <span className="truncate" style={{ color: 'var(--ink-muted)' }}>{c.doctorNameAr}</span>
             </button>
           ))}
         </div>

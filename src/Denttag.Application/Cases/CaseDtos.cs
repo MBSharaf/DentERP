@@ -9,7 +9,8 @@ public sealed record CaseItemInput(
     string Shade = "A2",
     string? ShadeNotes = null,
     int? ExplicitUnits = null,
-    decimal? ManualUnitPriceOverride = null);
+    decimal? ManualUnitPriceOverride = null,
+    string? OdontogramJson = null);
 
 public sealed record CreateCaseRequest(
     Guid DoctorId,
@@ -29,7 +30,8 @@ public sealed record CreateCaseRequest(
     string? ShadeDiagramImageBase64 = null,
     string? ShadeDiagramNotesJson = null,
     Guid? InitialTechnicianId = null,
-    Guid? WorkflowTemplateId = null);
+    Guid? WorkflowTemplateId = null,
+    IReadOnlyList<string>? StageCodes = null);
 
 public sealed record UpdateCaseRequest(
     Guid? ClinicId,
@@ -43,7 +45,11 @@ public sealed record UpdateCaseRequest(
     decimal DiscountAmount,
     CaseStatus? Status = null,
     string? ShadeDiagramImageBase64 = null,
-    string? ShadeDiagramNotesJson = null);
+    string? ShadeDiagramNotesJson = null,
+    Guid? DoctorId = null,
+    decimal? AdvanceDepositAmount = null,
+    bool? IsMockup = null,
+    IReadOnlyList<CaseItemInput>? Items = null);
 
 public sealed record UpdateCaseStageRequest(
     StageStatus Status,
@@ -54,8 +60,27 @@ public sealed record AssignStageRequest(
     Guid? TechnicianId,
     string? Notes = null);
 
-/// <summary>Moves a case via Kanban Drag-and-Drop to any production stage (1..5) or 99 for ReadyForDelivery.</summary>
-public sealed record MoveCaseStageRequest(int TargetStage, string? Notes = null);
+/// <summary>Moves a case via Kanban Drag-and-Drop to any production stage (1..5), custom stage code, or 99 / "ready" for ReadyForDelivery.</summary>
+public sealed record MoveCaseStageRequest(int TargetStage = 0, string? Notes = null, string? TargetStageCode = null);
+
+public sealed record LabProductionStageDto(
+    Guid Id,
+    string Code,
+    string NameAr,
+    string NameEn,
+    string? NameFr,
+    string ColorHex,
+    int SortOrder,
+    ProductionStage MappedLegacyStage,
+    bool IsBuiltIn,
+    bool IsActive);
+
+public sealed record CreateLabProductionStageRequest(
+    string NameAr,
+    string? NameEn = null,
+    string? NameFr = null,
+    string? ColorHex = null,
+    int? SortOrder = null);
 
 public sealed record UpdateShadeDiagramRequest(
     string? ShadeDiagramImageBase64,
@@ -98,7 +123,8 @@ public sealed record CaseItemDto(
     string? ShadeNotes,
     decimal? UnitPrice,
     PriceSource PriceSource,
-    decimal? LineTotal);
+    decimal? LineTotal,
+    string? OdontogramJson = null);
 
 public sealed record CaseStageDto(
     Guid Id,
@@ -152,6 +178,67 @@ public sealed record CaseHistoryDto(
     string? Details,
     DateTimeOffset CreatedAtUtc);
 
+public sealed record CaseTryInLogDto(
+    Guid Id,
+    int AttemptNumber,
+    DateTimeOffset SentAtUtc,
+    DateTimeOffset? ReturnedAtUtc,
+    bool ApprovedAfterTryIn,
+    string SentByName,
+    string? ReturnedByName,
+    string? DoctorFeedback,
+    string? Notes);
+
+public sealed record SendCaseForTryInRequest(
+    DateTimeOffset? SentAtUtc = null,
+    string? Notes = null);
+
+public sealed record ReturnCaseFromTryInRequest(
+    DateTimeOffset? ReturnedAtUtc = null,
+    bool ApprovedAfterTryIn = false,
+    string? DoctorFeedback = null,
+    string? Notes = null);
+
+public sealed class TryInFilterQuery : PagedQuery
+{
+    public string? Q { get; set; }
+    public TryInStatus? Status { get; set; }
+    public DateTimeOffset? FromDate { get; set; }
+    public DateTimeOffset? ToDate { get; set; }
+}
+
+public sealed record CaseTryInRowDto(
+    Guid CaseId,
+    string CaseNumber,
+    Guid DoctorId,
+    string DoctorCode,
+    string DoctorNameAr,
+    string DoctorNameEn,
+    string DoctorPhone,
+    string? ClinicName,
+    string? ClinicAddress,
+    string PatientName,
+    string PrimaryServiceAr,
+    string PrimaryServiceEn,
+    string ToothNumbersSummary,
+    int TotalUnits,
+    string PrimaryShade,
+    CaseStatus CaseStatus,
+    TryInStatus TryInStatus,
+    DateTimeOffset? TryInSentAtUtc,
+    DateTimeOffset? TryInReturnedAtUtc,
+    int TryInCount,
+    string? TryInNotes,
+    DateTimeOffset DueDateUtc,
+    IReadOnlyList<CaseTryInLogDto> Logs);
+
+public sealed record TryInDashboardDto(
+    int TotalTryInCases,
+    int OutAtClinicCount,
+    int ReturnedToLabCount,
+    int ApprovedCount,
+    PagedResult<CaseTryInRowDto> Items);
+
 public sealed record CaseSummaryDto(
     Guid Id,
     string CaseNumber,
@@ -186,7 +273,13 @@ public sealed record CaseSummaryDto(
     string? CurrentDepartmentName = null,
     string? CurrentStageNameAr = null,
     string? CurrentStageNameEn = null,
-    bool IsOnHold = false);
+    bool IsOnHold = false,
+    string? CurrentStageCode = null,
+    string? DoctorCode = null,
+    bool HasTryIn = false,
+    TryInStatus TryInStatus = TryInStatus.None,
+    DateTimeOffset? TryInSentAtUtc = null,
+    DateTimeOffset? TryInReturnedAtUtc = null);
 
 public sealed record CaseDetailDto(
     Guid Id,
@@ -236,7 +329,16 @@ public sealed record CaseDetailDto(
     string? DoctorCode = null,
     string? ClinicGovernorate = null,
     string? ClinicCity = null,
-    string? ParentCaseNumber = null);
+    string? ParentCaseNumber = null,
+    string? ClinicAddress = null,
+    string? DoctorWhatsApp = null,
+    bool HasTryIn = false,
+    TryInStatus TryInStatus = TryInStatus.None,
+    DateTimeOffset? TryInSentAtUtc = null,
+    DateTimeOffset? TryInReturnedAtUtc = null,
+    int TryInCount = 0,
+    string? TryInNotes = null,
+    IReadOnlyList<CaseTryInLogDto>? TryInLogs = null);
 
 public sealed record GlobalSearchHit(Guid Id, string Title, string Subtitle, string Kind, string? Badge = null);
 
@@ -263,6 +365,12 @@ public interface ICaseService
     Task<CaseDetailDto> MarkDeliveredAsync(Guid caseId, string? note, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);
     Task<GlobalSearchResultDto> GlobalSearchAsync(string query, CancellationToken ct = default);
+    Task<IReadOnlyList<LabProductionStageDto>> ListLabStagesAsync(CancellationToken ct = default);
+    Task<LabProductionStageDto> CreateLabStageAsync(CreateLabProductionStageRequest request, CancellationToken ct = default);
+    Task DeleteLabStageAsync(Guid stageId, CancellationToken ct = default);
+    Task<TryInDashboardDto> ListTryInsAsync(TryInFilterQuery query, CancellationToken ct = default);
+    Task<CaseDetailDto> SendForTryInAsync(Guid caseId, SendCaseForTryInRequest request, CancellationToken ct = default);
+    Task<CaseDetailDto> ReturnFromTryInAsync(Guid caseId, ReturnCaseFromTryInRequest request, CancellationToken ct = default);
 }
 
 public interface ICaseAttachmentService

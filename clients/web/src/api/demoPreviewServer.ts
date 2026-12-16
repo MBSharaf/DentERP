@@ -3768,6 +3768,54 @@ export async function handleDemoPreviewFetch(rawPath: string, init: RequestInit 
   }
 
   // -------------------- CASES --------------------
+  if (pathname === '/api/v1/cases/lab-stages') {
+    const storeKey = `labStages_${tenantId}`
+    const anyDb = db as unknown as Record<string, unknown>
+    if (!Array.isArray(anyDb[storeKey])) {
+      anyDb[storeKey] = [
+        { id: 'st-design', code: 'design', nameAr: 'التصميم CAD', nameEn: 'CAD Design', nameFr: 'Conception CAO', colorHex: '#76ABAE', sortOrder: 1, mappedLegacyStage: 1, isBuiltIn: true, isActive: true },
+        { id: 'st-milling', code: 'milling', nameAr: 'التفريز CAM', nameEn: 'CAM Milling', nameFr: 'Usinage FAO', colorHex: '#4E8C90', sortOrder: 2, mappedLegacyStage: 2, isBuiltIn: true, isActive: true },
+        { id: 'st-layering', code: 'layering', nameAr: 'الطبقات / البورسلين', nameEn: 'Layering / Porcelain', nameFr: 'Stratification', colorHex: '#3A7578', sortOrder: 3, mappedLegacyStage: 3, isBuiltIn: true, isActive: true },
+        { id: 'st-glazing', code: 'glazing', nameAr: 'الجليز', nameEn: 'Glazing', nameFr: 'Glaçage', colorHex: '#303841', sortOrder: 4, mappedLegacyStage: 4, isBuiltIn: true, isActive: true },
+        { id: 'st-qc', code: 'qc', nameAr: 'الجودة QC', nameEn: 'Quality QC', nameFr: 'Contrôle Qualité', colorHex: '#FF5722', sortOrder: 5, mappedLegacyStage: 5, isBuiltIn: true, isActive: true },
+      ]
+    }
+    const list = anyDb[storeKey] as Array<Record<string, unknown>>
+    if (method === 'GET') return jsonRes(list)
+    if (method === 'POST') {
+      const b = getJsonBody<{ nameAr?: string; nameEn?: string; colorHex?: string }>(init)
+      const nameAr = String(b.nameAr ?? '').trim()
+      if (!nameAr) return errRes('اسم المرحلة مطلوب', 400)
+      const nameEn = String(b.nameEn ?? '').trim() || nameAr
+      const id = uid('st')
+      const created = {
+        id,
+        code: `stage-${id.slice(-6)}`,
+        nameAr,
+        nameEn,
+        nameFr: nameEn,
+        colorHex: String(b.colorHex ?? '#3A7578'),
+        sortOrder: list.length + 1,
+        mappedLegacyStage: 5,
+        isBuiltIn: false,
+        isActive: true,
+      }
+      list.push(created)
+      saveDb(db)
+      return jsonRes(created, 201)
+    }
+  }
+  const labStageDelMatch = /^\/api\/v1\/cases\/lab-stages\/([^/]+)$/.exec(pathname)
+  if (labStageDelMatch && method === 'DELETE') {
+    const storeKey = `labStages_${tenantId}`
+    const anyDb = db as unknown as Record<string, unknown>
+    if (Array.isArray(anyDb[storeKey])) {
+      anyDb[storeKey] = (anyDb[storeKey] as Array<{ id: string }>).filter((s) => s.id !== labStageDelMatch[1])
+      saveDb(db)
+    }
+    return new Response(null, { status: 204 })
+  }
+
   if (pathname === '/api/v1/cases/search' && method === 'GET') {
     const q = (qs.get('q') ?? '').trim().toLowerCase()
     const matchCases = db.cases

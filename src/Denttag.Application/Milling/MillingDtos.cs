@@ -28,7 +28,8 @@ public sealed record MillingBlockDto(
     MillingBlockStatus Status,
     string CreatedByName,
     DateTimeOffset CreatedAtUtc,
-    int CasesCount);
+    int CasesCount,
+    int TotalUnitsMilled = 0);
 
 public sealed record LinkCaseToBlockRequest(Guid CaseId, string? TeethFdi = null, string? Notes = null);
 
@@ -49,7 +50,10 @@ public sealed record CaseBlockUsageDto(
     string? TeethFdi,
     string? Notes,
     string LinkedByName,
-    DateTimeOffset LinkedAtUtc);
+    DateTimeOffset LinkedAtUtc,
+    int UnitsCount = 0,
+    string PrimaryServiceAr = "",
+    string PrimaryServiceEn = "");
 
 public sealed class MillingBlockQuery : PagedQuery
 {

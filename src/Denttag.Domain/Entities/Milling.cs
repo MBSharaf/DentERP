@@ -53,7 +53,7 @@ public sealed class MillingBlock : BaseEntity, ITenantEntity
     // Blocks are never deleted: traceability must survive. Mark them Finished instead.
     public List<CaseBlockUsage> Usages { get; set; } = [];
 
-    /// <summary>VITA classical + bleach shades accepted for a block.</summary>
+    /// <summary>VITA Classical, Bleach, and VITA System 3D-Master shades accepted for a block.</summary>
     public static readonly IReadOnlyList<string> VitaShades =
     [
         "A1", "A2", "A3", "A3.5", "A4",
@@ -61,6 +61,12 @@ public sealed class MillingBlock : BaseEntity, ITenantEntity
         "C1", "C2", "C3", "C4",
         "D2", "D3", "D4",
         "BL1", "BL2", "BL3", "BL4",
+        "0M1", "0M2", "0M3",
+        "1M1", "1M2",
+        "2L1.5", "2L2.5", "2M1", "2M2", "2M3", "2R1.5", "2R2.5",
+        "3L1.5", "3L2.5", "3M1", "3M2", "3M3", "3R1.5", "3R2.5",
+        "4L1.5", "4L2.5", "4M1", "4M2", "4M3", "4R1.5", "4R2.5",
+        "5M1", "5M2", "5M3",
     ];
 
     public static string NormalizeShade(string? shade)

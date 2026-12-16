@@ -127,6 +127,8 @@ function defaultPermissionsForRole(role: string): UserPermissions {
         onlyAssignedCases: false,
         canManageBlocks: true,
         canLinkCaseBlocks: true,
+        canEditCases: true,
+        canDeleteCases: true,
       }
     case 'Supervisor':
       return {
@@ -194,6 +196,8 @@ function defaultPermissionsForRole(role: string): UserPermissions {
         onlyAssignedCases: false,
         canManageBlocks: true,
         canLinkCaseBlocks: true,
+        canEditCases: false,
+        canDeleteCases: false,
       }
     default: // Technician
       return {
@@ -211,12 +215,15 @@ function defaultPermissionsForRole(role: string): UserPermissions {
   }
 }
 
-export function LabProfileView({ lang }: { lang: Lang }) {
+export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 'profile' | 'catalog' | 'staff' | 'audit' }) {
   const queryClient = useQueryClient()
   const { refreshMe, user } = useAuth()
   const isLabOwner = user?.role === 'LabOwner'
   const [resetPw, setResetPw] = useState('')
-  const [tab, setTab] = useState<'profile' | 'catalog' | 'staff' | 'audit'>('profile')
+  const [tab, setTab] = useState<'profile' | 'catalog' | 'staff' | 'audit'>(initialTab ?? 'profile')
+  useEffect(() => {
+    if (initialTab) setTab(initialTab)
+  }, [initialTab])
   const [draft, setDraft] = useState<LabProfileDto | null>(null)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [stampUrl, setStampUrl] = useState<string | null>(null)
@@ -502,6 +509,8 @@ export function LabProfileView({ lang }: { lang: Lang }) {
     { key: 'onlyAssignedCases', ar: 'يرى حالاته المعيّنة له فقط', en: 'Only Assigned Cases' },
     { key: 'canViewAllCases', ar: 'عرض كل حالات المعمل', en: 'View All Lab Cases' },
     { key: 'canCreateCases', ar: 'تسجيل حالات جديدة', en: 'Create New Cases' },
+    { key: 'canEditCases', ar: 'تعديل تفاصيل الحالات', en: 'Edit Case Details' },
+    { key: 'canDeleteCases', ar: 'حذف الحالات', en: 'Delete Cases' },
     { key: 'canAssignTechnicians', ar: 'توزيع الحالات على الفنيين (Assign)', en: 'Assign Technicians' },
     { key: 'canManageCatalog', ar: 'إدارة أنواع التركيبات', en: 'Manage Restorations' },
     { key: 'canManageDoctors', ar: 'إدارة الدكاترة والفروع', en: 'Manage Doctors' },
@@ -519,6 +528,30 @@ export function LabProfileView({ lang }: { lang: Lang }) {
         <div className="rounded-2xl border px-4 py-2.5 text-xs font-semibold" style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}>
           {toast}
         </div>
+      )}
+
+      {/* Personal Account Summary Banner (حسابي الشخصي) */}
+      {user && (
+        <Card className="p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                {lang === 'ar' ? 'حسابي الشخصي' : 'My Account'}
+              </p>
+              <h2 className="font-display text-base font-bold">{user.fullName}</h2>
+              <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                {user.email} · {ROLE_LABELS[user.role]?.[lang] ?? user.role}
+                {user.labNameAr ? ` · ${lang === 'ar' ? user.labNameAr : user.labNameEn || user.labNameAr}` : ''}
+              </p>
+            </div>
+            <span
+              className="rounded-xl px-3 py-1 text-xs font-bold"
+              style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
+            >
+              {lang === 'ar' ? 'إعدادات المعمل والفواتير والصلاحيات' : 'Lab, Invoice & Access Settings'}
+            </span>
+          </div>
+        </Card>
       )}
 
       {/* Sub Tabs */}

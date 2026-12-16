@@ -240,23 +240,74 @@ export const OUTSOURCING_STATUS_META: Record<number, { ar: string; en: string; f
   12: { ar: 'ملغي', en: 'Cancelled', fr: 'Annulé', cls: 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-300' },
 }
 
-export const VITA_SHADES = [
-  { code: 'A1', swatch: '#F6F1E4' },
-  { code: 'A2', swatch: '#EFE6CE' },
-  { code: 'A3', swatch: '#E6D6B3' },
-  { code: 'A3.5', swatch: '#DEC89C' },
-  { code: 'A4', swatch: '#D2B482' },
-  { code: 'B1', swatch: '#F5F3E8' },
-  { code: 'B2', swatch: '#ECE6CF' },
-  { code: 'B3', swatch: '#E1D2AC' },
-  { code: 'C1', swatch: '#E7E4D8' },
-  { code: 'C2', swatch: '#DCD6C0' },
-  { code: 'D2', swatch: '#E4DFCE' },
-  { code: 'BL1', swatch: '#FFFFFF' },
-  { code: 'BL2', swatch: '#FBFBF7' },
-  { code: 'BL3', swatch: '#F6F4EA' },
-  { code: 'BL4', swatch: '#F1ECD9' },
+export interface VitaShadeOption {
+  code: string
+  swatch: string
+  system: 'classical' | '3d-master'
+  group?: string
+}
+
+export const VITA_CLASSICAL_SHADES: VitaShadeOption[] = [
+  { code: 'A1', swatch: '#F6F1E4', system: 'classical', group: 'A' },
+  { code: 'A2', swatch: '#EFE6CE', system: 'classical', group: 'A' },
+  { code: 'A3', swatch: '#E6D6B3', system: 'classical', group: 'A' },
+  { code: 'A3.5', swatch: '#DEC89C', system: 'classical', group: 'A' },
+  { code: 'A4', swatch: '#D2B482', system: 'classical', group: 'A' },
+  { code: 'B1', swatch: '#F5F3E8', system: 'classical', group: 'B' },
+  { code: 'B2', swatch: '#ECE6CF', system: 'classical', group: 'B' },
+  { code: 'B3', swatch: '#E1D2AC', system: 'classical', group: 'B' },
+  { code: 'B4', swatch: '#D6C294', system: 'classical', group: 'B' },
+  { code: 'C1', swatch: '#E7E4D8', system: 'classical', group: 'C' },
+  { code: 'C2', swatch: '#DCD6C0', system: 'classical', group: 'C' },
+  { code: 'C3', swatch: '#CFC6AC', system: 'classical', group: 'C' },
+  { code: 'C4', swatch: '#BFB394', system: 'classical', group: 'C' },
+  { code: 'D2', swatch: '#E4DFCE', system: 'classical', group: 'D' },
+  { code: 'D3', swatch: '#D9CFB8', system: 'classical', group: 'D' },
+  { code: 'D4', swatch: '#CFC2A3', system: 'classical', group: 'D' },
+  { code: 'BL1', swatch: '#FFFFFF', system: 'classical', group: 'BL' },
+  { code: 'BL2', swatch: '#FBFBF7', system: 'classical', group: 'BL' },
+  { code: 'BL3', swatch: '#F6F4EA', system: 'classical', group: 'BL' },
+  { code: 'BL4', swatch: '#F1ECD9', system: 'classical', group: 'BL' },
 ]
+
+export const VITA_3D_MASTER_SHADES: VitaShadeOption[] = [
+  { code: '0M1', swatch: '#FDFDFB', system: '3d-master', group: '0' },
+  { code: '0M2', swatch: '#FAF9F4', system: '3d-master', group: '0' },
+  { code: '0M3', swatch: '#F5F2E9', system: '3d-master', group: '0' },
+  { code: '1M1', swatch: '#F4F0E2', system: '3d-master', group: '1' },
+  { code: '1M2', swatch: '#EFE7D0', system: '3d-master', group: '1' },
+  { code: '2L1.5', swatch: '#EBE2C7', system: '3d-master', group: '2' },
+  { code: '2L2.5', swatch: '#E5D8B3', system: '3d-master', group: '2' },
+  { code: '2M1', swatch: '#ECE6D6', system: '3d-master', group: '2' },
+  { code: '2M2', swatch: '#E8DCB9', system: '3d-master', group: '2' },
+  { code: '2M3', swatch: '#E1CF9E', system: '3d-master', group: '2' },
+  { code: '2R1.5', swatch: '#EBDFC6', system: '3d-master', group: '2' },
+  { code: '2R2.5', swatch: '#E4D2AD', system: '3d-master', group: '2' },
+  { code: '3L1.5', swatch: '#DFD2B0', system: '3d-master', group: '3' },
+  { code: '3L2.5', swatch: '#D7C599', system: '3d-master', group: '3' },
+  { code: '3M1', swatch: '#E2D9C2', system: '3d-master', group: '3' },
+  { code: '3M2', swatch: '#DCCBA4', system: '3d-master', group: '3' },
+  { code: '3M3', swatch: '#D4BE89', system: '3d-master', group: '3' },
+  { code: '3R1.5', swatch: '#DFCEAC', system: '3d-master', group: '3' },
+  { code: '3R2.5', swatch: '#D6BF93', system: '3d-master', group: '3' },
+  { code: '4L1.5', swatch: '#D1C099', system: '3d-master', group: '4' },
+  { code: '4L2.5', swatch: '#C7B080', system: '3d-master', group: '4' },
+  { code: '4M1', swatch: '#D5C9AE', system: '3d-master', group: '4' },
+  { code: '4M2', swatch: '#CCB88E', system: '3d-master', group: '4' },
+  { code: '4M3', swatch: '#C2A875', system: '3d-master', group: '4' },
+  { code: '4R1.5', swatch: '#D0BA94', system: '3d-master', group: '4' },
+  { code: '4R2.5', swatch: '#C6A979', system: '3d-master', group: '4' },
+  { code: '5M1', swatch: '#C4B493', system: '3d-master', group: '5' },
+  { code: '5M2', swatch: '#B8A074', system: '3d-master', group: '5' },
+  { code: '5M3', swatch: '#AC8E5B', system: '3d-master', group: '5' },
+]
+
+export const VITA_SHADES: VitaShadeOption[] = [...VITA_CLASSICAL_SHADES, ...VITA_3D_MASTER_SHADES]
+
+export function isVita3dMasterShade(code: string | null | undefined): boolean {
+  if (!code) return false
+  return VITA_3D_MASTER_SHADES.some((s) => s.code.toUpperCase() === code.trim().toUpperCase())
+}
 
 let globalFinanceMasked = false
 

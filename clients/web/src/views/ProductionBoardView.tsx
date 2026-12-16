@@ -5,18 +5,22 @@ import {
   HandGrabbing,
   Kanban,
   Lightning,
+  PencilSimple,
+  Trash,
   Truck,
   UserCircle,
   UsersThree,
   Warning,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authedJson } from '../api/client'
-import { CaseStatus, ProductionStage, STAGE_META, StageStatus, fmtDate } from '../api/enums'
+import { CaseStatus, ProductionStage, STAGE_META, StageStatus, fmtDate, pickLang } from '../api/enums'
 import { CardGridSkeleton } from '../components/Skeleton'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { Modal } from '../components/ui/Modal'
 import { useAuth } from '../context/AuthContext'
 import type { Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
@@ -37,6 +41,9 @@ interface CaseSummaryDto {
   status: number
   currentStage?: number | null
   currentStageId?: string | null
+  currentStageCode?: string | null
+  currentStageNameAr?: string | null
+  currentStageNameEn?: string | null
   assignedTechnicianId?: string | null
   assignedTechnicianName?: string | null
   progressPercent: number
@@ -62,16 +69,56 @@ interface ProductionBoardViewProps {
   lang: Lang
   initialMode?: 'stages' | 'dispatch'
   onOpenCase: (caseId: string) => void
+  onEditCase?: (caseId: string) => void
 }
 
-const STAGE_COLUMNS = [
-  { key: 'Design', stage: ProductionStage.Design, ar: 'التصميم CAD', en: 'CAD Design', color: '#76ABAE' },
-  { key: 'Milling', stage: ProductionStage.Milling, ar: 'التفريز CAM', en: 'CAM Milling', color: '#4E8C90' },
-  { key: 'Layering', stage: ProductionStage.Layering, ar: 'الطبقات / البورسلين', en: 'Layering', color: '#3A7578' },
-  { key: 'Glazing', stage: ProductionStage.Glazing, ar: 'الجليز', en: 'Glazing', color: '#303841' },
-  { key: 'QC', stage: ProductionStage.QC, ar: 'الجودة QC', en: 'Quality QC', color: '#FF5722' },
-  { key: 'Ready', stage: 99, ar: 'جاهز للتسليم', en: 'Ready', color: '#15803D' },
+interface LabProductionStageDto {
+  id: string
+  code: string
+  nameAr: string
+  nameEn: string
+  nameFr?: string | null
+  colorHex: string
+  sortOrder: number
+  mappedLegacyStage: number
+  isBuiltIn: boolean
+  isActive: boolean
+}
+
+interface StageColumnDef {
+  key: string
+  code: string
+  stage: number
+  ar: string
+  en: string
+  fr?: string | null
+  color: string
+}
+
+const DEFAULT_STAGE_COLUMNS: StageColumnDef[] = [
+  { key: 'design', code: 'design', stage: ProductionStage.Design, ar: 'التصميم CAD', en: 'CAD Design', color: '#76ABAE' },
+  { key: 'milling', code: 'milling', stage: ProductionStage.Milling, ar: 'التفريز CAM', en: 'CAM Milling', color: '#4E8C90' },
+  { key: 'layering', code: 'layering', stage: ProductionStage.Layering, ar: 'الطبقات / البورسلين', en: 'Layering', color: '#3A7578' },
+  { key: 'glazing', code: 'glazing', stage: ProductionStage.Glazing, ar: 'الجليز', en: 'Glazing', color: '#303841' },
+  { key: 'qc', code: 'qc', stage: ProductionStage.QC, ar: 'الجودة QC', en: 'Quality QC', color: '#FF5722' },
 ]
+
+const READY_COLUMN: StageColumnDef = {
+  key: 'ready',
+  code: 'ready',
+  stage: 99,
+  ar: 'جاهز للتسليم',
+  en: 'Ready',
+  fr: 'Prêt',
+  color: '#15803D',
+}
+
+function resolveCaseStageCode(c: CaseSummaryDto): string {
+  if (c.status === CaseStatus.ReadyForDelivery) return 'ready'
+  if (c.currentStageCode && c.currentStageCode.trim()) return c.currentStageCode.trim().toLowerCase()
+  const legacy = c.currentStage ?? ProductionStage.Design
+  return STAGE_META[legacy]?.code?.toLowerCase() ?? 'design'
+}
 
 interface PointerDragState {
   caseItem: CaseSummaryDto
@@ -81,14 +128,17 @@ interface PointerDragState {
   activeTarget: string | null
 }
 
-export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }: ProductionBoardViewProps) {
+export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase, onEditCase }: ProductionBoardViewProps) {
   const queryClient = useQueryClient()
   const { user } = useAuth()
+  const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
   const canAssign =
-    user?.role === 'LabOwner' ||
-    user?.role === 'LabManager' ||
+    isOwnerOrManager ||
     user?.role === 'Supervisor' ||
     Boolean(user?.permissions?.canAssignTechnicians)
+  const canEditCase = isOwnerOrManager || Boolean(user?.permissions?.canEditCases)
+  const canDeleteCase = isOwnerOrManager || Boolean(user?.permissions?.canDeleteCases)
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; caseNumber: string; patientName: string } | null>(null)
 
   const [mode, setMode] = useState<'stages' | 'dispatch'>(canAssign ? initialMode : 'stages')
   const [mobileFilterCol, setMobileFilterCol] = useState<string>('all')
@@ -119,6 +169,28 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
     enabled: canAssign,
   })
 
+  const labStagesQuery = useQuery({
+    queryKey: ['lab-production-stages'],
+    queryFn: () => authedJson<LabProductionStageDto[]>('/api/v1/cases/lab-stages'),
+    staleTime: 60_000,
+  })
+
+  const stageColumns = useMemo<StageColumnDef[]>(() => {
+    const base =
+      labStagesQuery.data && labStagesQuery.data.length > 0
+        ? labStagesQuery.data.map((s) => ({
+            key: s.code.toLowerCase(),
+            code: s.code.toLowerCase(),
+            stage: s.mappedLegacyStage,
+            ar: s.nameAr,
+            en: s.nameEn,
+            fr: s.nameFr,
+            color: s.colorHex || '#3A7578',
+          }))
+        : DEFAULT_STAGE_COLUMNS
+    return [...base, READY_COLUMN]
+  }, [labStagesQuery.data])
+
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['cases'] })
     void queryClient.invalidateQueries({ queryKey: ['technicians'] })
@@ -128,15 +200,16 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
   }
 
   const moveStageMutation = useMutation({
-    mutationFn: ({ caseId, targetStage }: { caseId: string; targetStage: number }) =>
+    mutationFn: ({ caseId, targetStage, targetStageCode }: { caseId: string; targetStage: number; targetStageCode: string }) =>
       authedJson(`/api/v1/cases/${caseId}/move-stage`, {
         method: 'PATCH',
-        body: JSON.stringify({ targetStage }),
+        body: JSON.stringify({ targetStage, targetStageCode }),
       }),
     // Optimistic UI: move the case card into the target Kanban column immediately at 0ms
     onMutate: async (vars) => {
       await queryClient.cancelQueries({ queryKey: ['cases', 'kanban'] })
       const prev = queryClient.getQueryData<{ items: CaseSummaryDto[] }>(['cases', 'kanban'])
+      const col = stageColumns.find((c) => c.code === vars.targetStageCode)
       if (prev) {
         queryClient.setQueryData<{ items: CaseSummaryDto[] }>(['cases', 'kanban'], {
           ...prev,
@@ -144,8 +217,11 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
             c.id === vars.caseId
               ? {
                   ...c,
-                  currentStage: vars.targetStage === 99 ? c.currentStage : vars.targetStage,
-                  status: vars.targetStage === 99 ? CaseStatus.ReadyForDelivery : CaseStatus.InProduction,
+                  currentStage: vars.targetStageCode === 'ready' ? c.currentStage : vars.targetStage,
+                  currentStageCode: vars.targetStageCode === 'ready' ? c.currentStageCode : vars.targetStageCode,
+                  currentStageNameAr: col && vars.targetStageCode !== 'ready' ? col.ar : c.currentStageNameAr,
+                  currentStageNameEn: col && vars.targetStageCode !== 'ready' ? col.en : c.currentStageNameEn,
+                  status: vars.targetStageCode === 'ready' ? CaseStatus.ReadyForDelivery : CaseStatus.InProduction,
                 }
               : c,
           ),
@@ -154,11 +230,11 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
       return { prev }
     },
     onSuccess: (_, vars) => {
-      const col = STAGE_COLUMNS.find((c) => c.stage === vars.targetStage)
+      const col = stageColumns.find((c) => c.code === vars.targetStageCode)
       showToast(
         lang === 'ar'
-          ? `تم نقل الحالة إلى مرحلة «${col?.ar ?? vars.targetStage}» وحفظها بنجاح ✓`
-          : `Moved case to ${col?.en ?? vars.targetStage} ✓`,
+          ? `تم نقل الحالة إلى مرحلة «${col?.ar ?? vars.targetStageCode}» وحفظها بنجاح ✓`
+          : `Moved case to ${col?.en ?? vars.targetStageCode} ✓`,
       )
     },
     onError: (e, _vars, ctx) => {
@@ -208,6 +284,20 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
       showToast(e instanceof Error ? e.message : 'Assignment failed')
     },
     onSettled: () => invalidate(),
+  })
+
+  const deleteCaseMutation = useMutation({
+    mutationFn: (caseId: string) => authedJson(`/api/v1/cases/${caseId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      const num = deleteTarget?.caseNumber ?? ''
+      setDeleteTarget(null)
+      invalidate()
+      showToast(lang === 'ar' ? `تم حذف الحالة ${num} بنجاح ✓` : `Case ${num} deleted ✓`)
+    },
+    onError: (e) => {
+      setDeleteTarget(null)
+      showToast(e instanceof Error ? e.message : 'Delete failed')
+    },
   })
 
   const completeStageMutation = useMutation({
@@ -291,9 +381,9 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
 
       if (!finalState?.activeTarget) return
       if (finalState.kind === 'stages') {
-        const targetStage = Number(finalState.activeTarget)
-        if (!Number.isNaN(targetStage)) {
-          moveStageMutation.mutate({ caseId: finalState.caseItem.id, targetStage })
+        const targetCol = stageColumns.find((c) => c.code === finalState.activeTarget)
+        if (targetCol) {
+          moveStageMutation.mutate({ caseId: finalState.caseItem.id, targetStage: targetCol.stage, targetStageCode: targetCol.code })
         }
       } else if (finalState.caseItem.currentStageId) {
         const techId = finalState.activeTarget === 'unassigned' ? null : finalState.activeTarget
@@ -421,19 +511,15 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                   {lang === 'ar' ? `الكل (${activeCases.length})` : `All (${activeCases.length})`}
                 </button>
               )}
-              {STAGE_COLUMNS.map((col) => {
-                const count = activeCases.filter((c) => {
-                  if (col.stage === 99) return c.status === CaseStatus.ReadyForDelivery
-                  if (c.status === CaseStatus.ReadyForDelivery) return false
-                  return (c.currentStage ?? ProductionStage.Design) === col.stage
-                }).length
-                const isHit = hoverTarget === String(col.stage)
+              {stageColumns.map((col) => {
+                const count = activeCases.filter((c) => resolveCaseStageCode(c) === col.code).length
+                const isHit = hoverTarget === col.code
                 const isSelected = mobileFilterCol === col.key
                 return (
                   <button
                     key={col.key}
                     type="button"
-                    data-drop-stage={String(col.stage)}
+                    data-drop-stage={col.code}
                     onClick={() => setMobileFilterCol((prev) => (prev === col.key ? 'all' : col.key))}
                     className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-bold transition-all"
                     style={{
@@ -448,7 +534,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                     }}
                   >
                     <span className="h-2 w-2 rounded-full" style={{ backgroundColor: isHit ? '#fff' : col.color }} />
-                    <span>{lang === 'ar' ? col.ar : col.en}</span>
+                    <span>{pickLang(lang, col.ar, col.en, col.fr ?? col.en)}</span>
                     <span className="font-num rounded-full bg-black/10 px-1.5 text-[10px]">{count}</span>
                   </button>
                 )
@@ -530,30 +616,33 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
       {casesQuery.isLoading ? (
         <CardGridSkeleton count={6} colsClass="grid-cols-1 md:grid-cols-2 xl:grid-cols-3" />
       ) : mode === 'stages' ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
-          {STAGE_COLUMNS.filter((col) => mobileFilterCol === 'all' || mobileFilterCol === col.key).map((col) => {
-            const items = activeCases.filter((c) => {
-              if (col.stage === 99) return c.status === CaseStatus.ReadyForDelivery
-              if (c.status === CaseStatus.ReadyForDelivery) return false
-              return (c.currentStage ?? ProductionStage.Design) === col.stage
-            })
-            const isOver = hoverTarget === String(col.stage)
+        <div
+          className={
+            stageColumns.length > 6
+              ? 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:flex xl:overflow-x-auto xl:pb-2'
+              : 'grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6'
+          }
+        >
+          {stageColumns.filter((col) => mobileFilterCol === 'all' || mobileFilterCol === col.key).map((col) => {
+            const items = activeCases.filter((c) => resolveCaseStageCode(c) === col.code)
+            const isOver = hoverTarget === col.code
 
             return (
               <div
                 key={col.key}
-                data-drop-stage={String(col.stage)}
+                data-drop-stage={col.code}
+                className={stageColumns.length > 6 ? 'xl:w-[260px] xl:shrink-0' : undefined}
                 onDragOver={(e) => {
                   if (!canAssign) return
                   e.preventDefault()
-                  setHoverTarget(String(col.stage))
+                  setHoverTarget(col.code)
                 }}
                 onDragLeave={() => setHoverTarget(null)}
                 onDrop={(e) => {
                   e.preventDefault()
                   setHoverTarget(null)
                   if (!canAssign || !draggedCase) return
-                  moveStageMutation.mutate({ caseId: draggedCase.id, targetStage: col.stage })
+                  moveStageMutation.mutate({ caseId: draggedCase.id, targetStage: col.stage, targetStageCode: col.code })
                   setDraggedCase(null)
                 }}
               >
@@ -567,7 +656,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                   <div className="mb-3 flex items-center justify-between border-b pb-2.5" style={{ borderColor: 'var(--border-hairline)' }}>
                     <span className="flex items-center gap-2 text-xs font-bold">
                       <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: col.color }} />
-                      {lang === 'ar' ? col.ar : col.en}
+                      {pickLang(lang, col.ar, col.en, col.fr ?? col.en)}
                     </span>
                     <span className="font-num rounded-full px-2 py-0.5 text-[11px] font-bold" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
                       {items.length}
@@ -661,21 +750,52 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
                               {fmtDate(c.dueDateUtc)}
                             </span>
                             <div className="flex items-center gap-1">
+                              {canEditCase && onEditCase && (
+                                <button
+                                  type="button"
+                                  title={pickLang(lang, 'تعديل الحالة', 'Edit case', 'Modifier')}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onEditCase(c.id)
+                                  }}
+                                  className="btn-surface flex h-6 w-6 cursor-pointer items-center justify-center rounded-md"
+                                  style={{ color: 'var(--brand-teal-ink)' }}
+                                >
+                                  <PencilSimple size={11} />
+                                </button>
+                              )}
+                              {canDeleteCase && (
+                                <button
+                                  type="button"
+                                  title={pickLang(lang, 'حذف الحالة', 'Delete case', 'Supprimer')}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setDeleteTarget({ id: c.id, caseNumber: c.caseNumber, patientName: c.patientName })
+                                  }}
+                                  className="btn-surface flex h-6 w-6 cursor-pointer items-center justify-center rounded-md"
+                                  style={{ color: 'var(--accent-coral-ink)' }}
+                                >
+                                  <Trash size={11} />
+                                </button>
+                              )}
                               {canAssign && (
                                 <select
                                   aria-label={lang === 'ar' ? 'نقل المرحلة' : 'Move stage'}
-                                  value={col.stage}
+                                  value={col.code}
                                   onClick={(e) => e.stopPropagation()}
                                   onChange={(e) => {
                                     e.stopPropagation()
-                                    moveStageMutation.mutate({ caseId: c.id, targetStage: Number(e.target.value) })
+                                    const nextCol = stageColumns.find((sc) => sc.code === e.target.value)
+                                    if (nextCol) {
+                                      moveStageMutation.mutate({ caseId: c.id, targetStage: nextCol.stage, targetStageCode: nextCol.code })
+                                    }
                                   }}
                                   className="rounded-lg border px-1.5 py-1 text-[10px] font-semibold xl:hidden"
                                   style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                                 >
-                                  {STAGE_COLUMNS.map((sc) => (
-                                    <option key={sc.key} value={sc.stage}>
-                                      {lang === 'ar' ? sc.ar : sc.en}
+                                  {stageColumns.map((sc) => (
+                                    <option key={sc.key} value={sc.code}>
+                                      {pickLang(lang, sc.ar, sc.en, sc.fr ?? sc.en)}
                                     </option>
                                   ))}
                                 </select>
@@ -870,6 +990,34 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase }
         </div>
       )}
 
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        dismissible={!deleteCaseMutation.isPending}
+        size="sm"
+        title={pickLang(lang, 'تأكيد حذف الحالة', 'Confirm Case Deletion', 'Confirmer la suppression')}
+        footer={
+          <>
+            <Button onClick={() => setDeleteTarget(null)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button
+              variant="danger"
+              loading={deleteCaseMutation.isPending}
+              onClick={() => deleteTarget && deleteCaseMutation.mutate(deleteTarget.id)}
+            >
+              {pickLang(lang, 'نعم، حذف الحالة', 'Yes, Delete', 'Supprimer')}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          {pickLang(
+            lang,
+            `هل أنت متأكد من حذف الحالة ${deleteTarget?.caseNumber ?? ''} (${deleteTarget?.patientName ?? ''})؟`,
+            `Are you sure you want to delete case ${deleteTarget?.caseNumber ?? ''} (${deleteTarget?.patientName ?? ''})?`,
+          )}
+        </p>
+      </Modal>
+
       {/* Floating Touch/Mouse Drag Ghost Overlay */}
       {pointerDrag &&
         typeof document !== 'undefined' &&
@@ -959,7 +1107,9 @@ function DispatchCaseCard({
           </bdi>
         </span>
         <span className="rounded-md px-1.5 py-0.5 text-[9px] font-bold" style={{ backgroundColor: 'var(--bg-surface-solid)' }}>
-          {c.currentStage ? (lang === 'ar' ? STAGE_META[c.currentStage]?.ar : STAGE_META[c.currentStage]?.en) : '—'}
+          {lang === 'ar'
+            ? (c.currentStageNameAr || (c.currentStage ? STAGE_META[c.currentStage]?.ar : '—'))
+            : (c.currentStageNameEn || (c.currentStage ? STAGE_META[c.currentStage]?.en : '—'))}
         </span>
       </div>
       <p className="mt-1.5 text-xs font-bold">{c.patientName}</p>

@@ -8,6 +8,8 @@ public enum TechnicianPayModel
     PerServiceRate = 1,
     BaseSalaryPlusPerUnit = 2,
     FixedSalaryOnly = 3,
+    WeeklySalaryOnly = 4,
+    WeeklySalaryPlusPerUnit = 5,
 }
 
 public enum RemakePenaltyModel
@@ -24,6 +26,7 @@ public sealed class TechnicianCompensationProfile : BaseEntity, ITenantEntity
     public Guid TechnicianUserId { get; set; }
     public TechnicianPayModel PayModel { get; set; } = TechnicianPayModel.PerUnitFixed;
     public decimal BaseMonthlySalary { get; set; }
+    public decimal WeeklySalary { get; set; }
     public decimal DefaultRatePerUnit { get; set; } = 35m;
     /// <summary>JSON dictionary mapping LabServiceId (string Guid) -> decimal EGP rate per unit.</summary>
     public string ServiceRatesJson { get; set; } = "{}";

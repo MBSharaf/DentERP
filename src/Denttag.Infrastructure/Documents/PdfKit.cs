@@ -87,4 +87,66 @@ internal static class PdfKit
 
     public static string ShortCaseLabel(string caseNumber, string patient, bool showPatient) =>
         showPatient && !string.IsNullOrWhiteSpace(patient) ? $"{caseNumber} · {patient}" : caseNumber;
+
+    /// <summary>Palmer cross: upper/lower jaw split by a horizontal line, patient right/left by a vertical one.</summary>
+    public static void PalmerCross(IContainer container, string? teethCsv, float fontSize = 8f)
+    {
+        var q = Palmer.Parse(teethCsv);
+        container.ContentFromLeftToRight().AlignMiddle().Table(t =>
+        {
+            t.ColumnsDefinition(cd => { cd.RelativeColumn(); cd.RelativeColumn(); });
+            // The chart is read facing the patient, so it never mirrors with the page direction.
+            t.Cell().BorderRight(1).BorderBottom(1).BorderColor(Charcoal).Padding(2).AlignRight().Text(q.UpperRight).FontSize(fontSize).Bold();
+            t.Cell().BorderBottom(1).BorderColor(Charcoal).Padding(2).AlignLeft().Text(q.UpperLeft).FontSize(fontSize).Bold();
+            t.Cell().BorderRight(1).BorderColor(Charcoal).Padding(2).AlignRight().Text(q.LowerRight).FontSize(fontSize).Bold();
+            t.Cell().Padding(2).AlignLeft().Text(q.LowerLeft).FontSize(fontSize).Bold();
+        });
+    }
+}
+
+/// <summary>Groups FDI tooth numbers (permanent and primary, single values or ranges like 11-14) into Palmer quadrants.</summary>
+internal static class Palmer
+{
+    public sealed record Quadrants(string UpperRight, string UpperLeft, string LowerRight, string LowerLeft);
+
+    public static Quadrants Parse(string? csv)
+    {
+        var ur = new SortedSet<int>();
+        var ul = new SortedSet<int>();
+        var lr = new SortedSet<int>();
+        var ll = new SortedSet<int>();
+
+        foreach (var raw in (csv ?? string.Empty).Split([',', ';', ' ', '·', '/', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var token = raw.TrimStart('#');
+            var range = token.Split('-', StringSplitOptions.TrimEntries);
+            if (range.Length == 2 && int.TryParse(range[0], out var a) && int.TryParse(range[1], out var b) && Math.Abs(a - b) <= 16)
+            {
+                for (var n = Math.Min(a, b); n <= Math.Max(a, b); n++) Add(n);
+            }
+            else if (int.TryParse(token, out var single))
+            {
+                Add(single);
+            }
+        }
+
+        return new Quadrants(
+            string.Join(" ", ur.Reverse()),
+            string.Join(" ", ul),
+            string.Join(" ", lr.Reverse()),
+            string.Join(" ", ll));
+
+        void Add(int fdi)
+        {
+            var position = fdi % 10;
+            if (position is < 1 or > 8) return;
+            switch (fdi / 10)
+            {
+                case 1 or 5: ur.Add(position); break;
+                case 2 or 6: ul.Add(position); break;
+                case 4 or 8: lr.Add(position); break;
+                case 3 or 7: ll.Add(position); break;
+            }
+        }
+    }
 }

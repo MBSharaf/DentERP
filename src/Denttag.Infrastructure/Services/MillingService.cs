@@ -27,14 +27,18 @@ public sealed class MillingService(
         }
 
         var total = await q.CountAsync(ct);
-        var items = await ProjectBlocks(q.OrderByDescending(b => b.CreatedAtUtc).Skip(query.Skip).Take(query.NormalizedPageSize))
+        var rawItems = await ProjectBlocks(q.OrderByDescending(b => b.CreatedAtUtc).Skip(query.Skip).Take(query.NormalizedPageSize))
             .ToListAsync(ct);
-        return PagedResult<MillingBlockDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
+        var enriched = await PopulateBlockUnitsAsync(rawItems, ct);
+        return PagedResult<MillingBlockDto>.Create(enriched, query.NormalizedPage, query.NormalizedPageSize, total);
     }
 
-    public async Task<MillingBlockDto> GetBlockAsync(Guid blockId, CancellationToken ct = default) =>
-        await ProjectBlocks(db.MillingBlocks.AsNoTracking().Where(b => b.Id == blockId)).FirstOrDefaultAsync(ct)
-        ?? throw new NotFoundException("MillingBlock", blockId);
+    public async Task<MillingBlockDto> GetBlockAsync(Guid blockId, CancellationToken ct = default)
+    {
+        var block = await ProjectBlocks(db.MillingBlocks.AsNoTracking().Where(b => b.Id == blockId)).FirstOrDefaultAsync(ct)
+                    ?? throw new NotFoundException("MillingBlock", blockId);
+        return (await PopulateBlockUnitsAsync([block], ct))[0];
+    }
 
     public async Task<MillingBlockDto> CreateBlockAsync(CreateMillingBlockRequest request, CancellationToken ct = default)
     {
@@ -127,7 +131,8 @@ public sealed class MillingService(
             throw new ConflictException("الحالة دي مربوطة بالبلوك ده بالفعل.", "case_already_linked");
         }
 
-        return await ProjectUsages(db.CaseBlockUsages.AsNoTracking().Where(u => u.Id == usage.Id)).FirstAsync(ct);
+        var raw = await ProjectUsages(db.CaseBlockUsages.AsNoTracking().Where(u => u.Id == usage.Id)).FirstAsync(ct);
+        return EnrichUsage(raw);
     }
 
     public async Task UnlinkAsync(Guid usageId, CancellationToken ct = default)
@@ -145,8 +150,8 @@ public sealed class MillingService(
 
         var q = db.CaseBlockUsages.AsNoTracking().Where(u => u.BlockId == blockId);
         var total = await q.CountAsync(ct);
-        var items = await ProjectUsages(q.OrderByDescending(u => u.CreatedAtUtc).Skip(query.Skip).Take(query.NormalizedPageSize))
-            .ToListAsync(ct);
+        var items = (await ProjectUsages(q.OrderByDescending(u => u.CreatedAtUtc).Skip(query.Skip).Take(query.NormalizedPageSize))
+            .ToListAsync(ct)).Select(EnrichUsage).ToList();
         return PagedResult<CaseBlockUsageDto>.Create(items, query.NormalizedPage, query.NormalizedPageSize, total);
     }
 
@@ -155,10 +160,50 @@ public sealed class MillingService(
         if (!await db.DentalCases.AnyAsync(c => c.Id == caseId, ct))
             throw new NotFoundException("DentalCase", caseId);
 
-        return await ProjectUsages(db.CaseBlockUsages.AsNoTracking().Where(u => u.CaseId == caseId)
+        return (await ProjectUsages(db.CaseBlockUsages.AsNoTracking().Where(u => u.CaseId == caseId)
                 .OrderBy(u => u.CreatedAtUtc))
-            .ToListAsync(ct);
+            .ToListAsync(ct)).Select(EnrichUsage).ToList();
     }
+
+    private async Task<List<MillingBlockDto>> PopulateBlockUnitsAsync(List<MillingBlockDto> blocks, CancellationToken ct)
+    {
+        if (blocks.Count == 0) return blocks;
+        var ids = blocks.Select(b => b.Id).ToList();
+        var usageRows = await db.CaseBlockUsages.AsNoTracking()
+            .Where(u => ids.Contains(u.BlockId))
+            .Select(u => new
+            {
+                u.BlockId,
+                u.TeethFdi,
+                CaseUnits = u.Case != null ? u.Case.Items.Sum(i => i.UnitCount) : 0,
+            })
+            .ToListAsync(ct);
+
+        var unitsByBlock = usageRows
+            .GroupBy(u => u.BlockId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(u => ResolveUsageUnits(u.TeethFdi, u.CaseUnits)));
+
+        return blocks
+            .Select(b => b with { TotalUnitsMilled = unitsByBlock.TryGetValue(b.Id, out var total) ? total : 0 })
+            .ToList();
+    }
+
+    private static int ResolveUsageUnits(string? teethFdi, int caseUnits)
+    {
+        if (!string.IsNullOrWhiteSpace(teethFdi))
+        {
+            var count = teethFdi
+                .Split([',', ';', ' ', '·', '/', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Count(tok => int.TryParse(tok.TrimStart('#'), out _));
+            if (count > 0) return count;
+        }
+        return Math.Max(0, caseUnits);
+    }
+
+    private static CaseBlockUsageDto EnrichUsage(CaseBlockUsageDto dto) =>
+        dto with { UnitsCount = ResolveUsageUnits(dto.TeethFdi, dto.UnitsCount) };
 
     private IQueryable<MillingBlockDto> ProjectBlocks(IQueryable<MillingBlock> q) =>
         q.Select(b => new MillingBlockDto(
@@ -195,5 +240,8 @@ public sealed class MillingService(
             u.TeethFdi,
             u.Notes,
             u.LinkedByName,
-            u.CreatedAtUtc));
+            u.CreatedAtUtc,
+            u.Case.Items.Sum(i => i.UnitCount),
+            u.Case.Items.Select(i => i.ServiceNameSnapshotAr).FirstOrDefault() ?? string.Empty,
+            u.Case.Items.Select(i => i.ServiceNameSnapshotEn).FirstOrDefault() ?? string.Empty));
 }

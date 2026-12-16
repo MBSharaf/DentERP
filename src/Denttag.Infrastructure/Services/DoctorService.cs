@@ -251,8 +251,14 @@ public sealed class DoctorService(
                 d.FullNameAr.Contains(term) ||
                 d.FullNameEn.Contains(term) ||
                 d.Phone.Contains(term) ||
+                (d.WhatsApp != null && d.WhatsApp.Contains(term)) ||
                 d.Code.Contains(term) ||
-                d.Clinics.Any(cl => cl.Name.Contains(term)));
+                d.Clinics.Any(cl =>
+                    cl.Name.Contains(term) ||
+                    cl.Address.Contains(term) ||
+                    cl.City.Contains(term) ||
+                    cl.Governorate.Contains(term) ||
+                    (cl.Phone != null && cl.Phone.Contains(term))));
         }
 
         var total = await q.CountAsync(ct);
@@ -346,20 +352,56 @@ public sealed class DoctorService(
         return MapDetail(doctor, priceList);
     }
 
+    public async Task<DoctorDetailDto> GetByCodeAsync(string code, CancellationToken ct = default)
+    {
+        var normalized = (code ?? string.Empty).Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(normalized))
+            throw new DomainRuleException("كود الدكتور مطلوب للبحث.", "doctor_code_required");
+
+        var doctor = await db.Doctors.AsNoTracking()
+                         .Include(d => d.Clinics)
+                         .FirstOrDefaultAsync(d => d.Code.ToUpper() == normalized, ct)
+                     ?? throw new NotFoundException(nameof(Doctor), normalized);
+
+        var priceList = await GetPriceListAsync(doctor.Id, ct);
+        return MapDetail(doctor, priceList);
+    }
+
     public async Task<DoctorDetailDto> CreateAsync(UpsertDoctorRequest request, CancellationToken ct = default)
     {
         var tenantId = tenantContext.GetRequiredTenantId();
         if (string.IsNullOrWhiteSpace(request.FullNameAr) && string.IsNullOrWhiteSpace(request.FullNameEn))
             throw new DomainRuleException("Doctor name is required.");
 
-        var count = await db.Doctors.IgnoreQueryFilters().CountAsync(d => d.TenantId == tenantId, ct);
+        string doctorCode;
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            doctorCode = request.Code.Trim().ToUpperInvariant();
+            if (doctorCode.Length > 32)
+                throw new DomainRuleException("كود الدكتور يجب ألا يتجاوز 32 حرفاً.", "doctor_code_too_long");
+            var duplicate = await db.Doctors.IgnoreQueryFilters()
+                .AnyAsync(d => d.TenantId == tenantId && d.Code == doctorCode, ct);
+            if (duplicate)
+                throw new ConflictException($"كود الدكتور «{doctorCode}» مستخدم بالفعل لدكتور آخر.", "duplicate_doctor_code");
+        }
+        else
+        {
+            var seq = await db.Doctors.IgnoreQueryFilters().CountAsync(d => d.TenantId == tenantId, ct) + 1;
+            doctorCode = $"DR-{seq:D4}";
+            while (await db.Doctors.IgnoreQueryFilters().AnyAsync(d => d.TenantId == tenantId && d.Code == doctorCode, ct))
+            {
+                seq++;
+                doctorCode = $"DR-{seq:D4}";
+            }
+        }
+
         var arName = string.IsNullOrWhiteSpace(request.FullNameAr) ? request.FullNameEn!.Trim() : request.FullNameAr.Trim();
         var enName = string.IsNullOrWhiteSpace(request.FullNameEn) ? arName : request.FullNameEn.Trim();
 
         var doctor = new Doctor
         {
             TenantId = tenantId,
-            Code = $"DR-{count + 1:D4}",
+            Code = doctorCode,
             FullNameAr = arName,
             FullNameEn = enName,
             Phone = request.Phone.Trim(),
@@ -397,6 +439,21 @@ public sealed class DoctorService(
     {
         var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == id, ct)
                      ?? throw new NotFoundException(nameof(Doctor), id);
+
+        if (!string.IsNullOrWhiteSpace(request.Code))
+        {
+            var nextCode = request.Code.Trim().ToUpperInvariant();
+            if (nextCode.Length > 32)
+                throw new DomainRuleException("كود الدكتور يجب ألا يتجاوز 32 حرفاً.", "doctor_code_too_long");
+            if (!string.Equals(nextCode, doctor.Code, StringComparison.OrdinalIgnoreCase))
+            {
+                var duplicate = await db.Doctors.IgnoreQueryFilters()
+                    .AnyAsync(d => d.TenantId == doctor.TenantId && d.Id != doctor.Id && d.Code == nextCode, ct);
+                if (duplicate)
+                    throw new ConflictException($"كود الدكتور «{nextCode}» مستخدم بالفعل لدكتور آخر.", "duplicate_doctor_code");
+                doctor.Code = nextCode;
+            }
+        }
 
         var arName = string.IsNullOrWhiteSpace(request.FullNameAr) ? (request.FullNameEn ?? doctor.FullNameAr).Trim() : request.FullNameAr.Trim();
         doctor.FullNameAr = arName;

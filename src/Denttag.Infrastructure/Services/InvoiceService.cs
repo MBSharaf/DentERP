@@ -29,7 +29,7 @@ public sealed class InvoiceService(
             var term = query.Q.Trim();
             q = q.Where(i =>
                 i.InvoiceNumber.Contains(term) ||
-                (i.Doctor != null && (i.Doctor.FullNameAr.Contains(term) || i.Doctor.FullNameEn.Contains(term))));
+                (i.Doctor != null && (i.Doctor.Code.Contains(term) || i.Doctor.FullNameAr.Contains(term) || i.Doctor.FullNameEn.Contains(term))));
         }
 
         if (query.DoctorId.HasValue) q = q.Where(i => i.DoctorId == query.DoctorId.Value);

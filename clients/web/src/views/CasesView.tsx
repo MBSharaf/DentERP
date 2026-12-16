@@ -1,4 +1,4 @@
-import { openCaseTicket, openInvoicePdf } from '../api/documents'
+import { openCaseReceipt, openCaseTicket, openInvoicePdf } from '../api/documents'
 import {
   ArrowCounterClockwise,
   Barcode,
@@ -40,9 +40,12 @@ import { CaseDesignsPanel } from '../components/CaseDesignsPanel'
 import { CaseMessagesPanel } from '../components/CaseMessagesPanel'
 import { CaseOutsourcingPanel } from '../components/CaseOutsourcingPanel'
 import { DynamicCaseStagesPanel, type DynamicCaseStage } from '../components/DynamicCaseStagesPanel'
+import { EditCaseModal } from '../components/EditCaseModal'
 import { PaginationBar } from '../components/PaginationBar'
 import { ListRowsSkeleton, PageSkeleton } from '../components/Skeleton'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
+import { Modal } from '../components/ui/Modal'
 import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
@@ -81,6 +84,11 @@ interface CaseSummaryDto {
   invoiceId?: string | null
   invoiceNumber?: string | null
   attachmentCount: number
+  doctorCode?: string | null
+  hasTryIn?: boolean
+  tryInStatus?: number
+  tryInSentAtUtc?: string | null
+  tryInReturnedAtUtc?: string | null
 }
 
 interface CaseDetailDto {
@@ -93,6 +101,7 @@ interface CaseDetailDto {
   clinicId?: string | null
   clinicName?: string | null
   patientName: string
+  impressionMode?: number
   pickupAddress: string
   dueDateUtc: string
   isUrgent: boolean
@@ -115,6 +124,7 @@ interface CaseDetailDto {
   createdAtUtc: string
   items: {
     id: string
+    labServiceId?: string
     serviceNameAr: string
     serviceNameEn: string
     toothNumbersCsv: string
@@ -122,6 +132,7 @@ interface CaseDetailDto {
     shade: string
     unitPrice?: number | null
     lineTotal?: number | null
+    odontogramJson?: string | null
   }[]
   stages: DynamicCaseStage[]
   workflowTemplateId?: string | null
@@ -134,6 +145,25 @@ interface CaseDetailDto {
   clinicGovernorate?: string | null
   clinicCity?: string | null
   parentCaseNumber?: string | null
+  clinicAddress?: string | null
+  doctorWhatsApp?: string | null
+  hasTryIn?: boolean
+  tryInStatus?: number
+  tryInSentAtUtc?: string | null
+  tryInReturnedAtUtc?: string | null
+  tryInCount?: number
+  tryInNotes?: string | null
+  tryInLogs?: {
+    id: string
+    attemptNumber: number
+    sentAtUtc: string
+    returnedAtUtc?: string | null
+    approvedAfterTryIn: boolean
+    sentByName: string
+    returnedByName?: string | null
+    doctorFeedback?: string | null
+    notes?: string | null
+  }[]
   attachments: {
     id: string
     originalFileName: string
@@ -177,6 +207,7 @@ interface CasesViewProps {
   lang: Lang
   financeLocked: boolean
   initialCaseId?: string | null
+  initialOpenEdit?: boolean
   onClearInitialCase?: () => void
   onOpenNewCase: () => void
 }
@@ -195,6 +226,7 @@ export function CasesView({
   lang,
   financeLocked,
   initialCaseId,
+  initialOpenEdit,
   onClearInitialCase,
   onOpenNewCase,
 }: CasesViewProps) {
@@ -215,18 +247,30 @@ export function CasesView({
   const [draftDiagramImg, setDraftDiagramImg] = useState<string | null>(null)
   const [draftDiagramJson, setDraftDiagramJson] = useState<string>('')
   const [remakeOpen, setRemakeOpen] = useState(false)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; caseNumber: string; patientName: string } | null>(null)
+  const [tryInAction, setTryInAction] = useState<'send' | 'return' | null>(null)
+  const [tryInDate, setTryInDate] = useState(() => fmtDate(new Date().toISOString()))
+  const [tryInNotes, setTryInNotes] = useState('')
+  const [tryInApproved, setTryInApproved] = useState(true)
+  const [tryInFeedback, setTryInFeedback] = useState('')
   const [toast, setToast] = useState<string | null>(null)
 
   const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
   const canAssign = isOwnerOrManager || user?.role === 'Supervisor' || Boolean(user?.permissions?.canAssignTechnicians)
   const canManageInvoices = isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.permissions?.canManageInvoices)
   const canCreate = isOwnerOrManager || user?.role === 'Supervisor' || user?.role === 'Receptionist' || Boolean(user?.permissions?.canCreateCases)
+  const canEditCase = isOwnerOrManager || Boolean(user?.permissions?.canEditCases)
+  const canDeleteCase = isOwnerOrManager || Boolean(user?.permissions?.canDeleteCases)
   const isScopedTech = user?.role === 'Technician' || Boolean(user?.permissions?.onlyAssignedCases)
   const canSeePrices = isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
 
   useEffect(() => {
-    if (initialCaseId) setSelectedCaseId(initialCaseId)
-  }, [initialCaseId])
+    if (initialCaseId) {
+      setSelectedCaseId(initialCaseId)
+      if (initialOpenEdit && canEditCase) setEditModalOpen(true)
+    }
+  }, [initialCaseId, initialOpenEdit, canEditCase])
 
   useEffect(() => {
     setEditingDiagram(false)
@@ -278,6 +322,7 @@ export function CasesView({
     void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
     void queryClient.invalidateQueries({ queryKey: ['invoices'] })
     void queryClient.invalidateQueries({ queryKey: ['doctors'] })
+    void queryClient.invalidateQueries({ queryKey: ['try-ins'] })
   }
 
   const assignStageMutation = useMutation({
@@ -376,6 +421,68 @@ export function CasesView({
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'Save error'),
   })
+
+  const deleteCaseMutation = useMutation({
+    mutationFn: (caseId: string) => authedJson(`/api/v1/cases/${caseId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      const deletedNo = deleteTarget?.caseNumber ?? ''
+      setDeleteTarget(null)
+      setSelectedCaseId(null)
+      onClearInitialCase?.()
+      invalidateAll()
+      showToast(
+        pickLang(
+          lang,
+          `تم حذف الحالة ${deletedNo} بنجاح ✓`,
+          `Case ${deletedNo} deleted ✓`,
+          `Dossier ${deletedNo} supprimé ✓`,
+        ),
+      )
+    },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Delete failed'),
+  })
+
+  const sendTryInMutation = useMutation({
+    mutationFn: (caseId: string) =>
+      authedJson(`/api/v1/cases/${caseId}/try-in/send`, {
+        method: 'POST',
+        body: JSON.stringify({
+          sentAtUtc: new Date(`${tryInDate}T12:00:00Z`).toISOString(),
+          notes: tryInNotes.trim() || null,
+        }),
+      }),
+    onSuccess: () => {
+      setTryInAction(null)
+      setTryInNotes('')
+      invalidateAll()
+      showToast(pickLang(lang, 'تم تسجيل خروج الحالة للبروفة (Try-In) ✓', 'Case sent for Try-In ✓'))
+    },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Try-In error'),
+  })
+
+  const returnTryInMutation = useMutation({
+    mutationFn: (caseId: string) =>
+      authedJson(`/api/v1/cases/${caseId}/try-in/return`, {
+        method: 'POST',
+        body: JSON.stringify({
+          returnedAtUtc: new Date(`${tryInDate}T12:00:00Z`).toISOString(),
+          approvedAfterTryIn: tryInApproved,
+          doctorFeedback: tryInFeedback.trim() || null,
+          notes: tryInNotes.trim() || null,
+        }),
+      }),
+    onSuccess: () => {
+      setTryInAction(null)
+      setTryInNotes('')
+      setTryInFeedback('')
+      invalidateAll()
+      showToast(pickLang(lang, 'تم تسجيل رجوع البروفة للمعمل ✓', 'Try-In return recorded ✓'))
+    },
+    onError: (err) => showToast(err instanceof Error ? err.message : 'Try-In error'),
+  })
+
+  const printReceipt = (caseId: string) =>
+    openCaseReceipt(caseId, lang).catch((e) => showToast(e instanceof Error ? e.message : 'Receipt failed'))
 
   const deleteAttachment = async (caseId: string, attId: string) => {
     await authedJson(`/api/v1/cases/${caseId}/attachments/${attId}`, { method: 'DELETE' })
@@ -564,9 +671,25 @@ export function CasesView({
                     </div>
                     <p className="mt-1 text-sm font-bold">{c.patientName}</p>
                     <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      {c.doctorCode ? `[${c.doctorCode}] ` : ''}
                       {c.doctorNameAr}
                       {c.clinicName ? ` · ${c.clinicName}` : ''}
                     </p>
+                    {c.hasTryIn && (
+                      <span
+                        className="mt-1 inline-block rounded-full px-2 py-0.5 text-[9px] font-bold"
+                        style={{
+                          backgroundColor: c.tryInStatus === 1 ? 'var(--bg-coral-tint)' : 'var(--bg-teal-tint)',
+                          color: c.tryInStatus === 1 ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)',
+                        }}
+                      >
+                        {c.tryInStatus === 1
+                          ? pickLang(lang, 'بروفة: عند الدكتور', 'Try-In: Out')
+                          : c.tryInStatus === 3
+                            ? pickLang(lang, 'بروفة: معتمدة', 'Try-In: Approved')
+                            : pickLang(lang, 'بروفة: رجعت للمعمل', 'Try-In: Returned')}
+                      </span>
+                    )}
                   </div>
                   <span className="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold" style={{ backgroundColor: st.bg, color: st.fg }}>
                     {lang === 'ar' ? st.ar : st.en}
@@ -619,6 +742,13 @@ export function CasesView({
                       style={{ color: 'var(--brand-teal-ink)' }}
                     >
                       <Barcode size={14} /> {pickLang(lang, 'التذكرة', 'Ticket', 'Fiche')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void printReceipt(c.id)}
+                      className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"
+                    >
+                      <Receipt size={14} /> {pickLang(lang, 'الإيصال', 'Receipt', 'Reçu')}
                     </button>
                   </div>
                 </div>
@@ -694,9 +824,25 @@ export function CasesView({
                       <td className="px-4 py-3">
                         <p className="font-bold">{c.patientName}</p>
                         <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                          {c.doctorCode ? <bdi dir="ltr" className="font-mono-code font-bold me-1">[{c.doctorCode}]</bdi> : null}
                           {c.doctorNameAr}
                           {c.clinicName ? ` · ${c.clinicName}` : ''}
                         </p>
+                        {c.hasTryIn && (
+                          <span
+                            className="mt-0.5 inline-block rounded-full px-2 py-0.5 text-[9px] font-bold"
+                            style={{
+                              backgroundColor: c.tryInStatus === 1 ? 'var(--bg-coral-tint)' : 'var(--bg-teal-tint)',
+                              color: c.tryInStatus === 1 ? 'var(--accent-coral-ink)' : 'var(--brand-teal-ink)',
+                            }}
+                          >
+                            {c.tryInStatus === 1
+                              ? pickLang(lang, 'Try-In عند الدكتور', 'Try-In Out')
+                              : c.tryInStatus === 3
+                                ? pickLang(lang, 'Try-In معتمدة', 'Try-In Approved')
+                                : pickLang(lang, 'Try-In رجعت للمعمل', 'Try-In Returned')}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <p className="font-semibold">
@@ -754,13 +900,46 @@ export function CasesView({
                           </button>
                           <button
                             type="button"
-                            title={pickLang(lang, 'طباعة تذكرة الحالة (A6)', 'Print case ticket (A6)', 'Imprimer la fiche (A6)')}
+                            title={pickLang(lang, 'طباعة تذكرة الحالة للمعمل (QR)', 'Print internal lab ticket (QR)', 'Imprimer fiche labo (QR)')}
                             onClick={() => void printTicket(c.id)}
                             className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                             style={{ color: 'var(--brand-teal-ink)' }}
                           >
+                            <Barcode size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            title={pickLang(lang, 'طباعة الإيصال للدكتور / المندوب', 'Print delivery receipt', 'Imprimer le reçu')}
+                            onClick={() => void printReceipt(c.id)}
+                            className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                          >
                             <Printer size={14} />
                           </button>
+                          {canEditCase && (
+                            <button
+                              type="button"
+                              title={pickLang(lang, 'تعديل الحالة', 'Edit Case', 'Modifier')}
+                              onClick={() => {
+                                setSelectedCaseId(c.id)
+                                setEditModalOpen(true)
+                              }}
+                              className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                              style={{ color: 'var(--brand-teal-ink)' }}
+                            >
+                              <PencilSimple size={14} />
+                            </button>
+                          )}
+                          {canDeleteCase && (
+                            <button
+                              type="button"
+                              title={pickLang(lang, 'حذف الحالة', 'Delete Case', 'Supprimer')}
+                              onClick={() => setDeleteTarget({ id: c.id, caseNumber: c.caseNumber, patientName: c.patientName })}
+                              className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
+                              style={{ color: 'var(--accent-coral-ink)' }}
+                            >
+                              <Trash size={14} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -826,6 +1005,11 @@ export function CasesView({
                     </div>
                     <h3 className="font-display mt-1 text-xl font-bold">{detail.patientName}</h3>
                     <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                      {detail.doctorCode && (
+                        <bdi dir="ltr" className="font-mono-code me-1.5 rounded bg-[var(--bg-surface-2)] px-1.5 py-0.5 text-[10px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                          {detail.doctorCode}
+                        </bdi>
+                      )}
                       {detail.doctorNameAr} · {detail.doctorPhone}
                     </p>
                     {(detail.clinicName || detail.pickupAddress) && (
@@ -894,7 +1078,16 @@ export function CasesView({
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
                     <Barcode size={16} />
-                    {pickLang(lang, 'تذكرة الحالة (A6)', 'Case ticket (A6)', 'Fiche du cas (A6)')}
+                    {pickLang(lang, 'تذكرة الحالة (للمعمل · QR)', 'Lab Ticket (QR)', 'Fiche labo (QR)')}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => void printReceipt(detail.id)}
+                    className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                  >
+                    <Printer size={16} />
+                    {pickLang(lang, 'طباعة الإيصال (للدكتور)', 'Delivery Receipt', 'Reçu de livraison')}
                   </button>
 
                   {canManageInvoices && (
@@ -953,26 +1146,85 @@ export function CasesView({
                       {lang === 'ar' ? 'إعادة تصنيع (Remake)' : 'Create Remake'}
                     </button>
                   )}
+
+                  {canEditCase && (
+                    <button
+                      type="button"
+                      onClick={() => setEditModalOpen(true)}
+                      className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                      style={{ color: 'var(--brand-teal-ink)' }}
+                    >
+                      <PencilSimple size={14} />
+                      {pickLang(lang, 'تعديل الحالة', 'Edit Case', 'Modifier')}
+                    </button>
+                  )}
+
+                  {canDeleteCase && (
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget({ id: detail.id, caseNumber: detail.caseNumber, patientName: detail.patientName })}
+                      className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
+                      style={{ color: 'var(--accent-coral-ink)' }}
+                    >
+                      <Trash size={14} />
+                      {pickLang(lang, 'حذف الحالة', 'Delete Case', 'Supprimer')}
+                    </button>
+                  )}
                 </div>
 
                 {/* Items, Notes & Central Incisor Shade Diagram */}
                 <div className="rounded-2xl border p-4 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                   <p className="text-xs font-bold">{lang === 'ar' ? 'التركيبات والأسنان (FDI)' : 'Restorations & FDI Teeth'}</p>
-                  {detail.items.map((item) => (
-                    <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
-                      <div>
-                        <p className="font-bold">{lang === 'ar' ? item.serviceNameAr : item.serviceNameEn}</p>
-                        <p className="font-mono-code text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                          FDI: {item.toothNumbersCsv} · {item.unitCount}u · Shade {item.shade}
-                        </p>
+                  {detail.items.map((item) => {
+                    let odontoSummary: { modeLabel: string; suspended?: string[] } | null = null
+                    if (item.odontogramJson) {
+                      try {
+                        const parsed = JSON.parse(item.odontogramJson) as {
+                          connectionMode?: string
+                          bridgeSubType?: string
+                          suspendedTeeth?: string[]
+                        }
+                        const modeLabel =
+                          parsed.connectionMode === 'bridge'
+                            ? parsed.bridgeSubType === 'cantilever'
+                              ? pickLang(lang, 'جسر كانتليفر', 'Cantilever Bridge', 'Bridge Cantilever')
+                              : pickLang(lang, 'جسر بونتيك', 'Pontic Bridge', 'Bridge Pontic')
+                            : parsed.connectionMode === 'connected'
+                              ? pickLang(lang, 'متصل (Splinted)', 'Connected (Splinted)', 'Solidarisé')
+                              : pickLang(lang, 'منفصل', 'Separate', 'Séparé')
+                        odontoSummary = { modeLabel, suspended: parsed.suspendedTeeth }
+                      } catch {
+                        odontoSummary = null
+                      }
+                    }
+                    return (
+                      <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                        <div>
+                          <p className="font-bold">{lang === 'ar' ? item.serviceNameAr : item.serviceNameEn}</p>
+                          <p className="font-mono-code text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                            FDI: {item.toothNumbersCsv} · {item.unitCount}u · Shade {item.shade}
+                          </p>
+                          {odontoSummary && (
+                            <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                              <span className="rounded-md px-2 py-0.5" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
+                                {odontoSummary.modeLabel}
+                              </span>
+                              {odontoSummary.suspended && odontoSummary.suspended.length > 0 && (
+                                <span className="rounded-md px-2 py-0.5" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
+                                  {pickLang(lang, `معلّق: ${odontoSummary.suspended.join(', ')}`, `Suspended: ${odontoSummary.suspended.join(', ')}`)}
+                                </span>
+                              )}
+                            </p>
+                          )}
+                        </div>
+                        {canSeePrices && (
+                          <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
+                            {item.lineTotal != null ? fmtMoney(item.lineTotal, lang) : '—'}
+                          </p>
+                        )}
                       </div>
-                      {canSeePrices && (
-                        <p className={`font-num font-bold ${financeLocked ? 'finance-blur' : ''}`}>
-                          {item.lineTotal != null ? fmtMoney(item.lineTotal, lang) : '—'}
-                        </p>
-                      )}
-                    </div>
-                  ))}
+                    )
+                  })}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--border-hairline)' }}>
                     <p className="text-[11px] font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
                       {lang === 'ar' ? 'الملاحظات الفنية ومخطط السنة السنترال' : 'Technical Notes & Central Incisor Diagram'}
@@ -1090,6 +1342,134 @@ export function CasesView({
                   )}
                 </div>
 
+                {/* Try-In (البروفة) Lifecycle Panel */}
+                <div className="rounded-2xl border p-4 space-y-3" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold">
+                        {pickLang(lang, 'متابعة البروفة (Try-In)', 'Try-In Tracking', 'Suivi Essayage (Try-In)')}
+                      </p>
+                      <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                        {!detail.hasTryIn
+                          ? pickLang(lang, 'لم تخرج الحالة للبروفة بعد.', 'Case has not been sent for Try-In.')
+                          : detail.tryInStatus === 1
+                            ? pickLang(lang, `خرجت بروفة #${detail.tryInCount || 1} — عند الدكتور حالياً`, `Try-In #${detail.tryInCount || 1} — Out at clinic`)
+                            : detail.tryInStatus === 3
+                              ? pickLang(lang, 'معتمدة بعد البروفة ورجعت للتقفيل النهائي ✓', 'Approved after Try-In ✓')
+                              : pickLang(lang, 'رجعت للمعمل من البروفة', 'Returned to lab from Try-In')}
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {detail.tryInStatus !== 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTryInDate(fmtDate(new Date().toISOString()))
+                            setTryInNotes('')
+                            setTryInAction('send')
+                          }}
+                          className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+                          style={{ color: 'var(--accent-coral-ink)' }}
+                        >
+                          <Truck size={13} />
+                          {pickLang(lang, 'خروج للبروفة (Try-In)', 'Send for Try-In')}
+                        </button>
+                      )}
+                      {detail.tryInStatus === 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTryInDate(fmtDate(new Date().toISOString()))
+                            setTryInApproved(true)
+                            setTryInFeedback('')
+                            setTryInNotes('')
+                            setTryInAction('return')
+                          }}
+                          className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+                        >
+                          <ArrowCounterClockwise size={13} />
+                          {pickLang(lang, 'تسجيل رجوع للمعمل', 'Record Return')}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {detail.hasTryIn && (
+                    <div className="grid grid-cols-2 gap-2 rounded-xl border p-2.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                      <div>
+                        <span className="block text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'تاريخ خروج البروفة', 'Try-In Sent Date')}</span>
+                        <span className="font-num font-bold">{detail.tryInSentAtUtc ? fmtDate(detail.tryInSentAtUtc) : '—'}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px]" style={{ color: 'var(--ink-muted)' }}>{pickLang(lang, 'تاريخ الرجوع للمعمل', 'Returned to Lab')}</span>
+                        <span className="font-num font-bold" style={{ color: detail.tryInReturnedAtUtc ? 'var(--brand-teal-ink)' : 'var(--accent-coral-ink)' }}>
+                          {detail.tryInReturnedAtUtc ? fmtDate(detail.tryInReturnedAtUtc) : pickLang(lang, 'لم ترجع بعد', 'Pending')}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {tryInAction === 'send' && (
+                    <div className="space-y-2 rounded-xl border p-3 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--brand-teal)' }}>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold">{pickLang(lang, 'تاريخ الخروج', 'Send Date')}</label>
+                          <input type="date" dir="ltr" value={tryInDate} onChange={(e) => setTryInDate(e.target.value)} className="ui-control font-num w-full" />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold">{pickLang(lang, 'ملاحظات البروفة', 'Notes')}</label>
+                          <input value={tryInNotes} onChange={(e) => setTryInNotes(e.target.value)} placeholder={pickLang(lang, 'بروفة كوبينج / بسكويت...', 'Biscuit try-in...')} className="ui-control w-full" />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button onClick={() => setTryInAction(null)}>{pickLang(lang, 'إلغاء', 'Cancel')}</Button>
+                        <Button variant="primary" loading={sendTryInMutation.isPending} onClick={() => sendTryInMutation.mutate(detail.id)}>
+                          {pickLang(lang, 'تأكيد الخروج', 'Confirm Send')}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {tryInAction === 'return' && (
+                    <div className="space-y-2 rounded-xl border p-3 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--brand-teal)' }}>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold">{pickLang(lang, 'تاريخ الرجوع للمعمل', 'Return Date')}</label>
+                          <input type="date" dir="ltr" value={tryInDate} onChange={(e) => setTryInDate(e.target.value)} className="ui-control font-num w-full" />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-[11px] font-semibold">{pickLang(lang, 'ملاحظات الدكتور', 'Doctor Feedback')}</label>
+                          <input value={tryInFeedback} onChange={(e) => setTryInFeedback(e.target.value)} placeholder={pickLang(lang, 'تعديل إطباق / موافقة...', 'Adjust occlusion / approved...')} className="ui-control w-full" />
+                        </div>
+                      </div>
+                      <label className="flex cursor-pointer items-center gap-2 text-[11px] font-bold">
+                        <input type="checkbox" checked={tryInApproved} onChange={(e) => setTryInApproved(e.target.checked)} />
+                        <span>{pickLang(lang, 'معتمدة من الدكتور بعد البروفة', 'Approved by doctor after Try-In')}</span>
+                      </label>
+                      <div className="flex justify-end gap-2">
+                        <Button onClick={() => setTryInAction(null)}>{pickLang(lang, 'إلغاء', 'Cancel')}</Button>
+                        <Button variant="primary" loading={returnTryInMutation.isPending} onClick={() => returnTryInMutation.mutate(detail.id)}>
+                          {pickLang(lang, 'حفظ الرجوع', 'Save Return')}
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+
+                  {detail.tryInLogs && detail.tryInLogs.length > 0 && (
+                    <div className="space-y-1">
+                      {detail.tryInLogs.map((lg) => (
+                        <div key={lg.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px]" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-solid)' }}>
+                          <span className="font-bold">#{lg.attemptNumber} · {pickLang(lang, 'خروج', 'Out')}: {fmtDate(lg.sentAtUtc)}</span>
+                          <span>
+                            {lg.returnedAtUtc ? `${pickLang(lang, 'رجوع', 'Return')}: ${fmtDate(lg.returnedAtUtc)}` : pickLang(lang, 'عند الدكتور', 'Out')}
+                            {lg.doctorFeedback ? ` — ${lg.doctorFeedback}` : ''}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
                 {/* Production Stages Pipeline (Dynamic Workflow + 9 Stage Actions + Audit Logs) */}
                 <DynamicCaseStagesPanel
                   lang={lang}
@@ -1115,7 +1495,7 @@ export function CasesView({
                     key={detail.id}
                     lang={lang}
                     mode="lab"
-                    uploadLabel={pickLang(lang, 'رفع إصدار تصميم', 'Upload Design Version', 'Téléverser une conception')}
+                    uploadLabel={pickLang(lang, 'إرسال التصميم', 'Send Design', 'Envoyer la conception')}
                     onDesignChanged={invalidateAll}
                     endpoints={{
                       list: `/api/v1/cases/${detail.id}/designs`,
@@ -1250,6 +1630,49 @@ export function CasesView({
           </div>
         </div>
       )}
+
+      {/* Full Case Edit Modal (Owner / Manager / Owner-Delegated Permission) */}
+      {editModalOpen && detail && canEditCase && (
+        <EditCaseModal
+          lang={lang}
+          detail={detail}
+          onClose={() => setEditModalOpen(false)}
+          onSaved={() => {
+            setEditModalOpen(false)
+            invalidateAll()
+            showToast(pickLang(lang, 'تم تحديث تفاصيل الحالة بنجاح ✓', 'Case updated successfully ✓', 'Dossier mis à jour ✓'))
+          }}
+        />
+      )}
+
+      {/* Delete Case Confirmation Modal (Owner / Manager / Owner-Delegated Permission) */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        dismissible={!deleteCaseMutation.isPending}
+        size="sm"
+        title={pickLang(lang, 'تأكيد حذف الحالة', 'Confirm Case Deletion', 'Confirmer la suppression')}
+        footer={
+          <>
+            <Button onClick={() => setDeleteTarget(null)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button
+              variant="danger"
+              loading={deleteCaseMutation.isPending}
+              onClick={() => deleteTarget && deleteCaseMutation.mutate(deleteTarget.id)}
+            >
+              {pickLang(lang, 'نعم، حذف الحالة', 'Yes, Delete Case', 'Supprimer')}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          {pickLang(
+            lang,
+            `هل أنت متأكد من حذف الحالة ${deleteTarget?.caseNumber ?? ''} (${deleteTarget?.patientName ?? ''})؟ لا يمكن حذف حالة مرتبطة بفاتورة صادرة إلا بعد إلغاء الفاتورة.`,
+            `Are you sure you want to delete case ${deleteTarget?.caseNumber ?? ''} (${deleteTarget?.patientName ?? ''})? Invoiced cases must have their invoice voided first.`,
+          )}
+        </p>
+      </Modal>
 
       {/* Advanced Item-Level & Full Case Remake Modal */}
       {remakeOpen && detail && (

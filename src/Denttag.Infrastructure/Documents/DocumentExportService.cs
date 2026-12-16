@@ -61,6 +61,7 @@ public sealed class DocumentExportService(
             ? new Dictionary<Guid, DentalCase>()
             : await db.DentalCases.AsNoTracking()
                 .Include(c => c.Clinic)
+                .Include(c => c.TryInLogs)
                 .Where(c => caseIds.Contains(c.Id))
                 .ToDictionaryAsync(c => c.Id, ct);
 
@@ -94,6 +95,27 @@ public sealed class DocumentExportService(
         var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == c.TenantId, ct);
         var labName = pdfLang.IsAr ? lab?.NameAr ?? "Denttag" : lab?.NameEn ?? lab?.NameAr ?? "Denttag";
         return (CaseTicketPdf.Render(c, labName, pdfLang), $"{c.CaseNumber}-ticket.pdf");
+    }
+
+    public async Task<(byte[] Bytes, string FileName)> RenderCaseReceiptPdfAsync(
+        Guid caseId,
+        string lang = "ar",
+        CancellationToken ct = default)
+    {
+        var c = await db.DentalCases.AsNoTracking()
+                    .Include(x => x.Doctor).ThenInclude(d => d!.Clinics)
+                    .Include(x => x.Clinic)
+                    .Include(x => x.Items)
+                    .Include(x => x.TryInLogs)
+                    .AsSplitQuery()
+                    .FirstOrDefaultAsync(x => x.Id == caseId, ct)
+                ?? throw new NotFoundException(nameof(DentalCase), caseId);
+
+        var pdfLang = PdfLang.From(lang);
+        var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == c.TenantId, ct);
+        var labName = pdfLang.IsAr ? lab?.NameAr ?? "Denttag" : lab?.NameEn ?? lab?.NameAr ?? "Denttag";
+        var logo = await TryLoadAssetBytesAsync(lab?.LogoStorageKey, ct);
+        return (CaseReceiptPdf.Render(c, labName, lab?.PhonePrimary, logo, pdfLang), $"{c.CaseNumber}-receipt.pdf");
     }
 
     public async Task<(byte[] Bytes, string FileName)> ExportDoctorCasesExcelAsync(

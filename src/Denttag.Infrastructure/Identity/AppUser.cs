@@ -44,7 +44,24 @@ public sealed class AppUser : IdentityUser<Guid>
             try
             {
                 var parsed = JsonSerializer.Deserialize<UserPermissionsDto>(PermissionsJson, JsonOpts);
-                if (parsed is not null) return parsed;
+                if (parsed is not null)
+                {
+                    // Legacy LabManager records saved before CanEditCases/CanDeleteCases existed default to true unless explicitly revoked.
+                    if (Role == AppRoles.LabManager)
+                    {
+                        var hasEditKey = PermissionsJson.Contains("canEditCases", StringComparison.OrdinalIgnoreCase);
+                        var hasDelKey = PermissionsJson.Contains("canDeleteCases", StringComparison.OrdinalIgnoreCase);
+                        if (!hasEditKey || !hasDelKey)
+                        {
+                            parsed = parsed with
+                            {
+                                CanEditCases = hasEditKey ? parsed.CanEditCases : true,
+                                CanDeleteCases = hasDelKey ? parsed.CanDeleteCases : true,
+                            };
+                        }
+                    }
+                    return parsed;
+                }
             }
             catch { /* fall back to role defaults */ }
         }
@@ -58,13 +75,13 @@ public sealed class AppUser : IdentityUser<Guid>
             CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
             CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: true,
             CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false,
-            CanManageBlocks: true, CanLinkCaseBlocks: true),
+            CanManageBlocks: true, CanLinkCaseBlocks: true, CanEditCases: true, CanDeleteCases: true),
 
         AppRoles.LabManager => new UserPermissionsDto(
             CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,
             CanManageCatalog: true, CanManageDoctors: true, CanManageInvoices: true,
             CanManageInventory: true, CanViewFinance: true, CanViewPrices: true, OnlyAssignedCases: false,
-            CanManageBlocks: true, CanLinkCaseBlocks: true),
+            CanManageBlocks: true, CanLinkCaseBlocks: true, CanEditCases: true, CanDeleteCases: true),
 
         AppRoles.Supervisor => new UserPermissionsDto(
             CanViewAllCases: true, CanCreateCases: true, CanAssignTechnicians: true,

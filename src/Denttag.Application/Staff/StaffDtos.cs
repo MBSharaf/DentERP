@@ -14,7 +14,9 @@ public sealed record UserPermissionsDto(
     bool CanViewPrices = false,
     bool OnlyAssignedCases = false,
     bool CanManageBlocks = false,
-    bool CanLinkCaseBlocks = false);
+    bool CanLinkCaseBlocks = false,
+    bool CanEditCases = false,
+    bool CanDeleteCases = false);
 
 public sealed record StaffMemberDto(
     Guid Id,

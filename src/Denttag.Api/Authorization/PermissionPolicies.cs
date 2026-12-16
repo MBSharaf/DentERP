@@ -11,6 +11,8 @@ public static class PermissionPolicies
     public const string LabManagement = "LabManagement";
     public const string StageAssignment = "StageAssignment";
     public const string CaseIntake = "CaseIntake";
+    public const string CaseEdit = "CaseEdit";
+    public const string CaseDelete = "CaseDelete";
     public const string ProductionAccess = "ProductionAccess";
     public const string FinanceAccess = "FinanceAccess";
     public const string InventoryAccess = "InventoryAccess";
@@ -35,6 +37,8 @@ public static class PermissionPolicies
         // Capability policies follow the per-user permissions the Lab Owner sets (role defaults apply until changed).
         builder.AddPolicy(StageAssignment, p => p.AddRequirements(new LabPermissionRequirement(StageAssignment, x => x.CanAssignTechnicians)));
         builder.AddPolicy(CaseIntake, p => p.AddRequirements(new LabPermissionRequirement(CaseIntake, x => x.CanCreateCases)));
+        builder.AddPolicy(CaseEdit, p => p.AddRequirements(new LabPermissionRequirement(CaseEdit, x => x.CanEditCases)));
+        builder.AddPolicy(CaseDelete, p => p.AddRequirements(new LabPermissionRequirement(CaseDelete, x => x.CanDeleteCases)));
         builder.AddPolicy(BlockManagement, p => p.AddRequirements(new LabPermissionRequirement(BlockManagement, x => x.CanManageBlocks)));
         builder.AddPolicy(BlockLinking, p => p.AddRequirements(new LabPermissionRequirement(BlockLinking, x => x.CanLinkCaseBlocks)));
         builder.AddPolicy(ProductionAccess, p => p.RequireRole(

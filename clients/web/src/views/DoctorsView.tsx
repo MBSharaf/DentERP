@@ -8,6 +8,7 @@ import {
   FloppyDisk,
   MagnifyingGlass,
   MapPin,
+  PencilSimple,
   Plus,
   Printer,
   Receipt,
@@ -20,6 +21,12 @@ import { useEffect, useState, useMemo } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import { DoctorPortalAccess } from '../components/DoctorPortalAccess'
 import { PaginationBar } from '../components/PaginationBar'
+import {
+  PeriodFilterBar,
+  createDefaultPeriodFilter,
+  resolvePeriodBounds,
+  type PeriodFilterValue,
+} from '../components/PeriodFilterBar'
 import { ListRowsSkeleton } from '../components/Skeleton'
 import { useAuth } from '../context/AuthContext'
 import { useDebounce } from '../hooks/useDebounce'
@@ -138,17 +145,29 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(initialDoctorId ?? null)
   const [activeTab, setActiveTab] = useState<'cases' | 'invoices' | 'prices' | 'statement' | 'clinics'>('cases')
   const [selectedCaseIds, setSelectedCaseIds] = useState<string[]>([])
+  const [casesPeriod, setCasesPeriod] = useState<PeriodFilterValue>(() => createDefaultPeriodFilter())
+  const [invoicesPeriod, setInvoicesPeriod] = useState<PeriodFilterValue>(() => createDefaultPeriodFilter())
+  const casesBounds = useMemo(() => resolvePeriodBounds(casesPeriod, lang), [casesPeriod, lang])
+  const invoicesBounds = useMemo(() => resolvePeriodBounds(invoicesPeriod, lang), [invoicesPeriod, lang])
   const [priceDraft, setPriceDraft] = useState<Record<string, string>>({})
   const [addModalOpen, setAddModalOpen] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
-  // Add Doctor form (Arabic name + Clinic Name only — no English name)
+  // Add Doctor form (Code optional + Arabic name + Clinic Name)
+  const [docCode, setDocCode] = useState('')
   const [nameAr, setNameAr] = useState('')
   const [phone, setPhone] = useState('')
   const [clinicName, setClinicName] = useState('')
   const [clinicGov, setClinicGov] = useState('القاهرة')
   const [clinicCity, setClinicCity] = useState('')
   const [clinicAddr, setClinicAddr] = useState('')
+
+  // Edit Doctor modal (Code + Name + Phone + WhatsApp)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [editCode, setEditCode] = useState('')
+  const [editNameAr, setEditNameAr] = useState('')
+  const [editPhone, setEditPhone] = useState('')
+  const [editWhatsApp, setEditWhatsApp] = useState('')
 
   // Add Clinic Branch form
   const [branchName, setBranchName] = useState('')
@@ -194,15 +213,25 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   })
 
   const doctorCasesQuery = useQuery({
-    queryKey: ['doctor-cases', selectedDoctorId],
-    queryFn: () => authedJson<{ items: DoctorCaseDto[] }>(`/api/v1/cases?doctorId=${selectedDoctorId}&pageSize=100`),
+    queryKey: ['doctor-cases', selectedDoctorId, casesBounds.fromIso, casesBounds.toIso],
+    queryFn: () => {
+      const p = new URLSearchParams({ doctorId: selectedDoctorId!, pageSize: '100' })
+      if (casesBounds.fromIso) p.set('fromDate', casesBounds.fromIso)
+      if (casesBounds.toIso) p.set('toDate', casesBounds.toIso)
+      return authedJson<{ items: DoctorCaseDto[] }>(`/api/v1/cases?${p.toString()}`)
+    },
     enabled: Boolean(selectedDoctorId),
   })
 
-  // Permanently fetch doctor's issued invoices so Consolidated Invoices can ALWAYS be re-downloaded!
+  // Permanently fetch doctor's issued invoices (period-filtered) so Consolidated Invoices can ALWAYS be re-downloaded!
   const doctorInvoicesQuery = useQuery({
-    queryKey: ['doctor-invoices', selectedDoctorId],
-    queryFn: () => authedJson<{ items: DoctorInvoiceDto[] }>(`/api/v1/invoices?doctorId=${selectedDoctorId}&pageSize=50`),
+    queryKey: ['doctor-invoices', selectedDoctorId, invoicesBounds.fromIso, invoicesBounds.toIso],
+    queryFn: () => {
+      const p = new URLSearchParams({ doctorId: selectedDoctorId!, pageSize: '100' })
+      if (invoicesBounds.fromIso) p.set('fromDate', invoicesBounds.fromIso)
+      if (invoicesBounds.toIso) p.set('toDate', invoicesBounds.toIso)
+      return authedJson<{ items: DoctorInvoiceDto[] }>(`/api/v1/invoices?${p.toString()}`)
+    },
     enabled: Boolean(selectedDoctorId),
   })
 
@@ -228,6 +257,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       authedJson<DoctorDetailDto>('/api/v1/doctors', {
         method: 'POST',
         body: JSON.stringify({
+          code: docCode.trim() || null,
           fullNameAr: nameAr.trim(),
           phone: phone.trim(),
           initialClinicName: clinicName.trim() || (lang === 'ar' ? 'العيادة الرئيسية' : 'Main Clinic'),
@@ -241,12 +271,34 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
       setSelectedDoctorId(created.id)
       setAddModalOpen(false)
+      setDocCode('')
       setNameAr('')
       setPhone('')
       setClinicName('')
       setClinicCity('')
       setClinicAddr('')
-      showToast(lang === 'ar' ? 'تم تسجيل الدكتور والعيادة بنجاح.' : 'Doctor and clinic added successfully.')
+      showToast(lang === 'ar' ? `تم تسجيل الدكتور بكود ${created.code} بنجاح.` : `Doctor added (${created.code}).`)
+    },
+    onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
+  })
+
+  const updateDoctorMutation = useMutation({
+    mutationFn: () =>
+      authedJson<DoctorDetailDto>(`/api/v1/doctors/${selectedDoctorId}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          code: editCode.trim() || null,
+          fullNameAr: editNameAr.trim(),
+          phone: editPhone.trim(),
+          whatsApp: editWhatsApp.trim() || null,
+          openingBalance: detailQuery.data?.openingBalance ?? 0,
+        }),
+      }),
+    onSuccess: (updated) => {
+      void queryClient.invalidateQueries({ queryKey: ['doctors'] })
+      void queryClient.invalidateQueries({ queryKey: ['doctor-detail', selectedDoctorId] })
+      setEditModalOpen(false)
+      showToast(pickLang(lang, `تم تحديث بيانات الدكتور (${updated.code}) ✓`, `Doctor updated (${updated.code}) ✓`))
     },
     onError: (e) => showToast(e instanceof Error ? e.message : 'Error'),
   })
@@ -391,7 +443,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={lang === 'ar' ? 'بحث باسم الدكتور...' : 'Search doctor...'}
+              placeholder={pickLang(lang, 'بحث بكود الدكتور أو الاسم أو العيادة أو العنوان...', 'Search by code, doctor, clinic, address...')}
               className="w-full bg-transparent text-xs"
             />
           </div>
@@ -480,7 +532,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={lang === 'ar' ? 'بحث باسم الدكتور أو الهاتف...' : 'Search doctor or phone...'}
+              placeholder={pickLang(lang, 'بحث بكود الدكتور أو الاسم أو العنوان أو الهاتف...', 'Search code, doctor, address, phone...')}
               className="w-full bg-transparent text-xs"
             />
           </div>
@@ -556,9 +608,35 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               {/* Doctor Header + Primary Export / Billing / Permanent Consolidated Re-Download */}
               <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4" style={{ borderColor: 'var(--border-hairline)' }}>
                 <div>
-                  <h2 className="font-display text-xl font-bold">{detail.fullNameAr}</h2>
-                  <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
-                    <bdi dir="ltr" className="font-mono-code">{detail.code}</bdi> · {detail.phone}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className="font-mono-code rounded-lg px-2 py-0.5 text-xs font-extrabold"
+                      style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}
+                    >
+                      <bdi dir="ltr">{detail.code}</bdi>
+                    </span>
+                    <h2 className="font-display text-xl font-bold">{detail.fullNameAr}</h2>
+                    {(isLabOwner || user?.role === 'LabManager') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditCode(detail.code)
+                          setEditNameAr(detail.fullNameAr)
+                          setEditPhone(detail.phone)
+                          setEditWhatsApp(detail.whatsApp ?? '')
+                          setEditModalOpen(true)
+                        }}
+                        title={pickLang(lang, 'تعديل كود وبيانات الدكتور', 'Edit doctor code & details')}
+                        className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-bold"
+                        style={{ color: 'var(--brand-teal-ink)' }}
+                      >
+                        <PencilSimple size={13} />
+                        {pickLang(lang, 'تعديل', 'Edit', 'Modifier')}
+                      </button>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                    {detail.phone}
                     {detail.clinics.length > 0 && (
                       <> · {detail.clinics.length} {lang === 'ar' ? 'فرع عيادة' : 'clinic branch(es)'}</>
                     )}
@@ -576,12 +654,15 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                   )}
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      const p = new URLSearchParams({ lang })
+                      if (casesBounds.fromIso) p.set('fromDate', casesBounds.fromIso)
+                      if (casesBounds.toIso) p.set('toDate', casesBounds.toIso)
                       void downloadAuthedFile(
-                        `/api/v1/doctors/${detail.id}/cases/export-excel?lang=${lang}`,
+                        `/api/v1/doctors/${detail.id}/cases/export-excel?${p.toString()}`,
                         `${detail.code}_cases.xlsx`,
                       )
-                    }
+                    }}
                     className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold"
                     style={{ color: 'var(--brand-teal-ink)' }}
                   >
@@ -659,6 +740,63 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               {/* Tab 1: Cases & Permanent Consolidated Invoice Strip */}
               {activeTab === 'cases' && (
                 <div className="space-y-4">
+                  <PeriodFilterBar
+                    lang={lang}
+                    value={casesPeriod}
+                    onChange={(next) => {
+                      setCasesPeriod(next)
+                      setSelectedCaseIds([])
+                    }}
+                    compact
+                  />
+
+                  {uninvoicedCases.length > 0 && (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs"
+                      style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+                    >
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
+                          {pickLang(
+                            lang,
+                            `المحدد للفوترة: ${selectedCaseIds.length} من ${uninvoicedCases.length} حالة غير مفوترة`,
+                            `Selected to bill: ${selectedCaseIds.length} of ${uninvoicedCases.length} uninvoiced`,
+                          )}
+                        </span>
+                        {selectedCaseIds.length > 0 && (
+                          <span className={`font-num font-extrabold ${financeLocked ? 'finance-blur' : ''}`}>
+                            · {fmtMoney(doctorCases.filter((c) => selectedCaseIds.includes(c.id)).reduce((s, c) => s + (c.totalAmount ?? 0), 0), lang)}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {selectedCaseIds.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCaseIds([])}
+                            className="btn-surface cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-semibold"
+                          >
+                            {pickLang(lang, 'إلغاء التحديد', 'Clear')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={consolidatedInvoiceMutation.isPending}
+                          onClick={() =>
+                            consolidatedInvoiceMutation.mutate(
+                              selectedCaseIds.length > 0 ? selectedCaseIds : uninvoicedCases.map((c) => c.id),
+                            )
+                          }
+                          className="btn-coral inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-bold"
+                        >
+                          <Receipt size={13} />
+                          {selectedCaseIds.length > 0
+                            ? pickLang(lang, `إصدار فاتورة للمحدد (${selectedCaseIds.length})`, `Bill Selected (${selectedCaseIds.length})`)
+                            : pickLang(lang, `فوترة الكل في الفترة (${uninvoicedCases.length})`, `Bill All in Period (${uninvoicedCases.length})`)}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   {/* Permanent Consolidated Invoices Quick Re-Download Bar */}
                   {consolidatedInvoices.length > 0 && (
                     <div
@@ -811,6 +949,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
 
               {/* Tab 2: Permanent Issued Invoices List (Consolidated & Single — Always Downloadable) */}
               {activeTab === 'invoices' && (
+                <div className="space-y-3">
+                  <PeriodFilterBar lang={lang} value={invoicesPeriod} onChange={setInvoicesPeriod} compact />
                 <div className="overflow-x-auto rounded-2xl border" style={{ borderColor: 'var(--border-hairline)' }}>
                   <table className="w-full text-start text-xs">
                     <thead>
@@ -895,6 +1035,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                       )}
                     </tbody>
                   </table>
+                </div>
                 </div>
               )}
 
@@ -1115,6 +1256,14 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
         >
           <div className="space-y-3">
             <input
+              dir="ltr"
+              placeholder={pickLang(lang, 'كود الدكتور (اختياري — مثل 5315 أو DR-0100)', 'Doctor Code (optional — auto-generated if blank)')}
+              value={docCode}
+              onChange={(e) => setDocCode(e.target.value)}
+              className={`font-mono-code ${inputCls}`}
+              style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
+            />
+            <input
               placeholder={lang === 'ar' ? 'اسم الدكتور * (مثال: د. محمد سامي)' : 'Doctor Name *'}
               value={nameAr}
               onChange={(e) => setNameAr(e.target.value)}
@@ -1159,6 +1308,51 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               className={inputCls}
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
             />
+          </div>
+        </Modal>
+      )}
+      {/* Edit Doctor Modal (Code + Name + Phone + WhatsApp) */}
+      {editModalOpen && detail && (
+        <Modal
+          open
+          onClose={() => setEditModalOpen(false)}
+          dismissible={!updateDoctorMutation.isPending}
+          size="sm"
+          title={pickLang(lang, 'تعديل كود وبيانات الدكتور', 'Edit Doctor Code & Info')}
+          footer={
+            <>
+              <Button onClick={() => setEditModalOpen(false)}>{lang === 'ar' ? 'إلغاء' : 'Cancel'}</Button>
+              <Button variant="primary" loading={updateDoctorMutation.isPending} disabled={!editNameAr.trim() || !editPhone.trim()} onClick={() => updateDoctorMutation.mutate()}>
+                {pickLang(lang, 'حفظ التعديلات', 'Save Changes', 'Enregistrer')}
+              </Button>
+            </>
+          }
+        >
+          <div className="space-y-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {pickLang(lang, 'كود الدكتور', 'Doctor Code')}
+              </label>
+              <input dir="ltr" value={editCode} onChange={(e) => setEditCode(e.target.value)} className={`font-mono-code ${inputCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {pickLang(lang, 'اسم الدكتور', 'Doctor Name')} *
+              </label>
+              <input value={editNameAr} onChange={(e) => setEditNameAr(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {pickLang(lang, 'رقم الهاتف', 'Phone')} *
+              </label>
+              <input dir="ltr" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                {pickLang(lang, 'واتساب', 'WhatsApp')}
+              </label>
+              <input dir="ltr" value={editWhatsApp} onChange={(e) => setEditWhatsApp(e.target.value)} className={inputCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+            </div>
           </div>
         </Modal>
       )}

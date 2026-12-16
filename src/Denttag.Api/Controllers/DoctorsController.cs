@@ -31,6 +31,11 @@ public sealed class DoctorsController(
     public async Task<ActionResult<DoctorDetailDto>> GetById(Guid id, CancellationToken ct) =>
         Ok(await doctorService.GetByIdAsync(id, ct));
 
+    [HttpGet("by-code/{*code}")]
+    [ProducesResponseType(typeof(DoctorDetailDto), StatusCodes.Status200OK)]
+    public async Task<ActionResult<DoctorDetailDto>> GetByCode(string code, CancellationToken ct) =>
+        Ok(await doctorService.GetByCodeAsync(Uri.UnescapeDataString(code), ct));
+
     [HttpPost]
     [Authorize(Policy = PermissionPolicies.CaseIntake)]
     [ProducesResponseType(typeof(DoctorDetailDto), StatusCodes.Status201Created)]

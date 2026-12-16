@@ -190,7 +190,7 @@ internal static class InvoicePdf
         {
             c.ConstantColumn(24);
             c.RelativeColumn(3f);
-            if (showTeeth) c.RelativeColumn(1.7f);
+            if (showTeeth) c.ConstantColumn(86);
             if (showShade) c.ConstantColumn(46);
             c.ConstantColumn(38);
             c.ConstantColumn(70);
@@ -245,7 +245,16 @@ internal static class InvoicePdf
 
                 table.Cell().Element(Body).Text(index++.ToString()).FontColor(InkMuted);
                 table.Cell().Element(Body).Text(description).Bold();
-                if (showTeeth) table.Cell().Element(Body).Text(line.ToothNumbersSnapshot).FontSize(8.5f).DirectionFromLeftToRight();
+                if (showTeeth)
+                {
+                    table.Cell().Element(Body).Element(e =>
+                    {
+                        if (string.IsNullOrWhiteSpace(line.ToothNumbersSnapshot))
+                            e.AlignCenter().Text("—").FontSize(8.5f).FontColor(InkMuted);
+                        else
+                            PalmerCross(e, line.ToothNumbersSnapshot, fontSize: 7.5f);
+                    });
+                }
                 if (showShade) table.Cell().Element(Body).Text(line.ShadeSnapshot).FontSize(8.5f);
                 table.Cell().Element(Body).Text($"{line.Quantity:0.##}");
                 table.Cell().Element(Body).Text(m.Lang.Money(line.UnitPrice, m.Currency)).FontSize(8.5f);

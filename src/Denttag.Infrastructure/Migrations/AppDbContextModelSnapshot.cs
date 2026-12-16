@@ -485,6 +485,9 @@ namespace Denttag.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("OdontogramJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<Guid?>("OriginalCaseItemId")
                         .HasColumnType("uniqueidentifier");
 
@@ -842,6 +845,67 @@ namespace Denttag.Infrastructure.Migrations
                     b.ToTable("CaseStageActionLogs");
                 });
 
+            modelBuilder.Entity("Denttag.Domain.Entities.CaseTryInLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("ApprovedAfterTryIn")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("AttemptNumber")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("CaseId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DoctorFeedback")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset?>("ReturnedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("ReturnedByName")
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("SentAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("SentByName")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("nvarchar(160)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CaseId");
+
+                    b.HasIndex("TenantId", "SentAtUtc");
+
+                    b.HasIndex("TenantId", "CaseId", "AttemptNumber");
+
+                    b.ToTable("CaseTryInLogs");
+                });
+
             modelBuilder.Entity("Denttag.Domain.Entities.CashClose", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1062,6 +1126,9 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<DateTimeOffset>("DueDateUtc")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<bool>("HasTryIn")
+                        .HasColumnType("bit");
+
                     b.Property<string>("HoldReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -1174,6 +1241,21 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<decimal>("TotalAmount")
                         .HasPrecision(18, 5)
                         .HasColumnType("decimal(18,5)");
+
+                    b.Property<int>("TryInCount")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TryInNotes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset?>("TryInReturnedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("TryInSentAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("TryInStatus")
+                        .HasColumnType("int");
 
                     b.Property<string>("WorkflowSnapshotJson")
                         .HasColumnType("nvarchar(max)");
@@ -2257,6 +2339,70 @@ namespace Denttag.Infrastructure.Migrations
                     b.HasIndex("TenantId", "SortOrder");
 
                     b.ToTable("LabDepartments");
+                });
+
+            modelBuilder.Entity("Denttag.Domain.Entities.LabProductionStage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ColorHex")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsBuiltIn")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("MappedLegacyStage")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("NameFr")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Code")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "SortOrder");
+
+                    b.ToTable("LabProductionStages");
                 });
 
             modelBuilder.Entity("Denttag.Domain.Entities.LabService", b =>
@@ -4417,6 +4563,10 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("WeeklySalary")
+                        .HasPrecision(18, 5)
+                        .HasColumnType("decimal(18,5)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "TechnicianUserId")
@@ -5151,6 +5301,17 @@ namespace Denttag.Infrastructure.Migrations
                     b.Navigation("CaseStage");
                 });
 
+            modelBuilder.Entity("Denttag.Domain.Entities.CaseTryInLog", b =>
+                {
+                    b.HasOne("Denttag.Domain.Entities.DentalCase", "Case")
+                        .WithMany("TryInLogs")
+                        .HasForeignKey("CaseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Case");
+                });
+
             modelBuilder.Entity("Denttag.Domain.Entities.DentalCase", b =>
                 {
                     b.HasOne("Denttag.Domain.Entities.DoctorClinic", "Clinic")
@@ -5603,6 +5764,8 @@ namespace Denttag.Infrastructure.Migrations
                     b.Navigation("StageActionLogs");
 
                     b.Navigation("Stages");
+
+                    b.Navigation("TryInLogs");
                 });
 
             modelBuilder.Entity("Denttag.Domain.Entities.Doctor", b =>

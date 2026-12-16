@@ -69,7 +69,8 @@ public sealed record UpsertDoctorRequest(
     string? InitialClinicName = null,
     string? InitialClinicGovernorate = null,
     string? InitialClinicCity = null,
-    string? InitialClinicAddress = null);
+    string? InitialClinicAddress = null,
+    string? Code = null);
 
 public sealed record UpsertDoctorClinicRequest(
     string Name,
@@ -95,6 +96,7 @@ public interface IDoctorService
 {
     Task<PagedResult<DoctorSummaryDto>> ListAsync(PagedQuery query, string? search, bool includeArchived = false, CancellationToken ct = default);
     Task<DoctorDetailDto> GetByIdAsync(Guid id, CancellationToken ct = default);
+    Task<DoctorDetailDto> GetByCodeAsync(string code, CancellationToken ct = default);
     Task<DoctorDetailDto> CreateAsync(UpsertDoctorRequest request, CancellationToken ct = default);
     Task<DoctorDetailDto> UpdateAsync(Guid id, UpsertDoctorRequest request, CancellationToken ct = default);
     Task DeleteAsync(Guid id, CancellationToken ct = default);

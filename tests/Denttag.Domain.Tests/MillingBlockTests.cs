@@ -40,6 +40,15 @@ public sealed class MillingBlockTests
         Assert.Throws<DomainRuleException>(() => MillingBlock.NormalizeShade(shade));
 
     [Theory]
+    [InlineData("0M1")]
+    [InlineData("2L1.5")]
+    [InlineData("3M2")]
+    [InlineData("4R2.5")]
+    [InlineData("5M3")]
+    public void Vita3DMasterShade_IsAccepted(string shade) =>
+        Assert.Equal(shade, MillingBlock.NormalizeShade(shade));
+
+    [Theory]
     [InlineData(0.9)]
     [InlineData(1.6)]
     public void ScaleFactorOutOfRange_IsRejected(double scale) =>

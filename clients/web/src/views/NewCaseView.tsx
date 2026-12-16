@@ -4,8 +4,12 @@ import {
   CloudArrowUp,
   Eye,
   Lightning,
+  MagnifyingGlass,
+  MapPin,
+  Phone,
   Plus,
   Printer,
+  Receipt,
   UserCircle,
   UserPlus,
   X,
@@ -19,13 +23,20 @@ import {
   IMPRESSION_LABELS,
   MAX_UPLOAD_BYTES,
   ProductionStage,
+  VITA_3D_MASTER_SHADES,
+  VITA_CLASSICAL_SHADES,
   VITA_SHADES,
   fmtDate,
   fmtMoney,
   pickLang,
 } from '../api/enums'
-import { openCaseTicket } from '../api/documents'
-import { FdiOdontogram } from '../components/FdiOdontogram'
+import { openCaseReceipt, openCaseTicket } from '../api/documents'
+import {
+  EMPTY_ODONTOGRAM_STATE,
+  FdiOdontogram,
+  serializeOdontogramState,
+  type OdontogramState,
+} from '../components/FdiOdontogram'
 import { Card } from '../components/ui/Card'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
 import { useAuth } from '../context/AuthContext'
@@ -81,6 +92,29 @@ interface CreatedCaseResponse {
   totalAmount?: number | null
 }
 
+interface LabProductionStageDto {
+  id: string
+  code: string
+  nameAr: string
+  nameEn: string
+  nameFr?: string | null
+  colorHex: string
+  sortOrder: number
+  mappedLegacyStage: number
+  isBuiltIn: boolean
+  isActive: boolean
+}
+
+const DEFAULT_FALLBACK_STAGES: LabProductionStageDto[] = [
+  { id: 'builtin-design', code: 'design', nameAr: 'التصميم CAD', nameEn: 'CAD Design', nameFr: 'Conception CAO', colorHex: '#76ABAE', sortOrder: 1, mappedLegacyStage: ProductionStage.Design, isBuiltIn: true, isActive: true },
+  { id: 'builtin-milling', code: 'milling', nameAr: 'التفريز CAM', nameEn: 'CAM Milling', nameFr: 'Usinage FAO', colorHex: '#4E8C90', sortOrder: 2, mappedLegacyStage: ProductionStage.Milling, isBuiltIn: true, isActive: true },
+  { id: 'builtin-layering', code: 'layering', nameAr: 'الطبقات / البورسلين', nameEn: 'Layering / Porcelain', nameFr: 'Stratification', colorHex: '#3A7578', sortOrder: 3, mappedLegacyStage: ProductionStage.Layering, isBuiltIn: true, isActive: true },
+  { id: 'builtin-glazing', code: 'glazing', nameAr: 'الجليز', nameEn: 'Glazing', nameFr: 'Glaçage', colorHex: '#303841', sortOrder: 4, mappedLegacyStage: ProductionStage.Glazing, isBuiltIn: true, isActive: true },
+  { id: 'builtin-qc', code: 'qc', nameAr: 'الجودة QC', nameEn: 'Quality QC', nameFr: 'Contrôle Qualité', colorHex: '#FF5722', sortOrder: 5, mappedLegacyStage: ProductionStage.QC, isBuiltIn: true, isActive: true },
+]
+
+const STAGE_COLOR_PRESETS = ['#3A7578', '#76ABAE', '#303841', '#FF5722', '#15803D', '#B45309', '#4F46E5', '#7E22CE']
+
 interface NewCaseViewProps {
   lang: Lang
   onCaseCreated: (caseId: string) => void
@@ -99,11 +133,13 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     user?.role === 'LabManager' ||
     user?.role === 'Supervisor' ||
     Boolean(user?.permissions?.canAssignTechnicians)
+  const isOwnerOrManager = user?.role === 'LabOwner' || user?.role === 'LabManager'
 
   // Calendar days are the lab's (Cairo), not UTC: a case logged after 22:00 UTC belongs to the next day.
   const [todayIso] = useState(() => fmtDate(new Date().toISOString()))
   const [defaultDue] = useState(() => fmtDate(new Date(Date.now() + DEFAULT_TURNAROUND_DAYS * MS_PER_DAY).toISOString()))
   const [doctorId, setDoctorId] = useState('')
+  const [doctorSearch, setDoctorSearch] = useState('')
   const [clinicId, setClinicId] = useState('')
   const [initialTechId, setInitialTechId] = useState('')
   const [patientName, setPatientName] = useState('')
@@ -116,23 +152,25 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const [diagramResetKey, setDiagramResetKey] = useState(0)
   const [serviceId, setServiceId] = useState('')
   const [isMockup, setIsMockup] = useState(false)
+  const [odontogramState, setOdontogramState] = useState<OdontogramState>(EMPTY_ODONTOGRAM_STATE)
   const [selectedTeeth, setSelectedTeeth] = useState<string[]>([])
+  const [shadeSystem, setShadeSystem] = useState<'classical' | '3d-master'>('classical')
   const [shade, setShade] = useState('A2')
   const [impression, setImpression] = useState<number>(0)
   const [deposit, setDeposit] = useState<number>(0)
   const [discount, setDiscount] = useState<number>(0)
-  const [stages, setStages] = useState<Record<number, boolean>>({
-    [ProductionStage.Design]: true,
-    [ProductionStage.Milling]: true,
-    [ProductionStage.Layering]: true,
-    [ProductionStage.Glazing]: true,
-    [ProductionStage.QC]: true,
-  })
+  const [selectedStageCodes, setSelectedStageCodes] = useState<string[]>(['design', 'milling', 'layering', 'glazing', 'qc'])
+  const [stagesInitialized, setStagesInitialized] = useState(false)
+  const [quickStageOpen, setQuickStageOpen] = useState(false)
+  const [newStageNameAr, setNewStageNameAr] = useState('')
+  const [newStageNameEn, setNewStageNameEn] = useState('')
+  const [newStageColor, setNewStageColor] = useState('#3A7578')
   const [stagedFiles, setStagedFiles] = useState<File[]>([])
   const [statusMessage, setStatusMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
 
-  // Quick Add Doctor modal (Arabic name + Clinic Name + Phone + Address, NO English name!)
+  // Quick Add Doctor modal (Arabic name + Optional Code + Clinic Name + Phone + Address)
   const [quickDocOpen, setQuickDocOpen] = useState(false)
+  const [qdCode, setQdCode] = useState('')
   const [qdNameAr, setQdNameAr] = useState('')
   const [qdClinicName, setQdClinicName] = useState('')
   const [qdPhone, setQdPhone] = useState('')
@@ -172,7 +210,38 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     enabled: canAssignTech,
   })
 
+  const labStagesQuery = useQuery({
+    queryKey: ['lab-production-stages'],
+    queryFn: () => authedJson<LabProductionStageDto[]>('/api/v1/cases/lab-stages'),
+    staleTime: 60_000,
+  })
+
+  const labStages = useMemo(
+    () => (labStagesQuery.data && labStagesQuery.data.length > 0 ? labStagesQuery.data : DEFAULT_FALLBACK_STAGES),
+    [labStagesQuery.data],
+  )
+
+  useEffect(() => {
+    if (!stagesInitialized && labStagesQuery.data && labStagesQuery.data.length > 0) {
+      setSelectedStageCodes(labStagesQuery.data.map((s) => s.code))
+      setStagesInitialized(true)
+    }
+  }, [labStagesQuery.data, stagesInitialized])
+
   const doctors = useMemo(() => doctorsQuery.data?.items ?? [], [doctorsQuery.data])
+  const filteredDoctors = useMemo(() => {
+    const q = doctorSearch.trim().toLowerCase()
+    if (!q) return doctors
+    return doctors.filter(
+      (d) =>
+        (d.code ?? '').toLowerCase().includes(q) ||
+        d.fullNameAr.toLowerCase().includes(q) ||
+        d.phone.toLowerCase().includes(q) ||
+        (d.defaultClinicName ?? '').toLowerCase().includes(q) ||
+        (d.defaultClinicAddress ?? '').toLowerCase().includes(q) ||
+        (d.clinics ?? []).some((c) => c.name.toLowerCase().includes(q) || c.address.toLowerCase().includes(q) || c.city.toLowerCase().includes(q)),
+    )
+  }, [doctors, doctorSearch])
   const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data])
 
   useEffect(() => {
@@ -214,6 +283,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
       authedJson<DoctorSummary>('/api/v1/doctors', {
         method: 'POST',
         body: JSON.stringify({
+          code: qdCode.trim() || null,
           fullNameAr: qdNameAr.trim(),
           phone: qdPhone.trim(),
           initialClinicName: qdClinicName.trim() || `عيادة ${qdNameAr.trim()}`,
@@ -230,6 +300,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
       setClinicId(defBranch?.id ?? '')
       setPickupAddress(qdAddress.trim())
       setQuickDocOpen(false)
+      setQdCode('')
       setQdNameAr('')
       setQdClinicName('')
       setQdPhone('')
@@ -287,19 +358,65 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     },
   })
 
+  const addStageMutation = useMutation({
+    mutationFn: () =>
+      authedJson<LabProductionStageDto>('/api/v1/cases/lab-stages', {
+        method: 'POST',
+        body: JSON.stringify({
+          nameAr: newStageNameAr.trim(),
+          nameEn: newStageNameEn.trim() || null,
+          colorHex: newStageColor,
+        }),
+      }),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ['lab-production-stages'] })
+      setSelectedStageCodes((prev) => (prev.includes(created.code) ? prev : [...prev, created.code]))
+      setQuickStageOpen(false)
+      setNewStageNameAr('')
+      setNewStageNameEn('')
+      setNewStageColor('#3A7578')
+      setStatusMessage({
+        kind: 'ok',
+        text: pickLang(
+          lang,
+          `تمت إضافة المرحلة «${created.nameAr}» وتفعيلها تلقائياً في خط الإنتاج ✓`,
+          `Stage "${created.nameEn}" added and synced to the production board ✓`,
+          `Étape « ${created.nameFr ?? created.nameEn} » ajoutée à la production ✓`,
+        ),
+      })
+    },
+    onError: (err) => {
+      setStatusMessage({
+        kind: 'err',
+        text: err instanceof Error ? err.message : 'Failed to add stage',
+      })
+    },
+  })
+
+  const deleteStageMutation = useMutation({
+    mutationFn: (stageId: string) =>
+      authedJson(`/api/v1/cases/lab-stages/${stageId}`, { method: 'DELETE' }),
+    onSuccess: (_, stageId) => {
+      const removed = labStages.find((s) => s.id === stageId)
+      if (removed) {
+        setSelectedStageCodes((prev) => prev.filter((c) => c !== removed.code))
+      }
+      void queryClient.invalidateQueries({ queryKey: ['lab-production-stages'] })
+    },
+  })
+
   const createCaseMutation = useMutation({
-    /** ticketTab: a tab opened by the "save and print" click, filled with the A6 ticket once the case exists. */
-    mutationFn: async (ticketTab: Window | null) => {
+    /** printJob: optional tab opened on click for either internal bench ticket (QR) or doctor delivery receipt. */
+    mutationFn: async (printJob: { kind: 'ticket' | 'receipt'; tab: Window | null } | null) => {
       if (!doctorId) throw new Error(lang === 'ar' ? 'اختر الدكتور أولاً' : 'Select a doctor first')
       if (!patientName.trim()) throw new Error(lang === 'ar' ? 'اكتب اسم المريض' : 'Patient name is required')
       if (!activeService) throw new Error(lang === 'ar' ? 'اختر نوع التركيبة' : 'Select a restoration service')
       if (selectedTeeth.length === 0) throw new Error(lang === 'ar' ? 'حدد سناً واحداً على الأقل من خريطة الأسنان' : 'Select at least one tooth')
 
-      const selectedStages = isMockup
-        ? [ProductionStage.Design]
-        : Object.entries(stages)
-            .filter(([, on]) => on)
-            .map(([k]) => Number(k))
+      const orderedActiveCodes = isMockup
+        ? ['design']
+        : labStages.filter((s) => selectedStageCodes.includes(s.code)).map((s) => s.code)
+      const finalStageCodes = orderedActiveCodes.length > 0 ? orderedActiveCodes : ['design']
 
       const created = await authedJson<CreatedCaseResponse>('/api/v1/cases', {
         method: 'POST',
@@ -321,10 +438,12 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               labServiceId: activeService.id,
               toothNumbersCsv: selectedTeeth.join(', '),
               shade,
+              odontogramJson: serializeOdontogramState(odontogramState),
             },
           ],
-          stages: !isMockup && activeService.workflowTemplateId ? null : (selectedStages.length > 0 ? selectedStages : [ProductionStage.Design]),
-          workflowTemplateId: !isMockup && activeService.workflowTemplateId ? activeService.workflowTemplateId : null,
+          stages: isMockup ? [ProductionStage.Design] : null,
+          stageCodes: isMockup ? null : finalStageCodes,
+          workflowTemplateId: null,
           shadeDiagramImageBase64: diagramImage,
           shadeDiagramNotesJson: diagramNotesJson || null,
           initialTechnicianId: canAssignTech && initialTechId ? initialTechId : null,
@@ -350,9 +469,9 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         )
       }
 
-      return { created, ticketTab }
+      return { created, printJob }
     },
-    onSuccess: ({ created, ticketTab }) => {
+    onSuccess: ({ created, printJob }) => {
       void queryClient.invalidateQueries({ queryKey: ['cases'] })
       void queryClient.invalidateQueries({ queryKey: ['dashboard-executive'] })
       void queryClient.invalidateQueries({ queryKey: ['doctors'] })
@@ -369,13 +488,18 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
       setDiagramNotesJson('')
       setDiagramResetKey((k) => k + 1)
       setStagedFiles([])
+      setOdontogramState(EMPTY_ODONTOGRAM_STATE)
+      setSelectedTeeth([])
       setDeposit(0)
       setDiscount(0)
-      if (ticketTab) void openCaseTicket(created.id, lang, ticketTab).catch(() => undefined)
+      if (printJob?.tab) {
+        if (printJob.kind === 'receipt') void openCaseReceipt(created.id, lang, printJob.tab).catch(() => undefined)
+        else void openCaseTicket(created.id, lang, printJob.tab).catch(() => undefined)
+      }
       setTimeout(() => onCaseCreated(created.id), 750)
     },
-    onError: (err, ticketTab) => {
-      ticketTab?.close()
+    onError: (err, printJob) => {
+      printJob?.tab?.close()
       setStatusMessage({
         kind: 'err',
         text: err instanceof Error ? err.message : 'Failed to create case',
@@ -383,13 +507,9 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     },
   })
 
-  const toggleTooth = (fdi: string) => {
-    setSelectedTeeth((prev) => (prev.includes(fdi) ? prev.filter((item) => item !== fdi) : [...prev, fdi]))
-  }
-
-  const toggleStage = (key: number) => {
-    if (isMockup && key !== ProductionStage.Design) return
-    setStages((prev) => ({ ...prev, [key]: !prev[key] }))
+  const toggleStage = (code: string) => {
+    if (isMockup && code !== 'design') return
+    setSelectedStageCodes((prev) => (prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]))
   }
 
   const handleFileSelect = (fileList: FileList | null) => {
@@ -473,6 +593,29 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                     {lang === 'ar' ? '+ إضافة دكتور جديد' : '+ Add Doctor'}
                   </button>
                 </div>
+                <div className="mb-2 flex items-center gap-2 rounded-xl border px-3 py-1.5" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
+                  <MagnifyingGlass size={14} style={{ color: 'var(--ink-muted)' }} />
+                  <input
+                    type="text"
+                    value={doctorSearch}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setDoctorSearch(val)
+                      const trimmed = val.trim().toLowerCase()
+                      if (trimmed) {
+                        const exactCode = doctors.find((d) => (d.code ?? '').toLowerCase() === trimmed)
+                        if (exactCode) {
+                          setDoctorId(exactCode.id)
+                          const defBranch = exactCode.clinics?.find((c) => c.isDefault) ?? exactCode.clinics?.[0]
+                          setClinicId(defBranch?.id ?? '')
+                          setPickupAddress(defBranch?.address ?? exactCode.defaultClinicAddress ?? '')
+                        }
+                      }
+                    }}
+                    placeholder={pickLang(lang, 'بحث بكود الدكتور (مثال DR-0001) أو الاسم أو العيادة أو الموبايل...', 'Search by doctor code (e.g. DR-0001), name, clinic, or phone...')}
+                    className="w-full bg-transparent text-xs"
+                  />
+                </div>
                 <select
                   value={doctorId}
                   onChange={(e) => {
@@ -486,13 +629,39 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                   className={fieldCls}
                   style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                 >
-                  {doctors.length === 0 && <option value="">{lang === 'ar' ? 'أضف دكتور أولاً...' : 'Add a doctor first...'}</option>}
-                  {doctors.map((d) => (
+                  {filteredDoctors.length === 0 && <option value="">{lang === 'ar' ? 'لا يوجد دكتور مطابق — أضف دكتور جديد' : 'No matching doctor'}</option>}
+                  {filteredDoctors.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.fullNameAr} {d.defaultClinicName ? `— ${d.defaultClinicName}` : ''} ({d.phone})
+                      {d.code ? `[${d.code}] ` : ''}{d.fullNameAr} {d.defaultClinicName ? `— ${d.defaultClinicName}` : ''} ({d.phone})
                     </option>
                   ))}
                 </select>
+                {selectedDoctor && (
+                  <div
+                    className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px]"
+                    style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'var(--brand-teal)', color: 'var(--brand-teal-ink)' }}
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      {selectedDoctor.code && (
+                        <bdi dir="ltr" className="font-mono-code rounded-md bg-white/80 px-2 py-0.5 text-[10px] font-extrabold text-[#303841]">
+                          {selectedDoctor.code}
+                        </bdi>
+                      )}
+                      <span className="font-bold">{selectedDoctor.fullNameAr}</span>
+                      <span className="inline-flex items-center gap-1 font-num">
+                        <Phone size={11} /> {selectedDoctor.phone}
+                      </span>
+                      {(selectedDoctor.defaultClinicAddress || pickupAddress) && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin size={11} /> {pickupAddress || selectedDoctor.defaultClinicAddress}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-semibold opacity-80">
+                      {pickLang(lang, 'مزامنة تلقائية مع الإيصال ✓', 'Synced to Receipt ✓', 'Synchronisé avec le reçu ✓')}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -666,20 +835,52 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
             <FdiOdontogram
               lang={lang}
               selected={selectedTeeth}
-              onToggle={toggleTooth}
-              onSelectPreset={setSelectedTeeth}
+              value={odontogramState}
+              onChange={(next, billed) => {
+                setOdontogramState(next)
+                setSelectedTeeth(billed)
+              }}
               labels={{
                 hint: t.odontogramHint,
-                quickCentrals: t.quickCentrals,
-                quickUpperAnt: t.quickUpperAnt,
-                quickLowerAnt: t.quickLowerAnt,
                 quickClear: t.quickClear,
               }}
             />
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.shadeLabel}</label>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.shadeLabel}</label>
+                  <div className="inline-flex rounded-lg border p-0.5" style={{ borderColor: 'var(--border-hairline)', backgroundColor: 'var(--bg-surface-2)' }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShadeSystem('classical')
+                        if (!VITA_CLASSICAL_SHADES.some((s) => s.code === shade)) setShade('A2')
+                      }}
+                      className="cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors"
+                      style={{
+                        backgroundColor: shadeSystem === 'classical' ? 'var(--brand-teal-solid)' : 'transparent',
+                        color: shadeSystem === 'classical' ? '#FFFFFF' : 'var(--ink-muted)',
+                      }}
+                    >
+                      Classical
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShadeSystem('3d-master')
+                        if (!VITA_3D_MASTER_SHADES.some((s) => s.code === shade)) setShade('2M2')
+                      }}
+                      className="cursor-pointer rounded-md px-2 py-0.5 text-[10px] font-bold transition-colors"
+                      style={{
+                        backgroundColor: shadeSystem === '3d-master' ? 'var(--brand-teal-solid)' : 'transparent',
+                        color: shadeSystem === '3d-master' ? '#FFFFFF' : 'var(--ink-muted)',
+                      }}
+                    >
+                      3D-Master
+                    </button>
+                  </div>
+                </div>
                 <div className="flex items-center gap-2">
                   <span
                     className="h-10 w-10 shrink-0 rounded-xl border shadow-inner transition-colors"
@@ -691,7 +892,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                     className={`font-num font-semibold ${fieldCls}`}
                     style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
                   >
-                    {VITA_SHADES.map((s) => (
+                    {(shadeSystem === '3d-master' ? VITA_3D_MASTER_SHADES : VITA_CLASSICAL_SHADES).map((s) => (
                       <option key={s.code} value={s.code}>{s.code}</option>
                     ))}
                   </select>
@@ -776,33 +977,69 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               </div>
             </div>
 
-            {/* Production Stages */}
-            <div>
-              <p className="mb-2 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.stagesLabel}</p>
+            {/* Production Stages — Dynamic per-lab stages + Highlighted "+ Add Stage" bar above */}
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>{t.stagesLabel}</p>
+                <button
+                  type="button"
+                  onClick={() => setQuickStageOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border-2 px-3.5 py-1.5 text-xs font-bold transition-colors hover:opacity-90"
+                  style={{
+                    backgroundColor: 'var(--bg-coral-tint)',
+                    borderColor: 'var(--accent-coral)',
+                    color: 'var(--accent-coral-ink)',
+                  }}
+                >
+                  <Plus size={14} />
+                  <span>{pickLang(lang, 'إضافة مرحلة جديدة', 'Add new stage', 'Ajouter une étape')}</span>
+                </button>
+              </div>
               <div className="flex flex-wrap gap-2">
-                {[
-                  { key: ProductionStage.Design, label: t.stageDesign },
-                  { key: ProductionStage.Milling, label: t.stageMilling },
-                  { key: ProductionStage.Layering, label: t.stageLayering },
-                  { key: ProductionStage.Glazing, label: t.stageGlazing },
-                  { key: ProductionStage.QC, label: t.stageQc },
-                ].map((st) => {
-                  const active = isMockup ? st.key === ProductionStage.Design : Boolean(stages[st.key])
+                {labStages.map((st) => {
+                  const active = isMockup ? st.code === 'design' : selectedStageCodes.includes(st.code)
+                  const stageLabel = pickLang(lang, st.nameAr, st.nameEn, st.nameFr ?? st.nameEn)
                   return (
-                    <button
-                      key={st.key}
-                      type="button"
-                      onClick={() => toggleStage(st.key)}
-                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors"
-                      style={{
-                        backgroundColor: active ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
-                        borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
-                        color: active ? '#ffffff' : 'var(--ink-muted)',
-                      }}
-                    >
-                      {active && <CheckCircle size={14} />}
-                      {st.label}
-                    </button>
+                    <div key={st.id} className="inline-flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => toggleStage(st.code)}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                          !st.isBuiltIn && isOwnerOrManager ? 'rounded-s-full' : 'rounded-full'
+                        }`}
+                        style={{
+                          backgroundColor: active ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
+                          borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                          color: active ? '#ffffff' : 'var(--ink-muted)',
+                        }}
+                      >
+                        {active && <CheckCircle size={14} />}
+                        {!st.isBuiltIn && (
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: active ? '#ffffff' : st.colorHex }}
+                          />
+                        )}
+                        {stageLabel}
+                      </button>
+                      {!st.isBuiltIn && isOwnerOrManager && (
+                        <button
+                          type="button"
+                          title={pickLang(lang, 'حذف المرحلة المخصصة', 'Remove custom stage', 'Supprimer l’étape')}
+                          aria-label={pickLang(lang, `حذف مرحلة ${st.nameAr}`, `Remove stage ${st.nameEn}`)}
+                          disabled={deleteStageMutation.isPending}
+                          onClick={() => deleteStageMutation.mutate(st.id)}
+                          className="inline-flex h-full cursor-pointer items-center rounded-e-full border border-s-0 px-2 py-1.5 text-[11px] transition-colors hover:bg-[var(--bg-coral-tint)]"
+                          style={{
+                            backgroundColor: active ? 'var(--brand-teal-solid)' : 'var(--bg-surface-2)',
+                            borderColor: active ? 'var(--brand-teal)' : 'var(--border-hairline)',
+                            color: active ? '#ffffff' : 'var(--ink-muted)',
+                          }}
+                        >
+                          <X size={11} />
+                        </button>
+                      )}
+                    </div>
                   )
                 })}
               </div>
@@ -870,18 +1107,28 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <button type="submit" disabled={createCaseMutation.isPending} className="btn-coral flex-1 cursor-pointer rounded-2xl px-5 py-3 text-sm font-bold disabled:opacity-60">
                 {createCaseMutation.isPending ? (lang === 'ar' ? 'جاري الحفظ...' : 'Saving...') : t.submitCaseBtn}
               </button>
               <button
                 type="button"
                 disabled={createCaseMutation.isPending}
-                onClick={() => createCaseMutation.mutate(window.open('', '_blank'))}
-                className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold disabled:opacity-60"
+                onClick={() => createCaseMutation.mutate({ kind: 'ticket', tab: window.open('', '_blank') })}
+                className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold disabled:opacity-60"
+                style={{ color: 'var(--brand-teal-ink)' }}
               >
-                <Printer size={18} />
+                <Printer size={16} />
                 {t.submitPrintBtn}
+              </button>
+              <button
+                type="button"
+                disabled={createCaseMutation.isPending}
+                onClick={() => createCaseMutation.mutate({ kind: 'receipt', tab: window.open('', '_blank') })}
+                className="btn-surface inline-flex cursor-pointer items-center gap-2 rounded-2xl px-4 py-3 text-xs font-bold disabled:opacity-60"
+              >
+                <Receipt size={16} />
+                {pickLang(lang, 'حفظ وطباعة الإيصال (للدكتور)', 'Save & Print Receipt', 'Enregistrer & Reçu')}
               </button>
             </div>
 
@@ -917,6 +1164,9 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         }
       >
         <div className="space-y-3">
+          <Field label={pickLang(lang, 'كود الدكتور (اختياري — يتولد تلقائياً لو فارغ)', 'Doctor Code (optional)')}>
+            <input dir="ltr" value={qdCode} onChange={(e) => setQdCode(e.target.value)} placeholder="DR-0105 / 5315" className="ui-control font-mono-code w-full" />
+          </Field>
           <Field label={lang === 'ar' ? 'اسم الدكتور' : 'Doctor name'} required>
             <input value={qdNameAr} onChange={(e) => setQdNameAr(e.target.value)} placeholder={lang === 'ar' ? 'مثال: د. محمد علي' : 'e.g. Dr. Mohamed Ali'} className="ui-control w-full" />
           </Field>
@@ -957,6 +1207,78 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           <Field label={lang === 'ar' ? 'العنوان بالتفصيل' : 'Address'}>
             <input value={qbAddr} onChange={(e) => setQbAddr(e.target.value)} className="ui-control w-full" />
           </Field>
+        </div>
+      </Modal>
+
+      <Modal
+        open={quickStageOpen}
+        onClose={() => setQuickStageOpen(false)}
+        dismissible={!addStageMutation.isPending}
+        size="sm"
+        title={pickLang(lang, 'إضافة مرحلة تصنيع جديدة للمعمل', 'Add a custom production stage', 'Ajouter une étape de fabrication')}
+        footer={
+          <>
+            <Button onClick={() => setQuickStageOpen(false)}>{pickLang(lang, 'إلغاء', 'Cancel', 'Annuler')}</Button>
+            <Button
+              variant="primary"
+              icon={Plus}
+              loading={addStageMutation.isPending}
+              disabled={!newStageNameAr.trim()}
+              onClick={() => addStageMutation.mutate()}
+            >
+              {pickLang(lang, 'حفظ وإضافة لخط الإنتاج', 'Save & add to board', 'Enregistrer')}
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+            {pickLang(
+              lang,
+              'ستُحفظ المرحلة في قاعدة بيانات معملك وتظهر تلقائياً في نموذج الحالات الجديدة وفي خط إنتاج المراحل (Kanban).',
+              'This stage is saved for your lab and appears automatically in New Case intake and on the Production Board.',
+              'Cette étape est enregistrée pour votre laboratoire et apparaît automatiquement dans le tableau de production.',
+            )}
+          </p>
+          <Field label={pickLang(lang, 'اسم المرحلة (بالعربي)', 'Stage name (Arabic)', 'Nom de l’étape')} required>
+            <input
+              autoFocus
+              value={newStageNameAr}
+              onChange={(e) => setNewStageNameAr(e.target.value)}
+              placeholder={pickLang(lang, 'مثال: التلبيد / الصب / البروفة / التلميع', 'e.g. Sintering, Casting, Polishing')}
+              className="ui-control w-full"
+            />
+          </Field>
+          <Field label={pickLang(lang, 'الاسم بالإنجليزية (اختياري)', 'English name (optional)', 'Nom anglais (optionnel)')}>
+            <input
+              dir="ltr"
+              value={newStageNameEn}
+              onChange={(e) => setNewStageNameEn(e.target.value)}
+              placeholder="e.g. Sintering"
+              className="ui-control w-full"
+            />
+          </Field>
+          <div>
+            <p className="mb-1.5 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+              {pickLang(lang, 'لون المرحلة في خط الإنتاج', 'Board column color', 'Couleur')}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {STAGE_COLOR_PRESETS.map((hex) => (
+                <button
+                  key={hex}
+                  type="button"
+                  onClick={() => setNewStageColor(hex)}
+                  aria-label={hex}
+                  className="h-7 w-7 cursor-pointer rounded-full border-2 transition-transform"
+                  style={{
+                    backgroundColor: hex,
+                    borderColor: newStageColor === hex ? 'var(--ink-primary)' : 'transparent',
+                    transform: newStageColor === hex ? 'scale(1.12)' : undefined,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
         </div>
       </Modal>
 

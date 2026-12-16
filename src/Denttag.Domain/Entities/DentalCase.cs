@@ -77,6 +77,14 @@ public enum AttachmentCategory
     Other = 5,
 }
 
+public enum TryInStatus
+{
+    None = 0,
+    SentForTryIn = 1,
+    ReturnedFromTryIn = 2,
+    ApprovedAfterTryIn = 3,
+}
+
 public sealed class DentalCase : BaseEntity, ITenantEntity, ISoftDeletable
 {
     public Guid TenantId { get; set; }
@@ -142,6 +150,14 @@ public sealed class DentalCase : BaseEntity, ITenantEntity, ISoftDeletable
     public DateTimeOffset? CompletedAtUtc { get; set; }
     public DateTimeOffset? DeliveredAtUtc { get; set; }
 
+    // Try-In (البروفة) lifecycle tracking
+    public bool HasTryIn { get; set; }
+    public TryInStatus TryInStatus { get; set; } = TryInStatus.None;
+    public DateTimeOffset? TryInSentAtUtc { get; set; }
+    public DateTimeOffset? TryInReturnedAtUtc { get; set; }
+    public int TryInCount { get; set; }
+    public string? TryInNotes { get; set; }
+
     public bool IsDeleted { get; set; }
     public DateTimeOffset? DeletedAtUtc { get; set; }
 
@@ -150,6 +166,7 @@ public sealed class DentalCase : BaseEntity, ITenantEntity, ISoftDeletable
     public List<CaseAttachment> Attachments { get; set; } = [];
     public List<CaseHistory> History { get; set; } = [];
     public List<CaseStageActionLog> StageActionLogs { get; set; } = [];
+    public List<CaseTryInLog> TryInLogs { get; set; } = [];
 }
 
 public sealed class CaseItem : BaseEntity, ITenantEntity
@@ -171,6 +188,8 @@ public sealed class CaseItem : BaseEntity, ITenantEntity
     public string CategorySnapshot { get; set; } = string.Empty;
     public string? MaterialSnapshot { get; set; }
     public Guid? OriginalCaseItemId { get; set; }
+    /// <summary>Serialized Exocad-style odontogram configuration (separate/connected/bridge, pontic/cantilever, tooth roles).</summary>
+    public string? OdontogramJson { get; set; }
 }
 
 public sealed class CaseStage : BaseEntity, ITenantEntity
@@ -212,6 +231,21 @@ public sealed class CaseStage : BaseEntity, ITenantEntity
     public List<CaseStageActionLog> ActionLogs { get; set; } = [];
 }
 
+/// <summary>Per-lab configurable production stage shown in New Case intake and automatically on the Production Board.</summary>
+public sealed class LabProductionStage : BaseEntity, ITenantEntity
+{
+    public Guid TenantId { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string NameAr { get; set; } = string.Empty;
+    public string NameEn { get; set; } = string.Empty;
+    public string? NameFr { get; set; }
+    public string ColorHex { get; set; } = "#76ABAE";
+    public int SortOrder { get; set; }
+    public ProductionStage MappedLegacyStage { get; set; } = ProductionStage.Design;
+    public bool IsBuiltIn { get; set; }
+    public bool IsActive { get; set; } = true;
+}
+
 public sealed class CaseHistory
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -243,4 +277,20 @@ public sealed class CaseAttachment : BaseEntity, ITenantEntity, ISoftDeletable
 
     public bool IsDeleted { get; set; }
     public DateTimeOffset? DeletedAtUtc { get; set; }
+}
+
+/// <summary>Tracks every Try-In (البروفة) cycle for a case: send-out date, return-to-lab date, and doctor feedback.</summary>
+public sealed class CaseTryInLog : BaseEntity, ITenantEntity
+{
+    public Guid TenantId { get; set; }
+    public Guid CaseId { get; set; }
+    public DentalCase? Case { get; set; }
+    public int AttemptNumber { get; set; } = 1;
+    public DateTimeOffset SentAtUtc { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ReturnedAtUtc { get; set; }
+    public bool ApprovedAfterTryIn { get; set; }
+    public string SentByName { get; set; } = string.Empty;
+    public string? ReturnedByName { get; set; }
+    public string? DoctorFeedback { get; set; }
+    public string? Notes { get; set; }
 }

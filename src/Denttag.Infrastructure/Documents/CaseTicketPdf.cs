@@ -49,7 +49,9 @@ internal static class CaseTicketPdf
                 col.Item().Column(who =>
                 {
                     who.Spacing(2);
-                    Pair(who, lang.T("الدكتور", "Doctor", "Praticien"), lang.IsAr ? c.Doctor?.FullNameAr ?? "" : c.Doctor?.FullNameEn ?? c.Doctor?.FullNameAr ?? "", bold: true);
+                    var docName = lang.IsAr ? c.Doctor?.FullNameAr ?? "" : c.Doctor?.FullNameEn ?? c.Doctor?.FullNameAr ?? "";
+                    var docLabel = !string.IsNullOrWhiteSpace(c.Doctor?.Code) ? $"{docName} ({c.Doctor.Code})" : docName;
+                    Pair(who, lang.T("الدكتور", "Doctor", "Praticien"), docLabel, bold: true);
                     if (!string.IsNullOrWhiteSpace(c.Clinic?.Name)) Pair(who, lang.T("العيادة", "Clinic", "Cabinet"), c.Clinic.Name);
                     Pair(who, lang.T("المريض", "Patient", "Patient"), c.PatientName, bold: true);
                 });
@@ -133,66 +135,4 @@ internal static class CaseTicketPdf
             d.Item().Text(label).FontSize(7.5f).FontColor(highlight ? "#D9DEE3" : TealInk);
             d.Item().Text(value).FontSize(9.5f).Bold().FontColor(highlight ? Paper : Charcoal);
         });
-
-    /// <summary>Palmer cross: upper/lower jaw split by a horizontal line, patient right/left by a vertical one.</summary>
-    private static void PalmerCross(IContainer container, string? teethCsv)
-    {
-        var q = Palmer.Parse(teethCsv);
-        container.ContentFromLeftToRight().AlignMiddle().Table(t =>
-        {
-            t.ColumnsDefinition(cd => { cd.RelativeColumn(); cd.RelativeColumn(); });
-            // The chart is read facing the patient, so it never mirrors with the page direction.
-            t.Cell().BorderRight(1).BorderBottom(1).BorderColor(Charcoal).Padding(2).AlignRight().Text(q.UpperRight).FontSize(8).Bold();
-            t.Cell().BorderBottom(1).BorderColor(Charcoal).Padding(2).AlignLeft().Text(q.UpperLeft).FontSize(8).Bold();
-            t.Cell().BorderRight(1).BorderColor(Charcoal).Padding(2).AlignRight().Text(q.LowerRight).FontSize(8).Bold();
-            t.Cell().Padding(2).AlignLeft().Text(q.LowerLeft).FontSize(8).Bold();
-        });
-    }
-}
-
-/// <summary>Groups FDI tooth numbers (permanent and primary, single values or ranges like 11-14) into Palmer quadrants.</summary>
-internal static class Palmer
-{
-    public sealed record Quadrants(string UpperRight, string UpperLeft, string LowerRight, string LowerLeft);
-
-    public static Quadrants Parse(string? csv)
-    {
-        var ur = new SortedSet<int>();
-        var ul = new SortedSet<int>();
-        var lr = new SortedSet<int>();
-        var ll = new SortedSet<int>();
-
-        foreach (var raw in (csv ?? string.Empty).Split([',', ';', ' ', '·', '/', '|'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var token = raw.TrimStart('#');
-            var range = token.Split('-', StringSplitOptions.TrimEntries);
-            if (range.Length == 2 && int.TryParse(range[0], out var a) && int.TryParse(range[1], out var b) && Math.Abs(a - b) <= 16)
-            {
-                for (var n = Math.Min(a, b); n <= Math.Max(a, b); n++) Add(n);
-            }
-            else if (int.TryParse(token, out var single))
-            {
-                Add(single);
-            }
-        }
-
-        return new Quadrants(
-            string.Join(" ", ur.Reverse()),
-            string.Join(" ", ul),
-            string.Join(" ", lr.Reverse()),
-            string.Join(" ", ll));
-
-        void Add(int fdi)
-        {
-            var position = fdi % 10;
-            if (position is < 1 or > 8) return;
-            switch (fdi / 10)
-            {
-                case 1 or 5: ur.Add(position); break;
-                case 2 or 6: ul.Add(position); break;
-                case 4 or 8: lr.Add(position); break;
-                case 3 or 7: ll.Add(position); break;
-            }
-        }
-    }
 }

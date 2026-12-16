@@ -106,6 +106,7 @@ public interface IDocumentExportService
 {
     Task<(byte[] Bytes, string FileName)> RenderInvoicePdfAsync(Guid invoiceId, string format = InvoicePdfFormats.Invoice, string lang = "ar", CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> RenderCaseJobTicketPdfAsync(Guid caseId, string lang = "ar", CancellationToken ct = default);
+    Task<(byte[] Bytes, string FileName)> RenderCaseReceiptPdfAsync(Guid caseId, string lang = "ar", CancellationToken ct = default);
     Task<(byte[] Bytes, string FileName)> ExportDoctorCasesExcelAsync(
         Guid doctorId,
         DateTimeOffset? fromDate,

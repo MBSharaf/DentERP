@@ -4,9 +4,11 @@ import {
   Barcode,
   BellRinging,
   Buildings,
+  CaretDown,
   CaretLeft,
   ChartBar,
   ChartLineUp,
+  Clock,
   Coins,
   Crown,
   Cube,
@@ -16,7 +18,6 @@ import {
   Factory,
   FilePlus,
   FileText,
-  FlowArrow,
   Headset,
   Heartbeat,
   Kanban,
@@ -88,18 +89,13 @@ const LabProfileView = lazy(() => import('./views/LabProfileView').then((m) => (
 const NewCaseView = lazy(() => import('./views/NewCaseView').then((m) => ({ default: m.NewCaseView })))
 const PlatformFinanceView = lazy(() => import('./views/PlatformFinanceView').then((m) => ({ default: m.PlatformFinanceView })))
 const ProductionBoardView = lazy(() => import('./views/ProductionBoardView').then((m) => ({ default: m.ProductionBoardView })))
+const TryInView = lazy(() => import('./views/TryInView').then((m) => ({ default: m.TryInView })))
 const ContactMessagesView = lazy(() => import('./views/ContactMessagesView').then((m) => ({ default: m.ContactMessagesView })))
 const SupportTicketsView = lazy(() => import('./views/SupportTicketsView').then((m) => ({ default: m.SupportTicketsView })))
 const TechniciansPayrollView = lazy(() => import('./views/TechniciansPayrollView').then((m) => ({ default: m.TechniciansPayrollView })))
 const SystemHealthView = lazy(() => import('./views/SystemHealthView').then((m) => ({ default: m.SystemHealthView })))
 const QuickScanModal = lazy(() => import('./components/QuickScanModal').then((m) => ({ default: m.QuickScanModal })))
 const PublicPageView = lazy(() => import('./views/PublicPageView').then((m) => ({ default: m.PublicPageView })))
-const DepartmentsAndWorkflowsView = lazy(() =>
-  import('./views/DepartmentsAndWorkflowsView').then((m) => ({ default: m.DepartmentsAndWorkflowsView })),
-)
-const DepartmentDashboardView = lazy(() =>
-  import('./views/DepartmentDashboardView').then((m) => ({ default: m.DepartmentDashboardView })),
-)
 const OutsourcingView = lazy(() => import('./views/OutsourcingView').then((m) => ({ default: m.OutsourcingView })))
 const SupplierShareView = lazy(() => import('./views/SupplierShareView'))
 const RemakesView = lazy(() => import('./views/RemakesView').then((m) => ({ default: m.RemakesView })))
@@ -155,6 +151,15 @@ export function App() {
     }
   })
   const [activeNav, setActiveNav] = useState<NavKey>('dashboard')
+  const [labProfileTab, setLabProfileTab] = useState<'profile' | 'catalog' | 'staff' | 'audit'>('profile')
+  const [openMenuGroups, setOpenMenuGroups] = useState<Record<string, boolean>>({
+    ops: true,
+    billing: true,
+    team: true,
+    account: true,
+  })
+  const toggleMenuGroup = (key: string) =>
+    setOpenMenuGroups((prev) => ({ ...prev, [key]: !prev[key] }))
   const [railCollapsed, setRailCollapsed] = useState(false)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [financeLocked, setFinanceLocked] = useState(false)
@@ -162,6 +167,7 @@ export function App() {
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [deepCaseId, setDeepCaseId] = useState<string | null>(null)
+  const [deepCaseEdit, setDeepCaseEdit] = useState(false)
   const [deepDoctorId, setDeepDoctorId] = useState<string | null>(null)
   const [deepTenantId, setDeepTenantId] = useState<string | null>(null)
   const [prefillTicketSubject, setPrefillTicketSubject] = useState<string>('')
@@ -454,8 +460,9 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const openCaseById = (id: string) => {
+  const openCaseById = (id: string, openEdit = false) => {
     setDeepCaseId(id)
+    setDeepCaseEdit(openEdit)
     navigateTo('cases')
     setSearchOpen(false)
   }
@@ -489,8 +496,7 @@ export function App() {
     'new-case': t.navNewCase,
     cases: isScopedTech ? t.navMyTasks : t.navCases,
     production: t.navProduction,
-    departments: t.navDepartments,
-    'dept-dashboard': t.navDeptDashboard,
+    'try-in': t.navTryIn,
     outsourcing: t.navOutsourcing,
     remakes: t.navRemakes,
     notifications: t.navNotifications,
@@ -589,13 +595,14 @@ export function App() {
           )}
         </>
       ) : (
-        <>
-          <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center' : ''}`}>
-            {!collapsed && (
-              <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
-                {t.navOperations}
-              </p>
-            )}
+        <div className={collapsed ? 'flex flex-col items-center space-y-2' : 'space-y-2.5'}>
+          {/* Dropdown 1: Daily Work / Operations */}
+          <SidebarDropdownGroup
+            label={t.navOperations}
+            collapsed={collapsed}
+            open={Boolean(openMenuGroups.ops)}
+            onToggle={() => toggleMenuGroup('ops')}
+          >
             {canSeeDashboard && (
               <SidebarButton active={activeNav === 'dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDashboard} onClick={() => navigateTo('dashboard')} />
             )}
@@ -603,56 +610,85 @@ export function App() {
               <SidebarButton active={activeNav === 'new-case'} collapsed={collapsed} icon={FilePlus} label={t.navNewCase} onClick={() => navigateTo('new-case')} />
             )}
             <SidebarButton active={activeNav === 'cases'} collapsed={collapsed} icon={FileText} label={isScopedTech ? t.navMyTasks : t.navCases} onClick={() => navigateTo('cases')} />
-            <SidebarButton active={activeNav === 'dept-dashboard'} collapsed={collapsed} icon={SquaresFour} label={t.navDeptDashboard} onClick={() => navigateTo('dept-dashboard')} />
             <SidebarButton active={activeNav === 'production'} collapsed={collapsed} icon={Kanban} label={t.navProduction} onClick={() => navigateTo('production')} />
+            <SidebarButton active={activeNav === 'try-in'} collapsed={collapsed} icon={Clock} label={t.navTryIn} onClick={() => navigateTo('try-in')} />
             {canAssignTech && (
               <SidebarButton active={activeNav === 'dispatch'} collapsed={collapsed} icon={UsersThree} label={t.navDispatch} onClick={() => navigateTo('dispatch')} />
             )}
-            <SidebarButton active={activeNav === 'outsourcing'} collapsed={collapsed} icon={Factory} label={t.navOutsourcing} onClick={() => navigateTo('outsourcing')} />
-            <SidebarButton active={activeNav === 'remakes'} collapsed={collapsed} icon={ArrowCounterClockwise} label={t.navRemakes} onClick={() => navigateTo('remakes')} />
             {canSeeMilling && (
               <SidebarButton active={activeNav === 'milling'} collapsed={collapsed} icon={Cube} label={t.navMilling} onClick={() => navigateTo('milling')} />
             )}
-            {canSeeDoctors && (
-              <SidebarButton active={activeNav === 'doctors'} collapsed={collapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => navigateTo('doctors')} />
-            )}
-          </nav>
+            <SidebarButton active={activeNav === 'remakes'} collapsed={collapsed} icon={ArrowCounterClockwise} label={t.navRemakes} onClick={() => navigateTo('remakes')} />
+            <SidebarButton active={activeNav === 'outsourcing'} collapsed={collapsed} icon={Factory} label={t.navOutsourcing} onClick={() => navigateTo('outsourcing')} />
+          </SidebarDropdownGroup>
 
-          {(canSeeInvoices || canSeeInventory || canSeeAccounting) && (
-            <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
-              {!collapsed && (
-                <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
-                  {t.navFinance}
-                </p>
+          {/* Dropdown 2: Billing, Doctors & Accounting */}
+          {(canSeeDoctors || canSeeInvoices || canSeeInventory || canSeeAccounting) && (
+            <SidebarDropdownGroup
+              label={t.navFinance}
+              collapsed={collapsed}
+              open={Boolean(openMenuGroups.billing)}
+              onToggle={() => toggleMenuGroup('billing')}
+            >
+              {canSeeDoctors && (
+                <SidebarButton active={activeNav === 'doctors'} collapsed={collapsed} icon={Stethoscope} label={t.navDoctors} onClick={() => navigateTo('doctors')} />
               )}
               {canSeeInvoices && (
                 <SidebarButton active={activeNav === 'invoices'} collapsed={collapsed} icon={Receipt} label={t.navInvoices} onClick={() => navigateTo('invoices')} />
               )}
-              {canSeeInventory && (
-                <SidebarButton active={activeNav === 'inventory'} collapsed={collapsed} icon={Package} label={t.navInventory} onClick={() => navigateTo('inventory')} />
-              )}
               {canSeeAccounting && (
                 <SidebarButton active={activeNav === 'accounting'} collapsed={collapsed} icon={ChartBar} label={t.navAccounting} onClick={() => navigateTo('accounting')} />
               )}
-              {canSeeAccounting && (
-                <SidebarButton active={activeNav === 'commissions'} collapsed={collapsed} icon={Medal} label={t.navCommissions} onClick={() => navigateTo('commissions')} />
+              {canSeeInventory && (
+                <SidebarButton active={activeNav === 'inventory'} collapsed={collapsed} icon={Package} label={t.navInventory} onClick={() => navigateTo('inventory')} />
               )}
-            </nav>
+            </SidebarDropdownGroup>
           )}
 
-          <nav className={`space-y-1.5 ${collapsed ? 'flex flex-col items-center pt-2 border-t border-[var(--border-hairline)]' : ''}`}>
-            {!collapsed && (
-              <p className="px-2.5 pb-1 text-xs font-medium text-ink-muted">
-                {t.navSetup}
-              </p>
+          {/* Dropdown 3: Lab Team (فريق المعمل) */}
+          {canSeeAccounting && (
+            <SidebarDropdownGroup
+              label={t.navTeam}
+              collapsed={collapsed}
+              open={Boolean(openMenuGroups.team)}
+              onToggle={() => toggleMenuGroup('team')}
+            >
+              <SidebarButton active={activeNav === 'commissions'} collapsed={collapsed} icon={Medal} label={t.navCommissions} onClick={() => navigateTo('commissions')} />
+            </SidebarDropdownGroup>
+          )}
+
+          {/* Dropdown 4: My Account (حسابي) */}
+          <SidebarDropdownGroup
+            label={t.navSetup}
+            collapsed={collapsed}
+            open={Boolean(openMenuGroups.account)}
+            onToggle={() => toggleMenuGroup('account')}
+          >
+            {canSeeLabSetup && (
+              <SidebarButton
+                active={activeNav === 'lab-profile' && labProfileTab === 'profile'}
+                collapsed={collapsed}
+                icon={Buildings}
+                label={t.navLabProfile}
+                onClick={() => {
+                  setLabProfileTab('profile')
+                  navigateTo('lab-profile')
+                }}
+              />
             )}
             {canSeeLabSetup && (
-              <SidebarButton active={activeNav === 'departments'} collapsed={collapsed} icon={FlowArrow} label={t.navDepartments} onClick={() => navigateTo('departments')} />
+              <SidebarButton
+                active={activeNav === 'lab-profile' && labProfileTab === 'catalog'}
+                collapsed={collapsed}
+                icon={Tag}
+                label={pickLang(lang, 'التركيبات والأسعار', 'Services & Prices', 'Tarifs')}
+                onClick={() => {
+                  setLabProfileTab('catalog')
+                  navigateTo('lab-profile')
+                }}
+              />
             )}
             <SidebarButton active={activeNav === 'notifications'} collapsed={collapsed} icon={BellRinging} label={t.navNotifications} onClick={() => navigateTo('notifications')} />
-            {isLabOwnerOnly && (
-              <SidebarButton active={activeNav === 'data-transfer'} collapsed={collapsed} icon={Archive} label={t.navDataTransfer} onClick={() => navigateTo('data-transfer')} />
-            )}
             {isLabOwnerOnly && (
               <SidebarButton active={activeNav === 'lab-billing'} collapsed={collapsed} icon={Crown} label={t.navLabBilling} onClick={() => navigateTo('lab-billing')} />
             )}
@@ -661,18 +697,17 @@ export function App() {
               collapsed={collapsed}
               icon={Headset}
               label={t.navLabSupport}
-             
               onClick={() => {
                 setPrefillTicketSubject('')
                 setPrefillTicketCategory('Technical')
                 navigateTo('lab-support')
               }}
             />
-            {canSeeLabSetup && (
-              <SidebarButton active={activeNav === 'lab-profile'} collapsed={collapsed} icon={Buildings} label={t.navLabProfile} onClick={() => navigateTo('lab-profile')} />
+            {isLabOwnerOnly && (
+              <SidebarButton active={activeNav === 'data-transfer'} collapsed={collapsed} icon={Archive} label={t.navDataTransfer} onClick={() => navigateTo('data-transfer')} />
             )}
-          </nav>
-        </>
+          </SidebarDropdownGroup>
+        </div>
       )}
     </>
   )
@@ -1059,24 +1094,30 @@ export function App() {
                     lang={lang}
                     financeLocked={effectiveFinanceLocked}
                     initialCaseId={deepCaseId}
-                    onClearInitialCase={() => setDeepCaseId(null)}
+                    initialOpenEdit={deepCaseEdit}
+                    onClearInitialCase={() => {
+                      setDeepCaseId(null)
+                      setDeepCaseEdit(false)
+                    }}
                     onOpenNewCase={() => navigateTo('new-case')}
                   />
                 )}
                 {activeNav === 'production' && !isPlatformTeam && (
-                  <ProductionBoardView lang={lang} initialMode="stages" onOpenCase={openCaseById} />
-                )}
-                {activeNav === 'departments' && canSeeLabSetup && (
-                  <DepartmentsAndWorkflowsView lang={lang} />
-                )}
-                {activeNav === 'dept-dashboard' && !isPlatformTeam && (
-                  <DepartmentDashboardView lang={lang} onOpenCase={openCaseById} />
+                  <ProductionBoardView
+                    lang={lang}
+                    initialMode="stages"
+                    onOpenCase={openCaseById}
+                    onEditCase={(id) => openCaseById(id, true)}
+                  />
                 )}
                 {activeNav === 'outsourcing' && !isPlatformTeam && (
                   <OutsourcingView lang={lang} canPay={canSeeAccounting} />
                 )}
                 {activeNav === 'remakes' && !isPlatformTeam && (
                   <RemakesView lang={lang} canManageSettings={isOwnerOrManager} onOpenCase={openCaseById} />
+                )}
+                {activeNav === 'try-in' && !isPlatformTeam && (
+                  <TryInView lang={lang} onOpenCase={openCaseById} />
                 )}
                 {activeNav === 'notifications' && !isPlatformTeam && (
                   <NotificationsView lang={lang} canManageReminders={isOwnerOrManager} onSelectNotification={handleNotificationClick} />
@@ -1085,7 +1126,12 @@ export function App() {
                   <DataTransferView lang={lang} />
                 )}
                 {activeNav === 'dispatch' && canAssignTech && (
-                  <ProductionBoardView lang={lang} initialMode="dispatch" onOpenCase={openCaseById} />
+                  <ProductionBoardView
+                    lang={lang}
+                    initialMode="dispatch"
+                    onOpenCase={openCaseById}
+                    onEditCase={(id) => openCaseById(id, true)}
+                  />
                 )}
                 {activeNav === 'doctors' && canSeeDoctors && (
                   <DoctorsView
@@ -1101,7 +1147,9 @@ export function App() {
                 {activeNav === 'inventory' && canSeeInventory && (
                   <InventoryView lang={lang} financeLocked={effectiveFinanceLocked} />
                 )}
-                {activeNav === 'milling' && canSeeMilling && <MillingView lang={lang} canManageBlocks={canManageBlocks} />}
+                {activeNav === 'milling' && canSeeMilling && (
+                  <MillingView lang={lang} canManageBlocks={canManageBlocks} onOpenCase={(id) => openCaseById(id)} />
+                )}
                 {activeNav === 'accounting' && canSeeAccounting && (
                   <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} isOwner={isLabOwnerOnly} />
                 )}
@@ -1126,7 +1174,7 @@ export function App() {
                     initialCategory={prefillTicketCategory}
                   />
                 )}
-                {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} />}
+                {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} initialTab={labProfileTab} />}
 
                 {/* Platform CEO & Unified Admin Control Center Views */}
                 {activeNav === 'ceo-dashboard' && canSeeCeoDash && (
@@ -1640,6 +1688,48 @@ function SearchSection({
         </button>
       ))}
     </div>
+  )
+}
+
+function SidebarDropdownGroup({
+  label,
+  collapsed,
+  open,
+  onToggle,
+  children,
+}: {
+  label: string
+  collapsed: boolean
+  open: boolean
+  onToggle: () => void
+  children: React.ReactNode
+}) {
+  if (collapsed) {
+    return (
+      <nav className="flex flex-col items-center space-y-1.5 border-t border-[var(--border-hairline)] pt-2 first:border-t-0 first:pt-0">
+        {children}
+      </nav>
+    )
+  }
+
+  return (
+    <nav className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface-2)]/60 p-1.5">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 text-xs font-extrabold transition-colors hover:bg-[var(--bg-surface-hover)]"
+        style={{ color: 'var(--ink-primary)' }}
+      >
+        <span>{label}</span>
+        <CaretDown
+          size={12}
+          className={`transition-transform duration-150 ${open ? 'rotate-0' : '-rotate-90 rtl:rotate-90'}`}
+          style={{ color: 'var(--ink-muted)' }}
+        />
+      </button>
+      {open && <div className="mt-1 space-y-0.5">{children}</div>}
+    </nav>
   )
 }
 

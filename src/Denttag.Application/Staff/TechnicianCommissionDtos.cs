@@ -12,7 +12,11 @@ public sealed record TechnicianCompensationConfigDto(
     Dictionary<string, decimal> ServiceRates,
     RemakePenaltyModel RemakePenaltyModel,
     decimal RemakePenaltyValue,
-    string? Notes);
+    string? Notes,
+    decimal WeeklySalary = 0m,
+    string Role = "Technician",
+    bool IsActive = true,
+    string? Phone = null);
 
 public sealed record UpsertTechnicianCompensationRequest(
     TechnicianPayModel PayModel,
@@ -21,7 +25,8 @@ public sealed record UpsertTechnicianCompensationRequest(
     Dictionary<string, decimal>? ServiceRates,
     RemakePenaltyModel RemakePenaltyModel,
     decimal RemakePenaltyValue,
-    string? Notes);
+    string? Notes,
+    decimal WeeklySalary = 0m);
 
 public sealed record TechnicianServiceBreakdownDto(
     Guid LabServiceId,
@@ -50,7 +55,12 @@ public sealed record TechnicianProductivityRowDto(
     decimal NetPayoutAmount,
     bool IsSettledForPeriod,
     Guid? ExistingSettlementId,
-    IReadOnlyList<TechnicianServiceBreakdownDto> ServiceBreakdown);
+    IReadOnlyList<TechnicianServiceBreakdownDto> ServiceBreakdown,
+    decimal WeeklySalary = 0m,
+    string Role = "Technician",
+    bool IsActive = true,
+    string? Phone = null,
+    int ActiveCasesCount = 0);
 
 public sealed record TechnicianSettlementDto(
     Guid Id,
@@ -82,7 +92,9 @@ public sealed record TechnicianProductivityReportDto(
     decimal TotalNetPayoutEgp,
     string? TopTechnicianName,
     IReadOnlyList<TechnicianProductivityRowDto> Rows,
-    IReadOnlyList<TechnicianSettlementDto> RecentSettlements);
+    IReadOnlyList<TechnicianSettlementDto> RecentSettlements,
+    int ActiveEmployeesCount = 0,
+    int InactiveEmployeesCount = 0);
 
 public sealed record PostTechnicianSettlementRequest(
     Guid TechnicianUserId,

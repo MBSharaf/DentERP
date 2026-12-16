@@ -20,6 +20,8 @@ export interface UserPermissions {
   onlyAssignedCases: boolean
   canManageBlocks?: boolean
   canLinkCaseBlocks?: boolean
+  canEditCases?: boolean
+  canDeleteCases?: boolean
 }
 
 export interface PlatformPermissions {
