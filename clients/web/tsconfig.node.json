@@ -20,5 +20,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "seo"]
+  "include": ["vite.config.ts", "vitest.config.ts", "seo"]
 }
