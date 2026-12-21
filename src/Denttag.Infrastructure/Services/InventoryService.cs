@@ -47,7 +47,12 @@ public sealed class InventoryService(
             .Select(p => (decimal?)p.BalanceDue)
             .SumAsync(ct) ?? 0m;
 
-        var totalDebt = totalOpening + purchaseDebt;
+        var unapplied = await db.SupplierPayments.AsNoTracking()
+            .Where(p => p.UnappliedAmount > 0m && p.Supplier!.IsActive)
+            .Select(p => (decimal?)p.UnappliedAmount)
+            .SumAsync(ct) ?? 0m;
+
+        var totalDebt = totalOpening + purchaseDebt - unapplied;
 
         return new InventoryOverviewDto(
             TotalProducts: totalProducts,
@@ -58,26 +63,47 @@ public sealed class InventoryService(
             SuppliersCount: suppliersCount);
     }
 
-    public async Task<IReadOnlyList<SupplierDto>> ListSuppliersAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<SupplierDto>> ListSuppliersAsync(CancellationToken ct = default) =>
+        QuerySuppliersAsync(null, ct);
+
+    /// <summary>Supplier balances, summed per supplier in SQL rather than by loading every purchase and payment.</summary>
+    private async Task<IReadOnlyList<SupplierDto>> QuerySuppliersAsync(Guid? supplierId, CancellationToken ct)
     {
-        var suppliers = await db.Suppliers.AsNoTracking().OrderBy(s => s.Name).ToListAsync(ct);
-        var purchases = await db.MaterialPurchases.AsNoTracking().ToListAsync(ct);
-        var payments = await db.SupplierPayments.AsNoTracking().ToListAsync(ct);
-        var itemCounts = await db.InventoryItems.AsNoTracking()
-            .Where(i => i.SupplierId != null && i.IsActive)
+        var suppliersQ = db.Suppliers.AsNoTracking();
+        var purchasesQ = db.MaterialPurchases.AsNoTracking();
+        var unappliedPaymentsQ = db.SupplierPayments.AsNoTracking().Where(p => p.UnappliedAmount > 0m);
+        var itemsQ = db.InventoryItems.AsNoTracking().Where(i => i.SupplierId != null && i.IsActive);
+        if (supplierId is { } id)
+        {
+            suppliersQ = suppliersQ.Where(s => s.Id == id);
+            purchasesQ = purchasesQ.Where(p => p.SupplierId == id);
+            unappliedPaymentsQ = unappliedPaymentsQ.Where(p => p.SupplierId == id);
+            itemsQ = itemsQ.Where(i => i.SupplierId == id);
+        }
+
+        var suppliers = await suppliersQ.OrderBy(s => s.Name).ToListAsync(ct);
+        var purchaseTotals = await purchasesQ
+            .GroupBy(p => p.SupplierId)
+            .Select(g => new { SupplierId = g.Key, Total = g.Sum(p => p.TotalAmount), Paid = g.Sum(p => p.PaidAmount), Due = g.Sum(p => p.BalanceDue) })
+            .ToDictionaryAsync(x => x.SupplierId, ct);
+        // Only what no purchase absorbed: the applied part is already inside the purchases' PaidAmount.
+        var unappliedPayments = await unappliedPaymentsQ
+            .GroupBy(p => p.SupplierId)
+            .Select(g => new { SupplierId = g.Key, Amount = g.Sum(p => p.UnappliedAmount) })
+            .ToDictionaryAsync(x => x.SupplierId, x => x.Amount, ct);
+        var itemCounts = await itemsQ
             .GroupBy(i => i.SupplierId!.Value)
             .Select(g => new { SupplierId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.SupplierId, x => x.Count, ct);
 
         return suppliers.Select(s =>
         {
-            var supPurchases = purchases.Where(p => p.SupplierId == s.Id).ToList();
-            var totalPurchased = supPurchases.Sum(p => p.TotalAmount);
-            var paidOnPurchases = supPurchases.Sum(p => p.PaidAmount);
-            var directPayments = payments.Where(p => p.SupplierId == s.Id && p.MaterialPurchaseId == null).Sum(p => p.Amount);
-            var totalPaid = paidOnPurchases + directPayments;
-            var balance = Math.Max(0m, s.OpeningBalance + supPurchases.Sum(p => p.BalanceDue) - directPayments);
+            purchaseTotals.TryGetValue(s.Id, out var bought);
+            unappliedPayments.TryGetValue(s.Id, out var paidDirectly);
             itemCounts.TryGetValue(s.Id, out var count);
+            var totalPurchased = bought?.Total ?? 0m;
+            var totalPaid = (bought?.Paid ?? 0m) + paidDirectly;
+            var balance = Math.Max(0m, s.OpeningBalance + (bought?.Due ?? 0m) - paidDirectly);
 
             return new SupplierDto(
                 s.Id,
@@ -120,8 +146,7 @@ public sealed class InventoryService(
         entity.IsActive = request.IsActive;
 
         await db.SaveChangesAsync(ct);
-        var all = await ListSuppliersAsync(ct);
-        return all.First(s => s.Id == entity.Id);
+        return (await QuerySuppliersAsync(entity.Id, ct))[0];
     }
 
     public async Task<PagedResult<InventoryItemDto>> ListItemsAsync(
@@ -283,22 +308,30 @@ public sealed class InventoryService(
 
         decimal totalAmount = 0m;
 
+        // Two lookups for the whole invoice instead of two per line; new items join the map so a
+        // product repeated on several lines is created once.
+        var requestedIds = request.Lines.Where(l => l.InventoryItemId.HasValue).Select(l => l.InventoryItemId!.Value).Distinct().ToList();
+        var itemsById = requestedIds.Count == 0
+            ? new Dictionary<Guid, InventoryItem>()
+            : await db.InventoryItems.Where(i => requestedIds.Contains(i.Id)).ToDictionaryAsync(i => i.Id, ct);
+        var lineNames = request.Lines.Select(l => l.ProductName.Trim()).Distinct().ToList();
+        var itemsByName = (await db.InventoryItems
+                .Where(i => i.SupplierId == supplier.Id && lineNames.Contains(i.Name))
+                .ToListAsync(ct))
+            .GroupBy(i => i.Name)
+            .ToDictionary(g => g.Key, g => g.First());
+
         foreach (var line in request.Lines)
         {
             if (line.Quantity <= 0m || line.UnitPrice < 0m)
                 throw new DomainRuleException("Quantity must be positive and unit price cannot be negative.");
 
+            var prodName = line.ProductName.Trim();
             InventoryItem? invItem = null;
-            if (line.InventoryItemId.HasValue)
-            {
-                invItem = await db.InventoryItems.FirstOrDefaultAsync(i => i.Id == line.InventoryItemId.Value, ct);
-            }
+            if (line.InventoryItemId is { } itemId)
+                itemsById.TryGetValue(itemId, out invItem);
             if (invItem is null)
-            {
-                var prodName = line.ProductName.Trim();
-                invItem = await db.InventoryItems.FirstOrDefaultAsync(
-                    i => i.Name == prodName && i.SupplierId == supplier.Id, ct);
-            }
+                itemsByName.TryGetValue(prodName, out invItem);
             if (invItem is null)
             {
                 invItem = new InventoryItem
@@ -318,6 +351,7 @@ public sealed class InventoryService(
                     IsActive = true,
                 };
                 db.InventoryItems.Add(invItem);
+                itemsByName[prodName] = invItem;
             }
 
             var qty = decimal.Round(line.Quantity, 5, MidpointRounding.AwayFromZero);
@@ -507,6 +541,7 @@ public sealed class InventoryService(
             }
         }
 
+        payment.UnappliedAmount = decimal.Round(Math.Max(0m, remaining), 5);
         db.SupplierPayments.Add(payment);
 
         // Post balanced double-entry journal:

@@ -4308,6 +4308,10 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<decimal>("UnappliedAmount")
+                        .HasPrecision(18, 5)
+                        .HasColumnType("decimal(18,5)");
+
                     b.HasKey("Id");
 
                     b.HasIndex("MaterialPurchaseId");

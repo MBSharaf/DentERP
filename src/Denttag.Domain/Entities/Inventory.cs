@@ -108,6 +108,12 @@ public sealed class SupplierPayment : BaseEntity, ITenantEntity
     public DateTimeOffset PaymentDateUtc { get; set; } = DateTimeOffset.UtcNow;
     public PaymentMethod Method { get; set; } = PaymentMethod.Cash;
     public decimal Amount { get; set; }
+
+    /// <summary>
+    /// The part of <see cref="Amount"/> that no open purchase absorbed (an advance or a payment against the
+    /// opening balance). The rest is already counted in the purchases' <c>PaidAmount</c>.
+    /// </summary>
+    public decimal UnappliedAmount { get; set; }
     public string? ReferenceNumber { get; set; }
     public string? Notes { get; set; }
     public Guid PaidByUserId { get; set; }

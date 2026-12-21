@@ -49,10 +49,17 @@ public sealed class StaffService(
             .ThenBy(u => u.FullName)
             .ToListAsync(ct);
 
-        var stages = await db.CaseStages.AsNoTracking()
+        // Counted in SQL: the stage history grows every day and never needs to leave the database.
+        var stageCounts = await db.CaseStages.AsNoTracking()
             .Where(s => s.AssignedTechnicianId != null)
-            .Select(s => new { TechId = s.AssignedTechnicianId!.Value, s.Status })
-            .ToListAsync(ct);
+            .GroupBy(s => s.AssignedTechnicianId!.Value)
+            .Select(g => new
+            {
+                TechId = g.Key,
+                Active = g.Count(s => s.Status == StageStatus.NotStarted || s.Status == StageStatus.InProgress || s.Status == StageStatus.RevisionRequired),
+                Completed = g.Count(s => s.Status == StageStatus.Completed),
+            })
+            .ToDictionaryAsync(x => x.TechId, ct);
 
         var remakes = await db.DentalCases.AsNoTracking()
             .Where(c => c.OriginalResponsibleTechnicianId != null)
@@ -62,8 +69,9 @@ public sealed class StaffService(
 
         return staff.Select(u =>
         {
-            var activeCount = stages.Count(s => s.TechId == u.Id && s.Status is StageStatus.NotStarted or StageStatus.InProgress or StageStatus.RevisionRequired);
-            var completedCount = stages.Count(s => s.TechId == u.Id && s.Status == StageStatus.Completed);
+            stageCounts.TryGetValue(u.Id, out var counts);
+            var activeCount = counts?.Active ?? 0;
+            var completedCount = counts?.Completed ?? 0;
             remakes.TryGetValue(u.Id, out var remakeCount);
 
             return new TechnicianSummaryDto(
