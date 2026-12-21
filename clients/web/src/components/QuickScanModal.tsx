@@ -9,10 +9,10 @@ import {
   X,
 } from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { authedJson } from '../api/client'
 import { CASE_STATUS_META, fmtDate, STAGE_META, StageStatus } from '../api/enums'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang } from '../i18n/translations'
 
 interface ScannedCaseDto {
@@ -109,6 +109,12 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
     }
   }
 
+  // The camera loop only reports a code; reading the latest handlers here keeps it out of the effect's dependencies.
+  const onCodeDetected = useEffectEvent((val: string) => {
+    setCodeInput(val)
+    void lookupCode(val)
+  })
+
   // Camera live barcode/QR detection via native browser BarcodeDetector API
   useEffect(() => {
     if (!cameraOn) return
@@ -163,8 +169,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
             const results = await detector.detect(videoRef.current)
             if (results.length > 0 && results[0].rawValue) {
               const val = results[0].rawValue
-              setCodeInput(val)
-              void lookupCode(val)
+              onCodeDetected(val)
               return
             }
           } catch {
@@ -258,7 +263,7 @@ export function QuickScanModal({ lang, onOpenCase, onClose }: QuickScanModalProp
               </p>
             </div>
           </div>
-          <button
+          <button aria-label="إغلاق · Close"
             type="button"
             onClick={onClose}
             className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"

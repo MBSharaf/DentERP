@@ -18,7 +18,7 @@ import {
 } from '../api/client'
 import { fmtDate } from '../api/enums'
 import { Card } from '../components/ui/Card'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 import { Modal } from '../components/ui/Modal'
@@ -226,7 +226,7 @@ export function SupportTicketsView({ lang, mode, initialSubject = '', initialCat
         <Card className="p-4 sm:p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-sm font-bold">{lang === 'ar' ? 'إرسال طلب أو مشكلة للدعم الفني' : 'Submit Support Request'}</h3>
-            <button type="button" onClick={() => setShowNewForm(false)} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">
+            <button aria-label="إغلاق · Close" type="button" onClick={() => setShowNewForm(false)} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">
               <X size={14} />
             </button>
           </div>

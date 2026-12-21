@@ -58,16 +58,19 @@ import { isPlatformRole, pickLang, ROLE_LABELS, setGlobalFinanceMasked } from '.
 import { BrandMark, BrandWordmark } from './components/BrandMark'
 import { LabLogo } from './components/LabLogo'
 import { EmailUnverifiedBanner, EmailVerifyLinkNotice } from './components/EmailVerification'
-import { isValidNavKey, NotificationBell } from './components/NotificationBell'
+import { NotificationBell } from './components/NotificationBell'
+import { isValidNavKey } from './lib/navKeys'
 import { SiteFooter } from './components/SiteFooter'
 import { PwaInstallBanner } from './components/PwaInstallBanner'
 import { PageSkeleton } from './components/Skeleton'
-import { canRoleViewSubscription, SubscriptionCountdownBanner, subscriptionNeedsAttention } from './components/SubscriptionCountdownBanner'
-import { useAuth } from './context/AuthContext'
+import { SubscriptionCountdownBanner } from './components/SubscriptionCountdownBanner'
+import { canRoleViewSubscription, subscriptionNeedsAttention } from './lib/subscriptionAttention'
+import { useAuth } from './context/useAuth'
 import { LabSwitcher } from './components/LabSwitcher'
 import { useDebounce } from './hooks/useDebounce'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
 import { navigatePublic, usePublicRoute } from './lib/publicRoutes'
+import { useOnValueChange } from './hooks/useOnValueChange'
 
 // Lazy-loaded route views & heavy modals (Code Splitting for instant initial load!)
 const AccountingView = lazy(() => import('./views/AccountingView').then((m) => ({ default: m.AccountingView })))
@@ -231,8 +234,8 @@ export function App() {
   const showSubscriptionCountdown =
     canRoleViewSubscription(user?.role) && Boolean(user?.subscription && subscriptionNeedsAttention(user.subscription))
 
-  // Persist finance lock per-user in localStorage so page refresh cannot bypass privacy lock
-  useEffect(() => {
+  // Restore the finance lock per-user in localStorage so page refresh cannot bypass privacy lock
+  useOnValueChange(user?.userId, () => {
     if (!user?.userId) {
       setFinanceLocked(false)
       setFinanceUnlockOpen(false)
@@ -244,7 +247,7 @@ export function App() {
       setFinanceLocked(false)
     }
     setFinanceUnlockOpen(false)
-  }, [user?.userId])
+  })
 
   const setPersistedFinanceLocked = (locked: boolean) => {
     setFinanceLocked(locked)
@@ -290,7 +293,8 @@ export function App() {
     }
   }, [isAuthenticated, publicRoute])
 
-  useEffect(() => {
+  // Each signed-in user starts on the home screen of their role.
+  useOnValueChange(JSON.stringify([user?.userId, isPlatformTeam, isScopedTech, canSeeCeoDash, canSeeTenants, canSeePlatformFinance, canSeePlatformTickets]), () => {
     if (!user) return
     if (isPlatformTeam) {
       if (canSeeCeoDash) setActiveNav('ceo-dashboard')
@@ -304,7 +308,7 @@ export function App() {
       setActiveNav('dashboard')
     }
     setMobileDrawerOpen(false)
-  }, [user?.userId, isPlatformTeam, isScopedTech, canSeeCeoDash, canSeeTenants, canSeePlatformFinance, canSeePlatformTickets])
+  })
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1252,7 +1256,7 @@ export function App() {
                       <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>{t.brandSubtitle}</p>
                     </div>
                   </div>
-                  <button
+                  <button aria-label="إغلاق القائمة · Close menu"
                     type="button"
                     onClick={() => setMobileDrawerOpen(false)}
                     className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
@@ -1471,7 +1475,7 @@ export function App() {
                   }
                   className="w-full bg-transparent text-sm"
                 />
-                <button
+                <button aria-label="إغلاق البحث · Close search"
                   type="button"
                   onClick={() => setSearchOpen(false)}
                   className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"

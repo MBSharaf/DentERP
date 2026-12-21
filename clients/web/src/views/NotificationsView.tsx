@@ -7,13 +7,14 @@ import {
   Sliders,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { authedJson, type AppNotificationItem, type NotificationsFeed } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
 import { ListRowsSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 interface NotificationPreferencesDto {
   enabledCategories: string[]
@@ -111,8 +112,8 @@ export function NotificationsView({
     enabled: canManageReminders && tab === 'reminders',
   })
 
-  useEffect(() => { if (prefsQuery.data) setPrefs(prefsQuery.data) }, [prefsQuery.data])
-  useEffect(() => { if (rulesQuery.data) setRules(rulesQuery.data) }, [rulesQuery.data])
+  useOnValueChange(prefsQuery.data, (data) => { if (data) setPrefs(data) })
+  useOnValueChange(rulesQuery.data, (data) => { if (data) setRules(data) })
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3500) }
 

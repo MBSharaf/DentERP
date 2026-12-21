@@ -17,18 +17,14 @@ import {
   Trash,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, useMemo } from 'react'
+import { useState, useMemo } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import { DoctorPortalAccess } from '../components/DoctorPortalAccess'
 import { PaginationBar } from '../components/PaginationBar'
-import {
-  PeriodFilterBar,
-  createDefaultPeriodFilter,
-  resolvePeriodBounds,
-  type PeriodFilterValue,
-} from '../components/PeriodFilterBar'
+import { PeriodFilterBar } from '../components/PeriodFilterBar'
+import { createDefaultPeriodFilter, resolvePeriodBounds, type PeriodFilterValue } from '../lib/periodFilter'
 import { ListRowsSkeleton } from '../components/Skeleton'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { useDebounce } from '../hooks/useDebounce'
 import { CASE_STATUS_META, INVOICE_STATUS_META, InvoiceMode, InvoiceStatus, fmtDate, fmtMoney, pickLang } from '../api/enums'
 import { Card } from '../components/ui/Card'
@@ -36,6 +32,8 @@ import type { Lang } from '../i18n/translations'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
 import { pressable } from '../lib/pressable'
+import { useResettablePage } from '../hooks/useResettablePage'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 interface DoctorClinicDto {
   id: string
@@ -140,7 +138,6 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   const isLabOwner = user?.role === 'LabOwner'
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 280)
-  const [page, setPage] = useState(1)
   const DOCTORS_PAGE_SIZE = 30
   const [selectedDoctorId, setSelectedDoctorId] = useState<string | null>(initialDoctorId ?? null)
   const [activeTab, setActiveTab] = useState<'cases' | 'invoices' | 'prices' | 'statement' | 'clinics'>('cases')
@@ -176,18 +173,17 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
   const [branchAddr, setBranchAddr] = useState('')
   const [branchPhone, setBranchPhone] = useState('')
 
-  useEffect(() => {
-    if (initialDoctorId) setSelectedDoctorId(initialDoctorId)
-  }, [initialDoctorId])
+  useOnValueChange(initialDoctorId, (id) => {
+    if (id) setSelectedDoctorId(id)
+  })
 
   const showToast = (m: string) => {
     setToast(m)
     setTimeout(() => setToast(null), 3500)
   }
 
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch])
+  // Any change to these filters starts again from the first page.
+  const [page, setPage] = useResettablePage(JSON.stringify([debouncedSearch]))
 
   const doctorsQuery = useQuery({
     queryKey: ['doctors', page, debouncedSearch],
@@ -200,11 +196,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
 
   const doctors = useMemo(() => doctorsQuery.data?.items ?? [], [doctorsQuery.data])
 
-  useEffect(() => {
-    if (!selectedDoctorId && doctors.length > 0) {
-      setSelectedDoctorId(doctors[0].id)
-    }
-  }, [doctors, selectedDoctorId])
+  // The first doctor is selected until the user picks one.
+  if (!selectedDoctorId && doctors.length > 0) setSelectedDoctorId(doctors[0].id)
 
   const detailQuery = useQuery({
     queryKey: ['doctor-detail', selectedDoctorId],
@@ -241,7 +234,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
     enabled: Boolean(selectedDoctorId && activeTab === 'statement'),
   })
 
-  useEffect(() => {
+  useOnValueChange(detailQuery.data, () => {
     if (detailQuery.data?.priceList) {
       const next: Record<string, string> = {}
       for (const p of detailQuery.data.priceList) {
@@ -250,7 +243,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       setPriceDraft(next)
     }
     setSelectedCaseIds([])
-  }, [detailQuery.data])
+  })
 
   const addDoctorMutation = useMutation({
     mutationFn: () =>

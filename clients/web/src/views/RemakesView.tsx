@@ -6,7 +6,7 @@ import {
   Trash,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { authedJson, authedPagedList } from '../api/client'
 import { CASE_STATUS_META, fmtDate, fmtMoney, pickLang, REMAKE_FAULT_LABELS } from '../api/enums'
 import { PaginationBar } from '../components/PaginationBar'
@@ -14,6 +14,7 @@ import { ListRowsSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
+import { useResettablePage } from '../hooks/useResettablePage'
 
 interface RemakeItem {
   id: string
@@ -82,6 +83,29 @@ interface ReasonOption {
 const inputCls = 'ui-control w-full'
 const inputStyle = {}
 
+/** One breakdown of remakes (by technician, doctor, reason...) with count, units and cost. */
+function BreakdownCard({ title, rows, lang }: { title: string; rows: BreakdownRow[]; lang: Lang }) {
+  return (
+    <Card className="space-y-2 p-4">
+      <h4 className="text-xs font-black">{title}</h4>
+      {rows.length === 0 ? (
+        <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>—</p>
+      ) : (
+        <div className="space-y-1.5">
+          {rows.map((r) => (
+            <div key={r.key} className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
+              <span className="truncate font-bold">{r.label}</span>
+              <span className="font-num shrink-0 text-[11px]">
+                <b>{r.count}</b> ({r.units}u) · {fmtMoney(r.totalCost, lang)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
+  )
+}
+
 export function RemakesView({
   lang,
   canManageSettings,
@@ -95,15 +119,13 @@ export function RemakesView({
   const [tab, setTab] = useState<'list' | 'reports' | 'reasons'>('list')
   const [faultFilter, setFaultFilter] = useState('')
   const [payFilter, setPayFilter] = useState('')
-  const [page, setPage] = useState(1)
   const REMAKES_PAGE_SIZE = 25
   const [newNameAr, setNewNameAr] = useState('')
   const [newNameEn, setNewNameEn] = useState('')
   const [newNameFr, setNewNameFr] = useState('')
 
-  useEffect(() => {
-    setPage(1)
-  }, [faultFilter, payFilter])
+  // Any change to these filters starts again from the first page.
+  const [page, setPage] = useResettablePage(JSON.stringify([faultFilter, payFilter]))
 
   const listQuery = useQuery({
     queryKey: ['remakes-list', page, faultFilter, payFilter],
@@ -159,25 +181,6 @@ export function RemakesView({
         ? pickLang(lang, 'مدفوع', 'Paid', 'Payant')
         : pickLang(lang, 'مدفوع جزئياً', 'Partially Paid', 'Partiellement payant')
 
-  const BreakdownCard = ({ title, rows }: { title: string; rows: BreakdownRow[] }) => (
-    <Card className="space-y-2 p-4">
-      <h4 className="text-xs font-black">{title}</h4>
-      {rows.length === 0 ? (
-        <p className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>—</p>
-      ) : (
-        <div className="space-y-1.5">
-          {rows.map((r) => (
-            <div key={r.key} className="flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-xs" style={{ backgroundColor: 'var(--bg-surface-2)' }}>
-              <span className="truncate font-bold">{r.label}</span>
-              <span className="font-num shrink-0 text-[11px]">
-                <b>{r.count}</b> ({r.units}u) · {fmtMoney(r.totalCost, lang)}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
-  )
 
   return (
     <div className="space-y-4">
@@ -367,12 +370,12 @@ export function RemakesView({
           </div>
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            <BreakdownCard title={pickLang(lang, 'حسب الفني', 'By Technician', 'Par technicien')} rows={report.byTechnician} />
-            <BreakdownCard title={pickLang(lang, 'حسب القسم', 'By Department', 'Par département')} rows={report.byDepartment} />
-            <BreakdownCard title={pickLang(lang, 'حسب الطبيب', 'By Doctor', 'Par dentiste')} rows={report.byDoctor} />
-            <BreakdownCard title={pickLang(lang, 'حسب المورد', 'By Supplier', 'Par fournisseur')} rows={report.bySupplier} />
-            <BreakdownCard title={pickLang(lang, 'حسب السبب', 'By Reason', 'Par motif')} rows={report.byReason} />
-            <BreakdownCard title={pickLang(lang, 'حسب المسؤولية', 'By Responsible Party', 'Par responsabilité')} rows={report.byFaultParty} />
+            <BreakdownCard title={pickLang(lang, 'حسب الفني', 'By Technician', 'Par technicien')} rows={report.byTechnician} lang={lang} />
+            <BreakdownCard title={pickLang(lang, 'حسب القسم', 'By Department', 'Par département')} rows={report.byDepartment} lang={lang} />
+            <BreakdownCard title={pickLang(lang, 'حسب الطبيب', 'By Doctor', 'Par dentiste')} rows={report.byDoctor} lang={lang} />
+            <BreakdownCard title={pickLang(lang, 'حسب المورد', 'By Supplier', 'Par fournisseur')} rows={report.bySupplier} lang={lang} />
+            <BreakdownCard title={pickLang(lang, 'حسب السبب', 'By Reason', 'Par motif')} rows={report.byReason} lang={lang} />
+            <BreakdownCard title={pickLang(lang, 'حسب المسؤولية', 'By Responsible Party', 'Par responsabilité')} rows={report.byFaultParty} lang={lang} />
           </div>
         </div>
       )}
@@ -396,7 +399,7 @@ export function RemakesView({
                   <div className="text-[10px]" style={{ color: 'var(--ink-muted)' }}>{r.nameEn} · {r.nameFr}</div>
                 </div>
                 {!r.isDefault && (
-                  <button type="button" onClick={() => deleteReasonMutation.mutate(r.id)} className="cursor-pointer rounded-lg p-1 text-danger"><Trash size={14} /></button>
+                  <button aria-label="حذف السبب · Delete reason" type="button" onClick={() => deleteReasonMutation.mutate(r.id)} className="cursor-pointer rounded-lg p-1 text-danger"><Trash size={14} /></button>
                 )}
               </div>
             ))}

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { setMonitoringUser } from '../lib/monitoring'
 import {
   authedJson,
@@ -9,39 +9,9 @@ import {
   setSubscriptionExpiredHandler,
   type StoredAuth,
 } from '../api/client'
-
-export type AuthUser = StoredAuth['user']
-
-export interface RegisterLabInput {
-  labNameAr: string
-  labNameEn: string
-  governorate: string
-  city: string
-  phonePrimary: string
-  ownerFullName: string
-  ownerEmail: string
-  password: string
-  acceptTerms: boolean
-}
-
-interface AuthContextValue {
-  auth: StoredAuth | null
-  user: AuthUser | null
-  isAuthenticated: boolean
-  expiredNotice: string | null
-  clearExpiredNotice: () => void
-  forceAutoExpireLogout: (customMessage?: string) => Promise<void>
-  login: (email: string, password: string) => Promise<StoredAuth>
-  registerLab: (input: RegisterLabInput) => Promise<StoredAuth>
-  logout: () => Promise<void>
-  refreshMe: () => Promise<void>
-  /** Moves an owner's session to another lab they own. */
-  switchLab: (tenantId: string) => Promise<StoredAuth>
-}
+import { AuthContext, type AuthUser, type RegisterLabInput } from './useAuth'
 
 const EXPIRED_NOTICE_KEY = 'denttag_sub_expired_notice'
-
-const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
@@ -161,11 +131,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
+  // A new session token reloads the profile (roles, permissions, subscription) from the server.
   useEffect(() => {
-    if (auth?.accessToken) {
-      void refreshMe()
+    if (!auth?.accessToken) return
+    let cancelled = false
+    authedJson<AuthUser>('/api/v1/auth/me')
+      .then((me) => {
+        const current = loadStoredAuth()
+        if (cancelled || !current) return
+        const updated: StoredAuth = { ...current, user: me }
+        saveStoredAuth(updated)
+        setAuth(updated)
+      })
+      .catch(() => {
+        // a 401 is handled by the auth-expired handler
+      })
+    return () => {
+      cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth?.accessToken])
 
   return (
@@ -187,10 +170,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {children}
     </AuthContext.Provider>
   )
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
-  return ctx
 }

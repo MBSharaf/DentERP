@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { authedJson } from '../api/client'
 import { openCaseReceipt } from '../api/documents'
 import { fmtDate, pickLang } from '../api/enums'
@@ -21,6 +21,7 @@ import { Field } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
+import { useResettablePage } from '../hooks/useResettablePage'
 
 interface TryInLogDto {
   id: string
@@ -95,7 +96,6 @@ export function TryInView({ lang, onOpenCase }: { lang: Lang; onOpenCase: (caseI
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 280)
   const [statusFilter, setStatusFilter] = useState<string>('all')
-  const [page, setPage] = useState(1)
   const PAGE_SIZE = 25
   const [toast, setToast] = useState<string | null>(null)
 
@@ -114,9 +114,8 @@ export function TryInView({ lang, onOpenCase }: { lang: Lang; onOpenCase: (caseI
   const [returnFeedback, setReturnFeedback] = useState('')
   const [returnNotes, setReturnNotes] = useState('')
 
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch, statusFilter])
+  // Any change to these filters starts again from the first page.
+  const [page, setPage] = useResettablePage(JSON.stringify([debouncedSearch, statusFilter]))
 
   const showToast = (msg: string) => {
     setToast(msg)

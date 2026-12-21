@@ -32,3 +32,4 @@ Multi-tenant SaaS ERP for dental laboratories in Egypt: case intake (FDI 32-toot
 7. Bilingual AR/EN with logical CSS (`ms-`/`me-`/`ps-`/`pe-`) and dual Light/Dark themes matching `DESIGN.md`.
 8. Follow TDD and commit after each tested chunk. Specs and phased roadmap live in `docs/prd.md`, `DESIGN.md`, and `docs/plan.md`.
 9. Backend code follows `docs/engineering/aspnet-core-clean-code.md` (thin controllers, DTOs only, async with `CancellationToken`, `AsNoTracking` + projection + pagination, no N+1, ProblemDetails errors). Run its Pre-Delivery Checklist before handing over any backend change.
+10. Frontend code follows `docs/engineering/react-tailwind-clean-code.md` (thin components, logic in hooks, TanStack Query for server state, no derived state in `useEffect`, stable keys, static Tailwind classes, all four UI states, accessible controls). Run its Pre-Delivery Checklist before handing over any frontend change.

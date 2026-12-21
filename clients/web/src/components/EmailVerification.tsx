@@ -8,7 +8,7 @@ import {
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { authedJson } from '../api/client'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang } from '../i18n/translations'
 
 const VERIFY_PARAMS = ['verifyEmail', 'uid', 'token'] as const

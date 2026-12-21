@@ -3,6 +3,7 @@ import {
   CircleNotch,
   type IconComponent,
 } from '../icons'
+import { cn } from '../../lib/cn'
 
 const VARIANTS = {
   primary: 'btn-coral',
@@ -42,7 +43,12 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-control)] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55 ${VARIANTS[variant]} ${SIZES[size]} ${className}`}
+      className={cn(
+        'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-[var(--radius-control)] font-semibold whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-55',
+        VARIANTS[variant],
+        SIZES[size],
+        className,
+      )}
       {...props}
     >
       {LeadingIcon ? <LeadingIcon size={size === 'sm' ? 13 : 15} className={loading ? 'animate-spin' : undefined} /> : null}

@@ -389,7 +389,7 @@ export function StlViewerModal({
                 {isAr ? 'تحميل' : lang === 'fr' ? 'Télécharger' : 'Download'}
               </button>
             )}
-            <button
+            <button aria-label="إغلاق · Close"
               type="button"
               onClick={onClose}
               className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"

@@ -15,7 +15,7 @@ import {
   X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useState, type FormEvent, useMemo } from 'react'
+import { useCallback, useState, type FormEvent, useMemo } from 'react'
 import { authedFetch, authedJson } from '../api/client'
 import {
   AttachmentCategory,
@@ -31,15 +31,11 @@ import {
   pickLang,
 } from '../api/enums'
 import { openCaseReceipt, openCaseTicket } from '../api/documents'
-import {
-  EMPTY_ODONTOGRAM_STATE,
-  FdiOdontogram,
-  serializeOdontogramState,
-  type OdontogramState,
-} from '../components/FdiOdontogram'
+import { FdiOdontogram } from '../components/FdiOdontogram'
+import { EMPTY_ODONTOGRAM_STATE, serializeOdontogramState, type OdontogramState } from '../components/odontogramState'
 import { Card } from '../components/ui/Card'
 import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { translations, type Lang } from '../i18n/translations'
 import { Button } from '../components/ui/Button'
 import { Field } from '../components/ui/Field'
@@ -221,12 +217,11 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
     [labStagesQuery.data],
   )
 
-  useEffect(() => {
-    if (!stagesInitialized && labStagesQuery.data && labStagesQuery.data.length > 0) {
-      setSelectedStageCodes(labStagesQuery.data.map((s) => s.code))
-      setStagesInitialized(true)
-    }
-  }, [labStagesQuery.data, stagesInitialized])
+  // Every lab stage is ticked the first time the list arrives.
+  if (!stagesInitialized && labStagesQuery.data && labStagesQuery.data.length > 0) {
+    setSelectedStageCodes(labStagesQuery.data.map((s) => s.code))
+    setStagesInitialized(true)
+  }
 
   const doctors = useMemo(() => doctorsQuery.data?.items ?? [], [doctorsQuery.data])
   const filteredDoctors = useMemo(() => {
@@ -244,22 +239,17 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   }, [doctors, doctorSearch])
   const services = useMemo(() => servicesQuery.data ?? [], [servicesQuery.data])
 
-  useEffect(() => {
-    if (!doctorId && doctors.length > 0) {
-      const first = doctors[0]
-      setDoctorId(first.id)
-      const defBranch = first.clinics?.find((c) => c.isDefault) ?? first.clinics?.[0]
-      setClinicId(defBranch?.id ?? '')
-      setPickupAddress(defBranch?.address ?? first.defaultClinicAddress ?? '')
-    }
-  }, [doctors, doctorId])
-
-  useEffect(() => {
-    if (!serviceId && services.length > 0) {
-      const nonMockup = services.find((s) => !s.isMockupService) ?? services[0]
-      setServiceId(nonMockup.id)
-    }
-  }, [services, serviceId])
+  // Until the user chooses, the first doctor (with their default branch) and the first real service are picked.
+  if (!doctorId && doctors.length > 0) {
+    const first = doctors[0]
+    const defBranch = first.clinics?.find((c) => c.isDefault) ?? first.clinics?.[0]
+    setDoctorId(first.id)
+    setClinicId(defBranch?.id ?? '')
+    setPickupAddress(defBranch?.address ?? first.defaultClinicAddress ?? '')
+  }
+  if (!serviceId && services.length > 0) {
+    setServiceId((services.find((s) => !s.isMockupService) ?? services[0]).id)
+  }
 
   const selectedDoctor = doctors.find((d) => d.id === doctorId)
   const doctorClinics = selectedDoctor?.clinics ?? []
@@ -1087,14 +1077,14 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
                 <div className="flex flex-wrap gap-2">
                   {stagedFiles.map((file, idx) => (
                     <span
-                      key={`${file.name}-${idx}`}
+                      key={`${file.name}-${file.size}-${file.lastModified}`}
                       className="inline-flex items-center gap-2 rounded-xl border px-3 py-1 text-xs font-semibold"
                       style={{ backgroundColor: 'var(--bg-teal-tint)', borderColor: 'transparent', color: 'var(--brand-teal-ink)' }}
                     >
                       <bdi dir="ltr" className="font-mono-code">
                         {file.name}
                       </bdi>
-                      <button
+                      <button aria-label="إزالة الملف · Remove file"
                         type="button"
                         onClick={() => setStagedFiles((prev) => prev.filter((_, i) => i !== idx))}
                         className="cursor-pointer rounded-full p-0.5 opacity-70 hover:bg-black/10 hover:opacity-100"

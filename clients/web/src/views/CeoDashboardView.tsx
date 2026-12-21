@@ -26,7 +26,7 @@ import { authedJson, downloadAuthedFile, type CeoDashboardData } from '../api/cl
 import { fmtBytes, fmtDate, fmtMoney } from '../api/enums'
 import { Card } from '../components/ui/Card'
 import { TenantProfile360Drawer } from '../components/TenantProfile360Drawer'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang, NavKey } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
 

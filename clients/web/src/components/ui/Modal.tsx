@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import {
   X,
 } from '../icons'
+import { cn } from '../../lib/cn'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -106,7 +107,10 @@ export function Modal({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={`relative flex max-h-[92dvh] w-full ${WIDTHS[size]} flex-col overflow-hidden rounded-t-[var(--radius-panel)] border border-hairline bg-surface shadow-[var(--shadow-float)] sm:rounded-[var(--radius-panel)]`}
+        className={cn(
+          'relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[var(--radius-panel)] border border-hairline bg-surface shadow-[var(--shadow-float)] sm:rounded-[var(--radius-panel)]',
+          WIDTHS[size],
+        )}
       >
         <header className="flex items-start gap-3 border-b border-hairline px-5 py-4">
           <div className="min-w-0 flex-1">

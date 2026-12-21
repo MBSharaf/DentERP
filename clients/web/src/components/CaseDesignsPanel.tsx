@@ -15,27 +15,11 @@ import { lazy, Suspense, useRef, useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
 import { pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
+import { DesignDirection, DesignStatus } from '../lib/caseDesignEnums'
 
 const StlViewerModal = lazy(() => import('./StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
 
-// Matches Denttag.Domain.Entities.DesignReviewStatus / DesignDirection
-const DESIGN_STATUS_NAMES = ['PendingReview', 'Approved', 'Rejected', 'Shared', 'Draft', 'ModificationRequested'] as const
-const DESIGN_DIRECTION_NAMES = ['LabToDoctor', 'DoctorToLab'] as const
-const statusValue = (name: (typeof DESIGN_STATUS_NAMES)[number]) => DESIGN_STATUS_NAMES.indexOf(name)
-const directionValue = (name: (typeof DESIGN_DIRECTION_NAMES)[number]) => DESIGN_DIRECTION_NAMES.indexOf(name)
 
-export const DesignStatus = {
-  PendingReview: statusValue('PendingReview'),
-  Approved: statusValue('Approved'),
-  Rejected: statusValue('Rejected'),
-  Shared: statusValue('Shared'),
-  Draft: statusValue('Draft'),
-  ModificationRequested: statusValue('ModificationRequested'),
-}
-export const DesignDirection = {
-  LabToDoctor: directionValue('LabToDoctor'),
-  DoctorToLab: directionValue('DoctorToLab'),
-}
 
 const STATUS_META: Record<number, { ar: string; en: string; fr: string; bg: string; fg: string }> = {
   [DesignStatus.PendingReview]: { ar: 'بانتظار موافقة الطبيب', en: 'Pending Approval', fr: 'En attente d’approbation', bg: 'var(--semantic-warning-bg)', fg: 'var(--semantic-warning)' },

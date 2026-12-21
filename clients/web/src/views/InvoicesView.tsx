@@ -12,7 +12,7 @@ import {
   Square,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import {
   CASE_STATUS_META,
@@ -26,12 +26,8 @@ import {
   pickLang,
 } from '../api/enums'
 import { PaginationBar } from '../components/PaginationBar'
-import {
-  PeriodFilterBar,
-  createDefaultPeriodFilter,
-  resolvePeriodBounds,
-  type PeriodFilterValue,
-} from '../components/PeriodFilterBar'
+import { PeriodFilterBar } from '../components/PeriodFilterBar'
+import { createDefaultPeriodFilter, resolvePeriodBounds, type PeriodFilterValue } from '../lib/periodFilter'
 import { ListRowsSkeleton } from '../components/Skeleton'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -39,6 +35,7 @@ import { Field } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
+import { useResettablePage } from '../hooks/useResettablePage'
 
 interface InvoiceSummaryDto {
   id: string
@@ -91,7 +88,6 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
   const [activeTab, setActiveTab] = useState<'registry' | 'builder'>('registry')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 280)
-  const [page, setPage] = useState(1)
   const INVOICES_PAGE_SIZE = 25
   const [modeFilter, setModeFilter] = useState<'all' | 'consolidated' | 'single'>('all')
   const [registryPeriod, setRegistryPeriod] = useState<PeriodFilterValue>(() => createDefaultPeriodFilter())
@@ -108,9 +104,8 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
   const registryBounds = useMemo(() => resolvePeriodBounds(registryPeriod, lang), [registryPeriod, lang])
   const builderBounds = useMemo(() => resolvePeriodBounds(builderPeriod, lang), [builderPeriod, lang])
 
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch, registryBounds.fromIso, registryBounds.toIso])
+  // Any change to these filters starts again from the first page.
+  const [page, setPage] = useResettablePage(JSON.stringify([debouncedSearch, registryBounds.fromIso, registryBounds.toIso]))
   const [payTarget, setPayTarget] = useState<InvoiceSummaryDto | null>(null)
   const [payAmount, setPayAmount] = useState('')
   const [payMethod, setPayMethod] = useState<number>(PaymentMethod.Cash)
@@ -154,12 +149,10 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
     )
   }, [allDoctors, builderDoctorSearch])
 
-  useEffect(() => {
-    if (activeTab === 'builder' && !builderDoctorId && allDoctors.length > 0) {
-      const preferred = allDoctors.find((d) => d.uninvoicedCasesCount > 0) ?? allDoctors[0]
-      setBuilderDoctorId(preferred.id)
-    }
-  }, [activeTab, builderDoctorId, allDoctors])
+  // The builder starts on the first doctor with unbilled cases.
+  if (activeTab === 'builder' && !builderDoctorId && allDoctors.length > 0) {
+    setBuilderDoctorId((allDoctors.find((d) => d.uninvoicedCasesCount > 0) ?? allDoctors[0]).id)
+  }
 
   const builderCasesQuery = useQuery({
     queryKey: ['invoice-builder-cases', builderDoctorId, builderBounds.fromIso, builderBounds.toIso],
@@ -178,16 +171,18 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
 
   const builderCases = useMemo(() => builderCasesQuery.data?.items ?? [], [builderCasesQuery.data])
 
-  useEffect(() => {
-    setSelectedCaseIds((prev) => prev.filter((id) => builderCases.some((c) => c.id === id)))
-  }, [builderCases])
+  // A ticked case that is no longer listed (other doctor, other period) does not count.
+  const validSelectedIds = useMemo(
+    () => selectedCaseIds.filter((id) => builderCases.some((c) => c.id === id)),
+    [selectedCaseIds, builderCases],
+  )
 
   const selectedCasesTotal = useMemo(
     () =>
       builderCases
-        .filter((c) => selectedCaseIds.includes(c.id))
+        .filter((c) => validSelectedIds.includes(c.id))
         .reduce((sum, c) => sum + (c.totalAmount ?? 0), 0),
-    [builderCases, selectedCaseIds],
+    [builderCases, validSelectedIds],
   )
 
   const toggleBuilderCase = (id: string) =>
@@ -209,7 +204,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
         method: 'POST',
         body: JSON.stringify({
           doctorId: builderDoctorId,
-          caseIds: selectedCaseIds,
+          caseIds: validSelectedIds,
           discountAmount: Math.max(0, Number(builderDiscount) || 0),
           notes: builderNotes.trim() || null,
         }),
@@ -410,24 +405,24 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                 type="button"
                 onClick={() =>
                   setSelectedCaseIds(
-                    selectedCaseIds.length === builderCases.length && builderCases.length > 0
+                    validSelectedIds.length === builderCases.length && builderCases.length > 0
                       ? []
                       : builderCases.map((c) => c.id),
                   )
                 }
                 className="btn-surface inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold"
               >
-                {selectedCaseIds.length > 0 && selectedCaseIds.length === builderCases.length ? (
+                {validSelectedIds.length > 0 && validSelectedIds.length === builderCases.length ? (
                   <CheckSquare size={14} style={{ color: 'var(--brand-teal-ink)' }} />
                 ) : (
                   <Square size={14} />
                 )}
-                {selectedCaseIds.length === builderCases.length && builderCases.length > 0
+                {validSelectedIds.length === builderCases.length && builderCases.length > 0
                   ? pickLang(lang, 'إلغاء تحديد الكل', 'Deselect All')
                   : pickLang(lang, `تحديد الكل (${builderCases.length})`, `Select All (${builderCases.length})`)}
               </button>
               <span className="font-bold" style={{ color: 'var(--brand-teal-ink)' }}>
-                {pickLang(lang, `المحدد: ${selectedCaseIds.length} حالة`, `Selected: ${selectedCaseIds.length} case(s)`)}
+                {pickLang(lang, `المحدد: ${validSelectedIds.length} حالة`, `Selected: ${validSelectedIds.length} case(s)`)}
               </span>
               <span className={`font-num font-extrabold ${financeLocked ? 'finance-blur' : ''}`}>
                 · {fmtMoney(selectedCasesTotal, lang)}
@@ -452,14 +447,14 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
               />
               <button
                 type="button"
-                disabled={selectedCaseIds.length === 0 || issueSelectedMutation.isPending}
+                disabled={validSelectedIds.length === 0 || issueSelectedMutation.isPending}
                 onClick={() => issueSelectedMutation.mutate()}
                 className="btn-coral inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-50"
               >
                 <Receipt size={14} />
                 {issueSelectedMutation.isPending
                   ? pickLang(lang, 'جاري الإصدار...', 'Issuing...')
-                  : pickLang(lang, `إصدار فاتورة للمحدد (${selectedCaseIds.length})`, `Issue Invoice (${selectedCaseIds.length})`)}
+                  : pickLang(lang, `إصدار فاتورة للمحدد (${validSelectedIds.length})`, `Issue Invoice (${validSelectedIds.length})`)}
               </button>
             </div>
           </div>
@@ -488,7 +483,7 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                   </tr>
                 ) : (
                   builderCases.map((c) => {
-                    const checked = selectedCaseIds.includes(c.id)
+                    const checked = validSelectedIds.includes(c.id)
                     const st = CASE_STATUS_META[c.status] ?? CASE_STATUS_META[0]
                     return (
                       <tr

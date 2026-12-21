@@ -24,10 +24,11 @@ import {
 import { fmtDate, fmtPrice } from '../api/enums'
 import { FlashSaleCountdown } from './FlashSaleCountdown'
 import { ManualPaymentForm } from './ManualPaymentForm'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang } from '../i18n/translations'
 import { Button } from './ui/Button'
 import { Modal } from './ui/Modal'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 interface CountdownParts {
   days: number
@@ -72,30 +73,16 @@ function pad2(n: number): string {
   return String(n).padStart(2, '0')
 }
 
-export function canRoleViewSubscription(role?: string | null): boolean {
-  return role === 'LabOwner' || role === 'LabManager'
-}
 
-/** Days before expiry when the strip comes back on every screen. */
-const ATTENTION_DAYS = 7
 
-/**
- * True when the plan needs action soon (expired, in grace, or in its last week). Otherwise the strip
- * stays off the working screens and lives only on the lab profile page.
- */
-export function subscriptionNeedsAttention(subscription: TenantSubscription): boolean {
-  return (
-    subscription.isExpired ||
-    subscription.isInGracePeriod ||
-    subscription.showExpiryWarning ||
-    subscription.daysRemaining <= ATTENTION_DAYS
-  )
-}
 
 interface SubscriptionCountdownBannerProps {
   lang: Lang
   subscription: TenantSubscription
 }
+
+/** In the last week (or the grace period) the warning pops up once a day. */
+const WARNING_DAYS = 7
 
 export function SubscriptionCountdownBanner({ lang, subscription }: SubscriptionCountdownBannerProps) {
   const { user, refreshMe, logout, forceAutoExpireLogout } = useAuth()
@@ -122,9 +109,10 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
   const wasActiveOnMountRef = useRef(!subscription.isExpired && computeCountdown(subscription.endsAtUtc).totalMs > 0)
   const autoLogoutTriggeredRef = useRef(false)
 
+  useOnValueChange(subscription.endsAtUtc, (endsAt) => setCountdown(computeCountdown(endsAt)))
+
   useEffect(() => {
     const initial = computeCountdown(subscription.endsAtUtc)
-    setCountdown(initial)
     if (!subscription.isExpired && initial.totalMs > 0) {
       wasActiveOnMountRef.current = true
       autoLogoutTriggeredRef.current = false
@@ -147,17 +135,13 @@ export function SubscriptionCountdownBanner({ lang, subscription }: Subscription
   }, [subscription.endsAtUtc, subscription.isExpired, forceAutoExpireLogout, lang])
 
   // Daily 7-day Warning Pop-Up (strictly once per calendar day during the last 7 days or grace period!)
-  useEffect(() => {
+  const popupSignature = JSON.stringify([subscription.isExpired, subscription.daysRemaining, subscription.showExpiryWarning, subscription.isInGracePeriod, user?.tenantId])
+  useOnValueChange(popupSignature, () => {
     if (subscription.isExpired) return
-    const daysLeft = subscription.daysRemaining
-    if (!subscription.showExpiryWarning && daysLeft > 7 && !subscription.isInGracePeriod) return
-
+    if (!subscription.showExpiryWarning && subscription.daysRemaining > WARNING_DAYS && !subscription.isInGracePeriod) return
     const todayKey = new Date().toISOString().slice(0, 10)
-    const storageKey = `denttag_sub_daily_popup_${user?.tenantId ?? 'lab'}_${todayKey}`
-    if (!localStorage.getItem(storageKey)) {
-      setDailyPopupOpen(true)
-    }
-  }, [subscription.isExpired, subscription.daysRemaining, subscription.showExpiryWarning, subscription.isInGracePeriod, user?.tenantId])
+    if (!localStorage.getItem(`denttag_sub_daily_popup_${user?.tenantId ?? 'lab'}_${todayKey}`)) setDailyPopupOpen(true)
+  })
 
   const dismissDailyPopupForToday = () => {
     const todayKey = new Date().toISOString().slice(0, 10)

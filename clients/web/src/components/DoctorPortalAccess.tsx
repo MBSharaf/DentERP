@@ -10,12 +10,13 @@ import {
   WhatsappLogo,
 } from './icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { authedJson } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
 import type { Lang } from '../i18n/translations'
 import { appHref } from '../lib/publicRoutes'
 import { Modal } from './ui/Modal'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -104,9 +105,9 @@ export function DoctorPortalAccess({
     enabled: open && tab === 'login',
   })
 
-  useEffect(() => {
-    if (settingsQuery.data) setSettingsForm(settingsQuery.data)
-  }, [settingsQuery.data])
+  useOnValueChange(settingsQuery.data, (data) => {
+    if (data) setSettingsForm(data)
+  })
 
   const portalUrl = linkQuery.data?.token
     ? `${window.location.origin}${appHref(`/doctor-portal/${encodeURIComponent(linkQuery.data.token)}`)}`

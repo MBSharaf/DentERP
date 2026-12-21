@@ -132,7 +132,7 @@ export function TenantProfile360Drawer({
                   </p>
                 </div>
               </div>
-              <button
+              <button aria-label="إغلاق · Close"
                 type="button"
                 onClick={onClose}
                 className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl"

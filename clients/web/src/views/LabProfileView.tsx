@@ -15,15 +15,18 @@ import {
 } from '../components/icons'
 import { AuditLogPanel } from '../components/audit/AuditLogPanel'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
-import { authedFetch, authedJson, fetchAuthedBlobUrl, type UserPermissions } from '../api/client'
+import { useState } from 'react'
+import { authedFetch, authedJson, type UserPermissions } from '../api/client'
 import { ROLE_LABELS, fmtMoney } from '../api/enums'
-import { LAB_LOGO_QUERY_KEY } from '../components/LabLogo'
+import { LAB_LOGO_QUERY_KEY } from '../hooks/useLabLogoUrl'
 import { Card } from '../components/ui/Card'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang } from '../i18n/translations'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
+import { useOnValueChange } from '../hooks/useOnValueChange'
+import { useAuthedImage } from '../hooks/useAuthedImage'
+import { useRowKeys } from '../hooks/useRowKeys'
 
 interface CustomField {
   key: string
@@ -221,10 +224,13 @@ export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 
   const isLabOwner = user?.role === 'LabOwner'
   const [resetPw, setResetPw] = useState('')
   const [tab, setTab] = useState<'profile' | 'catalog' | 'staff' | 'audit'>(initialTab ?? 'profile')
-  useEffect(() => {
-    if (initialTab) setTab(initialTab)
-  }, [initialTab])
+  useOnValueChange(initialTab, (next) => {
+    if (next) setTab(next)
+  })
   const [draft, setDraft] = useState<LabProfileDto | null>(null)
+  // Editable rows without ids keep their React key when another row is removed.
+  const paymentRowKeys = useRowKeys(draft?.paymentInstructions.length ?? 0)
+  const fieldRowKeys = useRowKeys(draft?.customInvoiceFields.length ?? 0)
   const [logoUrl, setLogoUrl] = useState<string | null>(null)
   const [stampUrl, setStampUrl] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
@@ -311,21 +317,12 @@ export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 
     },
   })
 
-  useEffect(() => {
-    if (profileQuery.data) {
-      setDraft(profileQuery.data)
-      if (profileQuery.data.hasLogo) {
-        void fetchAuthedBlobUrl('/api/v1/lab/profile/logo').then(setLogoUrl)
-      } else {
-        setLogoUrl(null)
-      }
-      if (profileQuery.data.hasStamp) {
-        void fetchAuthedBlobUrl('/api/v1/lab/profile/stamp').then(setStampUrl)
-      } else {
-        setStampUrl(null)
-      }
-    }
-  }, [profileQuery.data])
+  // A fresh copy from the server replaces the form draft.
+  useOnValueChange(profileQuery.data, (data) => {
+    if (data) setDraft(data)
+  })
+  useAuthedImage('/api/v1/lab/profile/logo', Boolean(profileQuery.data?.hasLogo), profileQuery.dataUpdatedAt, setLogoUrl)
+  useAuthedImage('/api/v1/lab/profile/stamp', Boolean(profileQuery.data?.hasStamp), profileQuery.dataUpdatedAt, setStampUrl)
 
   const saveProfileMutation = useMutation({
     mutationFn: () =>
@@ -621,7 +618,7 @@ export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBrandAsset('logo', f) }} />
                   </label>
                   {draft.hasLogo && (
-                    <button type="button" onClick={() => void deleteBrandAsset('logo')} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
+                    <button aria-label="حذف اللوجو · Delete logo" type="button" onClick={() => void deleteBrandAsset('logo')} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
                       <Trash size={13} />
                     </button>
                   )}
@@ -642,7 +639,7 @@ export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 
                     <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void uploadBrandAsset('stamp', f) }} />
                   </label>
                   {draft.hasStamp && (
-                    <button type="button" onClick={() => void deleteBrandAsset('stamp')} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
+                    <button aria-label="حذف الختم · Delete stamp" type="button" onClick={() => void deleteBrandAsset('stamp')} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
                       <Trash size={13} />
                     </button>
                   )}
@@ -691,10 +688,10 @@ export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 
                 </button>
               </div>
               {draft.paymentInstructions.map((pi, i) => (
-                <div key={i} className="flex items-center gap-2">
+                <div key={paymentRowKeys.keyAt(i)} className="flex items-center gap-2">
                   <input value={pi.method} onChange={(e) => { const next = [...draft.paymentInstructions]; next[i] = { ...pi, method: e.target.value }; setDraft({ ...draft, paymentInstructions: next }) }} placeholder="Method" className={`w-36 ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }} />
                   <input value={pi.details} onChange={(e) => { const next = [...draft.paymentInstructions]; next[i] = { ...pi, details: e.target.value }; setDraft({ ...draft, paymentInstructions: next }) }} placeholder="Details / IBAN / Handle" className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }} />
-                  <button type="button" onClick={() => setDraft({ ...draft, paymentInstructions: draft.paymentInstructions.filter((_, idx) => idx !== i) })} className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
+                  <button aria-label="حذف طريقة الدفع · Remove payment method" type="button" onClick={() => { paymentRowKeys.removeAt(i); setDraft({ ...draft, paymentInstructions: draft.paymentInstructions.filter((_, idx) => idx !== i) }) }} className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg" style={{ color: 'var(--accent-coral-ink)' }}>
                     <Trash size={13} />
                   </button>
                 </div>
@@ -714,11 +711,11 @@ export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 
                 </button>
               </div>
               {draft.customInvoiceFields.map((cf, i) => (
-                <div key={cf.key + i} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <div key={fieldRowKeys.keyAt(i)} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                   <input value={cf.labelAr} onChange={(e) => { const next = [...draft.customInvoiceFields]; next[i] = { ...cf, labelAr: e.target.value }; setDraft({ ...draft, customInvoiceFields: next }) }} placeholder="التسمية عربي" className={`sm:col-span-4 ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }} />
                   <input value={cf.labelEn} onChange={(e) => { const next = [...draft.customInvoiceFields]; next[i] = { ...cf, labelEn: e.target.value }; setDraft({ ...draft, customInvoiceFields: next }) }} placeholder="English Label" className={`sm:col-span-3 ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }} />
                   <input value={cf.value} onChange={(e) => { const next = [...draft.customInvoiceFields]; next[i] = { ...cf, value: e.target.value }; setDraft({ ...draft, customInvoiceFields: next }) }} placeholder="القيمة" className={`sm:col-span-4 ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }} />
-                  <button type="button" onClick={() => setDraft({ ...draft, customInvoiceFields: draft.customInvoiceFields.filter((_, idx) => idx !== i) })} className="btn-surface flex h-8 w-full cursor-pointer items-center justify-center rounded-lg sm:col-span-1" style={{ color: 'var(--accent-coral-ink)' }}>
+                  <button aria-label="حذف الحقل · Remove field" type="button" onClick={() => { fieldRowKeys.removeAt(i); setDraft({ ...draft, customInvoiceFields: draft.customInvoiceFields.filter((_, idx) => idx !== i) }) }} className="btn-surface flex h-8 w-full cursor-pointer items-center justify-center rounded-lg sm:col-span-1" style={{ color: 'var(--accent-coral-ink)' }}>
                     <Trash size={13} />
                   </button>
                 </div>
@@ -1037,7 +1034,7 @@ export function LabProfileView({ lang, initialTab }: { lang: Lang; initialTab?: 
                                 >
                                   <Check size={12} /> {lang === 'ar' ? 'حفظ' : 'Save'}
                                 </button>
-                                <button
+                                <button aria-label="إغلاق · Close"
                                   type="button"
                                   onClick={() => setEditingSvc(null)}
                                   className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"

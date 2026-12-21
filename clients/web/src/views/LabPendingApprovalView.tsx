@@ -1,7 +1,7 @@
 import { ArrowClockwise, HourglassMedium, SignOut, WhatsappLogo, XCircle } from '../components/icons'
 import { useState } from 'react'
 import { BrandMark, BrandWordmark } from '../components/BrandMark'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { EmailUnverifiedBanner, EmailVerifyLinkNotice } from '../components/EmailVerification'
 import type { Lang } from '../i18n/translations'
 import { SUPPORT_PHONE, SUPPORT_PHONE_INTL } from '../content/legalDocs'

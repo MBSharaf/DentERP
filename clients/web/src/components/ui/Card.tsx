@@ -1,4 +1,5 @@
 import type { HTMLAttributes, ReactNode } from 'react'
+import { cn } from '../../lib/cn'
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   children: ReactNode
@@ -13,7 +14,7 @@ export function Card({ children, variant = 'default', interactive, className = '
   const hoverable = interactive ?? Boolean(props.onClick)
   const surface = variant === 'hero' ? 'bento-hero' : `bento-card ${hoverable ? 'bento-card-interactive cursor-pointer' : ''}`
   return (
-    <div className={`overflow-hidden ${surface} ${className}`} {...props}>
+    <div className={cn('overflow-hidden', surface, className)} {...props}>
       <div className="relative h-full">{children}</div>
     </div>
   )

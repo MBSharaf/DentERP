@@ -13,16 +13,17 @@ import {
   SunHorizon,
   Translate,
 } from '../components/icons'
-import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useState, type FormEvent, type ReactNode } from 'react'
 import { authedJson } from '../api/client'
 import { pickLang } from '../api/enums'
 import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { EmailVerifyLinkNotice } from '../components/EmailVerification'
 import { PwaInstallBanner } from '../components/PwaInstallBanner'
 import { SiteFooter } from '../components/SiteFooter'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang, Theme } from '../i18n/translations'
 import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 const DentalCrown3D = lazy(async () => {
   const m = await import('../components/DentalCrown3D')
@@ -110,9 +111,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
   const tr = (ar: string, en: string, fr?: string) => pickLang(lang, ar, en, fr)
 
   const [mode, setMode] = useState<AuthMode>(initialMode)
-  useEffect(() => {
-    setMode(initialMode)
-  }, [initialMode])
+  useOnValueChange(initialMode, setMode)
   const [forgotStep, setForgotStep] = useState<ForgotStep>('request')
   const [email, setEmail] = useState(SHOW_DEV_DEMO ? 'owner@nilelab.eg' : '')
   const [password, setPassword] = useState(SHOW_DEV_DEMO ? DEMO_PASSWORD : '')

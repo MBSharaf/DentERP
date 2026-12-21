@@ -1,0 +1,36 @@
+import type { NavKey } from '../i18n/translations'
+
+export function isValidNavKey(route: string): route is NavKey {
+  return [
+    'dashboard',
+    'new-case',
+    'cases',
+    'production',
+    'try-in',
+    'outsourcing',
+    'remakes',
+    'notifications',
+    'data-transfer',
+    'dispatch',
+    'doctors',
+    'invoices',
+    'inventory',
+    'accounting',
+    'commissions',
+    'lab-billing',
+    'lab-support',
+    'lab-profile',
+    'ceo-dashboard',
+    'platform-finance',
+    'admin-tenants',
+    'platform-tickets',
+    'platform-messages',
+    'platform-grace',
+    'lab-approvals',
+    'platform-promos',
+    'platform-broadcasts',
+    'platform-staff',
+    'platform-audit',
+    'platform-health',
+  ].includes(route)
+}

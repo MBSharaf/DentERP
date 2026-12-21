@@ -5,8 +5,9 @@ import { fmtDate, fmtMoney } from '../api/enums'
 import { CHECKOUT_STATUS_LABEL, CHECKOUT_STATUS_STYLE, MY_PAYMENTS_KEY } from '../lib/checkoutStatus'
 import { PAYMENT_PHONE } from '../content/legalDocs'
 import { Card } from '../components/ui/Card'
-import { SubscriptionCountdownBanner, subscriptionNeedsAttention } from '../components/SubscriptionCountdownBanner'
-import { useAuth } from '../context/AuthContext'
+import { SubscriptionCountdownBanner } from '../components/SubscriptionCountdownBanner'
+import { subscriptionNeedsAttention } from '../lib/subscriptionAttention'
+import { useAuth } from '../context/useAuth'
 import type { Lang } from '../i18n/translations'
 
 interface LabBillingViewProps {

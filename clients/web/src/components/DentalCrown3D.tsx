@@ -151,7 +151,8 @@ export function DentalCrown3D({
         powerPreference: 'high-performance',
       })
     } catch {
-      setWebglFailed(true)
+      // No WebGL here: show the static fallback on the next frame.
+      requestAnimationFrame(() => setWebglFailed(true))
       return
     }
 

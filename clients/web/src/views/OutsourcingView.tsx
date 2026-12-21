@@ -12,7 +12,7 @@ import {
   WhatsappLogo,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { authedFetch, authedJson, authedPagedList, downloadAuthedFile } from '../api/client'
 import { fmtDate, fmtMoney, OUTSOURCING_STATUS_META, PAYMENT_METHOD_LABELS, pickLang } from '../api/enums'
 import { PaginationBar } from '../components/PaginationBar'
@@ -21,6 +21,7 @@ import { Card } from '../components/ui/Card'
 import type { Lang } from '../i18n/translations'
 import { appHref } from '../lib/publicRoutes'
 import { Modal } from '../components/ui/Modal'
+import { useResettablePage } from '../hooks/useResettablePage'
 
 interface OutsourcingOrder {
   id: string
@@ -62,7 +63,6 @@ const inputStyle = {}
 export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean }) {
   const queryClient = useQueryClient()
   const [statusFilter, setStatusFilter] = useState<string>('')
-  const [page, setPage] = useState(1)
   const OUTSOURCING_PAGE_SIZE = 20
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [modalMode, setModalMode] = useState<'none' | 'receive' | 'qc' | 'pay'>('none')
@@ -88,9 +88,8 @@ export function OutsourcingView({ lang, canPay }: { lang: Lang; canPay: boolean 
   const [payRef, setPayRef] = useState('')
   const [payNotes, setPayNotes] = useState('')
 
-  useEffect(() => {
-    setPage(1)
-  }, [statusFilter])
+  // Any change to these filters starts again from the first page.
+  const [page, setPage] = useResettablePage(JSON.stringify([statusFilter]))
 
   const listQuery = useQuery({
     queryKey: ['outsourcing-list', page, statusFilter],

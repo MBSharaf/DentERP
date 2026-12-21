@@ -23,7 +23,7 @@ import { RevenueAnalyticsChart, type PeriodKey, type RevenuePoint } from '../com
 import { LabLogo } from '../components/LabLogo'
 import { DashboardSkeleton } from '../components/Skeleton'
 import { Card } from '../components/ui/Card'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { translations, type Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
 import { FirstStepsCard } from '../components/dashboard/FirstStepsCard'

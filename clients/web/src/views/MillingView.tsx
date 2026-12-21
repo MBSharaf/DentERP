@@ -13,21 +13,12 @@ import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
+import { TRANSLUCENCY_OPTIONS, Translucency } from '../lib/millingOptions'
 
-// Matches Denttag.Domain.Entities.BlockTranslucency
-const Translucency = { HtWhite: 0, StWhite: 1, Stc: 2, Multilayer: 3, ThreeDPro: 4, FourDPro: 5 } as const
 
 // Matches Denttag.Domain.Entities.MillingBlockStatus
 const BlockStatus = { InStock: 0, InUse: 1, Finished: 2 } as const
 
-export const TRANSLUCENCY_OPTIONS = [
-  { value: Translucency.HtWhite, label: 'HT White' },
-  { value: Translucency.StWhite, label: 'ST White' },
-  { value: Translucency.Stc, label: 'STC' },
-  { value: Translucency.Multilayer, label: 'Multilayer' },
-  { value: Translucency.ThreeDPro, label: '3D Pro' },
-  { value: Translucency.FourDPro, label: '4D Pro' },
-] as const
 
 const SCALE_MIN = 1
 const SCALE_MAX = 1.5
@@ -38,7 +29,6 @@ const MIN_SEARCH_CHARS = 2
 /** Keeps a left-to-right code intact inside Arabic text (Unicode LTR isolate). */
 const ltr = (text: string) => `⁦${text}⁩`
 
-export const VITA_SHADES = [...VITA_CLASSICAL_SHADES.map((s) => s.code), ...VITA_3D_MASTER_SHADES.map((s) => s.code)]
 
 const STATUS_META: Record<number, { ar: string; en: string; bg: string; fg: string }> = {
   [BlockStatus.InStock]: { ar: 'في المخزن', en: 'In stock', bg: 'var(--semantic-success-bg)', fg: 'var(--semantic-success)' },

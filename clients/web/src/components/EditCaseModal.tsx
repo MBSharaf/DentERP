@@ -12,12 +12,8 @@ import {
   pickLang,
 } from '../api/enums'
 import type { Lang } from '../i18n/translations'
-import {
-  FdiOdontogram,
-  parseOdontogramState,
-  serializeOdontogramState,
-  type OdontogramState,
-} from './FdiOdontogram'
+import { FdiOdontogram } from './FdiOdontogram'
+import { parseOdontogramState, serializeOdontogramState, type OdontogramState } from './odontogramState'
 import { Button } from './ui/Button'
 import { Field } from './ui/Field'
 import { Modal } from './ui/Modal'

@@ -148,7 +148,7 @@ function IosInstallModal({ isAr, onClose }: { isAr: boolean; onClose: () => void
           <h3 className="text-sm font-extrabold">
             {isAr ? 'تثبيت دنت تاج على الآيفون (iOS)' : 'Install Denttag on iPhone (iOS)'}
           </h3>
-          <button type="button" onClick={onClose} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">
+          <button aria-label="إغلاق · Close" type="button" onClick={onClose} className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg">
             <X size={13} />
           </button>
         </div>

@@ -34,11 +34,12 @@ import {
 import { fmtDate, fmtMoney, ROLE_LABELS } from '../api/enums'
 import { Card } from '../components/ui/Card'
 import { TenantProfile360Drawer } from '../components/TenantProfile360Drawer'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 import { Button } from '../components/ui/Button'
 import { Modal } from '../components/ui/Modal'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 export type PlatformControlSection =
   | 'tenants'
@@ -122,11 +123,12 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
   const [selectedTenantId, setSelectedTenantId] = useState<string | null>(initialTenantId ?? null)
   const [graceStatusFilter, setGraceStatusFilter] = useState<string>('')
 
+  useOnValueChange(initialTenantId, (id) => {
+    if (id) setSelectedTenantId(id)
+  })
+  // The parent's one-off request is consumed once it has been applied.
   useEffect(() => {
-    if (initialTenantId) {
-      setSelectedTenantId(initialTenantId)
-      onClearInitialTenant?.()
-    }
+    if (initialTenantId) onClearInitialTenant?.()
   }, [initialTenantId, onClearInitialTenant])
 
   // Tenants filters
@@ -995,7 +997,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                       >
                         {c.isActive ? (lang === 'ar' ? 'نشط' : 'Active') : lang === 'ar' ? 'موقوف' : 'Paused'}
                       </button>
-                      <button
+                      <button aria-label="حذف الكوبون · Delete promo code"
                         type="button"
                         onClick={() => deletePromoMutation.mutate(c.id)}
                         className="btn-surface flex h-8 w-8 cursor-pointer items-center justify-center rounded-xl"
@@ -1130,7 +1132,7 @@ export function AdminTenantsView({ lang, section = 'tenants', initialTenantId, o
                         {a.expiresAtUtc ? ` · ${lang === 'ar' ? 'ينتهي:' : 'Until:'} ${fmtDate(a.expiresAtUtc)}` : ''}
                       </p>
                     </div>
-                    <button
+                    <button aria-label="حذف الإعلان · Delete announcement"
                       type="button"
                       onClick={() => deleteBroadcastMutation.mutate(a.id)}
                       className="btn-surface flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl"

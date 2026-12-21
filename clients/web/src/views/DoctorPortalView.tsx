@@ -25,13 +25,16 @@ import {
 } from '../api/client'
 import { CASE_STATUS_META, fmtDate, pickLang, STAGE_STATUS_META } from '../api/enums'
 import { BrandMark } from '../components/BrandMark'
-import { CaseDesignsPanel, DesignStatus } from '../components/CaseDesignsPanel'
+import { CaseDesignsPanel } from '../components/CaseDesignsPanel'
+import { DesignStatus } from '../lib/caseDesignEnums'
 import { PaginationBar } from '../components/PaginationBar'
 import { CardGridSkeleton } from '../components/Skeleton'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
+import { useResettablePage } from '../hooks/useResettablePage'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
 
@@ -192,7 +195,6 @@ export default function DoctorPortalView({
   const [serviceFilter, setServiceFilter] = useState('')
   const debouncedService = useDebounce(serviceFilter, 280)
   const [fromDate, setFromDate] = useState('')
-  const [page, setPage] = useState(1)
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards')
 
   const [selectedCaseId, setSelectedCaseId] = useState<string | null>(null)
@@ -202,11 +204,16 @@ export default function DoctorPortalView({
   const [viewerAtt, setViewerAtt] = useState<{ caseId: string; id: string; fileName: string; ext: string; contentType: string } | null>(null)
 
   // Exchange unique Doctor Portal Link token into an isolated in-memory doctor JWT
+  // A new portal link starts unverified until its exchange below succeeds.
+  useOnValueChange(linkToken, (token) => {
+    if (!token) return
+    setLinkReady(false)
+    setLinkError(null)
+  })
+
   useEffect(() => {
     if (!linkToken) return
     let cancelled = false
-    setLinkReady(false)
-    setLinkError(null)
     void (async () => {
       try {
         const res = await authedFetch('/api/v1/portal/link/exchange', {
@@ -260,9 +267,8 @@ export default function DoctorPortalView({
     }
   }, [dashQuery.data?.hasLabLogo])
 
-  useEffect(() => {
-    setPage(1)
-  }, [bucket, debouncedSearch, debouncedService, fromDate])
+  // Any change to these filters starts again from the first page.
+  const [page, setPage] = useResettablePage(JSON.stringify([bucket, debouncedSearch, debouncedService, fromDate]))
 
   const casesQuery = useQuery({
     queryKey: ['portal-cases', page, bucket, debouncedSearch, debouncedService, fromDate, linkToken ?? user?.userId],
@@ -645,7 +651,7 @@ export default function DoctorPortalView({
                   {detail?.patientDisplay} · {detail?.dueDateUtc ? `${pickLang(lang, 'التسليم المتوقع:', 'Expected:', 'Échéance :')} ${fmtDate(detail.dueDateUtc, lang)}` : ''}
                 </p>
               </div>
-              <button type="button" onClick={() => setSelectedCaseId(null)} className="btn-surface cursor-pointer rounded-xl p-2">
+              <button aria-label="إغلاق · Close" type="button" onClick={() => setSelectedCaseId(null)} className="btn-surface cursor-pointer rounded-xl p-2">
                 <X size={16} />
               </button>
             </div>
@@ -734,14 +740,14 @@ export default function DoctorPortalView({
                                 <span className="max-w-[160px] truncate font-semibold" dir="ltr">{a.fileName}</span>
                                 {detail.settings.allowFileDownloads && (
                                   <>
-                                    <button
+                                    <button aria-label="عرض الملف · View file"
                                       type="button"
                                       onClick={() => setViewerAtt({ caseId: detail.id, id: a.id, fileName: a.fileName, ext: a.extension, contentType: a.contentType })}
                                       className="btn-surface cursor-pointer rounded-lg p-1"
                                     >
                                       <Eye size={13} />
                                     </button>
-                                    <button
+                                    <button aria-label="تحميل الملف · Download file"
                                       type="button"
                                       onClick={() => void downloadAuthedFile(`/api/v1/portal/cases/${detail.id}/attachments/${a.id}/download`, a.fileName)}
                                       className="btn-surface cursor-pointer rounded-lg p-1"

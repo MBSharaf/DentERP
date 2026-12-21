@@ -714,7 +714,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                         >
                           {lang === 'ar' ? 'سحب للاستخدام' : 'Consume'}
                         </button>
-                        <button
+                        <button aria-label="حذف الصنف · Delete item"
                           type="button"
                           onClick={() => deleteItemMutation.mutate(item.id)}
                           className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"

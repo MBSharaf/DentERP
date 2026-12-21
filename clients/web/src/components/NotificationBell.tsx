@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authedJson, type AppNotificationItem, type NotificationsFeed } from '../api/client'
 import { fmtDate, pickLang } from '../api/enums'
-import type { Lang, NavKey } from '../i18n/translations'
+import type { Lang } from '../i18n/translations'
 
 interface NotificationBellProps {
   lang: Lang
@@ -302,37 +302,3 @@ export function NotificationBell({ lang, onSelectNotification, onViewAll }: Noti
   )
 }
 
-export function isValidNavKey(route: string): route is NavKey {
-  return [
-    'dashboard',
-    'new-case',
-    'cases',
-    'production',
-    'try-in',
-    'outsourcing',
-    'remakes',
-    'notifications',
-    'data-transfer',
-    'dispatch',
-    'doctors',
-    'invoices',
-    'inventory',
-    'accounting',
-    'commissions',
-    'lab-billing',
-    'lab-support',
-    'lab-profile',
-    'ceo-dashboard',
-    'platform-finance',
-    'admin-tenants',
-    'platform-tickets',
-    'platform-messages',
-    'platform-grace',
-    'lab-approvals',
-    'platform-promos',
-    'platform-broadcasts',
-    'platform-staff',
-    'platform-audit',
-    'platform-health',
-  ].includes(route)
-}

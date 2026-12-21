@@ -13,7 +13,7 @@ import {
   Warning,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { authedJson } from '../api/client'
 import { CaseStatus, ProductionStage, STAGE_META, StageStatus, fmtDate, pickLang } from '../api/enums'
@@ -21,9 +21,10 @@ import { CardGridSkeleton } from '../components/Skeleton'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Modal } from '../components/ui/Modal'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 interface CaseSummaryDto {
   id: string
@@ -128,6 +129,11 @@ interface PointerDragState {
   activeTarget: string | null
 }
 
+/** Stops text from being selected while a card is dragged with the pointer. */
+function setPageTextSelection(enabled: boolean) {
+  document.body.style.userSelect = enabled ? '' : 'none'
+}
+
 export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase, onEditCase }: ProductionBoardViewProps) {
   const queryClient = useQueryClient()
   const { user } = useAuth()
@@ -148,10 +154,10 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase, 
   const pointerDragRef = useRef<PointerDragState | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  useEffect(() => {
+  useOnValueChange(`${initialMode}|${canAssign}`, () => {
     setMode(canAssign ? initialMode : 'stages')
     setMobileFilterCol('all')
-  }, [initialMode, canAssign])
+  })
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -336,7 +342,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase, 
     }
     pointerDragRef.current = initial
     setPointerDrag(initial)
-    document.body.style.userSelect = 'none'
+    setPageTextSelection(false)
 
     const attr = kind === 'stages' ? 'data-drop-stage' : 'data-drop-tech'
 
@@ -372,7 +378,7 @@ export function ProductionBoardView({ lang, initialMode = 'stages', onOpenCase, 
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onEnd)
       window.removeEventListener('pointercancel', onEnd)
-      document.body.style.userSelect = ''
+      setPageTextSelection(true)
 
       const finalState = pointerDragRef.current
       pointerDragRef.current = null

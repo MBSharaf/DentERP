@@ -1,4 +1,5 @@
 import { cloneElement, isValidElement, useId, type ReactElement, type ReactNode } from 'react'
+import { cn } from '../../lib/cn'
 
 interface FieldProps {
   label: ReactNode
@@ -27,7 +28,7 @@ export function Field({ label, children, hint, error, required, className = '' }
     : children
 
   return (
-    <div className={`flex flex-col gap-1.5 ${className}`}>
+    <div className={cn('flex flex-col gap-1.5', className)}>
       <label htmlFor={id} className="text-xs font-semibold text-ink-secondary">
         {label}
         {required ? <span className="text-coral-ink"> *</span> : null}

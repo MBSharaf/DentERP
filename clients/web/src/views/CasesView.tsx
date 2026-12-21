@@ -23,7 +23,7 @@ import {
   X,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { authedFetch, authedJson, downloadAuthedFile } from '../api/client'
 import {
   AttachmentCategory,
@@ -46,11 +46,14 @@ import { ListRowsSkeleton, PageSkeleton } from '../components/Skeleton'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Modal } from '../components/ui/Modal'
-import { parseShadeDiagramJson, ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
-import { useAuth } from '../context/AuthContext'
+import { ToothShadeDiagramCanvas } from '../components/ToothShadeDiagramCanvas'
+import { parseShadeDiagramJson } from '../lib/shadeDiagram'
+import { useAuth } from '../context/useAuth'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 import { pressable } from '../lib/pressable'
+import { useResettablePage } from '../hooks/useResettablePage'
+import { useOnValueChange } from '../hooks/useOnValueChange'
 
 const StlViewerModal = lazy(() => import('../components/StlViewerModal').then((m) => ({ default: m.StlViewerModal })))
 
@@ -234,7 +237,6 @@ export function CasesView({
   const { user } = useAuth()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 280)
-  const [page, setPage] = useState(1)
   const PAGE_SIZE = 25
   const [statusFilter, setStatusFilter] = useState<string>('')
   const [billingFilter, setBillingFilter] = useState<string>('all')
@@ -265,16 +267,14 @@ export function CasesView({
   const isScopedTech = user?.role === 'Technician' || Boolean(user?.permissions?.onlyAssignedCases)
   const canSeePrices = isOwnerOrManager || user?.role === 'Accountant' || Boolean(user?.canViewPrices || user?.permissions?.canViewPrices)
 
-  useEffect(() => {
-    if (initialCaseId) {
-      setSelectedCaseId(initialCaseId)
-      if (initialOpenEdit && canEditCase) setEditModalOpen(true)
-    }
-  }, [initialCaseId, initialOpenEdit, canEditCase])
+  useOnValueChange(`${initialCaseId}|${initialOpenEdit}|${canEditCase}`, () => {
+    if (!initialCaseId) return
+    setSelectedCaseId(initialCaseId)
+    if (initialOpenEdit && canEditCase) setEditModalOpen(true)
+  })
 
-  useEffect(() => {
-    setEditingDiagram(false)
-  }, [selectedCaseId])
+  // Opening another case closes the shade-diagram editor.
+  useOnValueChange(selectedCaseId, () => setEditingDiagram(false))
 
   const handleDraftDiagramChange = useCallback((img: string | null, notesStr: string) => {
     setDraftDiagramImg(img)
@@ -286,9 +286,8 @@ export function CasesView({
     setTimeout(() => setToast(null), 3500)
   }
 
-  useEffect(() => {
-    setPage(1)
-  }, [debouncedSearch, statusFilter, billingFilter, urgentOnly])
+  // Any change to these filters starts again from the first page.
+  const [page, setPage] = useResettablePage(JSON.stringify([debouncedSearch, statusFilter, billingFilter, urgentOnly]))
 
   const queryParams = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
   if (debouncedSearch.trim()) queryParams.set('q', debouncedSearch.trim())
@@ -1020,7 +1019,7 @@ export function CasesView({
                       </p>
                     )}
                   </div>
-                  <button
+                  <button aria-label="إغلاق تفاصيل الحالة · Close case details"
                     type="button"
                     onClick={() => {
                       setSelectedCaseId(null)
@@ -1587,7 +1586,7 @@ export function CasesView({
                                   ? 'معاينة'
                                   : 'Preview'}
                             </button>
-                            <button
+                            <button aria-label="تحميل المرفق · Download attachment"
                               type="button"
                               onClick={() => void downloadAuthedFile(`/api/v1/cases/${detail.id}/attachments/${att.id}/download`, att.originalFileName)}
                               className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
@@ -1595,7 +1594,7 @@ export function CasesView({
                               <DownloadSimple size={13} />
                             </button>
                             {!isScopedTech && (
-                              <button
+                              <button aria-label="حذف المرفق · Delete attachment"
                                 type="button"
                                 onClick={() => void deleteAttachment(detail.id, att.id)}
                                 className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"

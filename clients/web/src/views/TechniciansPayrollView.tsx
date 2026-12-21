@@ -20,7 +20,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Field } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
-import { useAuth } from '../context/AuthContext'
+import { useAuth } from '../context/useAuth'
 import type { Lang } from '../i18n/translations'
 
 interface TechServiceBreakdown {
@@ -360,7 +360,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
 
   const report = reportQuery.data
   const money = (v: number) => (financeLocked ? '••••••' : fmtMoney(v, lang))
-  const allRows = report?.rows ?? []
+  const allRows = useMemo(() => report?.rows ?? [], [report])
   const activeCount = report?.activeEmployeesCount ?? allRows.filter((r) => r.isActive !== false).length
   const inactiveCount = report?.inactiveEmployeesCount ?? allRows.filter((r) => r.isActive === false).length
 
@@ -484,7 +484,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             }`}
           >
             <span>{toast.msg}</span>
-            <button type="button" onClick={() => setToast(null)} className="cursor-pointer">
+            <button aria-label="إغلاق التنبيه · Dismiss" type="button" onClick={() => setToast(null)} className="cursor-pointer">
               <X size={14} />
             </button>
           </div>
