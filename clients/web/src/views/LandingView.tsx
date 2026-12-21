@@ -43,11 +43,9 @@ import { GetStartedSteps } from '../components/landing/GetStartedSteps'
 import { JourneySection } from '../components/landing/JourneySection'
 import { WhyDenttagSection } from '../components/landing/WhyDenttagSection'
 import {
-  ALL_PLAN_INCLUDES,
   FAQ_ITEMS,
   HERO_METRICS,
   NAV_ANCHORS,
-  PRICING_PLANS,
   tr3,
   WORKFLOW_MARQUEE_STAGES,
 } from '../content/landingContent'
@@ -57,6 +55,7 @@ import {
 } from '../content/legalDocs'
 import type { Lang, Theme } from '../i18n/translations'
 import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
+import { PricingPlanCards } from '../features/pricing/PricingPlanCards'
 
 interface LandingViewProps {
   lang: Lang
@@ -68,9 +67,6 @@ interface LandingViewProps {
 
 const WHATSAPP_NUMBER = SUPPORT_PHONE_INTL.replace('+', '')
 
-function fmtEgp(n: number): string {
-  return n.toLocaleString('en-US')
-}
 
 export function LandingView({
   lang,
@@ -1006,68 +1002,7 @@ export function LandingView({
           </p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-5 lg:grid-cols-3">
-          {PRICING_PLANS.map((plan) => (
-            <div
-              key={plan.id}
-              className={`relative flex flex-col justify-between rounded-[26px] p-6 sm:p-7 ${plan.highlight ? 'bento-hero' : 'bento-card bento-card-interactive'}`}
-            >
-              {plan.badge && (
-                <span className="absolute -top-3.5 start-6 rounded-full bg-[#BF360C] px-3.5 py-1 text-[11px] font-extrabold text-white shadow-md">
-                  {tr3(plan.badge, lang)}
-                </span>
-              )}
-
-              <div>
-                <h3 className={`font-display text-lg font-extrabold ${plan.highlight ? 'text-white' : ''}`}>
-                  {tr3(plan.name, lang)}
-                </h3>
-                <p
-                  className="mt-1 text-xs font-bold"
-                  style={{ color: plan.highlight ? '#8CEAE0' : 'var(--brand-teal-ink)' }}
-                >
-                  {tr3(plan.bonus, lang)}
-                </p>
-
-                <div className="mt-5 flex items-baseline gap-2.5">
-                  <span className={`font-num text-3xl font-extrabold sm:text-4xl ${plan.highlight ? 'text-white' : ''}`}>
-                    {fmtEgp(plan.price)}
-                  </span>
-                  <span className={`text-sm font-bold ${plan.highlight ? 'text-white/75' : ''}`} style={!plan.highlight ? { color: 'var(--ink-secondary)' } : undefined}>
-                    {t('ج.م', 'EGP', 'EGP')}
-                  </span>
-                  <span className={`font-num text-sm line-through ${plan.highlight ? 'text-white/70' : ''}`} style={!plan.highlight ? { color: 'var(--ink-muted)' } : undefined}>
-                    {fmtEgp(plan.oldPrice)}
-                  </span>
-                </div>
-
-                <p className={`mt-1 text-xs font-semibold ${plan.highlight ? 'text-white/70' : ''}`} style={!plan.highlight ? { color: 'var(--ink-muted)' } : undefined}>
-                  {tr3(plan.totalMonthsLabel, lang)}
-                </p>
-
-                <ul className="mt-6 space-y-2.5 border-t pt-5 text-xs" style={{ borderColor: plan.highlight ? 'rgba(255,255,255,0.14)' : 'var(--border-hairline)' }}>
-                  {ALL_PLAN_INCLUDES.map((feat) => (
-                    <li key={feat.en} className={`flex items-start gap-2 ${plan.highlight ? 'text-white/90' : ''}`} style={!plan.highlight ? { color: 'var(--ink-secondary)' } : undefined}>
-                      <CheckCircle size={16} className="mt-0.5 shrink-0 text-[#08C4B4]" />
-                      <span>{tr3(feat, lang)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => navigatePublic('/signup')}
-                className={`mt-7 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold transition ${
-                  plan.highlight ? 'btn-coral' : 'btn-surface hover:border-teal'
-                }`}
-              >
-                <span>{t('سجّل وابدأ بالباقة دي', 'Register with this plan', 'S’inscrire avec cette offre')}</span>
-                <ForwardArrow size={15} />
-              </button>
-            </div>
-          ))}
-        </div>
+        <PricingPlanCards lang={lang} />
 
         <p className="mt-6 text-center text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
           {t(

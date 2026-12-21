@@ -8360,6 +8360,101 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pricing/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanPricingDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/plan-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanPriceAdminDto"][];
+                    };
+                };
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpsertPlanPriceRequest"];
+                    "text/json": components["schemas"]["UpsertPlanPriceRequest"];
+                    "application/*+json": components["schemas"]["UpsertPlanPriceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlanPriceAdminDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/contact": {
         parameters: {
             query?: never;
@@ -13393,6 +13488,34 @@ export interface components {
             /** Format: double */
             revenueEgp: number | string;
         };
+        PlanPriceAdminDto: {
+            /** Format: uuid */
+            id: string;
+            planCode: string;
+            countryCode: string;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            isActive: boolean;
+        };
+        PlanPriceItemDto: {
+            planCode: string;
+            nameAr: string;
+            nameEn: string;
+            /** Format: int32 */
+            paidMonths: number | string;
+            /** Format: int32 */
+            freeMonths: number | string;
+            /** Format: double */
+            amount: number | string;
+            currency: string;
+            pricedFor: string;
+        };
+        PlanPricingDto: {
+            detectedCountry: string;
+            detectionSource: string;
+            plans: components["schemas"]["PlanPriceItemDto"][];
+        };
         PlatformAnnouncementDto: {
             /** Format: uuid */
             id: string;
@@ -14976,6 +15099,15 @@ export interface components {
             requiredDepartmentsCsv?: null | string;
             /** @default false */
             requiresDoctorApproval: boolean;
+        };
+        UpsertPlanPriceRequest: {
+            planCode: string;
+            countryCode: string;
+            currency: string;
+            /** Format: double */
+            amount: number | string;
+            /** @default true */
+            isActive: boolean;
         };
         UpsertPromoCodeRequest: {
             code: string;
