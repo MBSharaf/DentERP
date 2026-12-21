@@ -83,7 +83,7 @@ public sealed class GeoPricingTests : IClassFixture<WebApplicationFactory<Progra
         await UpsertAsync(lab, new UpsertPlanPriceRequest("QUARTERLY", "QQ", "EGP", 1m));
 
         var me = (await lab.GetFromJsonAsync<CurrentUserDto>("/api/v1/auth/me"))!;
-        Assert.Equal(3333m, me.Subscription!.AvailablePlans.Single(p => p.Code == "QUARTERLY").PriceEgp);
+        Assert.Equal(3333m, me.Subscription!.AvailablePlans!.Single(p => p.Code == "QUARTERLY").PriceEgp);
 
         // Claiming another country in the headers changes nothing about what the lab pays.
         using var req = new HttpRequestMessage(HttpMethod.Post, "/api/v1/lab/subscription/payments")
