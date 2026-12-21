@@ -71,6 +71,8 @@ import { useDebounce } from './hooks/useDebounce'
 import { translations, type Lang, type NavKey, type Theme } from './i18n/translations'
 import { navigatePublic, usePublicRoute } from './lib/publicRoutes'
 import { useOnValueChange } from './hooks/useOnValueChange'
+import { QueryErrorNotice } from './components/QueryErrorNotice'
+import { ViewErrorBoundary } from './components/ViewErrorBoundary'
 
 // Lazy-loaded route views & heavy modals (Code Splitting for instant initial load!)
 const AccountingView = lazy(() => import('./views/AccountingView').then((m) => ({ default: m.AccountingView })))
@@ -1075,153 +1077,156 @@ export function App() {
           {!isPlatformTeam && <EmailUnverifiedBanner lang={lang} />}
 
           <main className="min-w-0">
-            <Suspense fallback={<ViewLoadingFallback />}>
-              <div key={activeNav}>
-                {activeNav === 'dashboard' && canSeeDashboard && (
-                  <DashboardView
-                    lang={lang}
-                    financeLocked={effectiveFinanceLocked}
-                    onOpenNewCase={() => navigateTo('new-case')}
-                    onOpenCase={openCaseById}
-                    onOpenDoctor={openDoctorById}
-                    onOpenInventory={() => navigateTo('inventory')}
-                    onOpenDispatch={canAssignTech ? () => navigateTo('dispatch') : undefined}
-                    onOpenDoctors={() => navigateTo('doctors')}
-                    onOpenLabProfile={() => navigateTo('lab-profile')}
-                  />
-                )}
-                {activeNav === 'new-case' && canCreateCase && (
-                  <NewCaseView lang={lang} onCaseCreated={openCaseById} />
-                )}
-                {activeNav === 'cases' && !isPlatformTeam && (
-                  <CasesView
-                    lang={lang}
-                    financeLocked={effectiveFinanceLocked}
-                    initialCaseId={deepCaseId}
-                    initialOpenEdit={deepCaseEdit}
-                    onClearInitialCase={() => {
-                      setDeepCaseId(null)
-                      setDeepCaseEdit(false)
-                    }}
-                    onOpenNewCase={() => navigateTo('new-case')}
-                  />
-                )}
-                {activeNav === 'production' && !isPlatformTeam && (
-                  <ProductionBoardView
-                    lang={lang}
-                    initialMode="stages"
-                    onOpenCase={openCaseById}
-                    onEditCase={(id) => openCaseById(id, true)}
-                  />
-                )}
-                {activeNav === 'outsourcing' && !isPlatformTeam && (
-                  <OutsourcingView lang={lang} canPay={canSeeAccounting} />
-                )}
-                {activeNav === 'remakes' && !isPlatformTeam && (
-                  <RemakesView lang={lang} canManageSettings={isOwnerOrManager} onOpenCase={openCaseById} />
-                )}
-                {activeNav === 'try-in' && !isPlatformTeam && (
-                  <TryInView lang={lang} onOpenCase={openCaseById} />
-                )}
-                {activeNav === 'notifications' && !isPlatformTeam && (
-                  <NotificationsView lang={lang} canManageReminders={isOwnerOrManager} onSelectNotification={handleNotificationClick} />
-                )}
-                {activeNav === 'data-transfer' && isLabOwnerOnly && (
-                  <DataTransferView lang={lang} />
-                )}
-                {activeNav === 'dispatch' && canAssignTech && (
-                  <ProductionBoardView
-                    lang={lang}
-                    initialMode="dispatch"
-                    onOpenCase={openCaseById}
-                    onEditCase={(id) => openCaseById(id, true)}
-                  />
-                )}
-                {activeNav === 'doctors' && canSeeDoctors && (
-                  <DoctorsView
-                    lang={lang}
-                    financeLocked={effectiveFinanceLocked}
-                    initialDoctorId={deepDoctorId}
-                    onOpenCase={openCaseById}
-                  />
-                )}
-                {activeNav === 'invoices' && canSeeInvoices && (
-                  <InvoicesView lang={lang} financeLocked={effectiveFinanceLocked} />
-                )}
-                {activeNav === 'inventory' && canSeeInventory && (
-                  <InventoryView lang={lang} financeLocked={effectiveFinanceLocked} />
-                )}
-                {activeNav === 'milling' && canSeeMilling && (
-                  <MillingView lang={lang} canManageBlocks={canManageBlocks} onOpenCase={(id) => openCaseById(id)} />
-                )}
-                {activeNav === 'accounting' && canSeeAccounting && (
-                  <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} isOwner={isLabOwnerOnly} />
-                )}
-                {activeNav === 'commissions' && canSeeAccounting && (
-                  <TechniciansPayrollView lang={lang} financeLocked={effectiveFinanceLocked} />
-                )}
-                {activeNav === 'lab-billing' && isLabOwnerOnly && (
-                  <LabBillingView
-                    lang={lang}
-                    onContactBillingSupport={(subject) => {
-                      setPrefillTicketSubject(subject)
-                      setPrefillTicketCategory('Billing')
-                      navigateTo('lab-support')
-                    }}
-                  />
-                )}
-                {activeNav === 'lab-support' && !isPlatformTeam && (
-                  <SupportTicketsView
-                    lang={lang}
-                    mode="lab"
-                    initialSubject={prefillTicketSubject}
-                    initialCategory={prefillTicketCategory}
-                  />
-                )}
-                {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} initialTab={labProfileTab} />}
+            <QueryErrorNotice lang={lang} />
+            <ViewErrorBoundary resetKey={activeNav}>
+              <Suspense fallback={<ViewLoadingFallback />}>
+                <div key={activeNav}>
+                  {activeNav === 'dashboard' && canSeeDashboard && (
+                    <DashboardView
+                      lang={lang}
+                      financeLocked={effectiveFinanceLocked}
+                      onOpenNewCase={() => navigateTo('new-case')}
+                      onOpenCase={openCaseById}
+                      onOpenDoctor={openDoctorById}
+                      onOpenInventory={() => navigateTo('inventory')}
+                      onOpenDispatch={canAssignTech ? () => navigateTo('dispatch') : undefined}
+                      onOpenDoctors={() => navigateTo('doctors')}
+                      onOpenLabProfile={() => navigateTo('lab-profile')}
+                    />
+                  )}
+                  {activeNav === 'new-case' && canCreateCase && (
+                    <NewCaseView lang={lang} onCaseCreated={openCaseById} />
+                  )}
+                  {activeNav === 'cases' && !isPlatformTeam && (
+                    <CasesView
+                      lang={lang}
+                      financeLocked={effectiveFinanceLocked}
+                      initialCaseId={deepCaseId}
+                      initialOpenEdit={deepCaseEdit}
+                      onClearInitialCase={() => {
+                        setDeepCaseId(null)
+                        setDeepCaseEdit(false)
+                      }}
+                      onOpenNewCase={() => navigateTo('new-case')}
+                    />
+                  )}
+                  {activeNav === 'production' && !isPlatformTeam && (
+                    <ProductionBoardView
+                      lang={lang}
+                      initialMode="stages"
+                      onOpenCase={openCaseById}
+                      onEditCase={(id) => openCaseById(id, true)}
+                    />
+                  )}
+                  {activeNav === 'outsourcing' && !isPlatformTeam && (
+                    <OutsourcingView lang={lang} canPay={canSeeAccounting} />
+                  )}
+                  {activeNav === 'remakes' && !isPlatformTeam && (
+                    <RemakesView lang={lang} canManageSettings={isOwnerOrManager} onOpenCase={openCaseById} />
+                  )}
+                  {activeNav === 'try-in' && !isPlatformTeam && (
+                    <TryInView lang={lang} onOpenCase={openCaseById} />
+                  )}
+                  {activeNav === 'notifications' && !isPlatformTeam && (
+                    <NotificationsView lang={lang} canManageReminders={isOwnerOrManager} onSelectNotification={handleNotificationClick} />
+                  )}
+                  {activeNav === 'data-transfer' && isLabOwnerOnly && (
+                    <DataTransferView lang={lang} />
+                  )}
+                  {activeNav === 'dispatch' && canAssignTech && (
+                    <ProductionBoardView
+                      lang={lang}
+                      initialMode="dispatch"
+                      onOpenCase={openCaseById}
+                      onEditCase={(id) => openCaseById(id, true)}
+                    />
+                  )}
+                  {activeNav === 'doctors' && canSeeDoctors && (
+                    <DoctorsView
+                      lang={lang}
+                      financeLocked={effectiveFinanceLocked}
+                      initialDoctorId={deepDoctorId}
+                      onOpenCase={openCaseById}
+                    />
+                  )}
+                  {activeNav === 'invoices' && canSeeInvoices && (
+                    <InvoicesView lang={lang} financeLocked={effectiveFinanceLocked} />
+                  )}
+                  {activeNav === 'inventory' && canSeeInventory && (
+                    <InventoryView lang={lang} financeLocked={effectiveFinanceLocked} />
+                  )}
+                  {activeNav === 'milling' && canSeeMilling && (
+                    <MillingView lang={lang} canManageBlocks={canManageBlocks} onOpenCase={(id) => openCaseById(id)} />
+                  )}
+                  {activeNav === 'accounting' && canSeeAccounting && (
+                    <AccountingView lang={lang} financeLocked={effectiveFinanceLocked} isOwner={isLabOwnerOnly} />
+                  )}
+                  {activeNav === 'commissions' && canSeeAccounting && (
+                    <TechniciansPayrollView lang={lang} financeLocked={effectiveFinanceLocked} />
+                  )}
+                  {activeNav === 'lab-billing' && isLabOwnerOnly && (
+                    <LabBillingView
+                      lang={lang}
+                      onContactBillingSupport={(subject) => {
+                        setPrefillTicketSubject(subject)
+                        setPrefillTicketCategory('Billing')
+                        navigateTo('lab-support')
+                      }}
+                    />
+                  )}
+                  {activeNav === 'lab-support' && !isPlatformTeam && (
+                    <SupportTicketsView
+                      lang={lang}
+                      mode="lab"
+                      initialSubject={prefillTicketSubject}
+                      initialCategory={prefillTicketCategory}
+                    />
+                  )}
+                  {activeNav === 'lab-profile' && canSeeLabSetup && <LabProfileView lang={lang} initialTab={labProfileTab} />}
 
-                {/* Platform CEO & Unified Admin Control Center Views */}
-                {activeNav === 'ceo-dashboard' && canSeeCeoDash && (
-                  <CeoDashboardView lang={lang} financeLocked={effectiveFinanceLocked} onNavigate={navigateTo} />
-                )}
-                {activeNav === 'platform-finance' && canSeePlatformFinance && (
-                  <PlatformFinanceView lang={lang} financeLocked={effectiveFinanceLocked} />
-                )}
-                {activeNav === 'admin-tenants' && canSeeTenants && (
-                  <AdminTenantsView
-                    lang={lang}
-                    section="tenants"
-                    initialTenantId={deepTenantId}
-                    onClearInitialTenant={() => setDeepTenantId(null)}
-                  />
-                )}
-                {activeNav === 'platform-tickets' && canSeePlatformTickets && (
-                  <SupportTicketsView lang={lang} mode="platform" />
-                )}
-                {activeNav === 'platform-messages' && canSeePlatformTickets && <ContactMessagesView lang={lang} />}
-                {activeNav === 'platform-grace' && canSeeGrace && (
-                  <AdminTenantsView lang={lang} section="grace" />
-                )}
-                {activeNav === 'lab-approvals' && canApproveLabs && <LabApprovalsView lang={lang} />}
-                {activeNav === 'platform-promos' && canSeePromos && (
-                  <AdminTenantsView lang={lang} section="promos" />
-                )}
-                {activeNav === 'platform-broadcasts' && canSeeBroadcasts && (
-                  <AdminTenantsView lang={lang} section="broadcasts" />
-                )}
-                {activeNav === 'platform-staff' && canSeePlatformStaff && (
-                  <AdminTenantsView lang={lang} section="staff" />
-                )}
-                {activeNav === 'platform-audit' && canSeePlatformAudit && (
-                  <AdminTenantsView lang={lang} section="audit" />
-                )}
-                {activeNav === 'platform-health' && isCeo && (
-                  <SystemHealthView lang={lang} />
-                )}
-              </div>
-            </Suspense>
+                  {/* Platform CEO & Unified Admin Control Center Views */}
+                  {activeNav === 'ceo-dashboard' && canSeeCeoDash && (
+                    <CeoDashboardView lang={lang} financeLocked={effectiveFinanceLocked} onNavigate={navigateTo} />
+                  )}
+                  {activeNav === 'platform-finance' && canSeePlatformFinance && (
+                    <PlatformFinanceView lang={lang} financeLocked={effectiveFinanceLocked} />
+                  )}
+                  {activeNav === 'admin-tenants' && canSeeTenants && (
+                    <AdminTenantsView
+                      lang={lang}
+                      section="tenants"
+                      initialTenantId={deepTenantId}
+                      onClearInitialTenant={() => setDeepTenantId(null)}
+                    />
+                  )}
+                  {activeNav === 'platform-tickets' && canSeePlatformTickets && (
+                    <SupportTicketsView lang={lang} mode="platform" />
+                  )}
+                  {activeNav === 'platform-messages' && canSeePlatformTickets && <ContactMessagesView lang={lang} />}
+                  {activeNav === 'platform-grace' && canSeeGrace && (
+                    <AdminTenantsView lang={lang} section="grace" />
+                  )}
+                  {activeNav === 'lab-approvals' && canApproveLabs && <LabApprovalsView lang={lang} />}
+                  {activeNav === 'platform-promos' && canSeePromos && (
+                    <AdminTenantsView lang={lang} section="promos" />
+                  )}
+                  {activeNav === 'platform-broadcasts' && canSeeBroadcasts && (
+                    <AdminTenantsView lang={lang} section="broadcasts" />
+                  )}
+                  {activeNav === 'platform-staff' && canSeePlatformStaff && (
+                    <AdminTenantsView lang={lang} section="staff" />
+                  )}
+                  {activeNav === 'platform-audit' && canSeePlatformAudit && (
+                    <AdminTenantsView lang={lang} section="audit" />
+                  )}
+                  {activeNav === 'platform-health' && isCeo && (
+                    <SystemHealthView lang={lang} />
+                  )}
+                </div>
+              </Suspense>
 
-            <SiteFooter lang={lang} variant="compact" />
+              <SiteFooter lang={lang} variant="compact" />
+            </ViewErrorBoundary>
           </main>
           </div>
         </div>
