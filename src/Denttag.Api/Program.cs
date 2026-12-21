@@ -158,6 +158,7 @@ app.UseWhen(
     ctx => ctx.Request.Path.StartsWithSegments("/api/v1/pricing"),
     branch => branch.UseMiddleware<Denttag.Api.Middleware.UserLocationMiddleware>());
 app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<SlowRequestLoggingMiddleware>();
 app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())

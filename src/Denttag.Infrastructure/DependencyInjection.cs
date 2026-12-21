@@ -89,16 +89,19 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext, HttpTenantContext>();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddScoped<TenantAndAuditSaveChangesInterceptor>();
+        services.Configure<PerformanceMonitoringOptions>(configuration.GetSection(PerformanceMonitoringOptions.SectionName));
+        services.AddSingleton<SlowQueryInterceptor>();
 
         services.AddDbContext<AppDbContext>((sp, options) =>
         {
             var interceptor = sp.GetRequiredService<TenantAndAuditSaveChangesInterceptor>();
+            var slowQueries = sp.GetRequiredService<SlowQueryInterceptor>();
             options.UseSqlServer(connectionString, sql =>
             {
                 sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName);
                 sql.EnableRetryOnFailure(maxRetryCount: 3);
             })
-            .AddInterceptors(interceptor);
+            .AddInterceptors(interceptor, slowQueries);
         });
 
         services.AddIdentityCore<AppUser>(options =>
