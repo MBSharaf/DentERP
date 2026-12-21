@@ -1,7 +1,6 @@
 using System.Security.Claims;
-using Denttag.Domain.Entities;
 using Denttag.Domain.Exceptions;
-using Denttag.Infrastructure.Persistence;
+using Denttag.Application.System;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
@@ -52,31 +51,21 @@ public sealed class DomainExceptionHandler(
             try
             {
                 using var scope = httpContext.RequestServices.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var errorLog = scope.ServiceProvider.GetRequiredService<ISystemErrorLog>();
                 Guid? tenantId = Guid.TryParse(httpContext.User.FindFirstValue("tenant_id"), out var tid) ? tid : null;
                 Guid? userId = Guid.TryParse(httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier), out var uid) ? uid : null;
-                var email = httpContext.User.FindFirstValue(ClaimTypes.Email);
-
-                db.SystemErrorLogs.Add(new SystemErrorLog
-                {
-                    CorrelationId = correlationId.Length > 64 ? correlationId[..64] : correlationId,
-                    Path = (httpContext.Request.Path.Value ?? string.Empty).Length > 320
-                        ? (httpContext.Request.Path.Value ?? string.Empty)[..320]
-                        : (httpContext.Request.Path.Value ?? string.Empty),
-                    Method = httpContext.Request.Method,
-                    StatusCode = status,
-                    TenantId = tenantId,
-                    UserId = userId,
-                    UserEmail = email,
-                    ExceptionType = exception.GetType().FullName ?? exception.GetType().Name,
-                    Message = exception.Message.Length > 1000 ? exception.Message[..1000] : exception.Message,
-                    StackTrace = (exception.StackTrace ?? string.Empty).Length > 4000
-                        ? exception.StackTrace![..4000]
-                        : exception.StackTrace,
-                    IpAddress = httpContext.Connection.RemoteIpAddress?.ToString(),
-                    CreatedAtUtc = DateTimeOffset.UtcNow,
-                });
-                await db.SaveChangesAsync(CancellationToken.None);
+                await errorLog.WriteAsync(new SystemErrorEntry(
+                    correlationId,
+                    httpContext.Request.Path.Value ?? string.Empty,
+                    httpContext.Request.Method,
+                    status,
+                    tenantId,
+                    userId,
+                    httpContext.User.FindFirstValue(ClaimTypes.Email),
+                    exception.GetType().FullName ?? exception.GetType().Name,
+                    exception.Message,
+                    exception.StackTrace,
+                    httpContext.Connection.RemoteIpAddress?.ToString()), CancellationToken.None);
             }
             catch (Exception logEx)
             {

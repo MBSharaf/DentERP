@@ -144,6 +144,8 @@ public static class DependencyInjection
 
         services.AddScoped<JwtTokenService>();
         services.AddScoped<ISystemStatusService, SystemStatusService>();
+        services.AddScoped<ISystemErrorLog, SystemErrorLogWriter>();
+        services.AddScoped<IRequestGuardReader, RequestGuardReader>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantOnboardingService, TenantOnboardingService>();
         services.AddScoped<IOwnerLabService, OwnerLabService>();

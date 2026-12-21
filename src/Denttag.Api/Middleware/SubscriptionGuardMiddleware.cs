@@ -1,8 +1,7 @@
 using System.Security.Claims;
 using Denttag.Domain.Enums;
-using Denttag.Infrastructure.Persistence;
+using Denttag.Application.System;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Denttag.Api.Middleware;
 
@@ -28,7 +27,7 @@ public sealed class SubscriptionGuardMiddleware(RequestDelegate next)
         "/api/v1/platform",
     ];
 
-    public async Task InvokeAsync(HttpContext context, AppDbContext db)
+    public async Task InvokeAsync(HttpContext context, IRequestGuardReader guards)
     {
         var path = context.Request.Path.Value ?? string.Empty;
 
@@ -58,16 +57,7 @@ public sealed class SubscriptionGuardMiddleware(RequestDelegate next)
         // Reuse the per-request LabGuardSnapshot loaded by LabApprovalGuardMiddleware (0 duplicate SQL queries!)
         var lab = context.Items.TryGetValue(LabApprovalGuardMiddleware.SnapshotItemKey, out var cachedObj) && cachedObj is LabGuardSnapshot cached
             ? cached
-            : await db.Laboratories
-                .AsNoTracking()
-                .Where(l => l.Id == tenantId)
-                .Select(l => new LabGuardSnapshot(
-                    l.ApprovalStatus,
-                    l.IsActive,
-                    l.SubscriptionStatus,
-                    l.SubscriptionEndsAtUtc,
-                    l.MonthlySubscriptionPrice))
-                .FirstOrDefaultAsync(context.RequestAborted);
+            : await guards.GetLabSnapshotAsync(tenantId, context.RequestAborted);
 
         if (lab is not null &&
             (!lab.IsActive ||

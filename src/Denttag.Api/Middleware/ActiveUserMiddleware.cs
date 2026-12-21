@@ -1,9 +1,8 @@
 using System.Security.Claims;
 using Denttag.Application.Staff;
 using Denttag.Infrastructure.Identity;
-using Denttag.Infrastructure.Persistence;
+using Denttag.Application.System;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Denttag.Api.Middleware;
 
@@ -13,7 +12,7 @@ namespace Denttag.Api.Middleware;
 /// </summary>
 public sealed class ActiveUserMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context, IUserAccessResolver accessResolver, AppDbContext db)
+    public async Task InvokeAsync(HttpContext context, IUserAccessResolver accessResolver, IRequestGuardReader guards)
     {
         if (context.User.Identity?.IsAuthenticated == true)
         {
@@ -26,12 +25,7 @@ public sealed class ActiveUserMiddleware(RequestDelegate next)
                     return;
                 }
 
-                var now = DateTimeOffset.UtcNow;
-                var link = await db.DoctorPortalLinks.IgnoreQueryFilters().AsNoTracking()
-                    .Include(l => l.Doctor)
-                    .FirstOrDefaultAsync(l => l.Id == linkId, context.RequestAborted);
-
-                if (link is null || !link.IsUsableAt(now) || link.Doctor is null || link.Doctor.IsDeleted || link.Doctor.IsArchived)
+                if (!await guards.IsPortalLinkUsableAsync(linkId, context.RequestAborted))
                 {
                     await RejectAsync(context, "portal_link_revoked", "تم إلغاء رابط بوابة الطبيب أو انتهت صلاحيته.");
                     return;

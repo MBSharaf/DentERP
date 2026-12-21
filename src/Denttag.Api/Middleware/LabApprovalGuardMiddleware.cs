@@ -1,17 +1,9 @@
 using System.Security.Claims;
 using Denttag.Domain.Enums;
-using Denttag.Infrastructure.Persistence;
+using Denttag.Application.System;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 namespace Denttag.Api.Middleware;
-
-internal sealed record LabGuardSnapshot(
-    LabApprovalStatus ApprovalStatus,
-    bool IsActive,
-    SubscriptionStatus SubscriptionStatus,
-    DateTimeOffset SubscriptionEndsAtUtc,
-    decimal MonthlySubscriptionPrice);
 
 /// <summary>
 /// A self-registered lab can sign in but cannot use the system until the platform approves it.
@@ -34,7 +26,7 @@ public sealed class LabApprovalGuardMiddleware(RequestDelegate next)
         "/api/v1/platform",
     ];
 
-    public async Task InvokeAsync(HttpContext context, AppDbContext db)
+    public async Task InvokeAsync(HttpContext context, IRequestGuardReader guards)
     {
         var path = context.Request.Path.Value ?? string.Empty;
         if (context.User.Identity?.IsAuthenticated != true ||
@@ -51,15 +43,7 @@ public sealed class LabApprovalGuardMiddleware(RequestDelegate next)
             return;
         }
 
-        var snapshot = await db.Laboratories.AsNoTracking()
-            .Where(l => l.Id == tenantId)
-            .Select(l => new LabGuardSnapshot(
-                l.ApprovalStatus,
-                l.IsActive,
-                l.SubscriptionStatus,
-                l.SubscriptionEndsAtUtc,
-                l.MonthlySubscriptionPrice))
-            .FirstOrDefaultAsync(context.RequestAborted);
+        var snapshot = await guards.GetLabSnapshotAsync(tenantId, context.RequestAborted);
 
         if (snapshot is not null)
             context.Items[SnapshotItemKey] = snapshot;
