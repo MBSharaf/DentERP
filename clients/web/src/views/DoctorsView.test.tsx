@@ -62,7 +62,7 @@ describe('DoctorsView', () => {
     renderDoctors()
     await waitFor(() => expect(api.callsTo('GET', '/api/v1/doctors/1')).toHaveLength(1), FIRST_LOAD)
 
-    const [searchBox] = screen.getAllByRole('textbox', { name: 'Search doctors' })
+    const [searchBox] = screen.getAllByRole('searchbox', { name: 'Search doctors' })
     await userEvent.type(searchBox, 'Sara')
 
     await waitFor(() => expect(api.fetchMock.mock.calls.some(([input]) => String(input).includes('search=Sara'))).toBe(true))
@@ -79,8 +79,8 @@ describe('DoctorsView', () => {
     const save = within(dialog).getByRole('button', { name: 'Save doctor and clinic' })
     expect(save).toBeDisabled()
 
-    await user.type(within(dialog).getByRole('textbox', { name: 'Doctor Name *' }), 'د. منى')
-    await user.type(within(dialog).getByRole('textbox', { name: 'Phone *' }), '01099999999')
+    await user.type(within(dialog).getByRole('textbox', { name: (name) => name.startsWith('Doctor Name') }), 'د. منى')
+    await user.type(within(dialog).getByRole('textbox', { name: (name) => name.startsWith('Phone') }), '01099999999')
     await user.click(save)
 
     await waitFor(() => expect(api.callsTo('POST', '/api/v1/doctors')).toHaveLength(1))
@@ -133,7 +133,9 @@ describe('DoctorsView', () => {
 
     await user.click(await screen.findByRole('checkbox', { name: 'Select case C-2 for invoicing' }, FIRST_LOAD))
     expect(screen.getByRole('checkbox', { name: 'Select case C-2 for invoicing' })).toHaveAttribute('aria-checked', 'true')
-    await user.click(screen.getByRole('button', { name: /Consolidated Invoice \(1\)/ }))
+    await user.click(screen.getByRole('button', { name: 'Consolidated Invoice (1)' }))
+    expect(api.callsTo('POST', '/api/v1/invoices/consolidated')).toHaveLength(0)
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Issue invoice' }))
 
     await waitFor(() => expect(api.callsTo('POST', '/api/v1/invoices/consolidated')).toHaveLength(1))
     expect(api.callsTo('POST', '/api/v1/invoices/consolidated')[0].body).toEqual({ doctorId: '1', caseIds: ['2'] })

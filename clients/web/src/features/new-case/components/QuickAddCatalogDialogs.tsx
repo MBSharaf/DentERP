@@ -8,7 +8,7 @@ import type { Lang } from '../../../i18n/translations'
 import { useAddService, useAddStage, type NewStageInput } from '../hooks/useQuickAdd'
 import { DEFAULT_SERVICE_CATEGORY, DEFAULT_STAGE_COLOR, STAGE_COLOR_PRESETS } from '../intake'
 import type { LabProductionStageDto, LabServiceDto } from '../types'
-import { DialogError } from './DialogError'
+import { DialogError } from '../../../components/ui/DialogError'
 
 const EMPTY_STAGE: NewStageInput = { nameAr: '', nameEn: '', colorHex: DEFAULT_STAGE_COLOR }
 

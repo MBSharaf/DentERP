@@ -8,7 +8,7 @@ import type { Lang } from '../../../i18n/translations'
 import { useAddBranch, useCreateDoctor, type NewBranchInput, type NewDoctorInput } from '../hooks/useQuickAdd'
 import { DEFAULT_CITY } from '../intake'
 import type { DoctorClinicDto, DoctorSummary } from '../types'
-import { DialogError } from './DialogError'
+import { DialogError } from '../../../components/ui/DialogError'
 
 const EMPTY_DOCTOR: NewDoctorInput = { code: '', nameAr: '', clinicName: '', phone: '', address: '' }
 
