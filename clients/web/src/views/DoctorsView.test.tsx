@@ -5,7 +5,7 @@ import { AuthContext, type AuthContextValue } from '../context/useAuth'
 import { makeCaseSummary } from '../test/caseFixtures'
 import { makeStoredAuth } from '../test/fixtures'
 import { mockApi } from '../test/mockApi'
-import { renderWithQuery } from '../test/render'
+import { jsonResponse, renderWithQuery } from '../test/render'
 import { DoctorsView } from './DoctorsView'
 
 // Issuing an invoice opens its PDF in a new tab; that is not what these tests check.
@@ -109,6 +109,21 @@ describe('DoctorsView', () => {
         { labServiceId: 'svc-emax', customPrice: null },
       ],
     })
+  })
+
+  it('says why when the price list cannot be saved, and keeps what was typed', async () => {
+    setupApi({ 'PUT /api/v1/doctors/1/prices': jsonResponse({ detail: 'Price must be zero or more.' }, 400) })
+    renderDoctors()
+    const user = userEvent.setup()
+    await screen.findByRole('button', { name: 'Custom Prices' }, FIRST_LOAD)
+
+    await user.click(screen.getByRole('button', { name: 'Custom Prices' }))
+    const zircon = screen.getByRole('spinbutton', { name: 'Custom price for Zirconia' })
+    await user.type(zircon, '1400')
+    await user.click(screen.getByRole('button', { name: 'Save Price List' }))
+
+    expect(await screen.findByText('Price must be zero or more.')).toBeInTheDocument()
+    expect(zircon).toHaveValue(1400)
   })
 
   it('bills only the ticked cases in one consolidated invoice', async () => {

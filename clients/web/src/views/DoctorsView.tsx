@@ -389,6 +389,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
       void queryClient.invalidateQueries({ queryKey: ['doctor-prices', selectedDoctorId] })
       showToast(lang === 'ar' ? 'تم حفظ قائمة الأسعار الخاصة بالدكتور.' : 'Doctor custom price list saved.')
     },
+    // The typed prices stay in the boxes, so the user can correct them and save again.
+    onError: (e) => showToast(e instanceof Error ? e.message : pickLang(lang, 'ما قدرناش نحفظ الأسعار.', 'The price list could not be saved.')),
   })
 
   const doctorCases = doctorCasesQuery.data?.items ?? []
