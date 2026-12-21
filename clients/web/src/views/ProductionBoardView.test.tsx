@@ -107,3 +107,74 @@ describe('ProductionBoardView dispatch', () => {
     expect(await screen.findByText('Assigned case to Karim ✓')).toBeInTheDocument()
   })
 })
+
+describe('ProductionBoardView open cases', () => {
+  it('asks the server for open cases only, so delivered ones never crowd them out', async () => {
+    const api = setupApi()
+    renderBoard()
+    await screen.findByText('C-1', {}, FIRST_LOAD)
+    expect(api.fetchMock.mock.calls.some(([input]) => String(input).includes('activeOnly=true'))).toBe(true)
+  })
+
+  it('says how many open cases did not fit on the board', async () => {
+    setupApi({ 'GET /api/v1/cases': { items: [designCase, readyCase], totalCount: 7 } })
+    renderBoard()
+    expect(await screen.findByText(/5 more are open/, {}, FIRST_LOAD)).toBeInTheDocument()
+  })
+
+  it('offers "Done" only when the case has an open stage', async () => {
+    setupApi({ 'GET /api/v1/cases': { items: [makeCaseSummary('3', { currentStageId: null })] } })
+    renderBoard()
+    await waitFor(() => expect(column('design').getByText('C-3')).toBeInTheDocument(), FIRST_LOAD)
+    expect(column('design').getByRole('button', { name: 'Done' })).toBeDisabled()
+  })
+
+  it('deletes a case only after the confirmation', async () => {
+    const api = setupApi({ 'DELETE /api/v1/cases/1': {} })
+    renderBoard()
+    await waitFor(() => expect(column('design').getByText('C-1')).toBeInTheDocument(), FIRST_LOAD)
+
+    await userEvent.click(column('design').getByRole('button', { name: 'Delete case C-1' }))
+    expect(api.callsTo('DELETE', '/api/v1/cases/1')).toHaveLength(0)
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Yes, Delete' }))
+
+    await waitFor(() => expect(api.callsTo('DELETE', '/api/v1/cases/1')).toHaveLength(1))
+    expect(await screen.findByText('Case C-1 deleted ✓')).toBeInTheDocument()
+  })
+
+  it('says a delivered case was delivered, not that a stage was finished', async () => {
+    setupApi({ 'PATCH /api/v1/cases/2/delivery': {} })
+    renderBoard()
+    await waitFor(() => expect(column('ready').getByText('C-2')).toBeInTheDocument(), FIRST_LOAD)
+    await userEvent.click(column('ready').getByRole('button', { name: 'Deliver' }))
+    expect(await screen.findByText('Case C-2 delivered ✓')).toBeInTheDocument()
+  })
+
+  it('gives a technician the stages view only, with no drag handles', async () => {
+    setupApi()
+    renderBoard('Technician', 'dispatch')
+    await screen.findByText('C-1', {}, FIRST_LOAD)
+    expect(screen.queryByRole('button', { name: 'Technician Dispatch & Remakes' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Drag case' })).toBeNull()
+  })
+})
+
+describe('ProductionBoardView dispatch queue', () => {
+  it('sends a case back to the unassigned queue', async () => {
+    const assigned = makeCaseSummary('1', { assignedTechnicianId: 'tech-1', assignedTechnicianName: 'Karim' })
+    const api = setupApi({ 'GET /api/v1/cases': { items: [assigned] }, 'PATCH /api/v1/cases/1/stages/stage-1/assign': {} })
+    renderBoard('LabOwner', 'dispatch')
+    const [menu] = await screen.findAllByRole('combobox', { name: 'Quick assign technician' }, FIRST_LOAD)
+
+    await userEvent.selectOptions(menu, '')
+
+    await waitFor(() => expect(api.callsTo('PATCH', '/api/v1/cases/1/stages/stage-1/assign')).toHaveLength(1))
+    expect(api.callsTo('PATCH', '/api/v1/cases/1/stages/stage-1/assign')[0].body).toEqual({ technicianId: null })
+  })
+
+  it('points to the staff settings when the lab has no technicians', async () => {
+    setupApi({ 'GET /api/v1/lab/staff/technicians': [] })
+    renderBoard('LabOwner', 'dispatch')
+    expect(await screen.findByText(/No technicians yet/, {}, FIRST_LOAD)).toBeInTheDocument()
+  })
+})
