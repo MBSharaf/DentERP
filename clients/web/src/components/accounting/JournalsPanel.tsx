@@ -114,6 +114,13 @@ export function JournalsPanel({ lang, blur, onToast }: { lang: Lang; blur?: bool
             </tr>
           </thead>
           <tbody>
+            {query.isPending && (
+              <tr>
+                <td colSpan={6} className="px-4 py-6 text-center" role="status" style={{ color: 'var(--ink-muted)' }}>
+                  {pickLang(lang, 'جاري تحميل القيود…', 'Loading entries…', 'Chargement…')}
+                </td>
+              </tr>
+            )}
             {query.isError && (
               <tr>
                 <td colSpan={6} className="px-4 py-6 text-center" role="alert">
@@ -213,11 +220,13 @@ export function JournalsPanel({ lang, blur, onToast }: { lang: Lang; blur?: bool
   )
 }
 
+/** Everything that shows ledger figures, refreshed after an entry is posted or reversed. */
+const LEDGER_QUERY_KEYS = ['journals', 'ledger', 'accounting-trial', 'accounting-pnl', 'treasury', 'treasury-movements', 'cost-center-report', 'dashboard-executive']
+
 function useInvalidateLedger() {
   const queryClient = useQueryClient()
   return () => {
-    for (const key of ['journals', 'ledger', 'accounting-trial', 'accounting-pnl', 'treasury', 'treasury-movements', 'cost-center-report', 'dashboard-executive'])
-      void queryClient.invalidateQueries({ queryKey: [key] })
+    LEDGER_QUERY_KEYS.forEach((key) => void queryClient.invalidateQueries({ queryKey: [key] }))
   }
 }
 
@@ -241,7 +250,9 @@ function ManualJournalDialog({ lang, onClose, onDone }: { lang: Lang; onClose: (
   const filled = lines.filter((l) => l.accountCode && (toCents(l.debit) > 0 || toCents(l.credit) > 0))
   const missingDoctor = filled.some((l) => l.accountCode === RECEIVABLES && !l.doctorId)
   const bothSides = lines.some((l) => toCents(l.debit) > 0 && toCents(l.credit) > 0)
-  const ready = description.trim() !== '' && filled.length >= MIN_LINES && difference === 0 && debit > 0 && !missingDoctor && !bothSides
+  // A minus sign would let two wrong lines balance each other; amounts are always entered as positive.
+  const negative = lines.some((l) => toCents(l.debit) < 0 || toCents(l.credit) < 0)
+  const ready = description.trim() !== '' && filled.length >= MIN_LINES && difference === 0 && debit > 0 && !missingDoctor && !bothSides && !negative
 
   const update = (key: number, patch: Partial<DraftLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)))
 
@@ -374,6 +385,11 @@ function ManualJournalDialog({ lang, onClose, onDone }: { lang: Lang; onClose: (
         </Button>
       </div>
 
+      {negative && (
+        <p className="mt-3 text-xs font-semibold" role="alert" style={{ color: 'var(--semantic-danger)' }}>
+          {pickLang(lang, 'اكتب المبالغ من غير سالب. اللي بيقل حطه في العمود التاني.', 'Enter amounts without a minus sign; put a decrease in the other column.', 'Saisissez des montants positifs.')}
+        </p>
+      )}
       {mutation.error instanceof Error && (
         <p className="mt-3 text-xs font-semibold" role="alert" style={{ color: 'var(--semantic-danger)' }}>
           {mutation.error.message}

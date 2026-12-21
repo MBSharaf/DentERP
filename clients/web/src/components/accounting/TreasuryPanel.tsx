@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { sourceLabel } from './ledgerShared'
 import { useState } from 'react'
 import { authedJson } from '../../api/client'
+import { useDebounce } from '../../hooks/useDebounce'
 import { fmtDate, fmtMoney, pickLang } from '../../api/enums'
 import type { Lang } from '../../i18n/translations'
 import { ArrowsClockwise, Bank, CheckCircle, Coins, LockSimple, MagnifyingGlass, Scales, Wallet, type IconComponent } from '../icons'
@@ -646,10 +647,11 @@ function OpeningBalancesDialog({ lang, onClose, onDone }: { lang: Lang; onClose:
     queryKey: ['treasury-opening'],
     queryFn: () => authedJson<OpeningBalances>('/api/v1/treasury/opening-balances'),
   })
+  const doctorSearch = useDebounce(search).trim()
   const doctorsQuery = useQuery({
-    queryKey: ['opening-doctors', search],
+    queryKey: ['opening-doctors', doctorSearch],
     queryFn: () =>
-      authedJson<Paged<DoctorRow>>(`/api/v1/doctors?pageSize=50${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`),
+      authedJson<Paged<DoctorRow>>(`/api/v1/doctors?pageSize=50${doctorSearch ? `&search=${encodeURIComponent(doctorSearch)}` : ''}`),
   })
 
   const loaded = openingQuery.data
