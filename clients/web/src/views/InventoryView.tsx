@@ -11,7 +11,7 @@ import {
   Warning,
 } from '../components/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { authedJson, downloadAuthedFile } from '../api/client'
 import {
   PAYMENT_METHOD_LABELS,
@@ -124,6 +124,8 @@ interface StockMovementDto {
 export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLocked: boolean }) {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<'purchases' | 'stock' | 'suppliers' | 'movements'>('purchases')
+  const formId = useId()
+  const [deleteTarget, setDeleteTarget] = useState<InventoryItemDto | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
   // Material Purchase Form (Adds product to Warehouse + Posts Expenses 5100 + Supplier Payables 2300!)
@@ -217,7 +219,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
               productName: prodName.trim(),
               category: prodCat.trim() || 'خامات معمل',
               unit: prodUnit.trim() || 'قطعة',
-              quantity: Number(prodQty) || 1,
+              quantity: Number(prodQty),
               unitPrice: Number(prodPrice) || 0,
               shadeOrSpec: prodSpec.trim() || null,
               batchNumber: prodBatch.trim() || null,
@@ -290,8 +292,13 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
   const deleteItemMutation = useMutation({
     mutationFn: (id: string) => authedJson(`/api/v1/inventory/items/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
+      setDeleteTarget(null)
       invalidateAll()
       showToast(lang === 'ar' ? 'تم حذف الصنف من المخزن.' : 'Product removed.')
+    },
+    onError: (e) => {
+      setDeleteTarget(null)
+      showToast(e instanceof Error ? e.message : 'Delete failed')
     },
   })
 
@@ -303,7 +310,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
   const fieldCls = 'ui-control w-full'
   const fieldStyle = {}
   const labelCls = 'mb-1.5 block text-[11px] font-semibold'
-  const canSavePurchase = Boolean(prodName.trim() && supplierName.trim() && Number(prodPrice) > 0) && !recordPurchaseMutation.isPending
+  const canSavePurchase = Boolean(prodName.trim() && supplierName.trim() && Number(prodQty) > 0 && Number(prodPrice) > 0) && !recordPurchaseMutation.isPending
 
   const savingLabel = lang === 'ar' ? 'جاري الحفظ...' : 'Saving...'
   const idleSaveLabel = lang === 'ar' ? 'حفظ في المخزن' : 'Save purchase'
@@ -438,8 +445,8 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                     {lang === 'ar' ? 'المنتج' : 'Product'}
                   </legend>
                   <div>
-                    <label className={labelCls}>{lang === 'ar' ? 'اسم المنتج / الخامة *' : 'Product / material name *'}</label>
-                    <input value={prodName} onChange={(e) => setProdName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: قرص زيركون 98mm A2' : 'e.g. Zirconia disc 98mm A2'} className={fieldCls} style={fieldStyle} />
+                    <label htmlFor={`${formId}-prodName`} className={labelCls}>{lang === 'ar' ? 'اسم المنتج / الخامة *' : 'Product / material name *'}</label>
+                    <input id={`${formId}-prodName`} value={prodName} onChange={(e) => setProdName(e.target.value)} placeholder={lang === 'ar' ? 'مثال: قرص زيركون 98mm A2' : 'e.g. Zirconia disc 98mm A2'} className={fieldCls} style={fieldStyle} />
                   </div>
                   <div>
                     <label className={labelCls}>{lang === 'ar' ? 'التصنيف' : 'Category'}</label>
@@ -448,7 +455,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                         <ChipButton key={c} active={prodCat === c} onClick={() => setProdCat(c)}>{c}</ChipButton>
                       ))}
                     </div>
-                    <input value={prodCat} onChange={(e) => setProdCat(e.target.value)} placeholder={lang === 'ar' ? 'أو اكتب تصنيف تاني' : 'Or type another category'} className={`mt-2 ${fieldCls}`} style={fieldStyle} />
+                    <input value={prodCat} onChange={(e) => setProdCat(e.target.value)} placeholder={lang === 'ar' ? 'أو اكتب تصنيف تاني' : 'Or type another category'} aria-label={lang === 'ar' ? 'التصنيف' : 'Category'} className={`mt-2 ${fieldCls}`} style={fieldStyle} />
                   </div>
                   <div>
                     <label className={labelCls}>{lang === 'ar' ? 'الوحدة' : 'Unit'}</label>
@@ -460,12 +467,12 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className={labelCls}>{lang === 'ar' ? 'المواصفات / اللون' : 'Shade / spec'}</label>
-                      <input value={prodSpec} onChange={(e) => setProdSpec(e.target.value)} placeholder="A2 · 16mm" className={fieldCls} style={fieldStyle} />
+                      <label htmlFor={`${formId}-spec`} className={labelCls}>{lang === 'ar' ? 'المواصفات / اللون' : 'Shade / spec'}</label>
+                      <input id={`${formId}-spec`} value={prodSpec} onChange={(e) => setProdSpec(e.target.value)} placeholder="A2 · 16mm" className={fieldCls} style={fieldStyle} />
                     </div>
                     <div>
-                      <label className={labelCls}>{lang === 'ar' ? 'رقم التشغيلة (اختياري)' : 'Batch # (optional)'}</label>
-                      <input value={prodBatch} onChange={(e) => setProdBatch(e.target.value)} dir="ltr" className={fieldCls} style={fieldStyle} />
+                      <label htmlFor={`${formId}-batch`} className={labelCls}>{lang === 'ar' ? 'رقم التشغيلة (اختياري)' : 'Batch # (optional)'}</label>
+                      <input id={`${formId}-batch`} value={prodBatch} onChange={(e) => setProdBatch(e.target.value)} dir="ltr" className={fieldCls} style={fieldStyle} />
                     </div>
                   </div>
                 </fieldset>
@@ -478,8 +485,9 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                   </legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <div className="sm:col-span-3">
-                      <label className={labelCls}>{lang === 'ar' ? 'اسم الشركة *' : 'Company name *'}</label>
+                      <label htmlFor={`${formId}-supplier`} className={labelCls}>{lang === 'ar' ? 'اسم الشركة *' : 'Company name *'}</label>
                       <input
+                        id={`${formId}-supplier`}
                         list="dent-suppliers-list"
                         value={supplierName}
                         onChange={(e) => setSupplierName(e.target.value)}
@@ -494,12 +502,12 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                       </datalist>
                     </div>
                     <div className="sm:col-span-2">
-                      <label className={labelCls}>{lang === 'ar' ? 'رقم فاتورة الشركة (اختياري)' : 'Supplier invoice # (optional)'}</label>
-                      <input value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} dir="ltr" className={fieldCls} style={fieldStyle} />
+                      <label htmlFor={`${formId}-invoiceRef`} className={labelCls}>{lang === 'ar' ? 'رقم فاتورة الشركة (اختياري)' : 'Supplier invoice # (optional)'}</label>
+                      <input id={`${formId}-invoiceRef`} value={invoiceRef} onChange={(e) => setInvoiceRef(e.target.value)} dir="ltr" className={fieldCls} style={fieldStyle} />
                     </div>
                     <div>
-                      <label className={labelCls}>{lang === 'ar' ? 'تليفون الشركة (لو جديدة)' : 'Phone (new supplier)'}</label>
-                      <input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} dir="ltr" placeholder="01xxxxxxxxx" className={fieldCls} style={fieldStyle} />
+                      <label htmlFor={`${formId}-phone`} className={labelCls}>{lang === 'ar' ? 'تليفون الشركة (لو جديدة)' : 'Phone (new supplier)'}</label>
+                      <input id={`${formId}-phone`} value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} dir="ltr" placeholder="01xxxxxxxxx" className={fieldCls} style={fieldStyle} />
                     </div>
                   </div>
                 </fieldset>
@@ -512,21 +520,21 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                   </legend>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className={labelCls}>{lang === 'ar' ? 'الكمية *' : 'Quantity *'}</label>
+                      <label htmlFor={`${formId}-qty`} className={labelCls}>{lang === 'ar' ? 'الكمية *' : 'Quantity *'}</label>
                       <div className="flex items-stretch overflow-hidden rounded-xl border" style={fieldStyle}>
-                        <button type="button" aria-label="-" onClick={() => setProdQty(String(Math.max(1, (Number(prodQty) || 1) - 1)))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
+                        <button type="button" aria-label={lang === 'ar' ? 'قلّل الكمية' : 'Decrease quantity'} onClick={() => setProdQty(String(Math.max(1, (Number(prodQty) || 1) - 1)))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
                           <Minus size={14} />
                         </button>
-                        <input type="number" min={0.1} step="any" value={prodQty} onChange={(e) => setProdQty(e.target.value)} className="font-num w-full min-w-0 bg-transparent px-2 py-2 text-center text-sm font-bold" />
-                        <button type="button" aria-label="+" onClick={() => setProdQty(String((Number(prodQty) || 0) + 1))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
+                        <input id={`${formId}-qty`} type="number" min={0.1} step="any" value={prodQty} onChange={(e) => setProdQty(e.target.value)} className="font-num w-full min-w-0 bg-transparent px-2 py-2 text-center text-sm font-bold" />
+                        <button type="button" aria-label={lang === 'ar' ? 'زوّد الكمية' : 'Increase quantity'} onClick={() => setProdQty(String((Number(prodQty) || 0) + 1))} className="flex w-10 cursor-pointer items-center justify-center hover:bg-black/5">
                           <Plus size={14} />
                         </button>
                       </div>
                     </div>
                     <div>
-                      <label className={labelCls}>{lang === 'ar' ? `سعر ال${prodUnit || 'وحدة'} *` : 'Unit price *'}</label>
+                      <label htmlFor={`${formId}-price`} className={labelCls}>{lang === 'ar' ? `سعر ال${prodUnit || 'وحدة'} *` : 'Unit price *'}</label>
                       <div className="flex items-center rounded-xl border pe-3" style={fieldStyle}>
-                        <input type="number" min={0} step="any" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="1450" className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold" />
+                        <input id={`${formId}-price`} type="number" min={0} step="any" value={prodPrice} onChange={(e) => setProdPrice(e.target.value)} placeholder="1450" className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold" />
                         <span className="shrink-0 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                       </div>
                     </div>
@@ -552,7 +560,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                     </div>
                     {payMode === 'partial' && (
                       <div className="mt-2 flex items-center rounded-xl border pe-3" style={fieldStyle}>
-                        <input type="number" min={0} max={lineTotal} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المدفوع' : 'Amount paid'} className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold" />
+                        <input type="number" min={0} max={lineTotal} value={paidNow} onChange={(e) => setPaidNow(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ المدفوع' : 'Amount paid'} aria-label={lang === 'ar' ? 'المبلغ المدفوع' : 'Amount paid'} className="font-num w-full min-w-0 bg-transparent px-3 py-2 text-sm font-bold" />
                         <span className="shrink-0 text-[11px] font-bold" style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'ج.م' : 'EGP'}</span>
                       </div>
                     )}
@@ -572,8 +580,8 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                   )}
 
                   <div>
-                    <label className={labelCls}>{lang === 'ar' ? 'ملاحظات (اختياري)' : 'Notes (optional)'}</label>
-                    <textarea value={purNotes} onChange={(e) => setPurNotes(e.target.value)} rows={2} className={`${fieldCls} resize-none`} style={fieldStyle} />
+                    <label htmlFor={`${formId}-notes`} className={labelCls}>{lang === 'ar' ? 'ملاحظات (اختياري)' : 'Notes (optional)'}</label>
+                    <textarea id={`${formId}-notes`} value={purNotes} onChange={(e) => setPurNotes(e.target.value)} rows={2} className={`${fieldCls} resize-none`} style={fieldStyle} />
                   </div>
                 </fieldset>
               </div>
@@ -716,7 +724,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
                         </button>
                         <button aria-label="حذف الصنف · Delete item"
                           type="button"
-                          onClick={() => deleteItemMutation.mutate(item.id)}
+                          onClick={() => setDeleteTarget(item)}
                           className="btn-surface flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg"
                           style={{ color: 'var(--accent-coral-ink)' }}
                         >
@@ -869,7 +877,7 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
             <Button onClick={() => setConsumeTarget(null)} disabled={consumeMutation.isPending}>
               {lang === 'ar' ? 'إلغاء' : 'Cancel'}
             </Button>
-            <Button variant="primary" loading={consumeMutation.isPending} disabled={!Number(consumeQty)} onClick={() => consumeMutation.mutate()}>
+            <Button variant="primary" loading={consumeMutation.isPending} disabled={!Number(consumeQty) || Number(consumeQty) > (consumeTarget?.quantityOnHand ?? 0)} onClick={() => consumeMutation.mutate()}>
               {lang === 'ar' ? 'تأكيد الخصم من المخزن' : 'Confirm withdrawal'}
             </Button>
           </>
@@ -883,6 +891,30 @@ export function InventoryView({ lang, financeLocked }: { lang: Lang; financeLock
             <input value={consumeNote} onChange={(e) => setConsumeNote(e.target.value)} className="ui-control" />
           </Field>
         </div>
+      </Modal>
+
+      <Modal
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        dismissible={!deleteItemMutation.isPending}
+        size="sm"
+        title={lang === 'ar' ? `حذف الصنف — ${deleteTarget?.name ?? ''}` : `Delete item — ${deleteTarget?.name ?? ''}`}
+        footer={
+          <>
+            <Button onClick={() => setDeleteTarget(null)} disabled={deleteItemMutation.isPending}>
+              {lang === 'ar' ? 'إلغاء' : 'Cancel'}
+            </Button>
+            <Button variant="danger" loading={deleteItemMutation.isPending} onClick={() => deleteTarget && deleteItemMutation.mutate(deleteTarget.id)}>
+              {lang === 'ar' ? 'حذف الصنف' : 'Delete item'}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
+          {lang === 'ar'
+            ? `الرصيد الحالي: ${deleteTarget?.quantityOnHand ?? 0} ${deleteTarget?.unit ?? ''}. الحذف مش بيترجع.`
+            : `On hand: ${deleteTarget?.quantityOnHand ?? 0} ${deleteTarget?.unit ?? ''}. This cannot be undone.`}
+        </p>
       </Modal>
     </div>
   )
