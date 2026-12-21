@@ -120,6 +120,9 @@ public sealed class InvoiceService(
         string? notes,
         CancellationToken ct)
     {
+        if (extraDiscount < 0m)
+            throw new DomainRuleException("Invoice discount cannot be negative.");
+
         var tenantId = tenantContext.GetRequiredTenantId();
         var strategy = db.Database.CreateExecutionStrategy();
         Guid createdInvoiceId = Guid.Empty;
@@ -130,167 +133,180 @@ public sealed class InvoiceService(
 
             var lab = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == tenantId, ct)
                       ?? throw new NotFoundException(nameof(Laboratory), tenantId);
-
             var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == doctorId, ct)
                          ?? throw new NotFoundException(nameof(Doctor), doctorId);
-
-            var cases = await db.DentalCases
-                .Include(c => c.Items)
-                .Include(c => c.Invoice)
-                .Where(c => caseIds.Contains(c.Id))
-                .ToListAsync(ct);
-
-            if (cases.Count != caseIds.Count)
-                throw new NotFoundException(nameof(DentalCase), string.Join(',', caseIds));
-
-            if (cases.Any(c => c.DoctorId != doctorId))
-                throw new DomainRuleException("All cases in an invoice must belong to the same doctor.", "mixed_doctors");
-
-            if (cases.Any(c => c.Status == CaseStatus.Cancelled))
-                throw new DomainRuleException("Cancelled cases cannot be invoiced.", "cancelled_case");
-
-            // Double-billing guard (Review Focus #2)
-            var alreadyBilled = cases.FirstOrDefault(c => c.InvoiceId.HasValue);
-            if (alreadyBilled is not null)
-                throw new ConflictException(
-                    $"Case '{alreadyBilled.CaseNumber}' is already billed under invoice '{alreadyBilled.Invoice?.InvoiceNumber ?? alreadyBilled.InvoiceId.ToString()}'.",
-                    "case_already_invoiced");
+            var cases = await LoadInvoiceableCasesAsync(doctorId, caseIds, ct);
 
             var issueDate = issueDateUtc ?? DateTimeOffset.UtcNow;
-            var dueDate = dueDateUtc ?? issueDate.AddDays(15);
             var (seq, invPrefix) = await sequences.NextInvoiceAsync(tenantId, ct);
-            var invoiceNumber = $"{invPrefix}-{issueDate.Year}-{seq:D5}";
+            var invoice = NewInvoiceHeader(tenantId, $"{invPrefix}-{issueDate.Year}-{seq:D5}", mode, lab, doctor,
+                issueDate, dueDateUtc ?? issueDate.AddDays(DefaultPaymentTermDays), notes);
 
-            // Freeze Lab Profile & Doctor Snapshots for legal immutability (Review Focus #3)
-            var labProfileSnapshot = LabProfileService.Map(lab);
-            var defaultClinic = doctor.Clinics.FirstOrDefault(c => c.IsDefault) ?? doctor.Clinics.FirstOrDefault();
-            var doctorSnapshot = new
-            {
-                doctor.Id,
-                doctor.Code,
-                doctor.FullNameAr,
-                doctor.FullNameEn,
-                doctor.Phone,
-                ClinicName = defaultClinic?.Name,
-                ClinicGovernorate = defaultClinic?.Governorate,
-                ClinicCity = defaultClinic?.City,
-                ClinicAddress = defaultClinic?.Address,
-            };
-
-            var invoice = new Invoice
-            {
-                TenantId = tenantId,
-                InvoiceNumber = invoiceNumber,
-                InvoiceMode = mode,
-                DocumentType = InvoiceDocumentType.Invoice,
-                DoctorId = doctor.Id,
-                IssueDateUtc = issueDate,
-                DueDateUtc = dueDate,
-                Status = InvoiceStatus.Issued,
-                LabProfileSnapshotJson = JsonSerializer.Serialize(labProfileSnapshot, JsonOpts),
-                DoctorSnapshotJson = JsonSerializer.Serialize(doctorSnapshot, JsonOpts),
-                Notes = notes?.Trim(),
-                CreatedByUserId = currentUser.UserId ?? Guid.Empty,
-                IssuedAtUtc = DateTimeOffset.UtcNow,
-            };
-
-            decimal subtotal = 0m;
-            decimal caseLevelDiscounts = 0m;
-
-            foreach (var c in cases.OrderBy(x => x.CreatedAtUtc))
-            {
-                var lineShareCount = Math.Max(1, c.Items.Count);
-                var perItemCaseDiscount = c.DiscountAmount > 0m
-                    ? decimal.Round(c.DiscountAmount / lineShareCount, 5, MidpointRounding.AwayFromZero)
-                    : 0m;
-
-                foreach (var item in c.Items)
-                {
-                    var salesTotal = decimal.Round(item.UnitPrice * item.UnitCount, 5, MidpointRounding.AwayFromZero);
-                    var lineDiscount = Math.Min(salesTotal, perItemCaseDiscount);
-                    var netLine = decimal.Round(salesTotal - lineDiscount, 5, MidpointRounding.AwayFromZero);
-                    var lineTotal = netLine;
-
-                    subtotal += salesTotal;
-                    caseLevelDiscounts += lineDiscount;
-
-                    invoice.Lines.Add(new InvoiceLine
-                    {
-                        TenantId = tenantId,
-                        CaseId = c.Id,
-                        CaseItemId = item.Id,
-                        CaseNumberSnapshot = c.CaseNumber,
-                        PatientNameSnapshot = c.PatientName,
-                        DescriptionAr = $"{item.ServiceNameSnapshotAr} — {c.PatientName}",
-                        DescriptionEn = $"{item.ServiceNameSnapshotEn} — {c.PatientName}",
-                        ToothNumbersSnapshot = item.ToothNumbersCsv,
-                        ShadeSnapshot = item.Shade,
-                        Quantity = item.UnitCount,
-                        UnitPrice = item.UnitPrice,
-                        DiscountAmount = lineDiscount,
-                        LineTotal = lineTotal,
-                    });
-                }
-            }
-
-            if (extraDiscount < 0m)
-                throw new DomainRuleException("Invoice discount cannot be negative.");
-
-            var totalDiscount = Math.Min(subtotal, decimal.Round(caseLevelDiscounts + extraDiscount, 5, MidpointRounding.AwayFromZero));
-            var grandTotal = decimal.Round(subtotal - totalDiscount, 5, MidpointRounding.AwayFromZero);
-
+            var (subtotal, caseDiscounts) = AddInvoiceLines(invoice, cases);
+            var totalDiscount = Math.Min(subtotal, decimal.Round(caseDiscounts + extraDiscount, 5, MidpointRounding.AwayFromZero));
             invoice.Subtotal = decimal.Round(subtotal, 5, MidpointRounding.AwayFromZero);
             invoice.DiscountAmount = totalDiscount;
-            invoice.TotalAmount = grandTotal;
+            invoice.TotalAmount = decimal.Round(subtotal - totalDiscount, 5, MidpointRounding.AwayFromZero);
             invoice.PaidAmount = 0m;
-            invoice.BalanceDue = grandTotal;
-
+            invoice.BalanceDue = invoice.TotalAmount;
             db.Invoices.Add(invoice);
 
-            // Lock all billed cases atomically
-            foreach (var c in cases)
-            {
-                c.InvoiceId = invoice.Id;
-                if (c.Status == CaseStatus.Delivered)
-                    c.Status = CaseStatus.Completed;
-            }
-
-            // Post balanced double-entry journal: Dr AR, Dr SalesDiscounts | Cr Revenue
+            LockBilledCases(cases, invoice.Id);
             if (subtotal > 0m)
-            {
-                var journalLines = new List<PostJournalLineInput>
-                {
-                    new(SystemAccountCodes.AccountsReceivable, grandTotal, 0m, doctor.Id),
-                    new(SystemAccountCodes.ProstheticRevenue, 0m, invoice.Subtotal, doctor.Id),
-                };
-                if (totalDiscount > 0m)
-                    journalLines.Add(new(SystemAccountCodes.SalesDiscounts, totalDiscount, 0m, doctor.Id));
+                await PostInvoiceJournalAsync(invoice, doctor, issueDate, ct);
 
-                await accounting.PostJournalAsync(new PostJournalRequest(
-                    SourceType: "Invoice",
-                    SourceId: invoice.Id,
-                    Description: $"Issued invoice {invoice.InvoiceNumber} for {doctor.FullNameEn}",
-                    EntryDateUtc: issueDate,
-                    Lines: journalLines), ct);
-            }
-
-            try
-            {
-                await db.SaveChangesAsync(ct);
-                await tx.CommitAsync(ct);
-                createdInvoiceId = invoice.Id;
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                await tx.RollbackAsync(ct);
-                throw new ConflictException(
-                    "تم إصدار فاتورة لإحدى الحالات المحددة في نفس اللحظة من مستخدم آخر (تم منع الازدواج بنجاح).",
-                    "case_already_invoiced");
-            }
+            createdInvoiceId = await SaveInvoiceAsync(tx, invoice, ct);
         });
 
         await cache.InvalidateDashboardAsync(tenantId, ct);
         return await GetByIdAsync(createdInvoiceId, ct);
+    }
+
+    private const int DefaultPaymentTermDays = 15;
+
+    /// <summary>The cases must exist, belong to the doctor, not be cancelled, and not be billed already.</summary>
+    private async Task<List<DentalCase>> LoadInvoiceableCasesAsync(Guid doctorId, IReadOnlyList<Guid> caseIds, CancellationToken ct)
+    {
+        var cases = await db.DentalCases
+            .Include(c => c.Items)
+            .Include(c => c.Invoice)
+            .Where(c => caseIds.Contains(c.Id))
+            .ToListAsync(ct);
+
+        if (cases.Count != caseIds.Count)
+            throw new NotFoundException(nameof(DentalCase), string.Join(',', caseIds));
+        if (cases.Any(c => c.DoctorId != doctorId))
+            throw new DomainRuleException("All cases in an invoice must belong to the same doctor.", "mixed_doctors");
+        if (cases.Any(c => c.Status == CaseStatus.Cancelled))
+            throw new DomainRuleException("Cancelled cases cannot be invoiced.", "cancelled_case");
+
+        var alreadyBilled = cases.FirstOrDefault(c => c.InvoiceId.HasValue);
+        if (alreadyBilled is not null)
+            throw new ConflictException(
+                $"Case '{alreadyBilled.CaseNumber}' is already billed under invoice '{alreadyBilled.Invoice?.InvoiceNumber ?? alreadyBilled.InvoiceId.ToString()}'.",
+                "case_already_invoiced");
+        return cases;
+    }
+
+    /// <summary>The invoice keeps frozen copies of the lab profile and the doctor, so later edits never change it.</summary>
+    private Invoice NewInvoiceHeader(
+        Guid tenantId, string invoiceNumber, InvoiceMode mode, Laboratory lab, Doctor doctor,
+        DateTimeOffset issueDate, DateTimeOffset dueDate, string? notes)
+    {
+        var defaultClinic = doctor.Clinics.FirstOrDefault(c => c.IsDefault) ?? doctor.Clinics.FirstOrDefault();
+        var doctorSnapshot = new
+        {
+            doctor.Id,
+            doctor.Code,
+            doctor.FullNameAr,
+            doctor.FullNameEn,
+            doctor.Phone,
+            ClinicName = defaultClinic?.Name,
+            ClinicGovernorate = defaultClinic?.Governorate,
+            ClinicCity = defaultClinic?.City,
+            ClinicAddress = defaultClinic?.Address,
+        };
+        return new Invoice
+        {
+            TenantId = tenantId,
+            InvoiceNumber = invoiceNumber,
+            InvoiceMode = mode,
+            DocumentType = InvoiceDocumentType.Invoice,
+            DoctorId = doctor.Id,
+            IssueDateUtc = issueDate,
+            DueDateUtc = dueDate,
+            Status = InvoiceStatus.Issued,
+            LabProfileSnapshotJson = JsonSerializer.Serialize(LabProfileService.Map(lab), JsonOpts),
+            DoctorSnapshotJson = JsonSerializer.Serialize(doctorSnapshot, JsonOpts),
+            Notes = notes?.Trim(),
+            CreatedByUserId = currentUser.UserId ?? Guid.Empty,
+            IssuedAtUtc = DateTimeOffset.UtcNow,
+        };
+    }
+
+    /// <summary>One line per restoration; a case's discount is spread evenly over its lines.</summary>
+    private static (decimal Subtotal, decimal CaseDiscounts) AddInvoiceLines(Invoice invoice, IReadOnlyList<DentalCase> cases)
+    {
+        decimal subtotal = 0m;
+        decimal caseDiscounts = 0m;
+        foreach (var c in cases.OrderBy(x => x.CreatedAtUtc))
+        {
+            var perItemDiscount = c.DiscountAmount > 0m
+                ? decimal.Round(c.DiscountAmount / Math.Max(1, c.Items.Count), 5, MidpointRounding.AwayFromZero)
+                : 0m;
+            foreach (var item in c.Items)
+            {
+                var salesTotal = decimal.Round(item.UnitPrice * item.UnitCount, 5, MidpointRounding.AwayFromZero);
+                var lineDiscount = Math.Min(salesTotal, perItemDiscount);
+                subtotal += salesTotal;
+                caseDiscounts += lineDiscount;
+                invoice.Lines.Add(new InvoiceLine
+                {
+                    TenantId = invoice.TenantId,
+                    CaseId = c.Id,
+                    CaseItemId = item.Id,
+                    CaseNumberSnapshot = c.CaseNumber,
+                    PatientNameSnapshot = c.PatientName,
+                    DescriptionAr = $"{item.ServiceNameSnapshotAr} — {c.PatientName}",
+                    DescriptionEn = $"{item.ServiceNameSnapshotEn} — {c.PatientName}",
+                    ToothNumbersSnapshot = item.ToothNumbersCsv,
+                    ShadeSnapshot = item.Shade,
+                    Quantity = item.UnitCount,
+                    UnitPrice = item.UnitPrice,
+                    DiscountAmount = lineDiscount,
+                    LineTotal = decimal.Round(salesTotal - lineDiscount, 5, MidpointRounding.AwayFromZero),
+                });
+            }
+        }
+        return (subtotal, caseDiscounts);
+    }
+
+    /// <summary>Billed cases point at the invoice; a delivered case is now complete.</summary>
+    private static void LockBilledCases(IEnumerable<DentalCase> cases, Guid invoiceId)
+    {
+        foreach (var c in cases)
+        {
+            c.InvoiceId = invoiceId;
+            if (c.Status == CaseStatus.Delivered)
+                c.Status = CaseStatus.Completed;
+        }
+    }
+
+    /// <summary>Dr receivables (and sales discounts) / Cr prosthetic revenue.</summary>
+    private Task PostInvoiceJournalAsync(Invoice invoice, Doctor doctor, DateTimeOffset issueDate, CancellationToken ct)
+    {
+        var lines = new List<PostJournalLineInput>
+        {
+            new(SystemAccountCodes.AccountsReceivable, invoice.TotalAmount, 0m, doctor.Id),
+            new(SystemAccountCodes.ProstheticRevenue, 0m, invoice.Subtotal, doctor.Id),
+        };
+        if (invoice.DiscountAmount > 0m)
+            lines.Add(new(SystemAccountCodes.SalesDiscounts, invoice.DiscountAmount, 0m, doctor.Id));
+
+        return accounting.PostJournalAsync(new PostJournalRequest(
+            SourceType: "Invoice",
+            SourceId: invoice.Id,
+            Description: $"Issued invoice {invoice.InvoiceNumber} for {doctor.FullNameEn}",
+            EntryDateUtc: issueDate,
+            Lines: lines), ct);
+    }
+
+    /// <summary>A concurrency clash means another user billed one of the cases at the same moment.</summary>
+    private async Task<Guid> SaveInvoiceAsync(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction tx, Invoice invoice, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return invoice.Id;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            await tx.RollbackAsync(ct);
+            throw new ConflictException(
+                "تم إصدار فاتورة لإحدى الحالات المحددة في نفس اللحظة من مستخدم آخر (تم منع الازدواج بنجاح).",
+                "case_already_invoiced");
+        }
     }
 
     public async Task<InvoiceDetailDto> VoidAsync(Guid id, VoidInvoiceRequest request, CancellationToken ct = default)
