@@ -288,251 +288,268 @@ public sealed class CaseService(
 
         var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == request.DoctorId, ct)
                      ?? throw new NotFoundException(nameof(Doctor), request.DoctorId);
-
-        DoctorClinic? clinic = null;
-        if (request.ClinicId.HasValue)
-        {
-            clinic = doctor.Clinics.FirstOrDefault(c => c.Id == request.ClinicId.Value)
-                     ?? throw new NotFoundException(nameof(DoctorClinic), request.ClinicId.Value);
-        }
-        else
-        {
-            clinic = doctor.Clinics.FirstOrDefault(c => c.IsDefault) ?? doctor.Clinics.FirstOrDefault();
-        }
+        var clinic = PickClinic(doctor, request.ClinicId);
 
         var (seq, casePrefix) = await sequences.NextCaseAsync(tenantId, ct);
         var caseNumber = $"{casePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}";
 
+        var (items, primaryService, priceOverridden) = await BuildNewCaseItemsAsync(tenantId, doctor.Id, request, ct);
+        var initialTech = await FindAssignableTechnicianAsync(tenantId, request.InitialTechnicianId, ct);
+        var plan = await BuildStagePlanAsync(tenantId, request, primaryService, initialTech, ct);
+
+        var entity = NewDentalCase(tenantId, caseNumber, request, doctor, clinic, primaryService, items, plan, initialTech, priceOverridden);
+        db.DentalCases.Add(entity);
+        await db.SaveChangesAsync(ct);
+        await cache.InvalidateDashboardAsync(tenantId, ct);
+        await cache.RemoveManyAsync(tenantId, [LabCacheKeys.DepartmentsActive, LabCacheKeys.DepartmentsAll], ct);
+
+        if (initialTech is not null)
+            await NotifyAssignedTechnicianAsync(tenantId, initialTech, entity, items, ct);
+
+        return await GetByIdAsync(entity.Id, ct);
+    }
+
+    private const string DefaultShade = "A2";
+    private const int DefaultTurnaroundDays = 3;
+
+    /// <summary>The stages a new case gets, and the workflow they came from when there is one.</summary>
+    private sealed record StagePlan(List<CaseStage> Stages, WorkflowTemplate? Workflow, string? WorkflowSnapshotJson);
+
+    private static DoctorClinic? PickClinic(Doctor doctor, Guid? clinicId)
+    {
+        if (clinicId is not { } id)
+            return doctor.Clinics.FirstOrDefault(c => c.IsDefault) ?? doctor.Clinics.FirstOrDefault();
+        return doctor.Clinics.FirstOrDefault(c => c.Id == id)
+               ?? throw new NotFoundException(nameof(DoctorClinic), id);
+    }
+
+    /// <summary>Prices every restoration with two queries for the whole case, never one per line.</summary>
+    private async Task<(List<CaseItem> Items, LabService? PrimaryService, bool PriceOverridden)> BuildNewCaseItemsAsync(
+        Guid tenantId, Guid doctorId, CreateCaseRequest request, CancellationToken ct)
+    {
         var mockupService = request.IsMockup
             ? await db.LabServices.AsNoTracking().FirstOrDefaultAsync(s => s.IsMockupService && s.IsActive, ct)
             : null;
+        Guid ServiceFor(CaseItemInput input) => mockupService?.Id ?? input.LabServiceId;
 
-        var builtItems = new List<CaseItem>();
+        var serviceIds = request.Items.Select(ServiceFor).Distinct().ToList();
+        var servicesById = await LoadServicesAsync(serviceIds, ct);
+        var resolvedPrices = await priceResolver.ResolveUnitPricesBatchAsync(doctorId, serviceIds, ct);
+
+        var items = new List<CaseItem>();
         var priceOverridden = false;
-        LabService? primaryService = null;
-
-        // Batch-load all distinct services & doctor-specific prices BEFORE the loop (eliminates 3N+1 queries!)
-        var distinctServiceIds = request.Items
-            .Select(i => request.IsMockup && mockupService is not null ? mockupService.Id : i.LabServiceId)
-            .Distinct()
-            .ToList();
-
-        var servicesById = await db.LabServices.AsNoTracking()
-            .Where(s => distinctServiceIds.Contains(s.Id))
-            .ToDictionaryAsync(s => s.Id, ct);
-
-        foreach (var sid in distinctServiceIds)
-        {
-            if (!servicesById.ContainsKey(sid))
-                throw new NotFoundException(nameof(LabService), sid);
-        }
-
-        var resolvedPrices = await priceResolver.ResolveUnitPricesBatchAsync(doctor.Id, distinctServiceIds, ct);
-
         foreach (var input in request.Items)
         {
-            var serviceId = request.IsMockup && mockupService is not null ? mockupService.Id : input.LabServiceId;
-            var service = servicesById[serviceId];
-            primaryService ??= service;
-
-            var validTeeth = FdiToothValidator.ParseAndValidate(input.ToothNumbersCsv, service.UnitType);
-            var units = CasePricingCalculator.ComputeUnitCount(service.UnitType, validTeeth, input.ExplicitUnits);
-
-            var resolved = resolvedPrices[service.Id];
-            decimal unitPrice;
-            PriceSource source;
-
-            if (input.ManualUnitPriceOverride.HasValue)
-            {
-                if (currentUser.Role is not (AppRoles.LabOwner or AppRoles.LabManager))
-                    throw new DomainRuleException("Only Lab Owner or Manager can manually override unit prices.", "price_override_denied");
-                if (input.ManualUnitPriceOverride.Value < 0m)
-                    throw new DomainRuleException("Unit price cannot be negative.");
-                unitPrice = decimal.Round(input.ManualUnitPriceOverride.Value, 5, MidpointRounding.AwayFromZero);
-                source = PriceSource.ManualOverride;
-                priceOverridden = true;
-            }
-            else
-            {
-                unitPrice = resolved.UnitPrice;
-                source = resolved.Source == nameof(PriceSource.DoctorCustom) ? PriceSource.DoctorCustom : PriceSource.LabDefault;
-            }
-
-            var lineTotal = decimal.Round(unitPrice * units, 5, MidpointRounding.AwayFromZero);
-
-            builtItems.Add(new CaseItem
-            {
-                TenantId = tenantId,
-                LabServiceId = service.Id,
-                CategorySnapshot = service.Category,
-                MaterialSnapshot = service.Material ?? service.Category,
-                ServiceNameSnapshotAr = service.NameAr,
-                ServiceNameSnapshotEn = service.NameEn,
-                ToothNumbersCsv = FdiToothValidator.FormatCsv(validTeeth),
-                UnitCount = units,
-                Shade = string.IsNullOrWhiteSpace(input.Shade) ? "A2" : input.Shade.Trim().ToUpperInvariant(),
-                ShadeNotes = input.ShadeNotes?.Trim(),
-                UnitPrice = unitPrice,
-                PriceSource = source,
-                LineTotal = lineTotal,
-                OdontogramJson = string.IsNullOrWhiteSpace(input.OdontogramJson) ? null : input.OdontogramJson.Trim(),
-            });
+            var service = servicesById[ServiceFor(input)];
+            var (unitPrice, source) = input.ManualUnitPriceOverride is { } manual
+                ? (ManualPrice(manual), PriceSource.ManualOverride)
+                : ResolvedPriceFor(resolvedPrices[service.Id]);
+            priceOverridden |= source == PriceSource.ManualOverride;
+            items.Add(NewCaseItem(tenantId, null, service, input, unitPrice, source));
         }
+        return (items, items.Count > 0 ? servicesById[ServiceFor(request.Items[0])] : null, priceOverridden);
+    }
 
-        var (subtotal, discount, total) = CasePricingCalculator.ComputeTotals(
-            builtItems.Select(i => i.LineTotal),
-            request.DiscountAmount);
+    private async Task<Dictionary<Guid, LabService>> LoadServicesAsync(IReadOnlyCollection<Guid> serviceIds, CancellationToken ct)
+    {
+        var servicesById = await db.LabServices.AsNoTracking()
+            .Where(s => serviceIds.Contains(s.Id))
+            .ToDictionaryAsync(s => s.Id, ct);
+        var missing = serviceIds.FirstOrDefault(id => !servicesById.ContainsKey(id));
+        if (missing != Guid.Empty)
+            throw new NotFoundException(nameof(LabService), missing);
+        return servicesById;
+    }
 
-        AppUser? initialTech = null;
-        if (request.InitialTechnicianId.HasValue && request.InitialTechnicianId.Value != Guid.Empty)
+    private decimal ManualPrice(decimal requested)
+    {
+        if (currentUser.Role is not (AppRoles.LabOwner or AppRoles.LabManager))
+            throw new DomainRuleException("Only Lab Owner or Manager can manually override unit prices.", "price_override_denied");
+        if (requested < 0m)
+            throw new DomainRuleException("Unit price cannot be negative.");
+        return decimal.Round(requested, 5, MidpointRounding.AwayFromZero);
+    }
+
+    private static (decimal UnitPrice, PriceSource Source) ResolvedPriceFor(ResolvedPrice resolved) =>
+        (resolved.UnitPrice, resolved.Source == nameof(PriceSource.DoctorCustom) ? PriceSource.DoctorCustom : PriceSource.LabDefault);
+
+    /// <summary>One restoration line: teeth validated for the service's unit type, units counted, price snapshotted.</summary>
+    private static CaseItem NewCaseItem(
+        Guid tenantId, Guid? caseId, LabService service, CaseItemInput input, decimal unitPrice, PriceSource source)
+    {
+        var validTeeth = FdiToothValidator.ParseAndValidate(input.ToothNumbersCsv, service.UnitType);
+        var units = CasePricingCalculator.ComputeUnitCount(service.UnitType, validTeeth, input.ExplicitUnits);
+        var item = new CaseItem
         {
-            initialTech = await db.Users.AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == request.InitialTechnicianId.Value && u.TenantId == tenantId && u.IsActive, ct);
-        }
+            TenantId = tenantId,
+            LabServiceId = service.Id,
+            CategorySnapshot = service.Category,
+            MaterialSnapshot = service.Material ?? service.Category,
+            ServiceNameSnapshotAr = service.NameAr,
+            ServiceNameSnapshotEn = service.NameEn,
+            ToothNumbersCsv = FdiToothValidator.FormatCsv(validTeeth),
+            UnitCount = units,
+            Shade = string.IsNullOrWhiteSpace(input.Shade) ? DefaultShade : input.Shade.Trim().ToUpperInvariant(),
+            ShadeNotes = input.ShadeNotes?.Trim(),
+            OdontogramJson = string.IsNullOrWhiteSpace(input.OdontogramJson) ? null : input.OdontogramJson.Trim(),
+        };
+        if (caseId is { } id) item.CaseId = id;
+        SetPrice(item, unitPrice, source);
+        return item;
+    }
 
-        // Resolve Dynamic Workflow Template (explicitly requested OR linked to primary service when no stage override)
-        WorkflowTemplate? resolvedWorkflow = null;
-        if (!request.IsMockup)
-        {
-            var hasExplicitStages = (request.StageCodes is { Count: > 0 }) || (request.Stages is { Count: > 0 });
-            var wfId = request.WorkflowTemplateId
-                       ?? (!hasExplicitStages ? primaryService?.WorkflowTemplateId : null);
-            if (wfId.HasValue)
-            {
-                resolvedWorkflow = await db.WorkflowTemplates.AsNoTracking()
-                    .Include(w => w.Stages)
-                    .FirstOrDefaultAsync(w => w.Id == wfId.Value && w.IsActive, ct);
-            }
-        }
+    private async Task<AppUser?> FindAssignableTechnicianAsync(Guid tenantId, Guid? technicianId, CancellationToken ct)
+    {
+        if (technicianId is not { } id || id == Guid.Empty) return null;
+        return await db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == id && u.TenantId == tenantId && u.IsActive, ct);
+    }
 
-        List<CaseStage> builtStages;
-        string? workflowSnapshotJson = null;
-
-        if (resolvedWorkflow is not null && resolvedWorkflow.Stages.Count > 0)
-        {
-            var orderedTplStages = resolvedWorkflow.Stages.OrderBy(s => s.SortOrder).ToList();
-            workflowSnapshotJson = JsonSerializer.Serialize(new
-            {
-                resolvedWorkflow.Id,
-                resolvedWorkflow.Code,
-                resolvedWorkflow.NameAr,
-                resolvedWorkflow.NameEn,
-                resolvedWorkflow.Version,
-                CapturedAtUtc = DateTimeOffset.UtcNow,
-                Stages = orderedTplStages.Select(s => new
-                {
-                    s.Code,
-                    s.NameAr,
-                    s.NameEn,
-                    s.NameFr,
-                    s.SortOrder,
-                    s.DepartmentId,
-                    s.DepartmentNameSnapshot,
-                    s.MappedLegacyStage,
-                    s.EstimatedHours,
-                    s.IsMandatory,
-                    s.RequiresManagerApproval,
-                    s.RequiresDoctorApproval,
-                    s.AllowReturnToPrevious,
-                    s.AllowedNextStageCodesJson,
-                }),
-            }, JsonOpts);
-
-            builtStages = orderedTplStages.Select((s, idx) =>
-            {
-                var assigneeId = idx == 0 && initialTech is not null ? initialTech.Id : s.DefaultAssigneeUserId;
-                var assigneeName = idx == 0 && initialTech is not null ? initialTech.FullName : s.DefaultAssigneeName;
-                var started = idx == 0 && initialTech is not null;
-                return new CaseStage
-                {
-                    TenantId = tenantId,
-                    Stage = s.MappedLegacyStage,
-                    StageCode = s.Code,
-                    StageNameAr = s.NameAr,
-                    StageNameEn = s.NameEn,
-                    StageNameFr = s.NameFr,
-                    DepartmentId = s.DepartmentId,
-                    DepartmentName = s.DepartmentNameSnapshot,
-                    SortOrder = idx + 1,
-                    EstimatedHours = s.EstimatedHours,
-                    IsMandatory = s.IsMandatory,
-                    RequiresManagerApproval = s.RequiresManagerApproval,
-                    RequiresDoctorApproval = s.RequiresDoctorApproval,
-                    AllowReturnToPrevious = s.AllowReturnToPrevious,
-                    AllowedNextStageCodesJson = s.AllowedNextStageCodesJson,
-                    Status = started ? StageStatus.InProgress : StageStatus.NotStarted,
-                    AssignedTechnicianId = assigneeId,
-                    AssignedTechnicianName = assigneeName,
-                    StartedAtUtc = started ? DateTimeOffset.UtcNow : null,
-                };
-            }).ToList();
-        }
+    /// <summary>
+    /// Stages come from, in order: a dynamic workflow (asked for, or linked to the main service when no stages
+    /// were picked), the lab's own stage codes, or the classic stage list. The first stage goes to the technician
+    /// chosen at intake, if any.
+    /// </summary>
+    private async Task<StagePlan> BuildStagePlanAsync(
+        Guid tenantId, CreateCaseRequest request, LabService? primaryService, AppUser? initialTech, CancellationToken ct)
+    {
+        var workflow = await ResolveWorkflowAsync(request, primaryService, ct);
+        StagePlan plan;
+        if (workflow is { Stages.Count: > 0 })
+            plan = new StagePlan(WorkflowStages(tenantId, workflow), workflow, WorkflowSnapshot(workflow));
         else if (!request.IsMockup && request.StageCodes is { Count: > 0 })
-        {
-            var labStages = await EnsureDefaultLabStagesAsync(tenantId, ct);
-            var requestedSet = request.StageCodes
-                .Where(c => !string.IsNullOrWhiteSpace(c))
-                .Select(c => c.Trim().ToLowerInvariant())
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
-
-            var matchedStages = labStages
-                .Where(ls => ls.IsActive && requestedSet.Contains(ls.Code))
-                .OrderBy(ls => ls.SortOrder)
-                .ToList();
-
-            if (matchedStages.Count == 0)
-                matchedStages = labStages.Where(ls => ls.IsActive).OrderBy(ls => ls.SortOrder).ToList();
-
-            builtStages = matchedStages.Select((ls, idx) => new CaseStage
-            {
-                TenantId = tenantId,
-                Stage = ls.MappedLegacyStage,
-                StageCode = ls.Code,
-                StageNameAr = ls.NameAr,
-                StageNameEn = ls.NameEn,
-                StageNameFr = ls.NameFr,
-                SortOrder = idx + 1,
-                IsMandatory = true,
-                AllowReturnToPrevious = true,
-                Status = idx == 0 && initialTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
-                AssignedTechnicianId = idx == 0 ? initialTech?.Id : null,
-                AssignedTechnicianName = idx == 0 ? initialTech?.FullName : null,
-                StartedAtUtc = idx == 0 && initialTech is not null ? DateTimeOffset.UtcNow : null,
-            }).ToList();
-        }
+            plan = new StagePlan(await LabCodeStagesAsync(tenantId, request.StageCodes, ct), null, null);
         else
+            plan = new StagePlan(ClassicStages(tenantId, request), null, null);
+
+        AssignFirstStage(plan.Stages, initialTech);
+        return plan;
+    }
+
+    private async Task<WorkflowTemplate?> ResolveWorkflowAsync(CreateCaseRequest request, LabService? primaryService, CancellationToken ct)
+    {
+        if (request.IsMockup) return null;
+        var hasExplicitStages = request.StageCodes is { Count: > 0 } || request.Stages is { Count: > 0 };
+        var workflowId = request.WorkflowTemplateId ?? (!hasExplicitStages ? primaryService?.WorkflowTemplateId : null);
+        if (workflowId is not { } id) return null;
+        return await db.WorkflowTemplates.AsNoTracking()
+            .Include(w => w.Stages)
+            .FirstOrDefaultAsync(w => w.Id == id && w.IsActive, ct);
+    }
+
+    private static string WorkflowSnapshot(WorkflowTemplate workflow) => JsonSerializer.Serialize(new
+    {
+        workflow.Id,
+        workflow.Code,
+        workflow.NameAr,
+        workflow.NameEn,
+        workflow.Version,
+        CapturedAtUtc = DateTimeOffset.UtcNow,
+        Stages = workflow.Stages.OrderBy(s => s.SortOrder).Select(s => new
         {
-            var selectedStages = request.IsMockup
-                ? [ProductionStage.Design]
-                : (request.Stages is { Count: > 0 }
-                    ? request.Stages.Distinct().OrderBy(s => (int)s).ToList()
-                    : [ProductionStage.Design, ProductionStage.Milling, ProductionStage.Layering, ProductionStage.Glazing, ProductionStage.QC]);
+            s.Code,
+            s.NameAr,
+            s.NameEn,
+            s.NameFr,
+            s.SortOrder,
+            s.DepartmentId,
+            s.DepartmentNameSnapshot,
+            s.MappedLegacyStage,
+            s.EstimatedHours,
+            s.IsMandatory,
+            s.RequiresManagerApproval,
+            s.RequiresDoctorApproval,
+            s.AllowReturnToPrevious,
+            s.AllowedNextStageCodesJson,
+        }),
+    }, JsonOpts);
 
-            builtStages = selectedStages.Select((s, idx) =>
-            {
-                var (arName, enName, frName) = LegacyStageLabel(s);
-                return new CaseStage
-                {
-                    TenantId = tenantId,
-                    Stage = s,
-                    StageCode = s.ToString().ToLowerInvariant(),
-                    StageNameAr = arName,
-                    StageNameEn = enName,
-                    StageNameFr = frName,
-                    SortOrder = idx + 1,
-                    IsMandatory = true,
-                    AllowReturnToPrevious = true,
-                    Status = idx == 0 && initialTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
-                    AssignedTechnicianId = idx == 0 ? initialTech?.Id : null,
-                    AssignedTechnicianName = idx == 0 ? initialTech?.FullName : null,
-                    StartedAtUtc = idx == 0 && initialTech is not null ? DateTimeOffset.UtcNow : null,
-                };
-            }).ToList();
-        }
+    private static List<CaseStage> WorkflowStages(Guid tenantId, WorkflowTemplate workflow) =>
+        workflow.Stages.OrderBy(s => s.SortOrder).Select((s, idx) => new CaseStage
+        {
+            TenantId = tenantId,
+            Stage = s.MappedLegacyStage,
+            StageCode = s.Code,
+            StageNameAr = s.NameAr,
+            StageNameEn = s.NameEn,
+            StageNameFr = s.NameFr,
+            DepartmentId = s.DepartmentId,
+            DepartmentName = s.DepartmentNameSnapshot,
+            SortOrder = idx + 1,
+            EstimatedHours = s.EstimatedHours,
+            IsMandatory = s.IsMandatory,
+            RequiresManagerApproval = s.RequiresManagerApproval,
+            RequiresDoctorApproval = s.RequiresDoctorApproval,
+            AllowReturnToPrevious = s.AllowReturnToPrevious,
+            AllowedNextStageCodesJson = s.AllowedNextStageCodesJson,
+            Status = StageStatus.NotStarted,
+            AssignedTechnicianId = s.DefaultAssigneeUserId,
+            AssignedTechnicianName = s.DefaultAssigneeName,
+        }).ToList();
 
-        var firstStage = builtStages.FirstOrDefault();
+    private async Task<List<CaseStage>> LabCodeStagesAsync(Guid tenantId, IReadOnlyList<string> stageCodes, CancellationToken ct)
+    {
+        var labStages = await EnsureDefaultLabStagesAsync(tenantId, ct);
+        var requested = stageCodes
+            .Where(c => !string.IsNullOrWhiteSpace(c))
+            .Select(c => c.Trim().ToLowerInvariant())
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var active = labStages.Where(ls => ls.IsActive).OrderBy(ls => ls.SortOrder).ToList();
+        var matched = active.Where(ls => requested.Contains(ls.Code)).ToList();
+        if (matched.Count == 0) matched = active;
 
-        var entity = new DentalCase
+        return matched.Select((ls, idx) => NewSimpleStage(tenantId, ls.MappedLegacyStage, ls.Code, ls.NameAr, ls.NameEn, ls.NameFr, idx)).ToList();
+    }
+
+    private static readonly ProductionStage[] ClassicStageOrder =
+        [ProductionStage.Design, ProductionStage.Milling, ProductionStage.Layering, ProductionStage.Glazing, ProductionStage.QC];
+
+    private static List<CaseStage> ClassicStages(Guid tenantId, CreateCaseRequest request)
+    {
+        IReadOnlyList<ProductionStage> selected = request.IsMockup
+            ? [ProductionStage.Design]
+            : request.Stages is { Count: > 0 } ? request.Stages.Distinct().OrderBy(s => (int)s).ToList() : ClassicStageOrder;
+
+        return selected.Select((s, idx) =>
+        {
+            var (ar, en, fr) = LegacyStageLabel(s);
+            return NewSimpleStage(tenantId, s, s.ToString().ToLowerInvariant(), ar, en, fr, idx);
+        }).ToList();
+    }
+
+    private static CaseStage NewSimpleStage(
+        Guid tenantId, ProductionStage stage, string code, string nameAr, string nameEn, string? nameFr, int index) => new()
+    {
+        TenantId = tenantId,
+        Stage = stage,
+        StageCode = code,
+        StageNameAr = nameAr,
+        StageNameEn = nameEn,
+        StageNameFr = nameFr,
+        SortOrder = index + 1,
+        IsMandatory = true,
+        AllowReturnToPrevious = true,
+        Status = StageStatus.NotStarted,
+    };
+
+    private static void AssignFirstStage(List<CaseStage> stages, AppUser? technician)
+    {
+        if (technician is null || stages.Count == 0) return;
+        var first = stages[0];
+        first.AssignedTechnicianId = technician.Id;
+        first.AssignedTechnicianName = technician.FullName;
+        first.Status = StageStatus.InProgress;
+        first.StartedAtUtc = DateTimeOffset.UtcNow;
+    }
+
+    private DentalCase NewDentalCase(
+        Guid tenantId, string caseNumber, CreateCaseRequest request, Doctor doctor, DoctorClinic? clinic,
+        LabService? primaryService, List<CaseItem> items, StagePlan plan, AppUser? initialTech, bool priceOverridden)
+    {
+        var (subtotal, discount, total) = CasePricingCalculator.ComputeTotals(items.Select(i => i.LineTotal), request.DiscountAmount);
+        var firstStage = plan.Stages.FirstOrDefault();
+        var units = items.Sum(i => i.UnitCount);
+        return new DentalCase
         {
             TenantId = tenantId,
             CaseNumber = caseNumber,
@@ -542,7 +559,9 @@ public sealed class CaseService(
             ImpressionMode = request.ImpressionMode,
             DeliveryMethod = DeliveryMethod.LabCourier,
             PickupAddress = string.IsNullOrWhiteSpace(request.PickupAddress) ? clinic?.Address ?? string.Empty : request.PickupAddress.Trim(),
-            DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(primaryService?.EstimatedDays ?? 3) : request.DueDateUtc,
+            DueDateUtc = request.DueDateUtc == default
+                ? DateTimeOffset.UtcNow.AddDays(primaryService?.EstimatedDays ?? DefaultTurnaroundDays)
+                : request.DueDateUtc,
             IsUrgent = request.IsUrgent,
             IsMockup = request.IsMockup,
             Notes = request.Notes?.Trim() ?? string.Empty,
@@ -554,17 +573,17 @@ public sealed class CaseService(
             TotalAmount = total,
             AdvanceDepositAmount = Math.Clamp(decimal.Round(request.AdvanceDepositAmount, 5, MidpointRounding.AwayFromZero), 0m, total),
             PriceOverriddenByUserId = priceOverridden ? currentUser.UserId : null,
-            WorkflowTemplateId = resolvedWorkflow?.Id,
-            WorkflowTemplateNameSnapshot = resolvedWorkflow?.NameAr,
-            WorkflowSnapshotJson = workflowSnapshotJson,
+            WorkflowTemplateId = plan.Workflow?.Id,
+            WorkflowTemplateNameSnapshot = plan.Workflow?.NameAr,
+            WorkflowSnapshotJson = plan.WorkflowSnapshotJson,
             CurrentDepartmentId = firstStage?.DepartmentId,
             CurrentDepartmentName = firstStage?.DepartmentName,
             CurrentStageCode = firstStage?.StageCode,
             CurrentStageNameAr = firstStage?.StageNameAr,
             CurrentStageNameEn = firstStage?.StageNameEn,
             CreatedByUserId = currentUser.UserId ?? Guid.Empty,
-            Items = builtItems,
-            Stages = builtStages,
+            Items = items,
+            Stages = plan.Stages,
             History =
             [
                 new CaseHistory
@@ -574,168 +593,41 @@ public sealed class CaseService(
                     ActorName = currentUser.FullName,
                     Action = "CaseCreated",
                     Details = initialTech is not null
-                        ? $"Registered {caseNumber} ({builtItems.Sum(i => i.UnitCount)} units) — Assigned directly to {initialTech.FullName}"
-                        : $"Registered {caseNumber} ({builtItems.Sum(i => i.UnitCount)} units)",
+                        ? $"Registered {caseNumber} ({units} units) — Assigned directly to {initialTech.FullName}"
+                        : $"Registered {caseNumber} ({units} units)",
                 },
             ],
         };
-
-        db.DentalCases.Add(entity);
-        await db.SaveChangesAsync(ct);
-        await cache.InvalidateDashboardAsync(tenantId, ct);
-        await cache.RemoveManyAsync(tenantId, [LabCacheKeys.DepartmentsActive, LabCacheKeys.DepartmentsAll], ct);
-
-        if (initialTech is not null)
-        {
-            await notifications.NotifyUserAsync(
-                tenantId,
-                initialTech.Id,
-                "Case",
-                entity.IsUrgent ? "Urgent" : "Info",
-                $"تم تعيين حالة جديدة لك: {entity.CaseNumber}",
-                $"المريض: {entity.PatientName} · {builtItems[0].ServiceNameSnapshotAr} ({builtItems.Sum(i => i.UnitCount)} وحدة) — بواسطة {currentUser.FullName}.",
-                "cases",
-                entity.Id.ToString(),
-                ct);
-        }
-
-        return await GetByIdAsync(entity.Id, ct);
     }
+
+    private Task NotifyAssignedTechnicianAsync(
+        Guid tenantId, AppUser technician, DentalCase entity, List<CaseItem> items, CancellationToken ct) =>
+        notifications.NotifyUserAsync(
+            tenantId,
+            technician.Id,
+            "Case",
+            entity.IsUrgent ? "Urgent" : "Info",
+            $"تم تعيين حالة جديدة لك: {entity.CaseNumber}",
+            $"المريض: {entity.PatientName} · {items[0].ServiceNameSnapshotAr} ({items.Sum(i => i.UnitCount)} وحدة) — بواسطة {currentUser.FullName}.",
+            "cases",
+            entity.Id.ToString(),
+            ct);
 
     public async Task<CaseDetailDto> UpdateAsync(Guid id, UpdateCaseRequest request, CancellationToken ct = default)
     {
         var entity = await db.DentalCases.Include(c => c.Items).FirstOrDefaultAsync(c => c.Id == id, ct)
                      ?? throw new NotFoundException(nameof(DentalCase), id);
-
         if (string.IsNullOrWhiteSpace(request.PatientName))
             throw new DomainRuleException("اسم المريض مطلوب.", "patient_required");
 
-        var doctorChanged = false;
-        if (request.DoctorId.HasValue && request.DoctorId.Value != Guid.Empty && request.DoctorId.Value != entity.DoctorId)
-        {
-            if (entity.InvoiceId.HasValue)
-                throw new ConflictException("لا يمكن تغيير الدكتور بعد إصدار الفاتورة — قم بإلغاء الفاتورة أولاً.", "case_invoiced");
-            var newDoctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == request.DoctorId.Value, ct)
-                            ?? throw new NotFoundException(nameof(Doctor), request.DoctorId.Value);
-            entity.DoctorId = newDoctor.Id;
-            doctorChanged = true;
-        }
+        var doctorChanged = await ChangeDoctorAsync(entity, request.DoctorId, ct);
+        ApplyCaseDetails(entity, request);
 
-        entity.ClinicId = request.ClinicId;
-        entity.PatientName = request.PatientName.Trim();
-        entity.ImpressionMode = request.ImpressionMode;
-        entity.DeliveryMethod = DeliveryMethod.LabCourier;
-        entity.PickupAddress = (request.PickupAddress ?? string.Empty).Trim();
-        entity.DueDateUtc = request.DueDateUtc;
-        entity.IsUrgent = request.IsUrgent;
-        if (request.IsMockup.HasValue) entity.IsMockup = request.IsMockup.Value;
-        entity.Notes = request.Notes?.Trim() ?? string.Empty;
-        if (request.ShadeDiagramImageBase64 is not null) entity.ShadeDiagramImageBase64 = request.ShadeDiagramImageBase64;
-        if (request.ShadeDiagramNotesJson is not null) entity.ShadeDiagramNotesJson = request.ShadeDiagramNotesJson;
-
-        List<CaseItem>? replacedItems = null;
-        if (request.Items is { Count: > 0 })
-        {
-            if (entity.InvoiceId.HasValue)
-                throw new ConflictException("لا يمكن تعديل التركيبات أو الأسنان بعد إصدار الفاتورة — قم بإلغاء الفاتورة أولاً.", "case_invoiced");
-
-            var distinctServiceIds = request.Items.Select(i => i.LabServiceId).Distinct().ToList();
-            var servicesById = await db.LabServices.AsNoTracking()
-                .Where(s => distinctServiceIds.Contains(s.Id))
-                .ToDictionaryAsync(s => s.Id, ct);
-            foreach (var sid in distinctServiceIds)
-            {
-                if (!servicesById.ContainsKey(sid))
-                    throw new NotFoundException(nameof(LabService), sid);
-            }
-
-            var resolvedPrices = await priceResolver.ResolveUnitPricesBatchAsync(entity.DoctorId, distinctServiceIds, ct);
-
-            var isFreeWarranty = entity.ParentCaseId.HasValue && entity.RemakeFaultParty == RemakeFaultParty.LabFault;
-            var previousItems = entity.Items.ToList();
-            db.CaseItems.RemoveRange(entity.Items);
-            replacedItems = [];
-
-            foreach (var input in request.Items)
-            {
-                var service = servicesById[input.LabServiceId];
-                var validTeeth = FdiToothValidator.ParseAndValidate(input.ToothNumbersCsv, service.UnitType);
-                var units = CasePricingCalculator.ComputeUnitCount(service.UnitType, validTeeth, input.ExplicitUnits);
-                var teethCsv = FdiToothValidator.FormatCsv(validTeeth);
-                var previous = previousItems.FirstOrDefault(i => i.LabServiceId == service.Id && i.ToothNumbersCsv == teethCsv)
-                               ?? previousItems.FirstOrDefault(i => i.LabServiceId == service.Id);
-                if (previous is not null) previousItems.Remove(previous);
-                var resolved = resolvedPrices[service.Id];
-                decimal unitPrice;
-                PriceSource source;
-                if (input.ManualUnitPriceOverride.HasValue)
-                {
-                    if (currentUser.Role is not (AppRoles.LabOwner or AppRoles.LabManager))
-                        throw new DomainRuleException("Only Lab Owner or Manager can manually override unit prices.", "price_override_denied");
-                    unitPrice = decimal.Round(Math.Max(0m, input.ManualUnitPriceOverride.Value), 5, MidpointRounding.AwayFromZero);
-                    source = PriceSource.ManualOverride;
-                }
-                else if (isFreeWarranty)
-                {
-                    unitPrice = 0m;
-                    source = PriceSource.ManualOverride;
-                }
-                else if (previous is not null && (!doctorChanged || previous.PriceSource == PriceSource.ManualOverride))
-                {
-                    // Same restoration: changing teeth or shade must not change the price already agreed.
-                    unitPrice = previous.UnitPrice;
-                    source = previous.PriceSource;
-                }
-                else
-                {
-                    unitPrice = resolved.UnitPrice;
-                    source = resolved.Source == nameof(PriceSource.DoctorCustom) ? PriceSource.DoctorCustom : PriceSource.LabDefault;
-                }
-                var lineTotal = decimal.Round(unitPrice * units, 5, MidpointRounding.AwayFromZero);
-
-                var newItem = new CaseItem
-                {
-                    TenantId = entity.TenantId,
-                    CaseId = entity.Id,
-                    LabServiceId = service.Id,
-                    CategorySnapshot = service.Category,
-                    MaterialSnapshot = service.Material ?? service.Category,
-                    ServiceNameSnapshotAr = service.NameAr,
-                    ServiceNameSnapshotEn = service.NameEn,
-                    ToothNumbersCsv = teethCsv,
-                    UnitCount = units,
-                    Shade = string.IsNullOrWhiteSpace(input.Shade) ? "A2" : input.Shade.Trim().ToUpperInvariant(),
-                    ShadeNotes = input.ShadeNotes?.Trim(),
-                    UnitPrice = unitPrice,
-                    PriceSource = source,
-                    LineTotal = lineTotal,
-                    OdontogramJson = string.IsNullOrWhiteSpace(input.OdontogramJson) ? null : input.OdontogramJson.Trim(),
-                };
-                db.CaseItems.Add(newItem);
-                replacedItems.Add(newItem);
-            }
-        }
-
-        var effectiveItems = replacedItems ?? entity.Items;
-        if (entity.InvoiceId is null)
-        {
-            var (subtotal, discount, total) = CasePricingCalculator.ComputeTotals(
-                effectiveItems.Select(i => i.LineTotal),
-                ShowMoney ? request.DiscountAmount : entity.DiscountAmount);
-            entity.Subtotal = subtotal;
-            entity.DiscountAmount = discount;
-            entity.TotalAmount = total;
-            // An editor who cannot see money submits zeros for it; keep the stored amounts.
-            if (ShowMoney && request.AdvanceDepositAmount.HasValue)
-                entity.AdvanceDepositAmount = Math.Clamp(decimal.Round(request.AdvanceDepositAmount.Value, 5, MidpointRounding.AwayFromZero), 0m, total);
-        }
-
-        if (request.Status.HasValue && request.Status.Value != entity.Status)
-        {
-            entity.Status = request.Status.Value;
-            if (entity.Status == CaseStatus.Completed) entity.CompletedAtUtc = DateTimeOffset.UtcNow;
-            if (entity.Status == CaseStatus.Delivered) entity.DeliveredAtUtc = DateTimeOffset.UtcNow;
-        }
+        var effectiveItems = request.Items is { Count: > 0 }
+            ? await ReplaceItemsAsync(entity, request.Items, doctorChanged, ct)
+            : entity.Items.ToList();
+        RecalculateTotals(entity, effectiveItems, request);
+        ApplyStatusChange(entity, request.Status);
 
         db.CaseHistories.Add(new CaseHistory
         {
@@ -750,6 +642,108 @@ public sealed class CaseService(
         await db.SaveChangesAsync(ct);
         await cache.InvalidateDashboardAsync(entity.TenantId, ct);
         return await GetByIdAsync(id, ct);
+    }
+
+    private async Task<bool> ChangeDoctorAsync(DentalCase entity, Guid? doctorId, CancellationToken ct)
+    {
+        if (doctorId is not { } id || id == Guid.Empty || id == entity.DoctorId) return false;
+        if (entity.InvoiceId.HasValue)
+            throw new ConflictException("لا يمكن تغيير الدكتور بعد إصدار الفاتورة — قم بإلغاء الفاتورة أولاً.", "case_invoiced");
+        if (!await db.Doctors.AnyAsync(d => d.Id == id, ct))
+            throw new NotFoundException(nameof(Doctor), id);
+        entity.DoctorId = id;
+        return true;
+    }
+
+    private static void ApplyCaseDetails(DentalCase entity, UpdateCaseRequest request)
+    {
+        entity.ClinicId = request.ClinicId;
+        entity.PatientName = request.PatientName.Trim();
+        entity.ImpressionMode = request.ImpressionMode;
+        entity.DeliveryMethod = DeliveryMethod.LabCourier;
+        entity.PickupAddress = (request.PickupAddress ?? string.Empty).Trim();
+        entity.DueDateUtc = request.DueDateUtc;
+        entity.IsUrgent = request.IsUrgent;
+        if (request.IsMockup.HasValue) entity.IsMockup = request.IsMockup.Value;
+        entity.Notes = request.Notes?.Trim() ?? string.Empty;
+        if (request.ShadeDiagramImageBase64 is not null) entity.ShadeDiagramImageBase64 = request.ShadeDiagramImageBase64;
+        if (request.ShadeDiagramNotesJson is not null) entity.ShadeDiagramNotesJson = request.ShadeDiagramNotesJson;
+    }
+
+    /// <summary>
+    /// Replaces the restorations. A line for a service the case already had keeps its agreed price (unless the
+    /// doctor changed), a free-warranty remake stays free, and an owner's manual price always wins.
+    /// </summary>
+    private async Task<List<CaseItem>> ReplaceItemsAsync(
+        DentalCase entity, IReadOnlyList<CaseItemInput> inputs, bool doctorChanged, CancellationToken ct)
+    {
+        if (entity.InvoiceId.HasValue)
+            throw new ConflictException("لا يمكن تعديل التركيبات أو الأسنان بعد إصدار الفاتورة — قم بإلغاء الفاتورة أولاً.", "case_invoiced");
+
+        var serviceIds = inputs.Select(i => i.LabServiceId).Distinct().ToList();
+        var servicesById = await LoadServicesAsync(serviceIds, ct);
+        var resolvedPrices = await priceResolver.ResolveUnitPricesBatchAsync(entity.DoctorId, serviceIds, ct);
+        var isFreeWarranty = entity.ParentCaseId.HasValue && entity.RemakeFaultParty == RemakeFaultParty.LabFault;
+
+        var previousItems = entity.Items.ToList();
+        db.CaseItems.RemoveRange(entity.Items);
+
+        var replaced = new List<CaseItem>();
+        foreach (var input in inputs)
+        {
+            var service = servicesById[input.LabServiceId];
+            var item = NewCaseItem(entity.TenantId, entity.Id, service, input, 0m, PriceSource.LabDefault);
+            var previous = TakePreviousLine(previousItems, service.Id, item.ToothNumbersCsv);
+
+            var (unitPrice, source) = input.ManualUnitPriceOverride is { } manual ? (ManualPrice(manual), PriceSource.ManualOverride)
+                : isFreeWarranty ? (0m, PriceSource.ManualOverride)
+                : previous is not null && (!doctorChanged || previous.PriceSource == PriceSource.ManualOverride)
+                    ? (previous.UnitPrice, previous.PriceSource)
+                : ResolvedPriceFor(resolvedPrices[service.Id]);
+            SetPrice(item, unitPrice, source);
+
+            db.CaseItems.Add(item);
+            replaced.Add(item);
+        }
+        return replaced;
+    }
+
+    /// <summary>The old line for the same service, preferring one with the same teeth; each old line is used once.</summary>
+    private static CaseItem? TakePreviousLine(List<CaseItem> previousItems, Guid serviceId, string teethCsv)
+    {
+        var previous = previousItems.FirstOrDefault(i => i.LabServiceId == serviceId && i.ToothNumbersCsv == teethCsv)
+                       ?? previousItems.FirstOrDefault(i => i.LabServiceId == serviceId);
+        if (previous is not null) previousItems.Remove(previous);
+        return previous;
+    }
+
+    private static void SetPrice(CaseItem item, decimal unitPrice, PriceSource source)
+    {
+        item.UnitPrice = unitPrice;
+        item.PriceSource = source;
+        item.LineTotal = decimal.Round(unitPrice * item.UnitCount, 5, MidpointRounding.AwayFromZero);
+    }
+
+    private void RecalculateTotals(DentalCase entity, IReadOnlyList<CaseItem> items, UpdateCaseRequest request)
+    {
+        if (entity.InvoiceId is not null) return;
+        // An editor who cannot see money submits zeros for it; keep the stored amounts.
+        var (subtotal, discount, total) = CasePricingCalculator.ComputeTotals(
+            items.Select(i => i.LineTotal),
+            ShowMoney ? request.DiscountAmount : entity.DiscountAmount);
+        entity.Subtotal = subtotal;
+        entity.DiscountAmount = discount;
+        entity.TotalAmount = total;
+        if (ShowMoney && request.AdvanceDepositAmount is { } deposit)
+            entity.AdvanceDepositAmount = Math.Clamp(decimal.Round(deposit, 5, MidpointRounding.AwayFromZero), 0m, total);
+    }
+
+    private static void ApplyStatusChange(DentalCase entity, CaseStatus? status)
+    {
+        if (status is not { } next || next == entity.Status) return;
+        entity.Status = next;
+        if (next == CaseStatus.Completed) entity.CompletedAtUtc = DateTimeOffset.UtcNow;
+        if (next == CaseStatus.Delivered) entity.DeliveredAtUtc = DateTimeOffset.UtcNow;
     }
 
     public async Task<CaseDetailDto> UpdateShadeDiagramAsync(
