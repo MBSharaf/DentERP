@@ -89,12 +89,16 @@ public static class ApiTestHelpers
     }
 
     /// <summary>POST as the seeded platform admin, without touching the client's own auth.</summary>
-    public static async Task<HttpResponseMessage> PlatformAdminPostAsync(HttpClient client, string url, object body)
+    public static Task<HttpResponseMessage> PlatformAdminPostAsync(HttpClient client, string url, object body) =>
+        PlatformAdminSendAsync(client, HttpMethod.Post, url, body);
+
+    /// <summary>Any request as the seeded platform admin, without touching the client's own auth.</summary>
+    public static async Task<HttpResponseMessage> PlatformAdminSendAsync(HttpClient client, HttpMethod method, string url, object? body = null)
     {
         for (var attempt = 0; ; attempt++)
         {
             var token = await PlatformAdminTokenAsync(client, forceNew: attempt > 0);
-            using var req = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
+            using var req = new HttpRequestMessage(method, url) { Content = body is null ? null : JsonContent.Create(body) };
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             var res = await client.SendAsync(req);
             if (res.StatusCode == System.Net.HttpStatusCode.Unauthorized && attempt == 0)

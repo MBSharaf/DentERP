@@ -410,7 +410,8 @@ public interface IPlatformControlService
     Task<PromoCodeDto> CreatePromoCodeAsync(UpsertPromoCodeRequest request, CancellationToken ct = default);
     Task<PromoCodeDto> TogglePromoCodeAsync(Guid id, bool isActive, CancellationToken ct = default);
     Task DeletePromoCodeAsync(Guid id, CancellationToken ct = default);
-    Task<PromoValidationResultDto> ValidatePromoForLabAsync(string code, string planCode, CancellationToken ct = default);
+    /// <param name="basePriceEgp">The price the lab pays before the promo; defaults to the catalog price.</param>
+    Task<PromoValidationResultDto> ValidatePromoForLabAsync(string code, string planCode, CancellationToken ct = default, decimal? basePriceEgp = null);
 
     // Platform Broadcast Announcements
     Task<IReadOnlyList<PlatformAnnouncementDto>> ListAnnouncementsAsync(CancellationToken ct = default);

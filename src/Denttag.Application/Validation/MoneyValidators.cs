@@ -70,3 +70,20 @@ public sealed class RecordPaymentRequestValidator : AbstractValidator<RecordPaym
         RuleFor(x => x.ChequeBankName).MaximumLength(FieldLimits.Reference);
     }
 }
+
+public sealed class UpsertPlanPriceRequestValidator : AbstractValidator<Denttag.Application.Pricing.UpsertPlanPriceRequest>
+{
+    private const int CurrencyLength = 3;
+    private const int MaxCountryLength = 7;
+
+    public UpsertPlanPriceRequestValidator()
+    {
+        RuleFor(x => x.PlanCode).NotEmpty().WithMessage("اختار الباقة.");
+        RuleFor(x => x.CountryCode).NotEmpty().WithMessage("اكتب كود الدولة (EG أو SA أو DEFAULT).")
+            .MaximumLength(MaxCountryLength)
+            .Must(c => c.Trim().ToUpperInvariant() == "DEFAULT" || c.Trim().Length == 2).WithMessage("كود الدولة حرفين (EG) أو DEFAULT.");
+        RuleFor(x => x.Currency).NotEmpty().Length(CurrencyLength).WithMessage("العملة 3 حروف (EGP، SAR، USD).")
+            .Must(c => c.All(char.IsAsciiLetter)).WithMessage("العملة حروف إنجليزي بس.");
+        RuleFor(x => x.Amount).GreaterThan(0m).WithMessage("السعر لازم يكون أكبر من صفر.");
+    }
+}

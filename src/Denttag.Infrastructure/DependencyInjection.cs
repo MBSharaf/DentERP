@@ -1,3 +1,5 @@
+using Denttag.Infrastructure.Pricing;
+using Denttag.Application.Pricing;
 using Denttag.Application.System;
 using Microsoft.AspNetCore.DataProtection;
 using System.Text;
@@ -144,6 +146,11 @@ public static class DependencyInjection
 
         services.AddScoped<JwtTokenService>();
         services.AddScoped<ISystemStatusService, SystemStatusService>();
+        services.Configure<GeoIpOptions>(configuration.GetSection(GeoIpOptions.SectionName));
+        services.AddScoped<IUserLocationContext, UserLocationContext>();
+        services.AddHttpClient<IGeoIpLookup, HttpGeoIpLookup>();
+        services.AddSingleton<PlanPriceCacheSignal>();
+        services.AddScoped<IPlanPricingService, PlanPricingService>();
         services.AddScoped<ISystemErrorLog, SystemErrorLogWriter>();
         services.AddScoped<IRequestGuardReader, RequestGuardReader>();
         services.AddScoped<IAuthService, AuthService>();

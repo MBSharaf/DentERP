@@ -23,7 +23,8 @@ public sealed class SubscriptionCheckoutService(
     ICurrentUser currentUser,
     UserManager<AppUser> userManager,
     IPlatformControlService platform,
-    INotificationService notifications) : ISubscriptionCheckoutService
+    INotificationService notifications,
+    Denttag.Application.Pricing.IPlanPricingService pricing) : ISubscriptionCheckoutService
 {
     private const string AllStatuses = "All";
 
@@ -42,11 +43,14 @@ public sealed class SubscriptionCheckoutService(
         if (await db.SubscriptionCheckouts.AnyAsync(c => c.TenantId == tenantId && c.Status == CheckoutStatus.Pending, ct))
             throw new DomainRuleException("عندك دفعة لسه بنراجعها. استنى تأكيدها قبل ما تبعت دفعة تانية.", "payment_already_pending");
 
+        // The price follows the lab's registered country, never the visitor's IP, so a VPN cannot lower it.
+        plan = plan with { PriceEgp = await LabPriceEgpAsync(plan.Code, lab.CountryCode, ct) };
+
         decimal discount = 0m;
         string? promoCode = null;
         if (!string.IsNullOrWhiteSpace(request.PromoCode))
         {
-            var promo = await platform.ValidatePromoForLabAsync(request.PromoCode, plan.Code, ct);
+            var promo = await platform.ValidatePromoForLabAsync(request.PromoCode, plan.Code, ct, plan.PriceEgp);
             if (!promo.IsValid)
                 throw new DomainRuleException(promo.ErrorAr ?? "كود الخصم غير صالح.", "invalid_promo");
             discount = promo.DiscountAmountEgp;
@@ -67,6 +71,16 @@ public sealed class SubscriptionCheckoutService(
             "platform-finance", checkout.Id.ToString(), ct);
 
         return MapStatus(checkout, null);
+    }
+
+    /// <summary>Payments are taken by InstaPay and Egyptian wallets, so only an EGP price can be paid here.</summary>
+    private async Task<decimal> LabPriceEgpAsync(string planCode, string labCountry, CancellationToken ct)
+    {
+        var quote = await pricing.ResolveAsync(planCode, labCountry, ct)
+                    ?? throw new DomainRuleException("الباقة دي مش متاحة لدولة المعمل حالياً.", "plan_not_priced");
+        if (!string.Equals(quote.Currency, PlanPrice.DefaultCurrency, StringComparison.OrdinalIgnoreCase))
+            throw new DomainRuleException($"الدفع بعملة {quote.Currency} لسه مش متاح. تواصل مع فريق دنت تاج.", "payment_currency_unsupported");
+        return quote.Amount;
     }
 
     public async Task<CheckoutStatusDto> GetMyCheckoutAsync(Guid checkoutId, CancellationToken ct = default)

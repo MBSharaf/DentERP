@@ -153,6 +153,10 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+// The visitor's country is only needed by the public price list.
+app.UseWhen(
+    ctx => ctx.Request.Path.StartsWithSegments("/api/v1/pricing"),
+    branch => branch.UseMiddleware<Denttag.Api.Middleware.UserLocationMiddleware>());
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseExceptionHandler();
 

@@ -27,7 +27,8 @@ public sealed class PlatformControlService(
     INotificationService notifications,
     IConfiguration configuration,
     IHostEnvironment hostEnvironment,
-    ILogger<PlatformControlService> logger) : IPlatformControlService
+    ILogger<PlatformControlService> logger,
+    Denttag.Application.Pricing.IPlanPricingService pricing) : IPlatformControlService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -564,11 +565,13 @@ public sealed class PlatformControlService(
         await db.SaveChangesAsync(ct);
     }
 
-    public async Task<PromoValidationResultDto> ValidatePromoForLabAsync(string code, string planCode, CancellationToken ct = default)
+    public async Task<PromoValidationResultDto> ValidatePromoForLabAsync(string code, string planCode, CancellationToken ct = default, decimal? basePriceEgp = null)
     {
         var plan = SubscriptionPlanCatalog.FindPaidPlan(planCode);
         if (plan is null)
             return new PromoValidationResultDto(false, "الباقة غير صالحة.", null, 0m, 0m, 0m);
+        var labPrice = basePriceEgp ?? await LabCountryPriceEgpAsync(plan.Code, ct);
+        if (labPrice is { } price) plan = plan with { PriceEgp = price };
 
         var normalized = code.Trim().ToUpperInvariant();
         var promo = await db.PromoCodes.AsNoTracking().FirstOrDefaultAsync(p => p.Code == normalized, ct);
@@ -591,6 +594,17 @@ public sealed class PlatformControlService(
         var finalPrice = Math.Max(0m, plan.PriceEgp - discount);
 
         return new PromoValidationResultDto(true, null, promo.Code, plan.PriceEgp, discount, finalPrice);
+    }
+
+    /// <summary>The signed-in lab's EGP price for a plan, so a promo is worked out on what the lab actually pays.</summary>
+    private async Task<decimal?> LabCountryPriceEgpAsync(string planCode, CancellationToken ct)
+    {
+        if (currentUser.TenantId is not { } tenantId) return null;
+        var country = await db.Laboratories.AsNoTracking().Where(l => l.Id == tenantId).Select(l => l.CountryCode).FirstOrDefaultAsync(ct);
+        var quote = country is null ? null : await pricing.ResolveAsync(planCode, country, ct);
+        return quote is not null && string.Equals(quote.Currency, PlanPrice.DefaultCurrency, StringComparison.OrdinalIgnoreCase)
+            ? quote.Amount
+            : null;
     }
 
     public async Task<IReadOnlyList<PlatformAnnouncementDto>> ListAnnouncementsAsync(CancellationToken ct = default)

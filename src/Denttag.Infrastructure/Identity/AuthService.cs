@@ -27,7 +27,8 @@ public sealed class AuthService(
     IMemoryCache cache,
     IEmailSender emailSender,
     IOptions<EmailOptions> emailOptions,
-    ILogger<AuthService> logger) : IAuthService
+    ILogger<AuthService> logger,
+    Denttag.Application.Pricing.IPlanPricingService pricing) : IAuthService
 {
     private const int MaxFinancePinFailures = 5;
     private const int ResetCodeValidMinutes = 30;
@@ -729,7 +730,7 @@ public sealed class AuthService(
                 .Take(10)
                 .ToListAsync(ct);
 
-            subscription = MapSubscription(lab, latestGrace, recentPayments);
+            subscription = MapSubscription(lab, latestGrace, recentPayments, await LabPlanPricesEgpAsync(lab.CountryCode, ct));
         }
 
         return new CurrentUserDto(
@@ -828,10 +829,24 @@ public sealed class AuthService(
         }
     }
 
+    /// <summary>What the lab would pay for each plan in its own country (EGP only, as checkout takes EGP).</summary>
+    private async Task<IReadOnlyDictionary<string, decimal>> LabPlanPricesEgpAsync(string labCountry, CancellationToken ct)
+    {
+        var prices = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase);
+        foreach (var plan in SubscriptionPlanCatalog.PaidPlans)
+        {
+            var quote = await pricing.ResolveAsync(plan.Code, labCountry, ct);
+            if (quote is not null && string.Equals(quote.Currency, PlanPrice.DefaultCurrency, StringComparison.OrdinalIgnoreCase))
+                prices[plan.Code] = quote.Amount;
+        }
+        return prices;
+    }
+
     internal static TenantSubscriptionDto MapSubscription(
         Laboratory lab,
         SubscriptionGraceRequest? latestGrace = null,
-        IReadOnlyList<SubscriptionPayment>? paymentHistory = null)
+        IReadOnlyList<SubscriptionPayment>? paymentHistory = null,
+        IReadOnlyDictionary<string, decimal>? labPricesEgp = null)
     {
         var now = DateTimeOffset.UtcNow;
         var remaining = lab.SubscriptionEndsAtUtc - now;
@@ -865,6 +880,7 @@ public sealed class AuthService(
 
         var offerEndsAtUtc = SubscriptionPlanCatalog.FlashSaleEndsAt(DateTimeOffset.UtcNow);
         var plans = SubscriptionPlanCatalog.PaidPlans
+            .Select(p => labPricesEgp is not null && labPricesEgp.TryGetValue(p.Code, out var labPrice) ? p with { PriceEgp = labPrice } : p)
             .Select(p => new SubscriptionPlanDto(
                 p.Code, p.NameAr, p.NameEn, p.DurationDays, p.Months, p.PriceEgp, p.SavingsEgp, p.BadgeAr, p.BadgeEn,
                 p.BasePriceEgp, p.DiscountPercent, p.PaidMonths, p.FreeMonths, offerEndsAtUtc))
