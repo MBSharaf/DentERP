@@ -109,6 +109,8 @@ public sealed class CaseFilterQuery : PagedQuery
     public Guid? AssignedTechnicianId { get; set; }
     /// <summary>all | uninvoiced | invoiced</summary>
     public string? BillingState { get; set; }
+    /// <summary>Only cases still in the lab: received, in production, ready for delivery or remake.</summary>
+    public bool ActiveOnly { get; set; }
 }
 
 public sealed record CaseItemDto(

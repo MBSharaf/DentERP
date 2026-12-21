@@ -128,6 +128,9 @@ public sealed partial class CaseService(
 
         if (query.DoctorId.HasValue) q = q.Where(c => c.DoctorId == query.DoctorId.Value);
         if (query.Status.HasValue) q = q.Where(c => c.Status == query.Status.Value);
+        if (query.ActiveOnly)
+            q = q.Where(c => c.Status == CaseStatus.Received || c.Status == CaseStatus.InProduction ||
+                             c.Status == CaseStatus.ReadyForDelivery || c.Status == CaseStatus.Remake);
         if (query.UrgentOnly) q = q.Where(c => c.IsUrgent);
         if (query.FromDate.HasValue) q = q.Where(c => c.CreatedAtUtc >= query.FromDate.Value);
         if (query.ToDate.HasValue) q = q.Where(c => c.CreatedAtUtc <= query.ToDate.Value);

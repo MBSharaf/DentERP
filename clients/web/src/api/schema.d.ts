@@ -636,6 +636,7 @@ export interface paths {
                     UrgentOnly?: boolean;
                     AssignedTechnicianId?: string;
                     BillingState?: string;
+                    ActiveOnly?: boolean;
                     Page?: number | string;
                     PageSize?: number | string;
                     SortBy?: string;
