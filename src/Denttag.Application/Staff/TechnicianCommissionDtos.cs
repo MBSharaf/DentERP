@@ -1,3 +1,4 @@
+using Denttag.Domain.Enums;
 using Denttag.Domain.Entities;
 
 namespace Denttag.Application.Staff;
@@ -14,7 +15,7 @@ public sealed record TechnicianCompensationConfigDto(
     decimal RemakePenaltyValue,
     string? Notes,
     decimal WeeklySalary = 0m,
-    string Role = "Technician",
+    string Role = AppRoles.Technician,
     bool IsActive = true,
     string? Phone = null);
 
@@ -57,7 +58,7 @@ public sealed record TechnicianProductivityRowDto(
     Guid? ExistingSettlementId,
     IReadOnlyList<TechnicianServiceBreakdownDto> ServiceBreakdown,
     decimal WeeklySalary = 0m,
-    string Role = "Technician",
+    string Role = AppRoles.Technician,
     bool IsActive = true,
     string? Phone = null,
     int ActiveCasesCount = 0);

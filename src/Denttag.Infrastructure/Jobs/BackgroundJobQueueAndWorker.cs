@@ -87,7 +87,10 @@ public sealed class BackgroundJobStore
                 if (Records.TryRemove(kv.Key, out var removed) && !string.IsNullOrEmpty(removed.ResultFilePath))
                 {
                     try { if (File.Exists(removed.ResultFilePath)) File.Delete(removed.ResultFilePath); }
-                    catch { /* best effort cleanup */ }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        /* best effort: the temp folder is cleared by the OS as well */
+                    }
                 }
             }
         }

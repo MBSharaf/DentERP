@@ -21,12 +21,12 @@ public static class DemoDataSeeder
 {
     private static readonly SemaphoreSlim SeedLock = new(1, 1);
 
-    public static async Task SeedDevelopmentLabsAsync(IServiceProvider serviceProvider)
+    public static async Task SeedDevelopmentLabsAsync(IServiceProvider serviceProvider, CancellationToken ct = default)
     {
         await SeedLock.WaitAsync();
         try
         {
-            await SeedInternalAsync(serviceProvider);
+            await SeedInternalAsync(serviceProvider, ct);
         }
         finally
         {
@@ -34,7 +34,7 @@ public static class DemoDataSeeder
         }
     }
 
-    private static async Task SeedInternalAsync(IServiceProvider serviceProvider)
+    private static async Task SeedInternalAsync(IServiceProvider serviceProvider, CancellationToken ct)
     {
         using var scope = serviceProvider.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -148,7 +148,7 @@ public static class DemoDataSeeder
                 var paySvc = scope.ServiceProvider.GetRequiredService<IPaymentService>();
                 var expSvc = scope.ServiceProvider.GetRequiredService<IExpenseService>();
 
-                var services = await db.LabServices.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync();
+                var services = await db.LabServices.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync(ct);
                 var emax = services.First(s => s.NameEn.Contains("E.max Press"));
                 var zircMono = services.First(s => s.NameEn.Contains("Zirconia Monolithic"));
                 var zircLayer = services.First(s => s.NameEn.Contains("Zirconia Layered"));
@@ -278,7 +278,7 @@ public static class DemoDataSeeder
                 var activeStages = await db.CaseStages
                     .Include(s => s.Case).ThenInclude(c => c!.Items)
                     .Where(s => s.AssignedTechnicianId == null && s.Status != StageStatus.Completed)
-                    .ToListAsync();
+                    .ToListAsync(ct);
 
                 foreach (var st in activeStages)
                 {
@@ -303,7 +303,7 @@ public static class DemoDataSeeder
             }
 
             // Seed realistic Warehouse Materials, Suppliers & Purchases (Paid + Credit Debt) if empty
-            if (!await db.Suppliers.AnyAsync())
+            if (!await db.Suppliers.AnyAsync(ct))
             {
                 var supIvoclar = await invSvc.UpsertSupplierAsync(null, new UpsertSupplierRequest(
                     "شركة إيفوكلار مصر (Ivoclar Egypt)", "01001112233", "مصر الجديدة، القاهرة", "مورد قوالب إيماكس وبلوكات زيركون"));
@@ -359,7 +359,7 @@ public static class DemoDataSeeder
             {
                 var doctorSvc = scope.ServiceProvider.GetRequiredService<IDoctorService>();
                 var caseSvc = scope.ServiceProvider.GetRequiredService<ICaseService>();
-                var services = await db.LabServices.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync();
+                var services = await db.LabServices.Where(s => s.IsActive).OrderBy(s => s.SortOrder).ToListAsync(ct);
                 var zirc = services.First(s => s.NameEn.Contains("Zirconia Monolithic"));
 
                 var dr = await doctorSvc.CreateAsync(new UpsertDoctorRequest(
@@ -377,7 +377,7 @@ public static class DemoDataSeeder
         // 4. Ensure all existing demo labs carry the standard 2,000 EGP/month plan & valid trial start date
         var labsToNormalize = await db.Laboratories
             .Where(l => l.MonthlySubscriptionPrice <= 0 || l.TrialStartedAtUtc == default || string.IsNullOrEmpty(l.SubscriptionPlanCode))
-            .ToListAsync();
+            .ToListAsync(ct);
         if (labsToNormalize.Count > 0)
         {
             foreach (var l in labsToNormalize)
@@ -389,13 +389,13 @@ public static class DemoDataSeeder
                     l.SubscriptionPlan = SubscriptionPlanCatalog.DescribePlan(l.SubscriptionPlanCode, l.MonthlySubscriptionPrice).NameAr;
                 if (l.TrialStartedAtUtc == default) l.TrialStartedAtUtc = l.CreatedAtUtc;
             }
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
         }
 
         // 5. Seed Platform Control Center defaults (Promo Codes & Active Announcement)
         using (tenantContext.BeginScope(null, isPlatformAdmin: true))
         {
-            if (!await db.PromoCodes.AnyAsync())
+            if (!await db.PromoCodes.AnyAsync(ct))
             {
                 db.PromoCodes.AddRange(
                     new PromoCode
@@ -424,10 +424,10 @@ public static class DemoDataSeeder
                         IsActive = true,
                         CreatedByName = "صاحب المشروع (CEO)",
                     });
-                await db.SaveChangesAsync();
+                await db.SaveChangesAsync(ct);
             }
 
-            if (!await db.PlatformAnnouncements.AnyAsync())
+            if (!await db.PlatformAnnouncements.AnyAsync(ct))
             {
                 db.PlatformAnnouncements.Add(new PlatformAnnouncement
                 {
@@ -439,7 +439,7 @@ public static class DemoDataSeeder
                     ExpiresAtUtc = DateTimeOffset.UtcNow.AddDays(30),
                     CreatedByName = "صاحب المشروع (CEO)",
                 });
-                await db.SaveChangesAsync();
+                await db.SaveChangesAsync(ct);
             }
 
             // 5d. Ensure at least 1 Pending Grace Request exists for live CEO/Admin review
@@ -461,12 +461,12 @@ public static class DemoDataSeeder
                         Reason = "بانتظار تحصيل مستحقات العيادات وسيتم تحويل اشتراك الـ 6 شهور خلال 5 أيام.",
                         Status = GraceRequestStatus.Pending,
                     });
-                    await db.SaveChangesAsync();
+                    await db.SaveChangesAsync(ct);
                 }
             }
 
             // 5e. Seed 1 realistic Support Ticket from Lab 1 if empty
-            if (!await db.SupportTickets.AnyAsync())
+            if (!await db.SupportTickets.AnyAsync(ct))
             {
                 var lab1Entity = await db.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == lab1Id);
                 var owner1 = await userManager.FindByEmailAsync("owner@nilelab.eg");
@@ -486,7 +486,7 @@ public static class DemoDataSeeder
                         Description = "السلام عليكم، نحتاج مساعدة الدعم الفني لضبط مقاسات الطباعة السريعة لتذكرة المعمل A5 داخل غرفة الاستلام.",
                         Status = SupportTicketStatus.Open,
                     });
-                    await db.SaveChangesAsync();
+                    await db.SaveChangesAsync(ct);
                 }
             }
 
@@ -524,7 +524,7 @@ public static class DemoDataSeeder
                         BodyAr = "استفسار حول ربط طابعة الباركود بتذكرة المعمل A5.",
                         ActionRoute = "platform-tickets",
                     });
-                await db.SaveChangesAsync();
+                await db.SaveChangesAsync(ct);
             }
         }
 
@@ -535,7 +535,7 @@ public static class DemoDataSeeder
             var porcelainUser = await userManager.FindByEmailAsync("porcelain@nilelab.eg");
             if (!hasRemake && porcelainUser is not null)
             {
-                var firstCase = await db.DentalCases.OrderBy(c => c.CreatedAtUtc).FirstOrDefaultAsync();
+                var firstCase = await db.DentalCases.OrderBy(c => c.CreatedAtUtc).FirstOrDefaultAsync(ct);
                 if (firstCase is not null)
                 {
                     var caseSvc = scope.ServiceProvider.GetRequiredService<ICaseService>();
@@ -579,7 +579,7 @@ public static class DemoDataSeeder
                     Notes = "محاسبة بالوحدة 55 ج.م للوحدة CAD/CAM",
                 });
             }
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
         }
 
         // Backfill NormalizedPhonePrimary & verification flags ONLY on seeded labs that actually need it
@@ -589,11 +589,11 @@ public static class DemoDataSeeder
         var seededLabIds = await userManager.Users
             .Where(u => u.TenantId != null && u.Email != null && seededOwnerEmails.Contains(u.Email))
             .Select(u => u.TenantId!.Value)
-            .ToListAsync();
+            .ToListAsync(ct);
         var labsToPatch = await db.Laboratories
             .Where(l => seededLabIds.Contains(l.Id))
             .Where(l => l.NormalizedPhonePrimary == null || l.TermsAcceptedAtUtc == null || !l.IsPhoneVerified)
-            .ToListAsync();
+            .ToListAsync(ct);
         if (labsToPatch.Count > 0)
         {
             var usedPhones = await db.Laboratories
@@ -618,7 +618,7 @@ public static class DemoDataSeeder
             }
             try
             {
-                await db.SaveChangesAsync();
+                await db.SaveChangesAsync(ct);
             }
             catch (DbUpdateConcurrencyException)
             {

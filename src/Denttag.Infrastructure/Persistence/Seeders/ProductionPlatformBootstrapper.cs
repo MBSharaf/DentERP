@@ -16,7 +16,7 @@ namespace Denttag.Infrastructure.Persistence.Seeders;
 /// </summary>
 public static class ProductionPlatformBootstrapper
 {
-    public static async Task InitializeAsync(IServiceProvider rootServices, IConfiguration configuration)
+    public static async Task InitializeAsync(IServiceProvider rootServices, IConfiguration configuration, CancellationToken ct = default)
     {
         using var scope = rootServices.CreateScope();
         var sp = scope.ServiceProvider;
@@ -33,7 +33,7 @@ public static class ProductionPlatformBootstrapper
         // Backfill NormalizedPhonePrimary on legacy rows cleanly
         var labsMissingNorm = await db.Laboratories
             .Where(l => l.NormalizedPhonePrimary == null && l.PhonePrimary != "")
-            .ToListAsync();
+            .ToListAsync(ct);
         if (labsMissingNorm.Count > 0)
         {
             var used = await db.Laboratories
@@ -46,7 +46,7 @@ public static class ProductionPlatformBootstrapper
                 if (!string.IsNullOrEmpty(norm) && used.Add(norm))
                     lab.NormalizedPhonePrimary = norm;
             }
-            await db.SaveChangesAsync();
+            await db.SaveChangesAsync(ct);
         }
 
         // Bootstrap initial CEO from environment variables ONLY if zero PlatformAdmin accounts exist

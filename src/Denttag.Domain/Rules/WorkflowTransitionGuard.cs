@@ -22,7 +22,7 @@ public static class WorkflowTransitionGuard
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList() ?? [];
         }
-        catch
+        catch (JsonException)
         {
             return [];
         }

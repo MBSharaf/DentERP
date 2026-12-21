@@ -102,6 +102,23 @@ internal static class PdfKit
             t.Cell().Padding(2).AlignLeft().Text(q.LowerLeft).FontSize(fontSize).Bold();
         });
     }
+
+    /// <summary>"Label: value" on one line, with the value optionally bold.</summary>
+    public static void Pair(ColumnDescriptor col, string label, string value, bool bold = false) =>
+        col.Item().Text(text =>
+        {
+            text.Span($"{label}: ").FontColor(InkMuted);
+            var v = text.Span(value);
+            if (bold) v.Bold();
+        });
+
+    /// <summary>A small dated tile; the highlighted one is dark.</summary>
+    public static void DateBox(IContainer container, string label, string value, bool highlight) =>
+        container.Background(highlight ? Charcoal : TealTint).CornerRadius(4).Padding(5).Column(d =>
+        {
+            d.Item().Text(label).FontSize(7.5f).FontColor(highlight ? "#D9DEE3" : TealInk);
+            d.Item().Text(value).FontSize(9.5f).Bold().FontColor(highlight ? Paper : Charcoal);
+        });
 }
 
 /// <summary>Groups FDI tooth numbers (permanent and primary, single values or ranges like 11-14) into Palmer quadrants.</summary>

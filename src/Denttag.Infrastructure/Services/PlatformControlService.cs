@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -25,7 +26,8 @@ public sealed class PlatformControlService(
     IFileStorageService fileStorage,
     INotificationService notifications,
     IConfiguration configuration,
-    IHostEnvironment hostEnvironment) : IPlatformControlService
+    IHostEnvironment hostEnvironment,
+    ILogger<PlatformControlService> logger) : IPlatformControlService
 {
     private static readonly JsonSerializerOptions JsonOpts = new(JsonSerializerDefaults.Web);
 
@@ -478,12 +480,16 @@ public sealed class PlatformControlService(
                 long bytes = 0;
                 foreach (var f in Directory.EnumerateFiles(resolvedStorage, "*", SearchOption.AllDirectories))
                 {
-                    try { bytes += new FileInfo(f).Length; } catch { /* ignore transient lock */ }
+                    try { bytes += new FileInfo(f).Length; }
+                    catch (IOException) { /* file removed or locked while counting */ }
                 }
                 storageUsedMb = Math.Round(bytes / (1024d * 1024d), 2);
             }
         }
-        catch { /* non-fatal on restricted FS */ }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            logger.LogWarning(ex, "Storage size could not be read from {StoragePath}", resolvedStorage);
+        }
 
         DateTimeOffset? lastBackupAt = null;
         string? lastBackupFile = null;
@@ -508,7 +514,10 @@ public sealed class PlatformControlService(
                 break;
             }
         }
-        catch { /* ignore malformed status file */ }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            logger.LogWarning(ex, "The last-backup status file could not be read");
+        }
 
         var secSummary = "JWT + Refresh Rotation + PBKDF2 + Rate Limiting + Security Headers + Multi-Tenant Global Filters + 50MB Magic-Byte Upload Guard";
 

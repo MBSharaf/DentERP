@@ -517,7 +517,7 @@ public sealed class TechnicianCommissionService(
         {
             return JsonSerializer.Deserialize<Dictionary<string, decimal>>(json, JsonOpts) ?? [];
         }
-        catch
+        catch (JsonException)
         {
             return [];
         }

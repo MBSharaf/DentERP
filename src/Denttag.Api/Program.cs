@@ -158,7 +158,7 @@ app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {
-    await DemoDataSeeder.SeedDevelopmentLabsAsync(app.Services);
+    await DemoDataSeeder.SeedDevelopmentLabsAsync(app.Services, app.Lifetime.ApplicationStopping);
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {
@@ -167,7 +167,7 @@ if (app.Environment.IsDevelopment())
 }
 else
 {
-    await ProductionPlatformBootstrapper.InitializeAsync(app.Services, app.Configuration);
+    await ProductionPlatformBootstrapper.InitializeAsync(app.Services, app.Configuration, app.Lifetime.ApplicationStopping);
     app.UseHsts();
     app.UseHttpsRedirection();
 }

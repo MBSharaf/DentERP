@@ -748,7 +748,7 @@ public sealed class NotificationService(
         {
             return JsonSerializer.Deserialize<List<string>>(json, JsonOpts) ?? ["*"];
         }
-        catch
+        catch (JsonException)
         {
             return ["*"];
         }

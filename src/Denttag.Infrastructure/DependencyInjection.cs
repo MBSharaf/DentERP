@@ -1,3 +1,4 @@
+using Denttag.Application.System;
 using Microsoft.AspNetCore.DataProtection;
 using System.Text;
 using Denttag.Application.Abstractions;
@@ -142,6 +143,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantDataSeeder, DefaultChartOfAccountsSeeder>();
 
         services.AddScoped<JwtTokenService>();
+        services.AddScoped<ISystemStatusService, SystemStatusService>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<ITenantOnboardingService, TenantOnboardingService>();
         services.AddScoped<IOwnerLabService, OwnerLabService>();

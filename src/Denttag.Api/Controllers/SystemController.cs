@@ -1,6 +1,5 @@
 using System.Reflection;
 using Denttag.Application.System;
-using Denttag.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Denttag.Api.Controllers;
@@ -9,14 +8,14 @@ namespace Denttag.Api.Controllers;
 [Route("api/v1/system")]
 [Produces("application/json")]
 public sealed class SystemController(
-    AppDbContext dbContext,
+    ISystemStatusService systemStatus,
     IHostEnvironment environment) : ControllerBase
 {
     [HttpGet("info")]
     [ProducesResponseType(typeof(SystemInfoDto), StatusCodes.Status200OK)]
     public async Task<ActionResult<SystemInfoDto>> GetInfo(CancellationToken cancellationToken)
     {
-        var canConnect = await dbContext.Database.CanConnectAsync(cancellationToken);
+        var canConnect = await systemStatus.CanReachDatabaseAsync(cancellationToken);
         var version = Assembly.GetExecutingAssembly()
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
             ?? "1.0.0";

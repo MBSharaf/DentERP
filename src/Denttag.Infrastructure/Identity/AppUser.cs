@@ -63,7 +63,7 @@ public sealed class AppUser : IdentityUser<Guid>
                     return parsed;
                 }
             }
-            catch { /* fall back to role defaults */ }
+            catch (JsonException) { /* unreadable saved permissions: fall back to role defaults */ }
         }
 
         return DefaultPermissionsForRole(Role, CanViewPrices);
@@ -134,7 +134,7 @@ public sealed class AppUser : IdentityUser<Guid>
                 if (parsed is not null)
                     return parsed with { MaxGraceApprovalDays = Math.Clamp(parsed.MaxGraceApprovalDays, 1, 7) };
             }
-            catch { /* fall back to role defaults */ }
+            catch (JsonException) { /* unreadable saved permissions: fall back to role defaults */ }
         }
 
         return DefaultPlatformPermissionsForRole(Role);

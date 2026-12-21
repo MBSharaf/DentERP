@@ -179,14 +179,6 @@ internal static class ReceiptPdf
         });
     }).GeneratePdf();
 
-    private static void Pair(ColumnDescriptor col, string label, string value, bool bold = false) =>
-        col.Item().Text(text =>
-        {
-            text.Span($"{label}: ").FontColor(InkMuted);
-            var v = text.Span(value);
-            if (bold) v.Bold();
-        });
-
     private static void RowPair(ColumnDescriptor col, string label, string value, bool bold = false) =>
         col.Item().Row(r =>
         {

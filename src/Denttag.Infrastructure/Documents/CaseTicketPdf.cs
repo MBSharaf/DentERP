@@ -121,18 +121,4 @@ internal static class CaseTicketPdf
         row.ConstantItem(4);
     }
 
-    private static void Pair(ColumnDescriptor col, string label, string value, bool bold = false) =>
-        col.Item().Text(text =>
-        {
-            text.Span($"{label}: ").FontColor(InkMuted);
-            var v = text.Span(value);
-            if (bold) v.Bold();
-        });
-
-    private static void DateBox(IContainer container, string label, string value, bool highlight) =>
-        container.Background(highlight ? Charcoal : TealTint).CornerRadius(4).Padding(5).Column(d =>
-        {
-            d.Item().Text(label).FontSize(7.5f).FontColor(highlight ? "#D9DEE3" : TealInk);
-            d.Item().Text(value).FontSize(9.5f).Bold().FontColor(highlight ? Paper : Charcoal);
-        });
 }
