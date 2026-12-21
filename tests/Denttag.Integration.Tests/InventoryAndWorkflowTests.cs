@@ -129,16 +129,17 @@ public sealed class InventoryAndWorkflowTests(WebApplicationFactory<Program> fac
         var tech1Email = $"tech1.{Guid.NewGuid():N}@lab.test";
         var tech2Email = $"tech2.{Guid.NewGuid():N}@lab.test";
         var tech1 = await (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
-            "فني بورسلين 1", tech1Email, "01000011111", "Password123!", AppRoles.Technician, false,
+            "فني بورسلين 1", tech1Email, $"010{Random.Shared.Next(10000000, 99999999)}", "Password123!", AppRoles.Technician, false,
             SpecialtyLabel: "بورسلين", AllowedStagesCsv: "Layering,Glazing", AllowedCategoriesCsv: "PFM,بورسلين")))
             .Content.ReadFromJsonAsync<StaffMemberDto>();
         var tech2 = await (await ownerClient.PostAsJsonAsync("/api/v1/lab/staff", new CreateStaffMemberRequest(
-            "فني بورسلين 2", tech2Email, "01000022222", "Password123!", AppRoles.Technician, false,
+            "فني بورسلين 2", tech2Email, $"010{Random.Shared.Next(10000000, 99999999)}", "Password123!", AppRoles.Technician, false,
             SpecialtyLabel: "بورسلين", AllowedStagesCsv: "Layering,Glazing", AllowedCategoriesCsv: "PFM,بورسلين")))
             .Content.ReadFromJsonAsync<StaffMemberDto>();
 
         var layerStage = afterBack.Stages.First(s => s.Stage == ProductionStage.Layering);
-        await ownerClient.PatchAsJsonAsync($"/api/v1/cases/{c1.Id}/stages/{layerStage.Id}/assign", new AssignStageRequest(tech1!.Id));
+        var assigned = await ownerClient.PatchAsJsonAsync($"/api/v1/cases/{c1.Id}/stages/{layerStage.Id}/assign", new AssignStageRequest(tech1!.Id));
+        Assert.True(assigned.IsSuccessStatusCode, await assigned.Content.ReadAsStringAsync());
 
         // Login as Tech 1 -> sees c1 and completes their assigned stage
         using var tech1Client = factory.CreateClient();

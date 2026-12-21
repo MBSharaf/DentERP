@@ -1008,26 +1008,61 @@ public sealed class PlatformControlService(
         var now = DateTimeOffset.UtcNow;
         var monthStart = LabClock.StartOfMonthUtc(now);
         var quarterStart = monthStart.AddMonths(-2);
+        var payments = db.SubscriptionPayments.AsNoTracking();
 
-        var allPayments = await db.SubscriptionPayments.AsNoTracking()
-            .OrderByDescending(p => p.PaidAtUtc)
-            .ToListAsync(ct);
-        var labs = await db.Laboratories.AsNoTracking().ToListAsync(ct);
-        var labMap = labs.ToDictionary(l => l.Id, l => l.NameAr);
-
+        // Every total is summed in SQL; only the latest ledger rows and one small row per lab leave the database.
         var totalDiscounts = await db.SubscriptionCheckouts.AsNoTracking()
             .Where(c => c.Status == CheckoutStatus.Paid)
-            .Select(c => (decimal?)c.DiscountEgp)
-            .SumAsync(ct) ?? 0m;
+            .SumAsync(c => (decimal?)c.DiscountEgp, ct) ?? 0m;
 
-        var filtered = allPayments.AsEnumerable();
+        var filtered = payments;
         if (fromUtc.HasValue) filtered = filtered.Where(p => p.PaidAtUtc >= fromUtc.Value);
         if (toUtc.HasValue) filtered = filtered.Where(p => p.PaidAtUtc <= toUtc.Value);
         if (!string.IsNullOrWhiteSpace(method))
-            filtered = filtered.Where(p => p.PaymentMethod.Contains(method.Trim(), StringComparison.OrdinalIgnoreCase));
-        var ledgerSource = filtered.ToList();
+        {
+            var methodTerm = method.Trim();
+            filtered = filtered.Where(p => p.PaymentMethod.Contains(methodTerm));
+        }
 
-        decimal mrr = 0m;
+        var methodBreakdown = (await filtered
+                .GroupBy(p => p.PaymentMethod)
+                .Select(g => new { Method = g.Key, Count = g.Count(), Total = g.Sum(x => x.AmountEgp) })
+                .ToListAsync(ct))
+            .Select(x => new PaymentMethodBreakdownDto(string.IsNullOrWhiteSpace(x.Method) ? "Other" : x.Method, x.Count, x.Total))
+            .OrderByDescending(x => x.TotalEgp)
+            .ToList();
+
+        var labs = await db.Laboratories.AsNoTracking()
+            .Select(l => new LabPlanSnapshot(l.IsActive, l.SubscriptionStatus, l.SubscriptionEndsAtUtc, l.SubscriptionPlanCode, l.MonthlySubscriptionPrice))
+            .ToListAsync(ct);
+        var (mrr, planBreakdown) = BuildPlanBreakdown(labs, now);
+
+        return new PlatformFinanceSummaryDto(
+            MrrEgp: Math.Round(mrr, 2),
+            CashCollectedThisMonthEgp: await SumPaymentsAsync(payments.Where(p => p.PaidAtUtc >= monthStart), ct),
+            CashCollectedQuarterEgp: await SumPaymentsAsync(payments.Where(p => p.PaidAtUtc >= quarterStart), ct),
+            CashCollectedAllTimeEgp: await SumPaymentsAsync(payments, ct),
+            TotalPromoDiscountsGivenEgp: totalDiscounts,
+            ConfirmedPaymentsCount: await filtered.CountAsync(ct),
+            MethodBreakdown: methodBreakdown,
+            PlanBreakdown: planBreakdown,
+            MonthlySeries: await BuildRevenueSeriesAsync(monthStart, ct),
+            Ledger: await LoadPaymentLedgerAsync(filtered, ct));
+    }
+
+    private const int FinanceLedgerRows = 200;
+    private const int FinanceSeriesMonths = 6;
+
+    private sealed record LabPlanSnapshot(
+        bool IsActive, SubscriptionStatus Status, DateTimeOffset EndsAtUtc, string? PlanCode, decimal MonthlyPrice);
+
+    private static Task<decimal> SumPaymentsAsync(IQueryable<SubscriptionPayment> source, CancellationToken ct) =>
+        source.SumAsync(p => p.AmountEgp, ct);
+
+    private static (decimal Mrr, IReadOnlyList<PlanBreakdownDto> Plans) BuildPlanBreakdown(
+        IReadOnlyList<LabPlanSnapshot> labs, DateTimeOffset now)
+    {
+        var mrr = 0m;
         var planCounts = new Dictionary<string, (int Count, decimal Revenue)>(StringComparer.OrdinalIgnoreCase)
         {
             [SubscriptionPlanCatalog.MonthlyCode] = (0, 0m),
@@ -1036,78 +1071,78 @@ public sealed class PlatformControlService(
             [SubscriptionPlanCatalog.AnnualCode] = (0, 0m),
             [SubscriptionPlanCatalog.TrialCode] = (0, 0m),
         };
-        foreach (var l in labs)
+        foreach (var lab in labs)
         {
-            var isExpired = !l.IsActive || l.SubscriptionStatus == SubscriptionStatus.Suspended || l.SubscriptionEndsAtUtc <= now;
-            var code = string.IsNullOrWhiteSpace(l.SubscriptionPlanCode)
-                ? (l.SubscriptionStatus == SubscriptionStatus.Trial ? SubscriptionPlanCatalog.TrialCode : SubscriptionPlanCatalog.MonthlyCode)
-                : l.SubscriptionPlanCode;
-            if (!isExpired && l.SubscriptionStatus == SubscriptionStatus.Active)
-            {
-                mrr += SubscriptionPlanCatalog.MonthlyEquivalentEgp(code, l.MonthlySubscriptionPrice);
-            }
-            var planRev = SubscriptionPlanCatalog.FindAnyPlan(code)?.PriceEgp ?? 0m;
-            if (!planCounts.ContainsKey(code)) planCounts[code] = (0, 0m);
-            var cur = planCounts[code];
-            planCounts[code] = (cur.Count + 1, cur.Revenue + planRev);
+            var code = string.IsNullOrWhiteSpace(lab.PlanCode)
+                ? (lab.Status == SubscriptionStatus.Trial ? SubscriptionPlanCatalog.TrialCode : SubscriptionPlanCatalog.MonthlyCode)
+                : lab.PlanCode;
+            var isCurrent = lab.IsActive && lab.Status == SubscriptionStatus.Active && lab.EndsAtUtc > now;
+            if (isCurrent)
+                mrr += SubscriptionPlanCatalog.MonthlyEquivalentEgp(code, lab.MonthlyPrice);
+
+            var (count, revenue) = planCounts.GetValueOrDefault(code);
+            planCounts[code] = (count + 1, revenue + (SubscriptionPlanCatalog.FindAnyPlan(code)?.PriceEgp ?? 0m));
         }
 
-        var methodBreakdown = ledgerSource
-            .GroupBy(p => string.IsNullOrWhiteSpace(p.PaymentMethod) ? "Other" : p.PaymentMethod)
-            .Select(g => new PaymentMethodBreakdownDto(g.Key, g.Count(), g.Sum(x => x.AmountEgp)))
-            .OrderByDescending(x => x.TotalEgp)
-            .ToList();
-
-        var planBreakdown = planCounts.Select(kv =>
+        var plans = planCounts.Select(kv =>
         {
             var (nameAr, _, _) = SubscriptionPlanCatalog.DescribePlan(kv.Key, 2000m);
             return new PlanBreakdownDto(kv.Key, nameAr, kv.Value.Count, kv.Value.Revenue);
         }).ToList();
+        return (mrr, plans);
+    }
+
+    /// <summary>Cash and new labs for each of the last six months, grouped by month in SQL.</summary>
+    private async Task<IReadOnlyList<PlatformRevenueMonthDto>> BuildRevenueSeriesAsync(DateTimeOffset monthStart, CancellationToken ct)
+    {
+        var seriesStart = monthStart.AddMonths(-(FinanceSeriesMonths - 1));
+        var cashByMonth = await db.SubscriptionPayments.AsNoTracking()
+            .Where(p => p.PaidAtUtc >= seriesStart)
+            .GroupBy(p => new { p.PaidAtUtc.Year, p.PaidAtUtc.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Total = g.Sum(p => p.AmountEgp), Count = g.Count() })
+            .ToListAsync(ct);
+        var labsByMonth = await db.Laboratories.AsNoTracking()
+            .Where(l => l.CreatedAtUtc >= seriesStart)
+            .GroupBy(l => new { l.CreatedAtUtc.Year, l.CreatedAtUtc.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Count = g.Count() })
+            .ToListAsync(ct);
 
         var arMonths = new CultureInfo("ar-EG");
         var enMonths = new CultureInfo("en-US");
-        var series = new List<PlatformRevenueMonthDto>();
-        for (var i = 5; i >= 0; i--)
+        return Enumerable.Range(0, FinanceSeriesMonths).Select(i =>
         {
-            var msStart = monthStart.AddMonths(-i);
-            var msEnd = msStart.AddMonths(1);
-            var mPays = allPayments.Where(p => p.PaidAtUtc >= msStart && p.PaidAtUtc < msEnd).ToList();
-            var newLabs = labs.Count(l => l.CreatedAtUtc >= msStart && l.CreatedAtUtc < msEnd);
-            series.Add(new PlatformRevenueMonthDto(
-                msStart.ToString("MMM yyyy", arMonths),
-                msStart.ToString("MMM yyyy", enMonths),
-                mPays.Sum(p => p.AmountEgp),
+            var month = seriesStart.AddMonths(i);
+            var cash = cashByMonth.FirstOrDefault(c => c.Year == month.Year && c.Month == month.Month);
+            var newLabs = labsByMonth.FirstOrDefault(c => c.Year == month.Year && c.Month == month.Month)?.Count ?? 0;
+            return new PlatformRevenueMonthDto(
+                month.ToString("MMM yyyy", arMonths),
+                month.ToString("MMM yyyy", enMonths),
+                cash?.Total ?? 0m,
                 newLabs,
-                mPays.Count));
-        }
-
-        var ledger = ledgerSource.Take(200).Select(p => new PlatformPaymentLedgerItemDto(
-            p.Id,
-            p.TenantId,
-            labMap.GetValueOrDefault(p.TenantId, "معمل غير معروف"),
-            p.PlanCode,
-            p.PlanNameAr,
-            p.AmountEgp,
-            p.PaymentMethod,
-            p.ReferenceNumber,
-            p.WasEarlyRenewal,
-            p.PeriodStartsAtUtc,
-            p.PeriodEndsAtUtc,
-            p.PaidByName,
-            p.PaidAtUtc)).ToList();
-
-        return new PlatformFinanceSummaryDto(
-            MrrEgp: Math.Round(mrr, 2),
-            CashCollectedThisMonthEgp: allPayments.Where(p => p.PaidAtUtc >= monthStart).Sum(p => p.AmountEgp),
-            CashCollectedQuarterEgp: allPayments.Where(p => p.PaidAtUtc >= quarterStart).Sum(p => p.AmountEgp),
-            CashCollectedAllTimeEgp: allPayments.Sum(p => p.AmountEgp),
-            TotalPromoDiscountsGivenEgp: totalDiscounts,
-            ConfirmedPaymentsCount: ledgerSource.Count,
-            MethodBreakdown: methodBreakdown,
-            PlanBreakdown: planBreakdown,
-            MonthlySeries: series,
-            Ledger: ledger);
+                cash?.Count ?? 0);
+        }).ToList();
     }
+
+    private async Task<IReadOnlyList<PlatformPaymentLedgerItemDto>> LoadPaymentLedgerAsync(
+        IQueryable<SubscriptionPayment> filtered, CancellationToken ct) =>
+        await filtered
+            .OrderByDescending(p => p.PaidAtUtc)
+            .Take(FinanceLedgerRows)
+            .Select(p => new PlatformPaymentLedgerItemDto(
+                p.Id,
+                p.TenantId,
+                db.Laboratories.Where(l => l.Id == p.TenantId).Select(l => l.NameAr).FirstOrDefault() ?? "معمل غير معروف",
+                p.PlanCode,
+                p.PlanNameAr,
+                p.AmountEgp,
+                p.PaymentMethod,
+                p.ReferenceNumber,
+                p.WasEarlyRenewal,
+                p.PeriodStartsAtUtc,
+                p.PeriodEndsAtUtc,
+                p.PaidByName,
+                p.PaidAtUtc))
+            .ToListAsync(ct);
 
     // =========================================================================
     // SUPPORT TICKETS DESK (LAB SUBMISSION + PLATFORM ADMIN / CEO HANDLING)
