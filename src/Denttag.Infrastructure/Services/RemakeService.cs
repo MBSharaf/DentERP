@@ -126,195 +126,222 @@ public sealed class RemakeService(
                            .FirstOrDefaultAsync(c => c.Id == originalCaseId, ct)
                        ?? throw new NotFoundException(nameof(DentalCase), originalCaseId);
 
-        string reasonText = request.Reason?.Trim() ?? string.Empty;
-        if (request.ReasonId.HasValue)
+        var reason = await ResolveRemakeReasonAsync(request, ct);
+        var (items, selectionSnapshots) = BuildRemakeItems(tenantId, original, request);
+        var attribution = BuildStageAttribution(original);
+        var people = await LoadRemakeAssignmentsAsync(tenantId, request, attribution, ct);
+
+        var (seq, casePrefix) = await sequences.NextCaseAsync(tenantId, ct);
+        var suffix = request.Scope == RemakeScope.PartialItems ? "RP" : "R";
+        var remakeNumber = $"{casePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}-{suffix}";
+
+        var remake = NewRemakeCase(tenantId, remakeNumber, original, request, reason, items, selectionSnapshots, attribution, people);
+        db.DentalCases.Add(remake);
+        await db.SaveChangesAsync(ct);
+
+        await NotifyRemakeCreatedAsync(tenantId, original, remake, request, reason, people.ReassignTo, ct);
+        return await caseService.GetByIdAsync(remake.Id, ct);
+    }
+
+    private const int DefaultRemakeTurnaroundDays = 2;
+
+    /// <summary>Who answers for the remake and where it goes first.</summary>
+    private sealed record RemakeAssignments(
+        Guid? ResponsibleTechnicianId, string? ResponsibleTechnicianName,
+        AppUser? ReassignTo, LabDepartment? Department, Supplier? Supplier);
+
+    private sealed record StageAttribution(string Stage, Guid? TechnicianId, string TechnicianName);
+
+    private async Task<string> ResolveRemakeReasonAsync(AdvancedCreateRemakeRequest request, CancellationToken ct)
+    {
+        var reasonText = request.Reason?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(reasonText) && request.ReasonId is { } reasonId)
         {
-            var reasonOpt = await db.RemakeReasonOptions.AsNoTracking().FirstOrDefaultAsync(r => r.Id == request.ReasonId.Value, ct);
-            if (reasonOpt is not null && string.IsNullOrWhiteSpace(reasonText))
-                reasonText = reasonOpt.NameAr;
+            reasonText = await db.RemakeReasonOptions.AsNoTracking()
+                .Where(r => r.Id == reasonId)
+                .Select(r => r.NameAr)
+                .FirstOrDefaultAsync(ct) ?? string.Empty;
         }
         if (string.IsNullOrWhiteSpace(reasonText))
             throw new DomainRuleException("سبب إعادة التصنيع مطلوب.", "remake_reason_required");
+        return reasonText;
+    }
 
-        // Build Remake Items: Full Case OR Partial Selected Items/Teeth ONLY!
-        var remakeItems = new List<CaseItem>();
-        var parentSelectionSnapshots = new List<object>();
-
-        if (request.Scope == RemakeScope.PartialItems)
+    /// <summary>The whole case, or only the chosen lines and teeth, priced by the payment type.</summary>
+    private static (List<CaseItem> Items, List<object> SelectionSnapshots) BuildRemakeItems(
+        Guid tenantId, DentalCase original, AdvancedCreateRemakeRequest request)
+    {
+        var isFree = request.PaymentType == RemakePaymentType.Free;
+        if (request.Scope != RemakeScope.PartialItems)
         {
-            if (request.SelectedItems is null || request.SelectedItems.Count == 0)
-                throw new DomainRuleException("اختر سناً أو بنداً واحداً على الأقل لإعادة التصنيع الجزئي.", "partial_remake_items_required");
+            var full = original.Items
+                .Select(item => CopyRemakeLine(tenantId, item, item.ToothNumbersCsv, item.UnitCount, null, null, isFree))
+                .ToList();
+            return (full, []);
+        }
 
-            var origItemMap = original.Items.ToDictionary(i => i.Id);
-            foreach (var sel in request.SelectedItems)
+        if (request.SelectedItems is null || request.SelectedItems.Count == 0)
+            throw new DomainRuleException("اختر سناً أو بنداً واحداً على الأقل لإعادة التصنيع الجزئي.", "partial_remake_items_required");
+
+        var originalItems = original.Items.ToDictionary(i => i.Id);
+        var items = new List<CaseItem>();
+        var snapshots = new List<object>();
+        foreach (var selection in request.SelectedItems)
+        {
+            if (!originalItems.TryGetValue(selection.CaseItemId, out var originalItem))
+                throw new NotFoundException(nameof(CaseItem), selection.CaseItemId);
+
+            var (teethCsv, units) = SelectRemakeTeeth(originalItem, selection.SelectedToothNumbersCsv);
+            items.Add(CopyRemakeLine(tenantId, originalItem, teethCsv, units, selection.MaterialOverride, selection.ShadeOverride, isFree));
+            snapshots.Add(new
             {
-                if (!origItemMap.TryGetValue(sel.CaseItemId, out var origItem))
-                    throw new NotFoundException(nameof(CaseItem), sel.CaseItemId);
-
-                var unitType = origItem.LabService?.UnitType ?? ServiceUnitType.PerTooth;
-                var origTeeth = FdiToothValidator.ParseAndValidate(origItem.ToothNumbersCsv, unitType);
-                var selectedTeeth = string.IsNullOrWhiteSpace(sel.SelectedToothNumbersCsv)
-                    ? origTeeth
-                    : FdiToothValidator.ParseAndValidate(sel.SelectedToothNumbersCsv, unitType);
-
-                if (unitType == ServiceUnitType.PerTooth && origTeeth.Count > 0)
-                {
-                    var origSet = origTeeth.ToHashSet();
-                    var invalidTooth = selectedTeeth.FirstOrDefault(t => !origSet.Contains(t));
-                    if (invalidTooth != 0)
-                        throw new DomainRuleException($"السن {invalidTooth} غير موجود ضمن البند الأصلي.", "tooth_not_in_original_item");
-                }
-
-                var units = CasePricingCalculator.ComputeUnitCount(unitType, selectedTeeth);
-                var unitPrice = request.PaymentType == RemakePaymentType.Free ? 0m : origItem.UnitPrice;
-                var lineTotal = decimal.Round(unitPrice * units, 5, MidpointRounding.AwayFromZero);
-
-                remakeItems.Add(new CaseItem
-                {
-                    TenantId = tenantId,
-                    OriginalCaseItemId = origItem.Id,
-                    LabServiceId = origItem.LabServiceId,
-                    CategorySnapshot = origItem.CategorySnapshot,
-                    MaterialSnapshot = string.IsNullOrWhiteSpace(sel.MaterialOverride) ? origItem.MaterialSnapshot : sel.MaterialOverride.Trim(),
-                    ServiceNameSnapshotAr = origItem.ServiceNameSnapshotAr,
-                    ServiceNameSnapshotEn = origItem.ServiceNameSnapshotEn,
-                    ToothNumbersCsv = FdiToothValidator.FormatCsv(selectedTeeth),
-                    UnitCount = units,
-                    Shade = string.IsNullOrWhiteSpace(sel.ShadeOverride) ? origItem.Shade : sel.ShadeOverride.Trim().ToUpperInvariant(),
-                    ShadeNotes = origItem.ShadeNotes,
-                    UnitPrice = unitPrice,
-                    PriceSource = request.PaymentType == RemakePaymentType.Free ? PriceSource.ManualOverride : origItem.PriceSource,
-                    LineTotal = lineTotal,
-                });
-
-                parentSelectionSnapshots.Add(new
-                {
-                    origItem.Id,
-                    origItem.ServiceNameSnapshotAr,
-                    OriginalTeeth = origItem.ToothNumbersCsv,
-                    RemakeTeeth = FdiToothValidator.FormatCsv(selectedTeeth),
-                    Units = units,
-                });
-            }
+                originalItem.Id,
+                originalItem.ServiceNameSnapshotAr,
+                OriginalTeeth = originalItem.ToothNumbersCsv,
+                RemakeTeeth = teethCsv,
+                Units = units,
+            });
         }
-        else
+        return (items, snapshots);
+    }
+
+    /// <summary>The teeth picked for a partial remake; for per-tooth work they must come from the original line.</summary>
+    private static (string TeethCsv, int Units) SelectRemakeTeeth(CaseItem originalItem, string? selectedCsv)
+    {
+        var unitType = originalItem.LabService?.UnitType ?? ServiceUnitType.PerTooth;
+        var originalTeeth = FdiToothValidator.ParseAndValidate(originalItem.ToothNumbersCsv, unitType);
+        var selected = string.IsNullOrWhiteSpace(selectedCsv)
+            ? originalTeeth
+            : FdiToothValidator.ParseAndValidate(selectedCsv, unitType);
+
+        if (unitType == ServiceUnitType.PerTooth && originalTeeth.Count > 0)
         {
-            foreach (var origItem in original.Items)
-            {
-                var unitPrice = request.PaymentType == RemakePaymentType.Free ? 0m : origItem.UnitPrice;
-                var lineTotal = decimal.Round(unitPrice * origItem.UnitCount, 5, MidpointRounding.AwayFromZero);
-                remakeItems.Add(new CaseItem
-                {
-                    TenantId = tenantId,
-                    OriginalCaseItemId = origItem.Id,
-                    LabServiceId = origItem.LabServiceId,
-                    CategorySnapshot = origItem.CategorySnapshot,
-                    MaterialSnapshot = origItem.MaterialSnapshot,
-                    ServiceNameSnapshotAr = origItem.ServiceNameSnapshotAr,
-                    ServiceNameSnapshotEn = origItem.ServiceNameSnapshotEn,
-                    ToothNumbersCsv = origItem.ToothNumbersCsv,
-                    UnitCount = origItem.UnitCount,
-                    Shade = origItem.Shade,
-                    ShadeNotes = origItem.ShadeNotes,
-                    UnitPrice = unitPrice,
-                    PriceSource = request.PaymentType == RemakePaymentType.Free ? PriceSource.ManualOverride : origItem.PriceSource,
-                    LineTotal = lineTotal,
-                });
-            }
+            var allowed = originalTeeth.ToHashSet();
+            var invalidTooth = selected.FirstOrDefault(t => !allowed.Contains(t));
+            if (invalidTooth != 0)
+                throw new DomainRuleException($"السن {invalidTooth} غير موجود ضمن البند الأصلي.", "tooth_not_in_original_item");
         }
+        return (FdiToothValidator.FormatCsv(selected), CasePricingCalculator.ComputeUnitCount(unitType, selected));
+    }
 
-        // Pricing strictly respects Free vs Paid vs PartiallyPaid (NEVER double-bills original case!)
-        var itemsSubtotal = decimal.Round(remakeItems.Sum(i => i.LineTotal), 5, MidpointRounding.AwayFromZero);
-        decimal finalTotal;
-        decimal discountAmount = 0m;
-        if (request.PaymentType == RemakePaymentType.Free)
-        {
-            finalTotal = 0m;
-        }
-        else if (request.PaymentType == RemakePaymentType.PartiallyPaid)
-        {
-            var charge = decimal.Round(Math.Clamp(request.ChargeToDoctorAmount ?? 0m, 0m, itemsSubtotal), 5, MidpointRounding.AwayFromZero);
-            discountAmount = decimal.Round(Math.Max(0m, itemsSubtotal - charge), 5, MidpointRounding.AwayFromZero);
-            finalTotal = charge;
-        }
-        else
-        {
-            finalTotal = itemsSubtotal;
-        }
-
-        // Resolve Attribution, Department, Technician, Supplier
-        var attributionList = original.Stages.OrderBy(s => s.SortOrder)
-            .Where(s => s.AssignedTechnicianId.HasValue || s.CompletedByUserId.HasValue)
-            .Select(s => new
-            {
-                Stage = string.IsNullOrWhiteSpace(s.StageNameAr) ? s.Stage.ToString() : s.StageNameAr,
-                TechnicianId = s.CompletedByUserId ?? s.AssignedTechnicianId,
-                TechnicianName = s.CompletedByUserName ?? s.AssignedTechnicianName ?? "—",
-            }).ToList();
-
-        Guid? respTechId = request.ResponsibleTechnicianId;
-        string? respTechName = null;
-        if (respTechId.HasValue)
-        {
-            respTechName = await db.Users.AsNoTracking()
-                .Where(u => u.Id == respTechId.Value && u.TenantId == tenantId)
-                .Select(u => u.FullName).FirstOrDefaultAsync(ct);
-        }
-        else if (attributionList.Count > 0)
-        {
-            respTechId = attributionList[^1].TechnicianId;
-            respTechName = attributionList[^1].TechnicianName;
-        }
-
-        AppUser? reassignTech = null;
-        if (request.ReassignToTechnicianId.HasValue)
-        {
-            reassignTech = await db.Users.AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == request.ReassignToTechnicianId.Value && u.TenantId == tenantId && u.IsActive, ct);
-        }
-
-        LabDepartment? assignedDept = null;
-        if (request.AssignedDepartmentId.HasValue)
-        {
-            assignedDept = await db.LabDepartments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == request.AssignedDepartmentId.Value, ct);
-        }
-
-        Supplier? supplier = null;
-        if (request.SupplierId.HasValue)
-        {
-            supplier = await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == request.SupplierId.Value, ct);
-        }
-
-        var (seq, casePrefix) = await sequences.NextCaseAsync(tenantId, ct);
-        var remakeNumber = $"{casePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}-{(request.Scope == RemakeScope.PartialItems ? "RP" : "R")}";
-
-        var orderedOriginalStages = original.Stages.OrderBy(s => s.SortOrder).ToList();
-        var remakeStages = orderedOriginalStages.Select((s, idx) => new CaseStage
+    private static CaseItem CopyRemakeLine(
+        Guid tenantId, CaseItem source, string teethCsv, int units, string? materialOverride, string? shadeOverride, bool isFree)
+    {
+        var unitPrice = isFree ? 0m : source.UnitPrice;
+        return new CaseItem
         {
             TenantId = tenantId,
-            Stage = s.Stage,
-            StageCode = s.StageCode,
-            StageNameAr = s.StageNameAr,
-            StageNameEn = s.StageNameEn,
-            StageNameFr = s.StageNameFr,
-            DepartmentId = idx == 0 && assignedDept is not null ? assignedDept.Id : s.DepartmentId,
-            DepartmentName = idx == 0 && assignedDept is not null ? assignedDept.NameAr : s.DepartmentName,
-            SortOrder = idx + 1,
-            EstimatedHours = s.EstimatedHours,
-            IsMandatory = s.IsMandatory,
-            RequiresManagerApproval = s.RequiresManagerApproval,
-            RequiresDoctorApproval = s.RequiresDoctorApproval,
-            AllowReturnToPrevious = s.AllowReturnToPrevious,
-            AllowedNextStageCodesJson = s.AllowedNextStageCodesJson,
-            Status = idx == 0 && reassignTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
-            AssignedTechnicianId = idx == 0 ? reassignTech?.Id : null,
-            AssignedTechnicianName = idx == 0 ? reassignTech?.FullName : null,
-            StartedAtUtc = idx == 0 && reassignTech is not null ? DateTimeOffset.UtcNow : null,
+            OriginalCaseItemId = source.Id,
+            LabServiceId = source.LabServiceId,
+            CategorySnapshot = source.CategorySnapshot,
+            MaterialSnapshot = string.IsNullOrWhiteSpace(materialOverride) ? source.MaterialSnapshot : materialOverride.Trim(),
+            ServiceNameSnapshotAr = source.ServiceNameSnapshotAr,
+            ServiceNameSnapshotEn = source.ServiceNameSnapshotEn,
+            ToothNumbersCsv = teethCsv,
+            UnitCount = units,
+            Shade = string.IsNullOrWhiteSpace(shadeOverride) ? source.Shade : shadeOverride.Trim().ToUpperInvariant(),
+            ShadeNotes = source.ShadeNotes,
+            UnitPrice = unitPrice,
+            PriceSource = isFree ? PriceSource.ManualOverride : source.PriceSource,
+            LineTotal = decimal.Round(unitPrice * units, 5, MidpointRounding.AwayFromZero),
+        };
+    }
+
+    /// <summary>Free costs nothing, partly paid charges only the agreed amount; the original case is never billed again.</summary>
+    private static (decimal Subtotal, decimal Discount, decimal Total) ComputeRemakeTotals(
+        IReadOnlyList<CaseItem> items, AdvancedCreateRemakeRequest request)
+    {
+        var subtotal = decimal.Round(items.Sum(i => i.LineTotal), 5, MidpointRounding.AwayFromZero);
+        switch (request.PaymentType)
+        {
+            case RemakePaymentType.Free:
+                return (subtotal, 0m, 0m);
+            case RemakePaymentType.PartiallyPaid:
+                var charge = decimal.Round(Math.Clamp(request.ChargeToDoctorAmount ?? 0m, 0m, subtotal), 5, MidpointRounding.AwayFromZero);
+                return (subtotal, decimal.Round(Math.Max(0m, subtotal - charge), 5, MidpointRounding.AwayFromZero), charge);
+            default:
+                return (subtotal, 0m, subtotal);
+        }
+    }
+
+    private static List<StageAttribution> BuildStageAttribution(DentalCase original) =>
+        original.Stages.OrderBy(s => s.SortOrder)
+            .Where(s => s.AssignedTechnicianId.HasValue || s.CompletedByUserId.HasValue)
+            .Select(s => new StageAttribution(
+                string.IsNullOrWhiteSpace(s.StageNameAr) ? s.Stage.ToString() : s.StageNameAr,
+                s.CompletedByUserId ?? s.AssignedTechnicianId,
+                s.CompletedByUserName ?? s.AssignedTechnicianName ?? "—"))
+            .ToList();
+
+    /// <summary>The responsible technician defaults to whoever worked last on the original case.</summary>
+    private async Task<RemakeAssignments> LoadRemakeAssignmentsAsync(
+        Guid tenantId, AdvancedCreateRemakeRequest request, IReadOnlyList<StageAttribution> attribution, CancellationToken ct)
+    {
+        Guid? responsibleId = request.ResponsibleTechnicianId;
+        string? responsibleName = null;
+        if (responsibleId is { } id)
+        {
+            responsibleName = await db.Users.AsNoTracking()
+                .Where(u => u.Id == id && u.TenantId == tenantId)
+                .Select(u => u.FullName).FirstOrDefaultAsync(ct);
+        }
+        else if (attribution.Count > 0)
+        {
+            responsibleId = attribution[^1].TechnicianId;
+            responsibleName = attribution[^1].TechnicianName;
+        }
+
+        var reassignTo = request.ReassignToTechnicianId is { } techId
+            ? await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == techId && u.TenantId == tenantId && u.IsActive, ct)
+            : null;
+        var department = request.AssignedDepartmentId is { } deptId
+            ? await db.LabDepartments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deptId, ct)
+            : null;
+        var supplier = request.SupplierId is { } supplierId
+            ? await db.Suppliers.AsNoTracking().FirstOrDefaultAsync(s => s.Id == supplierId, ct)
+            : null;
+        return new RemakeAssignments(responsibleId, responsibleName, reassignTo, department, supplier);
+    }
+
+    /// <summary>The remake repeats the original stages; the first one can go to another department and technician.</summary>
+    private static List<CaseStage> CopyRemakeStages(Guid tenantId, DentalCase original, RemakeAssignments people) =>
+        original.Stages.OrderBy(s => s.SortOrder).Select((s, idx) =>
+        {
+            var isFirst = idx == 0;
+            var tech = isFirst ? people.ReassignTo : null;
+            var dept = isFirst ? people.Department : null;
+            return new CaseStage
+            {
+                TenantId = tenantId,
+                Stage = s.Stage,
+                StageCode = s.StageCode,
+                StageNameAr = s.StageNameAr,
+                StageNameEn = s.StageNameEn,
+                StageNameFr = s.StageNameFr,
+                DepartmentId = dept?.Id ?? s.DepartmentId,
+                DepartmentName = dept?.NameAr ?? s.DepartmentName,
+                SortOrder = idx + 1,
+                EstimatedHours = s.EstimatedHours,
+                IsMandatory = s.IsMandatory,
+                RequiresManagerApproval = s.RequiresManagerApproval,
+                RequiresDoctorApproval = s.RequiresDoctorApproval,
+                AllowReturnToPrevious = s.AllowReturnToPrevious,
+                AllowedNextStageCodesJson = s.AllowedNextStageCodesJson,
+                Status = tech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
+                AssignedTechnicianId = tech?.Id,
+                AssignedTechnicianName = tech?.FullName,
+                StartedAtUtc = tech is not null ? DateTimeOffset.UtcNow : null,
+            };
         }).ToList();
 
-        var firstStage = remakeStages.FirstOrDefault();
-
-        var remake = new DentalCase
+    private DentalCase NewRemakeCase(
+        Guid tenantId, string remakeNumber, DentalCase original, AdvancedCreateRemakeRequest request, string reason,
+        List<CaseItem> items, List<object> selectionSnapshots, List<StageAttribution> attribution, RemakeAssignments people)
+    {
+        var (subtotal, discount, total) = ComputeRemakeTotals(items, request);
+        var stages = CopyRemakeStages(tenantId, original, people);
+        var firstStage = stages.FirstOrDefault();
+        return new DentalCase
         {
             TenantId = tenantId,
             CaseNumber = remakeNumber,
@@ -324,31 +351,31 @@ public sealed class RemakeService(
             ImpressionMode = original.ImpressionMode,
             DeliveryMethod = DeliveryMethod.LabCourier,
             PickupAddress = original.PickupAddress,
-            DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(2) : request.DueDateUtc,
+            DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(DefaultRemakeTurnaroundDays) : request.DueDateUtc,
             IsUrgent = true,
             IsMockup = original.IsMockup,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? original.Notes : request.Notes.Trim(),
             ShadeDiagramImageBase64 = original.ShadeDiagramImageBase64,
             ShadeDiagramNotesJson = original.ShadeDiagramNotesJson,
             Status = CaseStatus.Remake,
-            Subtotal = itemsSubtotal,
-            DiscountAmount = discountAmount,
-            TotalAmount = finalTotal,
+            Subtotal = subtotal,
+            DiscountAmount = discount,
+            TotalAmount = total,
             ParentCaseId = original.Id,
-            RemakeReason = reasonText,
+            RemakeReason = reason,
             RemakeReasonId = request.ReasonId,
             RemakeFaultParty = request.FaultParty,
             RemakeScope = request.Scope,
             RemakePaymentType = request.PaymentType,
             RemakeCost = decimal.Round(Math.Max(0m, request.RemakeCost), 5, MidpointRounding.AwayFromZero),
-            RemakeDepartmentId = assignedDept?.Id ?? firstStage?.DepartmentId,
-            RemakeDepartmentName = assignedDept?.NameAr ?? firstStage?.DepartmentName,
-            RemakeSupplierId = supplier?.Id,
-            RemakeSupplierName = supplier?.Name,
-            RemakeParentItemsJson = parentSelectionSnapshots.Count > 0 ? JsonSerializer.Serialize(parentSelectionSnapshots, JsonOpts) : null,
-            OriginalResponsibleTechnicianId = respTechId,
-            OriginalResponsibleTechnicianName = respTechName,
-            OriginalStageAttributionJson = JsonSerializer.Serialize(attributionList, JsonOpts),
+            RemakeDepartmentId = people.Department?.Id ?? firstStage?.DepartmentId,
+            RemakeDepartmentName = people.Department?.NameAr ?? firstStage?.DepartmentName,
+            RemakeSupplierId = people.Supplier?.Id,
+            RemakeSupplierName = people.Supplier?.Name,
+            RemakeParentItemsJson = selectionSnapshots.Count > 0 ? JsonSerializer.Serialize(selectionSnapshots, JsonOpts) : null,
+            OriginalResponsibleTechnicianId = people.ResponsibleTechnicianId,
+            OriginalResponsibleTechnicianName = people.ResponsibleTechnicianName,
+            OriginalStageAttributionJson = JsonSerializer.Serialize(attribution, JsonOpts),
             WorkflowTemplateId = original.WorkflowTemplateId,
             WorkflowTemplateNameSnapshot = original.WorkflowTemplateNameSnapshot,
             WorkflowSnapshotJson = original.WorkflowSnapshotJson,
@@ -358,8 +385,8 @@ public sealed class RemakeService(
             CurrentStageNameAr = firstStage?.StageNameAr,
             CurrentStageNameEn = firstStage?.StageNameEn,
             CreatedByUserId = currentUser.UserId ?? Guid.Empty,
-            Items = remakeItems,
-            Stages = remakeStages,
+            Items = items,
+            Stages = stages,
             History =
             [
                 new CaseHistory
@@ -368,34 +395,35 @@ public sealed class RemakeService(
                     ActorUserId = currentUser.UserId ?? Guid.Empty,
                     ActorName = currentUser.FullName,
                     Action = request.Scope == RemakeScope.PartialItems ? "PartialRemakeCreated" : "FullRemakeCreated",
-                    Details = $"{request.Scope} remake of {original.CaseNumber} ({remakeItems.Sum(i => i.UnitCount)}u, {request.FaultParty}, {request.PaymentType}) — Reason: {reasonText}",
+                    Details = $"{request.Scope} remake of {original.CaseNumber} ({items.Sum(i => i.UnitCount)}u, {request.FaultParty}, {request.PaymentType}) — Reason: {reason}",
                 },
             ],
         };
+    }
 
-        db.DentalCases.Add(remake);
-        await db.SaveChangesAsync(ct);
-
-        if (reassignTech is not null)
+    private async Task NotifyRemakeCreatedAsync(
+        Guid tenantId, DentalCase original, DentalCase remake, AdvancedCreateRemakeRequest request, string reason,
+        AppUser? reassignTo, CancellationToken ct)
+    {
+        var isPartial = request.Scope == RemakeScope.PartialItems;
+        if (reassignTo is not null)
         {
             await notifications.NotifyEventAsync(
-                tenantId, reassignTech.Id, null, "Remakes", "Urgent", "RemakeAssigned",
-                $"⚡ حالة Remake {(request.Scope == RemakeScope.PartialItems ? "جزئية" : "كاملة")} موجهة لك: {remakeNumber}",
-                $"المريض: {remake.PatientName} · الأسنان: {string.Join(", ", remakeItems.Select(i => i.ToothNumbersCsv))} · السبب: {reasonText}",
-                $"Remake assigned: {remakeNumber}",
-                $"Patient: {remake.PatientName} · Reason: {reasonText}",
+                tenantId, reassignTo.Id, null, "Remakes", "Urgent", "RemakeAssigned",
+                $"⚡ حالة Remake {(isPartial ? "جزئية" : "كاملة")} موجهة لك: {remake.CaseNumber}",
+                $"المريض: {remake.PatientName} · الأسنان: {string.Join(", ", remake.Items.Select(i => i.ToothNumbersCsv))} · السبب: {reason}",
+                $"Remake assigned: {remake.CaseNumber}",
+                $"Patient: {remake.PatientName} · Reason: {reason}",
                 null, null, "cases", remake.Id.ToString(), ct: ct);
         }
 
         await notifications.NotifyEventAsync(
             tenantId, null, "LabLeadership", "Remakes", "Warning", "RemakeCreated",
-            $"تم فتح Remake {(request.Scope == RemakeScope.PartialItems ? "جزئي" : "كامل")} — {remakeNumber}",
-            $"أصل الحالة: {original.CaseNumber} · المسؤولية: {request.FaultParty} · التكلفة: {remake.RemakeCost:0.##} ج.م · السبب: {reasonText}",
-            $"Remake created — {remakeNumber}",
-            $"Original: {original.CaseNumber} · Fault: {request.FaultParty} · Reason: {reasonText}",
+            $"تم فتح Remake {(isPartial ? "جزئي" : "كامل")} — {remake.CaseNumber}",
+            $"أصل الحالة: {original.CaseNumber} · المسؤولية: {request.FaultParty} · التكلفة: {remake.RemakeCost:0.##} ج.م · السبب: {reason}",
+            $"Remake created — {remake.CaseNumber}",
+            $"Original: {original.CaseNumber} · Fault: {request.FaultParty} · Reason: {reason}",
             null, null, "remakes", remake.Id.ToString(), ct: ct);
-
-        return await caseService.GetByIdAsync(remake.Id, ct);
     }
 
     public Task<IReadOnlyList<RemakeListItemDto>> ListRemakesAsync(

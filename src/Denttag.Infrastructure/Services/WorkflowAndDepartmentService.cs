@@ -636,261 +636,329 @@ public sealed class WorkflowExecutionService(
                          .Include(c => c.Stages)
                          .FirstOrDefaultAsync(c => c.Id == caseId, ct)
                      ?? throw new NotFoundException(nameof(DentalCase), caseId);
-
         if (entity.Status is CaseStatus.Cancelled or CaseStatus.Delivered or CaseStatus.Completed)
             throw new DomainRuleException("لا يمكن تنفيذ إجراء إنتاج على حالة مكتملة أو مسلّمة أو ملغاة.", "case_closed");
 
         var ordered = entity.Stages.OrderBy(s => s.SortOrder).ToList();
         var stage = ordered.FirstOrDefault(s => s.Id == stageId)
                     ?? throw new NotFoundException(nameof(CaseStage), stageId);
-
-        // Everyone below manager/supervisor may act only on stages assigned to them or their department.
         var isManagerOrLead = currentUser.Role is AppRoles.PlatformAdmin or AppRoles.LabOwner or AppRoles.LabManager or AppRoles.Supervisor;
-        if (!isManagerOrLead)
-        {
-            var isDeptMember = stage.DepartmentId.HasValue && await db.DepartmentMembers.AsNoTracking()
-                .AnyAsync(m => m.DepartmentId == stage.DepartmentId.Value && m.UserId == currentUser.UserId && m.IsActive, ct);
-            if (stage.AssignedTechnicianId.HasValue && stage.AssignedTechnicianId != currentUser.UserId && !isDeptMember)
-                throw new ForbiddenAccessException("يمكنك تنفيذ الإجراءات على المراحل المخصصة لك أو لقسمك فقط.", "stage_not_assigned");
-        }
+        await EnsureCanActOnStageAsync(stage, isManagerOrLead, ct);
 
-        var now = DateTimeOffset.UtcNow;
-        var fromStatus = stage.Status;
-        var fromStageCode = stage.StageCode;
-        var fromStageName = string.IsNullOrWhiteSpace(stage.StageNameAr) ? stage.Stage.ToString() : stage.StageNameAr;
-        string? toStageCode = fromStageCode;
-        string? toStageName = fromStageName;
         var hasApprovedDesign = await db.CaseDesigns.AsNoTracking()
             .AnyAsync(d => d.CaseId == caseId && d.Direction == DesignDirection.LabToDoctor && d.Status == DesignReviewStatus.Approved, ct);
-
-        switch (request.ActionType)
-        {
-            case StageActionType.StartWork:
-                if (stage.IsOnHold)
-                    throw new DomainRuleException("المرحلة معلّقة (On Hold). قم بفك التعليق أولاً.", "stage_on_hold");
-                stage.Status = stage.RequiresDoctorApproval && !hasApprovedDesign ? StageStatus.WaitingApproval : StageStatus.InProgress;
-                stage.IsPaused = false;
-                stage.PausedAtUtc = null;
-                stage.StartedAtUtc ??= now;
-                if (stage.AssignedTechnicianId is null && currentUser.UserId.HasValue)
-                {
-                    stage.AssignedTechnicianId = currentUser.UserId;
-                    stage.AssignedTechnicianName = currentUser.FullName;
-                }
-                if (entity.Status == CaseStatus.Received) entity.Status = CaseStatus.InProduction;
-                break;
-
-            case StageActionType.PauseWork:
-                stage.IsPaused = true;
-                stage.PausedAtUtc = now;
-                stage.Status = StageStatus.Paused;
-                break;
-
-            case StageActionType.ResumeWork:
-                stage.IsPaused = false;
-                stage.PausedAtUtc = null;
-                stage.Status = StageStatus.InProgress;
-                stage.StartedAtUtc ??= now;
-                break;
-
-            case StageActionType.ManagerApprove:
-                var isDeptManager = stage.DepartmentId.HasValue && await db.LabDepartments.AsNoTracking()
-                    .AnyAsync(d => d.Id == stage.DepartmentId.Value && d.ManagerUserId == currentUser.UserId, ct);
-                if (!isManagerOrLead && !isDeptManager)
-                    throw new ForbiddenAccessException("موافقة المرحلة تتطلب صلاحية مدير المعمل أو مدير القسم.", "manager_approval_forbidden");
-                stage.ApprovedByManagerId = currentUser.UserId;
-                stage.ApprovedByManagerName = currentUser.FullName;
-                stage.ApprovedAtUtc = now;
-                if (stage.Status == StageStatus.WaitingApproval) stage.Status = StageStatus.InProgress;
-                break;
-
-            case StageActionType.CompleteStage:
-                WorkflowTransitionGuard.EnsureCanComplete(stage, hasApprovedDesign);
-                WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone(ordered, stage);
-                stage.Status = StageStatus.Completed;
-                stage.IsPaused = false;
-                stage.IsOnHold = false;
-                stage.CompletedAtUtc = now;
-                stage.CompletedByUserId = currentUser.UserId;
-                stage.CompletedByUserName = currentUser.FullName;
-                if (stage.AssignedTechnicianId is null && currentUser.UserId.HasValue)
-                {
-                    stage.AssignedTechnicianId = currentUser.UserId;
-                    stage.AssignedTechnicianName = currentUser.FullName;
-                }
-                break;
-
-            case StageActionType.TransferToNextStage:
-            {
-                var target = request.TargetStageId.HasValue
-                    ? ordered.FirstOrDefault(s => s.Id == request.TargetStageId.Value)
-                      ?? throw new NotFoundException(nameof(CaseStage), request.TargetStageId.Value)
-                    : ordered.FirstOrDefault(s => s.SortOrder > stage.SortOrder && s.Status != StageStatus.Completed);
-
-                if (target is null)
-                {
-                    // Last stage: complete and mark ReadyForDelivery
-                    WorkflowTransitionGuard.EnsureCanComplete(stage, hasApprovedDesign);
-                    WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone(ordered, stage);
-                    var openStage = ordered.FirstOrDefault(s => s.Id != stage.Id && s.IsMandatory && s.Status is not (StageStatus.Completed or StageStatus.Skipped));
-                    if (openStage is not null)
-                        throw new DomainRuleException($"لا يمكن تجهيز الحالة للتسليم قبل إكمال المرحلة الإلزامية '{openStage.StageNameAr}'.", "mandatory_stage_cannot_be_skipped");
-                    stage.Status = StageStatus.Completed;
-                    stage.CompletedAtUtc = now;
-                    stage.CompletedByUserId = currentUser.UserId;
-                    stage.CompletedByUserName = currentUser.FullName;
-                    entity.Status = CaseStatus.ReadyForDelivery;
-                    toStageCode = "ready-for-delivery";
-                    toStageName = "جاهزة للتسليم";
-                }
-                else
-                {
-                    WorkflowTransitionGuard.EnsureCanTransferForward(ordered, stage, target, hasApprovedDesign);
-                    stage.Status = StageStatus.Completed;
-                    stage.IsPaused = false;
-                    stage.CompletedAtUtc = now;
-                    stage.CompletedByUserId = currentUser.UserId;
-                    stage.CompletedByUserName = currentUser.FullName;
-
-                    // Mark any skipped optional intermediate stages as Skipped
-                    foreach (var mid in ordered.Where(s => s.SortOrder > stage.SortOrder && s.SortOrder < target.SortOrder && !s.IsMandatory && s.Status != StageStatus.Completed))
-                        mid.Status = StageStatus.Skipped;
-
-                    target.Status = target.RequiresDoctorApproval && !hasApprovedDesign ? StageStatus.WaitingApproval : StageStatus.InProgress;
-                    target.StartedAtUtc ??= now;
-                    if (request.AssignTechnicianId.HasValue)
-                    {
-                        var tech = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == request.AssignTechnicianId.Value && u.TenantId == entity.TenantId, ct);
-                        if (tech is not null)
-                        {
-                            target.AssignedTechnicianId = tech.Id;
-                            target.AssignedTechnicianName = tech.FullName;
-                        }
-                    }
-
-                    toStageCode = target.StageCode;
-                    toStageName = string.IsNullOrWhiteSpace(target.StageNameAr) ? target.Stage.ToString() : target.StageNameAr;
-                    entity.Status = entity.ParentCaseId.HasValue && entity.Status == CaseStatus.Remake ? CaseStatus.Remake : CaseStatus.InProduction;
-
-                    if (target.DepartmentId != stage.DepartmentId && target.DepartmentId.HasValue)
-                    {
-                        var targetDept = await db.LabDepartments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == target.DepartmentId.Value, ct);
-                        if (targetDept?.ManagerUserId is { } mgrId)
-                        {
-                            await notifications.NotifyUserAsync(
-                                entity.TenantId, mgrId, "Production", entity.IsUrgent ? "Urgent" : "Info",
-                                $"وصول حالة لقسم {targetDept.NameAr}: {entity.CaseNumber}",
-                                $"انتقلت الحالة من «{fromStageName}» إلى «{toStageName}» بواسطة {currentUser.FullName}.",
-                                "departments", entity.Id.ToString(), ct);
-                        }
-                    }
-                }
-                break;
-            }
-
-            case StageActionType.ReturnToPreviousStage:
-            {
-                if (string.IsNullOrWhiteSpace(request.Reason))
-                    throw new DomainRuleException("يجب كتابة سبب إرجاع الحالة لمرحلة سابقة.", "return_reason_required");
-
-                var prev = request.TargetStageId.HasValue
-                    ? ordered.FirstOrDefault(s => s.Id == request.TargetStageId.Value)
-                      ?? throw new NotFoundException(nameof(CaseStage), request.TargetStageId.Value)
-                    : ordered.LastOrDefault(s => s.SortOrder < stage.SortOrder);
-
-                if (prev is null)
-                    throw new DomainRuleException("لا توجد مرحلة سابقة للإرجاع إليها.", "no_previous_stage");
-
-                WorkflowTransitionGuard.EnsureCanReturnToPrevious(stage, prev);
-
-                foreach (var after in ordered.Where(s => s.SortOrder > prev.SortOrder))
-                {
-                    after.Status = StageStatus.NotStarted;
-                    after.CompletedAtUtc = null;
-                    after.IsPaused = false;
-                }
-
-                prev.Status = StageStatus.RevisionRequired;
-                prev.CompletedAtUtc = null;
-                toStageCode = prev.StageCode;
-                toStageName = string.IsNullOrWhiteSpace(prev.StageNameAr) ? prev.Stage.ToString() : prev.StageNameAr;
-                entity.Status = CaseStatus.InProduction;
-                break;
-            }
-
-            case StageActionType.PutOnHold:
-                if (string.IsNullOrWhiteSpace(request.Reason))
-                    throw new DomainRuleException("يجب كتابة سبب تعليق الحالة (On Hold).", "hold_reason_required");
-                stage.IsOnHold = true;
-                stage.HoldReason = request.Reason.Trim();
-                stage.Status = StageStatus.OnHold;
-                entity.IsOnHold = true;
-                entity.HoldReason = request.Reason.Trim();
-                entity.Status = CaseStatus.OnHold;
-                await notifications.NotifyRoleAsync(
-                    entity.TenantId, "LabLeadership", "Production", "Warning",
-                    $"تم إيقاف/تعليق الحالة {entity.CaseNumber}",
-                    $"المرحلة: {fromStageName} · السبب: {request.Reason.Trim()} — بواسطة {currentUser.FullName}.",
-                    "cases", entity.Id.ToString(), ct);
-                break;
-
-            case StageActionType.ReleaseHold:
-                stage.IsOnHold = false;
-                stage.HoldReason = null;
-                stage.Status = StageStatus.InProgress;
-                entity.IsOnHold = false;
-                entity.HoldReason = null;
-                entity.Status = CaseStatus.InProduction;
-                break;
-
-            case StageActionType.AddNote:
-                if (string.IsNullOrWhiteSpace(request.Notes))
-                    throw new DomainRuleException("الملاحظة مطلوبة.", "note_required");
-                stage.Notes = string.IsNullOrWhiteSpace(stage.Notes)
-                    ? request.Notes.Trim()
-                    : $"{stage.Notes}\n[{currentUser.FullName}]: {request.Notes.Trim()}";
-                break;
-
-            case StageActionType.ReportProblem:
-                if (string.IsNullOrWhiteSpace(request.Reason) && string.IsNullOrWhiteSpace(request.Notes))
-                    throw new DomainRuleException("يجب وصف المشكلة المبلّغ عنها.", "problem_required");
-                stage.ProblemReported = true;
-                stage.ProblemDescription = (request.Reason ?? request.Notes)!.Trim();
-                await notifications.NotifyRoleAsync(
-                    entity.TenantId, "LabLeadership", "Production", "Urgent",
-                    $"بلاغ مشكلة في مرحلة {fromStageName} — {entity.CaseNumber}",
-                    $"{stage.ProblemDescription} — أبلغ عنها {currentUser.FullName}.",
-                    "cases", entity.Id.ToString(), ct);
-                break;
-
-            default:
-                break;
-        }
+        var action = new StageActionScope(entity, ordered, stage, isManagerOrLead, hasApprovedDesign, DateTimeOffset.UtcNow, stage.Status);
+        await ApplyStageActionAsync(action, request, ct);
 
         if (!string.IsNullOrWhiteSpace(request.Notes) && request.ActionType != StageActionType.AddNote)
             stage.Notes = request.Notes.Trim();
 
-        // Refresh current stage/department snapshot on DentalCase
         SyncCurrentCasePosition(entity);
+        RecordStageAction(action, request);
+        await db.SaveChangesAsync(ct);
 
+        if (request.ActionType == StageActionType.CompleteStage)
+        {
+            await notifications.NotifyRoleAsync(
+                entity.TenantId, "LabLeadership", "Production", "Success",
+                $"اكتمال مرحلة {action.FromStageName} — {entity.CaseNumber}",
+                $"أنهى {currentUser.FullName} مرحلة {action.FromStageName} لحالة المريض {entity.PatientName}.",
+                "cases", entity.Id.ToString(), ct);
+        }
+
+        return await caseService.GetByIdAsync(caseId, ct);
+    }
+
+    /// <summary>Everything one stage action works on, plus where the case ends up for the action log.</summary>
+    private sealed class StageActionScope(
+        DentalCase entity, List<CaseStage> ordered, CaseStage stage, bool isManagerOrLead,
+        bool hasApprovedDesign, DateTimeOffset now, StageStatus fromStatus)
+    {
+        public DentalCase Case { get; } = entity;
+        public List<CaseStage> Ordered { get; } = ordered;
+        public CaseStage Stage { get; } = stage;
+        public bool IsManagerOrLead { get; } = isManagerOrLead;
+        public bool HasApprovedDesign { get; } = hasApprovedDesign;
+        public DateTimeOffset Now { get; } = now;
+        public StageStatus FromStatus { get; } = fromStatus;
+        public string? FromStageCode { get; } = stage.StageCode;
+        public string FromStageName { get; } = StageLabel(stage);
+        public string? ToStageCode { get; set; } = stage.StageCode;
+        public string? ToStageName { get; set; } = StageLabel(stage);
+    }
+
+    private const string ReadyForDeliveryCode = "ready-for-delivery";
+    private const string ReadyForDeliveryNameAr = "جاهزة للتسليم";
+
+    private static string StageLabel(CaseStage stage) =>
+        string.IsNullOrWhiteSpace(stage.StageNameAr) ? stage.Stage.ToString() : stage.StageNameAr;
+
+    /// <summary>Everyone below manager or supervisor may act only on stages assigned to them or their department.</summary>
+    private async Task EnsureCanActOnStageAsync(CaseStage stage, bool isManagerOrLead, CancellationToken ct)
+    {
+        if (isManagerOrLead || !stage.AssignedTechnicianId.HasValue || stage.AssignedTechnicianId == currentUser.UserId) return;
+        var isDeptMember = stage.DepartmentId.HasValue && await db.DepartmentMembers.AsNoTracking()
+            .AnyAsync(m => m.DepartmentId == stage.DepartmentId.Value && m.UserId == currentUser.UserId && m.IsActive, ct);
+        if (!isDeptMember)
+            throw new ForbiddenAccessException("يمكنك تنفيذ الإجراءات على المراحل المخصصة لك أو لقسمك فقط.", "stage_not_assigned");
+    }
+
+    private Task ApplyStageActionAsync(StageActionScope action, StageActionRequest request, CancellationToken ct)
+    {
+        switch (request.ActionType)
+        {
+            case StageActionType.StartWork: StartWork(action); break;
+            case StageActionType.PauseWork: PauseWork(action); break;
+            case StageActionType.ResumeWork: ResumeWork(action); break;
+            case StageActionType.ManagerApprove: return ManagerApproveAsync(action, ct);
+            case StageActionType.CompleteStage: CompleteStage(action); break;
+            case StageActionType.TransferToNextStage: return TransferToNextStageAsync(action, request, ct);
+            case StageActionType.ReturnToPreviousStage: ReturnToPreviousStage(action, request); break;
+            case StageActionType.PutOnHold: return PutOnHoldAsync(action, request, ct);
+            case StageActionType.ReleaseHold: ReleaseHold(action); break;
+            case StageActionType.AddNote: AddNote(action, request); break;
+            case StageActionType.ReportProblem: return ReportProblemAsync(action, request, ct);
+        }
+        return Task.CompletedTask;
+    }
+
+    private void StartWork(StageActionScope action)
+    {
+        var stage = action.Stage;
+        if (stage.IsOnHold)
+            throw new DomainRuleException("المرحلة معلّقة (On Hold). قم بفك التعليق أولاً.", "stage_on_hold");
+        stage.Status = stage.RequiresDoctorApproval && !action.HasApprovedDesign ? StageStatus.WaitingApproval : StageStatus.InProgress;
+        stage.IsPaused = false;
+        stage.PausedAtUtc = null;
+        stage.StartedAtUtc ??= action.Now;
+        AssignToCurrentUserIfUnassigned(stage);
+        if (action.Case.Status == CaseStatus.Received) action.Case.Status = CaseStatus.InProduction;
+    }
+
+    private static void PauseWork(StageActionScope action)
+    {
+        action.Stage.IsPaused = true;
+        action.Stage.PausedAtUtc = action.Now;
+        action.Stage.Status = StageStatus.Paused;
+    }
+
+    private static void ResumeWork(StageActionScope action)
+    {
+        action.Stage.IsPaused = false;
+        action.Stage.PausedAtUtc = null;
+        action.Stage.Status = StageStatus.InProgress;
+        action.Stage.StartedAtUtc ??= action.Now;
+    }
+
+    private async Task ManagerApproveAsync(StageActionScope action, CancellationToken ct)
+    {
+        var stage = action.Stage;
+        var isDeptManager = stage.DepartmentId.HasValue && await db.LabDepartments.AsNoTracking()
+            .AnyAsync(d => d.Id == stage.DepartmentId.Value && d.ManagerUserId == currentUser.UserId, ct);
+        if (!action.IsManagerOrLead && !isDeptManager)
+            throw new ForbiddenAccessException("موافقة المرحلة تتطلب صلاحية مدير المعمل أو مدير القسم.", "manager_approval_forbidden");
+        stage.ApprovedByManagerId = currentUser.UserId;
+        stage.ApprovedByManagerName = currentUser.FullName;
+        stage.ApprovedAtUtc = action.Now;
+        if (stage.Status == StageStatus.WaitingApproval) stage.Status = StageStatus.InProgress;
+    }
+
+    private void CompleteStage(StageActionScope action)
+    {
+        var stage = action.Stage;
+        WorkflowTransitionGuard.EnsureCanComplete(stage, action.HasApprovedDesign);
+        WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone(action.Ordered, stage);
+        MarkCompleted(stage, action.Now);
+        stage.IsPaused = false;
+        stage.IsOnHold = false;
+        AssignToCurrentUserIfUnassigned(stage);
+    }
+
+    private async Task TransferToNextStageAsync(StageActionScope action, StageActionRequest request, CancellationToken ct)
+    {
+        var target = request.TargetStageId is { } targetId
+            ? action.Ordered.FirstOrDefault(s => s.Id == targetId) ?? throw new NotFoundException(nameof(CaseStage), targetId)
+            : action.Ordered.FirstOrDefault(s => s.SortOrder > action.Stage.SortOrder && s.Status != StageStatus.Completed);
+
+        if (target is null)
+            FinishLastStage(action);
+        else
+            await MoveForwardAsync(action, target, request.AssignTechnicianId, ct);
+    }
+
+    /// <summary>No stage after this one: complete it and mark the case ready for delivery.</summary>
+    private void FinishLastStage(StageActionScope action)
+    {
+        var stage = action.Stage;
+        WorkflowTransitionGuard.EnsureCanComplete(stage, action.HasApprovedDesign);
+        WorkflowTransitionGuard.EnsureEarlierMandatoryStagesDone(action.Ordered, stage);
+        var openStage = action.Ordered.FirstOrDefault(s =>
+            s.Id != stage.Id && s.IsMandatory && s.Status is not (StageStatus.Completed or StageStatus.Skipped));
+        if (openStage is not null)
+            throw new DomainRuleException($"لا يمكن تجهيز الحالة للتسليم قبل إكمال المرحلة الإلزامية '{openStage.StageNameAr}'.", "mandatory_stage_cannot_be_skipped");
+
+        MarkCompleted(stage, action.Now);
+        action.Case.Status = CaseStatus.ReadyForDelivery;
+        action.ToStageCode = ReadyForDeliveryCode;
+        action.ToStageName = ReadyForDeliveryNameAr;
+    }
+
+    private async Task MoveForwardAsync(StageActionScope action, CaseStage target, Guid? assignTechnicianId, CancellationToken ct)
+    {
+        var stage = action.Stage;
+        WorkflowTransitionGuard.EnsureCanTransferForward(action.Ordered, stage, target, action.HasApprovedDesign);
+        MarkCompleted(stage, action.Now);
+        stage.IsPaused = false;
+
+        // Optional stages jumped over are marked skipped.
+        foreach (var mid in action.Ordered.Where(s => s.SortOrder > stage.SortOrder && s.SortOrder < target.SortOrder && !s.IsMandatory && s.Status != StageStatus.Completed))
+            mid.Status = StageStatus.Skipped;
+
+        target.Status = target.RequiresDoctorApproval && !action.HasApprovedDesign ? StageStatus.WaitingApproval : StageStatus.InProgress;
+        target.StartedAtUtc ??= action.Now;
+        await AssignTechnicianAsync(target, action.Case.TenantId, assignTechnicianId, ct);
+
+        action.ToStageCode = target.StageCode;
+        action.ToStageName = StageLabel(target);
+        action.Case.Status = action.Case.ParentCaseId.HasValue && action.Case.Status == CaseStatus.Remake ? CaseStatus.Remake : CaseStatus.InProduction;
+
+        if (target.DepartmentId != stage.DepartmentId && target.DepartmentId.HasValue)
+            await NotifyDepartmentManagerAsync(action, target.DepartmentId.Value, ct);
+    }
+
+    private async Task AssignTechnicianAsync(CaseStage target, Guid tenantId, Guid? technicianId, CancellationToken ct)
+    {
+        if (technicianId is not { } id) return;
+        var tech = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == id && u.TenantId == tenantId, ct);
+        if (tech is null) return;
+        target.AssignedTechnicianId = tech.Id;
+        target.AssignedTechnicianName = tech.FullName;
+    }
+
+    private async Task NotifyDepartmentManagerAsync(StageActionScope action, Guid departmentId, CancellationToken ct)
+    {
+        var targetDept = await db.LabDepartments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == departmentId, ct);
+        if (targetDept?.ManagerUserId is not { } managerId) return;
+        var entity = action.Case;
+        await notifications.NotifyUserAsync(
+            entity.TenantId, managerId, "Production", entity.IsUrgent ? "Urgent" : "Info",
+            $"وصول حالة لقسم {targetDept.NameAr}: {entity.CaseNumber}",
+            $"انتقلت الحالة من «{action.FromStageName}» إلى «{action.ToStageName}» بواسطة {currentUser.FullName}.",
+            "departments", entity.Id.ToString(), ct);
+    }
+
+    private static void ReturnToPreviousStage(StageActionScope action, StageActionRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            throw new DomainRuleException("يجب كتابة سبب إرجاع الحالة لمرحلة سابقة.", "return_reason_required");
+
+        var prev = request.TargetStageId is { } targetId
+            ? action.Ordered.FirstOrDefault(s => s.Id == targetId) ?? throw new NotFoundException(nameof(CaseStage), targetId)
+            : action.Ordered.LastOrDefault(s => s.SortOrder < action.Stage.SortOrder);
+        if (prev is null)
+            throw new DomainRuleException("لا توجد مرحلة سابقة للإرجاع إليها.", "no_previous_stage");
+
+        WorkflowTransitionGuard.EnsureCanReturnToPrevious(action.Stage, prev);
+        foreach (var after in action.Ordered.Where(s => s.SortOrder > prev.SortOrder))
+        {
+            after.Status = StageStatus.NotStarted;
+            after.CompletedAtUtc = null;
+            after.IsPaused = false;
+        }
+
+        prev.Status = StageStatus.RevisionRequired;
+        prev.CompletedAtUtc = null;
+        action.ToStageCode = prev.StageCode;
+        action.ToStageName = StageLabel(prev);
+        action.Case.Status = CaseStatus.InProduction;
+    }
+
+    private async Task PutOnHoldAsync(StageActionScope action, StageActionRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason))
+            throw new DomainRuleException("يجب كتابة سبب تعليق الحالة (On Hold).", "hold_reason_required");
+        var reason = request.Reason.Trim();
+        action.Stage.IsOnHold = true;
+        action.Stage.HoldReason = reason;
+        action.Stage.Status = StageStatus.OnHold;
+        action.Case.IsOnHold = true;
+        action.Case.HoldReason = reason;
+        action.Case.Status = CaseStatus.OnHold;
+        await notifications.NotifyRoleAsync(
+            action.Case.TenantId, "LabLeadership", "Production", "Warning",
+            $"تم إيقاف/تعليق الحالة {action.Case.CaseNumber}",
+            $"المرحلة: {action.FromStageName} · السبب: {reason} — بواسطة {currentUser.FullName}.",
+            "cases", action.Case.Id.ToString(), ct);
+    }
+
+    private static void ReleaseHold(StageActionScope action)
+    {
+        action.Stage.IsOnHold = false;
+        action.Stage.HoldReason = null;
+        action.Stage.Status = StageStatus.InProgress;
+        action.Case.IsOnHold = false;
+        action.Case.HoldReason = null;
+        action.Case.Status = CaseStatus.InProduction;
+    }
+
+    private void AddNote(StageActionScope action, StageActionRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Notes))
+            throw new DomainRuleException("الملاحظة مطلوبة.", "note_required");
+        var stage = action.Stage;
+        stage.Notes = string.IsNullOrWhiteSpace(stage.Notes)
+            ? request.Notes.Trim()
+            : $"{stage.Notes}\n[{currentUser.FullName}]: {request.Notes.Trim()}";
+    }
+
+    private async Task ReportProblemAsync(StageActionScope action, StageActionRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Reason) && string.IsNullOrWhiteSpace(request.Notes))
+            throw new DomainRuleException("يجب وصف المشكلة المبلّغ عنها.", "problem_required");
+        action.Stage.ProblemReported = true;
+        action.Stage.ProblemDescription = (request.Reason ?? request.Notes)!.Trim();
+        await notifications.NotifyRoleAsync(
+            action.Case.TenantId, "LabLeadership", "Production", "Urgent",
+            $"بلاغ مشكلة في مرحلة {action.FromStageName} — {action.Case.CaseNumber}",
+            $"{action.Stage.ProblemDescription} — أبلغ عنها {currentUser.FullName}.",
+            "cases", action.Case.Id.ToString(), ct);
+    }
+
+    private void MarkCompleted(CaseStage stage, DateTimeOffset now)
+    {
+        stage.Status = StageStatus.Completed;
+        stage.CompletedAtUtc = now;
+        stage.CompletedByUserId = currentUser.UserId;
+        stage.CompletedByUserName = currentUser.FullName;
+    }
+
+    private void AssignToCurrentUserIfUnassigned(CaseStage stage)
+    {
+        if (stage.AssignedTechnicianId is not null || !currentUser.UserId.HasValue) return;
+        stage.AssignedTechnicianId = currentUser.UserId;
+        stage.AssignedTechnicianName = currentUser.FullName;
+    }
+
+    private void RecordStageAction(StageActionScope action, StageActionRequest request)
+    {
+        var entity = action.Case;
         db.CaseStageActionLogs.Add(new CaseStageActionLog
         {
             TenantId = entity.TenantId,
             CaseId = entity.Id,
-            CaseStageId = stage.Id,
+            CaseStageId = action.Stage.Id,
             ActionType = request.ActionType,
-            FromStageCode = fromStageCode,
-            FromStageName = fromStageName,
-            ToStageCode = toStageCode,
-            ToStageName = toStageName,
-            FromStatus = fromStatus,
-            ToStatus = stage.Status,
+            FromStageCode = action.FromStageCode,
+            FromStageName = action.FromStageName,
+            ToStageCode = action.ToStageCode,
+            ToStageName = action.ToStageName,
+            FromStatus = action.FromStatus,
+            ToStatus = action.Stage.Status,
             Reason = request.Reason?.Trim(),
             Notes = request.Notes?.Trim(),
             ActorUserId = currentUser.UserId ?? Guid.Empty,
             ActorName = currentUser.FullName,
         });
-
         db.CaseHistories.Add(new CaseHistory
         {
             TenantId = entity.TenantId,
@@ -898,21 +966,8 @@ public sealed class WorkflowExecutionService(
             ActorUserId = currentUser.UserId ?? Guid.Empty,
             ActorName = currentUser.FullName,
             Action = $"StageAction:{request.ActionType}",
-            Details = $"{fromStageName} → {toStageName}" + (string.IsNullOrWhiteSpace(request.Reason) ? "" : $" ({request.Reason.Trim()})"),
+            Details = $"{action.FromStageName} → {action.ToStageName}" + (string.IsNullOrWhiteSpace(request.Reason) ? "" : $" ({request.Reason.Trim()})"),
         });
-
-        await db.SaveChangesAsync(ct);
-
-        if (request.ActionType == StageActionType.CompleteStage)
-        {
-            await notifications.NotifyRoleAsync(
-                entity.TenantId, "LabLeadership", "Production", "Success",
-                $"اكتمال مرحلة {fromStageName} — {entity.CaseNumber}",
-                $"أنهى {currentUser.FullName} مرحلة {fromStageName} لحالة المريض {entity.PatientName}.",
-                "cases", entity.Id.ToString(), ct);
-        }
-
-        return await caseService.GetByIdAsync(caseId, ct);
     }
 
     public async Task<IReadOnlyList<CaseStageActionLogDto>> ListStageLogsAsync(Guid caseId, CancellationToken ct = default)

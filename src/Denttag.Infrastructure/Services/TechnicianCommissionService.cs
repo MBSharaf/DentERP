@@ -8,6 +8,7 @@ using Denttag.Domain.Entities;
 using Denttag.Domain.Enums;
 using Denttag.Domain.Exceptions;
 using Denttag.Domain.Rules;
+using Denttag.Infrastructure.Identity;
 using Denttag.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -152,220 +153,206 @@ public sealed class TechnicianCommissionService(
             .OrderByDescending(u => u.IsActive)
             .ThenBy(u => u.FullName)
             .ToListAsync(ct);
+        var period = await LoadPayrollPeriodAsync(periodStart, periodEnd, ct);
+        var rows = techs.Select(tech => BuildPayrollRow(tech, period)).ToList();
 
-        var activeCasesByUser = (await db.CaseStages.AsNoTracking()
+        var recentSettlements = await db.TechnicianPayrollSettlements.AsNoTracking()
+            .OrderByDescending(s => s.PostedAtUtc)
+            .Take(RecentSettlementsShown)
+            .Select(s => new TechnicianSettlementDto(
+                s.Id, s.TechnicianUserId, s.TechnicianNameSnapshot, s.PeriodStartUtc, s.PeriodEndUtc,
+                s.TotalCases, s.TotalUnits, s.RemakesCaused, s.QualityRatePercent,
+                s.BaseSalaryAmount, s.GrossCommissionAmount, s.RemakeDeductionAmount, s.NetPayoutAmount,
+                s.ExpenseId, s.PostedByName, s.PostedAtUtc, s.Notes))
+            .ToListAsync(ct);
+        return BuildPayrollReport(periodStart, periodEnd, rows, recentSettlements);
+    }
+
+    private const int RecentSettlementsShown = 30;
+    private const decimal DefaultProductionRatePerUnit = 35m;
+    private const int DaysPerWeek = 7;
+    private const decimal FullQualityPercent = 100m;
+
+    private sealed record CompletedStageWork(Guid TechId, Guid CaseId);
+    private sealed record CaseItemWork(Guid ServiceId, string ServiceNameAr, int Units);
+    private sealed record RemakeWork(Guid TechId, int Units);
+    private sealed record ServiceCommission(string NameAr, int Cases, int Units, decimal Rate, decimal Commission);
+
+    /// <summary>Everything the payroll rows need for one period, loaded once for the whole team.</summary>
+    private sealed record PayrollPeriod(
+        DateTimeOffset Start,
+        DateTimeOffset End,
+        decimal Weeks,
+        IReadOnlyDictionary<Guid, TechnicianCompensationProfile> Profiles,
+        IReadOnlyDictionary<Guid, int> ActiveCasesByUser,
+        IReadOnlyList<CompletedStageWork> CompletedStages,
+        IReadOnlyDictionary<Guid, List<CaseItemWork>> ItemsByCase,
+        IReadOnlyList<RemakeWork> Remakes,
+        IReadOnlyDictionary<Guid, Guid> PaidSettlementByUser);
+
+    private async Task<PayrollPeriod> LoadPayrollPeriodAsync(DateTimeOffset start, DateTimeOffset end, CancellationToken ct)
+    {
+        var activeCasesByUser = await db.CaseStages.AsNoTracking()
             .Where(s => s.AssignedTechnicianId != null
                         && (s.Status == StageStatus.NotStarted || s.Status == StageStatus.InProgress || s.Status == StageStatus.RevisionRequired)
                         && s.Case != null
                         && (s.Case.Status == CaseStatus.Received || s.Case.Status == CaseStatus.InProduction || s.Case.Status == CaseStatus.Remake))
-            .Select(s => new { TechId = s.AssignedTechnicianId!.Value, s.CaseId })
-            .ToListAsync(ct))
-            .GroupBy(x => x.TechId)
-            .ToDictionary(g => g.Key, g => g.Select(x => x.CaseId).Distinct().Count());
+            .GroupBy(s => s.AssignedTechnicianId!.Value)
+            .Select(g => new { TechId = g.Key, Cases = g.Select(s => s.CaseId).Distinct().Count() })
+            .ToDictionaryAsync(x => x.TechId, x => x.Cases, ct);
 
-        var totalPeriodDays = Math.Max(1, (periodEnd.Date - periodStart.Date).Days + 1);
-        var periodWeeks = totalPeriodDays <= 7
-            ? 1m
-            : decimal.Round(totalPeriodDays / 7m, 2, MidpointRounding.AwayFromZero);
+        var profiles = await db.TechnicianCompensationProfiles.AsNoTracking().ToDictionaryAsync(p => p.TechnicianUserId, ct);
 
-        var profiles = await db.TechnicianCompensationProfiles.AsNoTracking()
-            .ToDictionaryAsync(p => p.TechnicianUserId, ct);
-
-        // Completed stages within period (with lightweight case + items projection)
         var completedStages = await db.CaseStages.AsNoTracking()
             .Where(s => s.AssignedTechnicianId != null
                         && s.Status == StageStatus.Completed
-                        && ((s.CompletedAtUtc != null && s.CompletedAtUtc >= periodStart && s.CompletedAtUtc <= periodEnd)
-                            || (s.CompletedAtUtc == null && s.CreatedAtUtc >= periodStart && s.CreatedAtUtc <= periodEnd)))
-            .Select(s => new
-            {
-                TechId = s.AssignedTechnicianId!.Value,
-                s.CaseId,
-                s.Stage,
-            })
+                        && ((s.CompletedAtUtc != null && s.CompletedAtUtc >= start && s.CompletedAtUtc <= end)
+                            || (s.CompletedAtUtc == null && s.CreatedAtUtc >= start && s.CreatedAtUtc <= end)))
+            .Select(s => new CompletedStageWork(s.AssignedTechnicianId!.Value, s.CaseId))
             .ToListAsync(ct);
 
         var caseIds = completedStages.Select(s => s.CaseId).Distinct().ToList();
-        var caseItemsByCase = caseIds.Count == 0
-            ? new Dictionary<Guid, List<(Guid ServiceId, string ServiceNameAr, int Units)>>()
+        var itemsByCase = caseIds.Count == 0
+            ? new Dictionary<Guid, List<CaseItemWork>>()
             : (await db.CaseItems.AsNoTracking()
-                .Where(i => caseIds.Contains(i.CaseId))
-                .Select(i => new { i.CaseId, i.LabServiceId, i.ServiceNameSnapshotAr, i.UnitCount })
-                .ToListAsync(ct))
+                    .Where(i => caseIds.Contains(i.CaseId))
+                    .Select(i => new { i.CaseId, Work = new CaseItemWork(i.LabServiceId, i.ServiceNameSnapshotAr, i.UnitCount) })
+                    .ToListAsync(ct))
                 .GroupBy(i => i.CaseId)
-                .ToDictionary(
-                    g => g.Key,
-                    g => g.Select(x => (ServiceId: x.LabServiceId, ServiceNameAr: x.ServiceNameSnapshotAr, Units: x.UnitCount)).ToList());
+                .ToDictionary(g => g.Key, g => g.Select(x => x.Work).ToList());
 
-        // Remakes caused by lab fault in this period, attributed to OriginalResponsibleTechnicianId
+        // Remakes the lab caused in this period, charged to the technician held responsible.
         var remakes = await db.DentalCases.AsNoTracking()
             .Where(c => c.ParentCaseId != null
                         && c.RemakeFaultParty == RemakeFaultParty.LabFault
                         && c.OriginalResponsibleTechnicianId != null
-                        && c.CreatedAtUtc >= periodStart
-                        && c.CreatedAtUtc <= periodEnd)
-            .Select(c => new
-            {
-                TechId = c.OriginalResponsibleTechnicianId!.Value,
-                Units = c.Items.Sum(i => i.UnitCount),
-            })
+                        && c.CreatedAtUtc >= start
+                        && c.CreatedAtUtc <= end)
+            .Select(c => new RemakeWork(c.OriginalResponsibleTechnicianId!.Value, c.Items.Sum(i => i.UnitCount)))
             .ToListAsync(ct);
 
-        var settlements = await db.TechnicianPayrollSettlements.AsNoTracking()
-            .OrderByDescending(s => s.PostedAtUtc)
-            .Take(30)
-            .ToListAsync(ct);
+        // An older settlement still marks its period as paid, so this is not limited to the recent list.
+        var paid = (await ActiveSettlements()
+                .Where(s => s.PeriodStartUtc.Date <= start.Date && s.PeriodEndUtc.Date >= end.Date)
+                .Select(s => new { s.Id, s.TechnicianUserId })
+                .ToListAsync(ct))
+            .GroupBy(s => s.TechnicianUserId)
+            .ToDictionary(g => g.Key, g => g.First().Id);
 
-        // Separate from the recent list above: an older settlement still marks its period as paid.
-        var paidSettlements = await ActiveSettlements()
-            .Where(s => s.PeriodStartUtc.Date <= periodStart.Date && s.PeriodEndUtc.Date >= periodEnd.Date)
-            .Select(s => new { s.Id, s.TechnicianUserId })
-            .ToListAsync(ct);
+        return new PayrollPeriod(start, end, PeriodWeeks(start, end), profiles, activeCasesByUser,
+            completedStages, itemsByCase, remakes, paid);
+    }
 
-        var rows = new List<TechnicianProductivityRowDto>();
+    /// <summary>A period of a week or less counts as one week; longer ones count their days over seven.</summary>
+    private static decimal PeriodWeeks(DateTimeOffset start, DateTimeOffset end)
+    {
+        var days = Math.Max(1, (end.Date - start.Date).Days + 1);
+        return days <= DaysPerWeek ? 1m : decimal.Round(days / (decimal)DaysPerWeek, 2, MidpointRounding.AwayFromZero);
+    }
 
-        foreach (var tech in techs)
+    private static TechnicianProductivityRowDto BuildPayrollRow(AppUser tech, PayrollPeriod period)
+    {
+        period.Profiles.TryGetValue(tech.Id, out var profile);
+        var isProduction = IsProductionRole(tech.Role);
+        var payModel = profile?.PayModel ?? (isProduction ? TechnicianPayModel.PerUnitFixed : TechnicianPayModel.FixedSalaryOnly);
+        var defaultRate = profile?.DefaultRatePerUnit ?? (isProduction ? DefaultProductionRatePerUnit : 0m);
+        var penaltyModel = profile?.RemakePenaltyModel ?? RemakePenaltyModel.None;
+        var penaltyValue = profile?.RemakePenaltyValue ?? 0m;
+
+        var stagesDone = period.CompletedStages.Count(s => s.TechId == tech.Id);
+        var caseIds = period.CompletedStages.Where(s => s.TechId == tech.Id).Select(s => s.CaseId).Distinct().ToList();
+        var (breakdown, totalUnits, grossCommission) = ComputeCommission(caseIds, period.ItemsByCase, payModel, defaultRate, ParseRates(profile?.ServiceRatesJson));
+
+        var techRemakes = period.Remakes.Where(r => r.TechId == tech.Id).ToList();
+        var deduction = penaltyModel switch
         {
-            profiles.TryGetValue(tech.Id, out var profile);
-            var defaultModel = IsProductionRole(tech.Role) ? TechnicianPayModel.PerUnitFixed : TechnicianPayModel.FixedSalaryOnly;
-            var payModel = profile?.PayModel ?? defaultModel;
-            var baseSalary = profile?.BaseMonthlySalary ?? 0m;
-            var weeklySalary = profile?.WeeklySalary ?? 0m;
-            var defaultRate = profile?.DefaultRatePerUnit ?? (IsProductionRole(tech.Role) ? 35m : 0m);
-            var serviceRates = ParseRates(profile?.ServiceRatesJson);
-            var penaltyModel = profile?.RemakePenaltyModel ?? RemakePenaltyModel.None;
-            var penaltyValue = profile?.RemakePenaltyValue ?? 0m;
-            activeCasesByUser.TryGetValue(tech.Id, out var activeCasesCount);
+            RemakePenaltyModel.DeductUnitCommission => decimal.Round(techRemakes.Sum(r => r.Units) * defaultRate, 2, MidpointRounding.AwayFromZero),
+            RemakePenaltyModel.FixedAmountPerRemake => decimal.Round(techRemakes.Count * penaltyValue, 2, MidpointRounding.AwayFromZero),
+            _ => 0m,
+        };
+        var salaryPart = SalaryForPeriod(payModel, profile, period);
+        var netPayout = Math.Max(0m, decimal.Round(salaryPart + grossCommission - deduction, 2, MidpointRounding.AwayFromZero));
+        var hasSettlement = period.PaidSettlementByUser.TryGetValue(tech.Id, out var settlementId);
+        period.ActiveCasesByUser.TryGetValue(tech.Id, out var activeCases);
 
-            var techStages = completedStages.Where(s => s.TechId == tech.Id).ToList();
-            var distinctCaseIds = techStages.Select(s => s.CaseId).Distinct().ToList();
+        return new TechnicianProductivityRowDto(
+            tech.Id, tech.FullName, tech.SpecialtyLabel, payModel, salaryPart, defaultRate, penaltyModel, penaltyValue,
+            stagesDone, caseIds.Count, totalUnits, techRemakes.Count, QualityPercent(caseIds.Count, techRemakes.Count),
+            grossCommission, deduction, netPayout,
+            hasSettlement, hasSettlement ? settlementId : null,
+            breakdown,
+            profile?.WeeklySalary ?? 0m, tech.Role, tech.IsActive, tech.PhoneNumber, activeCases);
+    }
 
-            var breakdownMap = new Dictionary<Guid, (string NameAr, int Cases, int Units, decimal Rate, decimal Commission)>();
-            var totalUnits = 0;
-
-            var isSalaryOnly = payModel is TechnicianPayModel.FixedSalaryOnly or TechnicianPayModel.WeeklySalaryOnly;
-
-            foreach (var cid in distinctCaseIds)
-            {
-                if (!caseItemsByCase.TryGetValue(cid, out var items))
-                    continue;
-                foreach (var item in items)
-                {
-                    totalUnits += item.Units;
-                    var rate = isSalaryOnly
-                        ? 0m
-                        : payModel switch
-                        {
-                            TechnicianPayModel.PerServiceRate => serviceRates.TryGetValue(item.ServiceId.ToString(), out var r) ? r : defaultRate,
-                            _ => serviceRates.TryGetValue(item.ServiceId.ToString(), out var customR) ? customR : defaultRate,
-                        };
-                    var comm = decimal.Round(rate * item.Units, 2, MidpointRounding.AwayFromZero);
-
-                    if (breakdownMap.TryGetValue(item.ServiceId, out var cur))
-                        breakdownMap[item.ServiceId] = (cur.NameAr, cur.Cases + 1, cur.Units + item.Units, rate, cur.Commission + comm);
-                    else
-                        breakdownMap[item.ServiceId] = (item.ServiceNameAr, 1, item.Units, rate, comm);
-                }
-            }
-
-            var grossCommission = isSalaryOnly
-                ? 0m
-                : decimal.Round(breakdownMap.Values.Sum(v => v.Commission), 2, MidpointRounding.AwayFromZero);
-
-            var techRemakes = remakes.Where(r => r.TechId == tech.Id).ToList();
-            var remakeCount = techRemakes.Count;
-            var remakeUnits = techRemakes.Sum(r => r.Units);
-
-            decimal deduction = penaltyModel switch
-            {
-                RemakePenaltyModel.DeductUnitCommission => decimal.Round(remakeUnits * defaultRate, 2, MidpointRounding.AwayFromZero),
-                RemakePenaltyModel.FixedAmountPerRemake => decimal.Round(remakeCount * penaltyValue, 2, MidpointRounding.AwayFromZero),
-                _ => 0m,
-            };
-
-            var salaryPart = payModel switch
-            {
-                TechnicianPayModel.BaseSalaryPlusPerUnit or TechnicianPayModel.FixedSalaryOnly =>
-                    PayrollProration.MonthlySalaryFor(
-                        baseSalary, DateOnly.FromDateTime(periodStart.Date), DateOnly.FromDateTime(periodEnd.Date)),
-                TechnicianPayModel.WeeklySalaryOnly or TechnicianPayModel.WeeklySalaryPlusPerUnit =>
-                    decimal.Round(weeklySalary * periodWeeks, 2, MidpointRounding.AwayFromZero),
-                _ => 0m,
-            };
-
-            var netPayout = Math.Max(0m, decimal.Round(salaryPart + grossCommission - deduction, 2, MidpointRounding.AwayFromZero));
-
-            var totalWorkDenominator = distinctCaseIds.Count + remakeCount;
-            var qualityRate = totalWorkDenominator == 0
-                ? 100m
-                : decimal.Round((decimal)distinctCaseIds.Count / totalWorkDenominator * 100m, 1, MidpointRounding.AwayFromZero);
-
-            var existingSettlement = paidSettlements.FirstOrDefault(s => s.TechnicianUserId == tech.Id);
-
-            rows.Add(new TechnicianProductivityRowDto(
-                tech.Id,
-                tech.FullName,
-                tech.SpecialtyLabel,
-                payModel,
-                salaryPart,
-                defaultRate,
-                penaltyModel,
-                penaltyValue,
-                techStages.Count,
-                distinctCaseIds.Count,
-                totalUnits,
-                remakeCount,
-                qualityRate,
-                grossCommission,
-                deduction,
-                netPayout,
-                existingSettlement is not null,
-                existingSettlement?.Id,
-                breakdownMap.Select(kv => new TechnicianServiceBreakdownDto(
-                    kv.Key, kv.Value.NameAr, kv.Value.Cases, kv.Value.Units, kv.Value.Rate, kv.Value.Commission))
-                    .OrderByDescending(b => b.UnitsCount)
-                    .ToList(),
-                weeklySalary,
-                tech.Role,
-                tech.IsActive,
-                tech.PhoneNumber,
-                activeCasesCount));
+    /// <summary>Per-unit commission by service; salary-only plans earn none, a custom service rate beats the default.</summary>
+    private static (IReadOnlyList<TechnicianServiceBreakdownDto> Breakdown, int TotalUnits, decimal Gross) ComputeCommission(
+        IReadOnlyList<Guid> caseIds, IReadOnlyDictionary<Guid, List<CaseItemWork>> itemsByCase,
+        TechnicianPayModel payModel, decimal defaultRate, IReadOnlyDictionary<string, decimal> serviceRates)
+    {
+        var isSalaryOnly = payModel is TechnicianPayModel.FixedSalaryOnly or TechnicianPayModel.WeeklySalaryOnly;
+        var byService = new Dictionary<Guid, ServiceCommission>();
+        var totalUnits = 0;
+        foreach (var item in caseIds.SelectMany(id => itemsByCase.TryGetValue(id, out var items) ? items : []))
+        {
+            totalUnits += item.Units;
+            var rate = isSalaryOnly ? 0m : serviceRates.TryGetValue(item.ServiceId.ToString(), out var custom) ? custom : defaultRate;
+            var commission = decimal.Round(rate * item.Units, 2, MidpointRounding.AwayFromZero);
+            byService[item.ServiceId] = byService.TryGetValue(item.ServiceId, out var cur)
+                ? cur with { Cases = cur.Cases + 1, Units = cur.Units + item.Units, Rate = rate, Commission = cur.Commission + commission }
+                : new ServiceCommission(item.ServiceNameAr, 1, item.Units, rate, commission);
         }
 
-        var orderedRows = rows
+        var gross = isSalaryOnly ? 0m : decimal.Round(byService.Values.Sum(v => v.Commission), 2, MidpointRounding.AwayFromZero);
+        var breakdown = byService
+            .Select(kv => new TechnicianServiceBreakdownDto(kv.Key, kv.Value.NameAr, kv.Value.Cases, kv.Value.Units, kv.Value.Rate, kv.Value.Commission))
+            .OrderByDescending(b => b.UnitsCount)
+            .ToList();
+        return (breakdown, totalUnits, gross);
+    }
+
+    /// <summary>Monthly pay is prorated by calendar days; weekly pay by the weeks in the period.</summary>
+    private static decimal SalaryForPeriod(TechnicianPayModel payModel, TechnicianCompensationProfile? profile, PayrollPeriod period) =>
+        payModel switch
+        {
+            TechnicianPayModel.BaseSalaryPlusPerUnit or TechnicianPayModel.FixedSalaryOnly =>
+                PayrollProration.MonthlySalaryFor(
+                    profile?.BaseMonthlySalary ?? 0m, DateOnly.FromDateTime(period.Start.Date), DateOnly.FromDateTime(period.End.Date)),
+            TechnicianPayModel.WeeklySalaryOnly or TechnicianPayModel.WeeklySalaryPlusPerUnit =>
+                decimal.Round((profile?.WeeklySalary ?? 0m) * period.Weeks, 2, MidpointRounding.AwayFromZero),
+            _ => 0m,
+        };
+
+    private static decimal QualityPercent(int goodCases, int remakes) =>
+        goodCases + remakes == 0
+            ? FullQualityPercent
+            : decimal.Round((decimal)goodCases / (goodCases + remakes) * FullQualityPercent, 1, MidpointRounding.AwayFromZero);
+
+    private static TechnicianProductivityReportDto BuildPayrollReport(
+        DateTimeOffset periodStart, DateTimeOffset periodEnd,
+        IReadOnlyList<TechnicianProductivityRowDto> rows, IReadOnlyList<TechnicianSettlementDto> recentSettlements)
+    {
+        var ordered = rows
             .OrderByDescending(r => r.IsActive)
             .ThenByDescending(r => r.TotalUnitsProduced)
             .ThenByDescending(r => r.NetPayoutAmount)
             .ThenBy(r => r.TechnicianName)
             .ToList();
-        var totalCases = orderedRows.Sum(r => r.CompletedCasesCount);
-        var totalUnitsAll = orderedRows.Sum(r => r.TotalUnitsProduced);
-        var totalRemakesAll = orderedRows.Sum(r => r.RemakesCausedCount);
-        var overallQuality = (totalCases + totalRemakesAll) == 0
-            ? 100m
-            : decimal.Round((decimal)totalCases / (totalCases + totalRemakesAll) * 100m, 1, MidpointRounding.AwayFromZero);
-        var topTech = orderedRows.FirstOrDefault(r => r.TotalUnitsProduced > 0)?.TechnicianName;
-        var activeEmployeesCount = orderedRows.Count(r => r.IsActive);
-        var inactiveEmployeesCount = orderedRows.Count(r => !r.IsActive);
-
+        var totalCases = ordered.Sum(r => r.CompletedCasesCount);
+        var totalRemakes = ordered.Sum(r => r.RemakesCausedCount);
         return new TechnicianProductivityReportDto(
             periodStart,
             periodEnd,
-            orderedRows.Count,
+            ordered.Count,
             totalCases,
-            totalUnitsAll,
-            totalRemakesAll,
-            overallQuality,
-            decimal.Round(orderedRows.Sum(r => r.NetPayoutAmount), 2, MidpointRounding.AwayFromZero),
-            topTech,
-            orderedRows,
-            settlements.Select(s => new TechnicianSettlementDto(
-                s.Id, s.TechnicianUserId, s.TechnicianNameSnapshot, s.PeriodStartUtc, s.PeriodEndUtc,
-                s.TotalCases, s.TotalUnits, s.RemakesCaused, s.QualityRatePercent,
-                s.BaseSalaryAmount, s.GrossCommissionAmount, s.RemakeDeductionAmount, s.NetPayoutAmount,
-                s.ExpenseId, s.PostedByName, s.PostedAtUtc, s.Notes)).ToList(),
-            activeEmployeesCount,
-            inactiveEmployeesCount);
+            ordered.Sum(r => r.TotalUnitsProduced),
+            totalRemakes,
+            QualityPercent(totalCases, totalRemakes),
+            decimal.Round(ordered.Sum(r => r.NetPayoutAmount), 2, MidpointRounding.AwayFromZero),
+            ordered.FirstOrDefault(r => r.TotalUnitsProduced > 0)?.TechnicianName,
+            ordered,
+            recentSettlements,
+            ordered.Count(r => r.IsActive),
+            ordered.Count(r => !r.IsActive));
     }
 
     public async Task<TechnicianSettlementDto> PostSettlementToExpensesAsync(
