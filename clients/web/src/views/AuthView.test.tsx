@@ -1,10 +1,15 @@
 import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext, type AuthContextValue } from '../context/useAuth'
 import { makeStoredAuth } from '../test/fixtures'
-import { renderWithQuery } from '../test/render'
+import { jsonResponse, renderWithQuery } from '../test/render'
 import { AuthView } from './AuthView'
+
+// The plan strip beside the form loads prices; give it an empty list so it stays quiet.
+beforeEach(() => {
+  vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({ detectedCountry: 'EG', detectionSource: 'unknown', plans: [] }))
+})
 
 function renderAuthView(overrides: Partial<AuthContextValue> = {}) {
   const value: AuthContextValue = {

@@ -33,6 +33,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Field } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
+import { pressable } from '../lib/pressable'
 import { useDebounce } from '../hooks/useDebounce'
 import type { Lang } from '../i18n/translations'
 import { useResettablePage } from '../hooks/useResettablePage'
@@ -488,7 +489,11 @@ export function InvoicesView({ lang, financeLocked }: InvoicesViewProps) {
                     return (
                       <tr
                         key={c.id}
-                        onClick={() => toggleBuilderCase(c.id)}
+                        {...pressable(() => toggleBuilderCase(c.id))}
+                        // A selection row: Tab reaches it, Space or Enter ticks it, and it is read out as checked or not.
+                        role="checkbox"
+                        aria-checked={checked}
+                        aria-label={`${c.caseNumber} · ${c.patientName}`}
                         className="cursor-pointer border-b transition-colors hover:bg-[var(--bg-surface-hover)]"
                         style={{
                           borderColor: 'var(--border-hairline)',

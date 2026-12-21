@@ -563,6 +563,7 @@ export function CasesView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={lang === 'ar' ? 'ابحث برقم الحالة أو اسم الدكتور أو المريض...' : 'Search case #, doctor, or patient...'}
+                aria-label={pickLang(lang, 'بحث في الحالات', 'Search cases', 'Rechercher des cas')}
                 className="w-full bg-transparent text-xs"
               />
             </div>
@@ -570,6 +571,7 @@ export function CasesView({
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label={pickLang(lang, 'حالة الشغل', 'Case status', 'Statut du cas')}
               className={inputCls}
               style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
             >
@@ -585,6 +587,7 @@ export function CasesView({
               <select
                 value={billingFilter}
                 onChange={(e) => setBillingFilter(e.target.value)}
+                aria-label={pickLang(lang, 'الفوترة', 'Billing', 'Facturation')}
                 className={inputCls}
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)', color: 'var(--ink-primary)' }}
               >

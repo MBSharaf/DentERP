@@ -20,6 +20,7 @@ import { BrandMark, BrandWordmark } from '../components/BrandMark'
 import { EmailVerifyLinkNotice } from '../components/EmailVerification'
 import { PwaInstallBanner } from '../components/PwaInstallBanner'
 import { SiteFooter } from '../components/SiteFooter'
+import { SignInPlanTiles } from '../features/pricing/SignInPlanTiles'
 import { useAuth } from '../context/useAuth'
 import type { Lang, Theme } from '../i18n/translations'
 import { appHref, legalPath, navigatePublic } from '../lib/publicRoutes'
@@ -39,30 +40,6 @@ const WIDE_SCREEN_PX = 1024
 
 type AuthMode = 'login' | 'register' | 'forgot'
 type ForgotStep = 'request' | 'reset'
-
-interface Plan {
-  ar: string
-  en: string
-  freeAr: string
-  freeEn: string
-  oldPrice: number
-  price: number
-  highlight: boolean
-}
-
-// Mirrors the server's plan catalog (25% off + free months); the checkout always charges the server price.
-const QUARTERLY_LIST_PRICE_EGP = 6250
-const QUARTERLY_PRICE_EGP = 4700
-const SEMIANNUAL_LIST_PRICE_EGP = 12000
-const SEMIANNUAL_PRICE_EGP = 9000
-const ANNUAL_LIST_PRICE_EGP = 25000
-const ANNUAL_PRICE_EGP = 18750
-
-const PLANS: Plan[] = [
-  { ar: '3 شهور', en: '3 months', freeAr: '+ شهر مجاناً', freeEn: '+ 1 month free', oldPrice: QUARTERLY_LIST_PRICE_EGP, price: QUARTERLY_PRICE_EGP, highlight: false },
-  { ar: '6 شهور', en: '6 months', freeAr: '+ شهرين مجاناً', freeEn: '+ 2 months free', oldPrice: SEMIANNUAL_LIST_PRICE_EGP, price: SEMIANNUAL_PRICE_EGP, highlight: false },
-  { ar: 'سنة', en: '12 months', freeAr: '+ 3 شهور مجاناً', freeEn: '+ 3 months free', oldPrice: ANNUAL_LIST_PRICE_EGP, price: ANNUAL_PRICE_EGP, highlight: true },
-]
 
 // Matches any character that is not a digit, so "12 34-56" keeps only "123456"; "123456" has nothing to strip.
 // Try it: https://regex101.com/?regex=%5CD&testString=12%2034-56&flags=g
@@ -99,11 +76,6 @@ function IconField({ icon, children }: { icon: ReactNode; children: ReactNode })
       {children}
     </div>
   )
-}
-
-/** Western digits, like every other money figure in the app. */
-function fmtEgp(n: number) {
-  return n.toLocaleString('en-US')
 }
 
 export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onToggleTheme }: AuthViewProps) {
@@ -272,35 +244,7 @@ export function AuthView({ lang, theme, initialMode = 'login', onToggleLang, onT
             )}
 
             <div className="relative mt-5 space-y-3 lg:mt-0">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-white">{tr('الباقات', 'Plans')}</p>
-                <span className="rounded-full bg-[#BF360C] px-2.5 py-1 text-[11px] font-bold text-white">
-                  {tr('خصم 25% على كل الباقات', '25% off every plan')}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {PLANS.map((p) => (
-                  <div
-                    key={p.en}
-                    className="relative flex flex-col rounded-2xl border p-2.5 text-center sm:p-3"
-                    style={{
-                      borderColor: p.highlight ? '#FF8A65' : 'rgba(255,255,255,0.14)',
-                      backgroundColor: p.highlight ? 'rgba(255,87,34,0.14)' : 'rgba(255,255,255,0.06)',
-                    }}
-                  >
-                    {p.highlight && (
-                      <span className="absolute -top-2.5 start-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#BF360C] px-2 py-0.5 text-[11px] font-bold text-white rtl:translate-x-1/2">
-                        {tr('الأوفر', 'Best value')}
-                      </span>
-                    )}
-                    <p className="text-sm font-bold text-white">{tr(p.ar, p.en)}</p>
-                    <p className="text-[11px] font-semibold text-[#9FD0D3]">{tr(p.freeAr, p.freeEn)}</p>
-                    <p className="font-num mt-2 text-[11px] text-white/70 line-through">{fmtEgp(p.oldPrice)}</p>
-                    <p className="font-num text-base font-bold leading-tight text-white sm:text-lg">{fmtEgp(p.price)}</p>
-                    <p className="text-[11px] text-white/60">{tr('ج.م', 'EGP')}</p>
-                  </div>
-                ))}
-              </div>
+              <SignInPlanTiles lang={lang} />
               <p className="flex items-center gap-1.5 text-[11px] text-white/75">
                 <ShieldCheck size={15} className="shrink-0 text-[#9FD0D3]" />
                 {tr('شهر تجريبي مجاني · الدفع بإنستا باي أو أي محفظة موبايل', '30-day free trial · pay by InstaPay or any mobile wallet')}
