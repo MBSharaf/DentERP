@@ -78,7 +78,7 @@ describe('DoctorsView workspace', () => {
 
     await user.click(screen.getByRole('button', { name: 'Delete branch فرع التجمع' }))
     const dialog = screen.getByRole('dialog')
-    expect(within(dialog).getByText('This cannot be undone.', { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByText('Cases already registered on it keep its name.', { exact: false })).toBeInTheDocument()
     expect(api.callsTo('DELETE', '/api/v1/doctors/1/clinics/clinic-2')).toHaveLength(0)
 
     await user.click(within(dialog).getByRole('button', { name: 'Delete branch' }))

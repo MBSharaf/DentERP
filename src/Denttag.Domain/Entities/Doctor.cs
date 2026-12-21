@@ -1,4 +1,4 @@
-﻿using Denttag.Domain.Common;
+using Denttag.Domain.Common;
 
 namespace Denttag.Domain.Entities;
 
@@ -37,6 +37,13 @@ public sealed class DoctorClinic : BaseEntity, ITenantEntity
     public string Address { get; set; } = string.Empty;
     public string? Phone { get; set; }
     public bool IsDefault { get; set; }
+
+    /// <summary>
+    /// A removed branch is archived, not deleted: cases registered on it keep its name,
+    /// but it is no longer offered for new cases or listed with the doctor.
+    /// </summary>
+    public bool IsArchived { get; set; }
+    public DateTimeOffset? ArchivedAtUtc { get; set; }
 }
 
 public sealed class DoctorServicePrice : BaseEntity, ITenantEntity

@@ -261,8 +261,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
         <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
           {pickLang(
             lang,
-            'الحذف نهائي، والحالات اللي اتسجلت على الفرع ده هتفضل موجودة بس من غير اسم الفرع.',
-            'This cannot be undone. Cases registered on this branch stay, but without the branch name.',
+            'الفرع هيختفي من فروع الدكتور ومش هيظهر في الحالات الجديدة. الحالات اللي اتسجلت عليه هتفضل باسمه.',
+            "The branch leaves the doctor's list and new cases. Cases already registered on it keep its name.",
           )}
         </p>
       </ConfirmDialog>

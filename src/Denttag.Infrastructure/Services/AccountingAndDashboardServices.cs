@@ -957,7 +957,7 @@ public sealed class DashboardService(
                 d.FullNameAr,
                 d.FullNameEn,
                 d.OpeningBalance,
-                City = d.Clinics.OrderByDescending(c => c.IsDefault).Select(c => c.City).FirstOrDefault(),
+                City = d.Clinics.Where(c => !c.IsArchived).OrderByDescending(c => c.IsDefault).Select(c => c.City).FirstOrDefault(),
             })
             .ToListAsync(ct);
 

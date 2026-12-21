@@ -74,7 +74,7 @@ public sealed partial class CaseService
         var doctors = canDoctors
             ? await db.Doctors.AsNoTracking()
                 .Include(d => d.Clinics)
-                .Where(d => d.FullNameAr.Contains(term) || d.FullNameEn.Contains(term) || d.Phone.Contains(term) || d.Code.Contains(term) || d.Clinics.Any(c => c.Name.Contains(term)))
+                .Where(d => d.FullNameAr.Contains(term) || d.FullNameEn.Contains(term) || d.Phone.Contains(term) || d.Code.Contains(term) || d.Clinics.Any(c => !c.IsArchived && c.Name.Contains(term)))
                 .OrderBy(d => d.FullNameAr)
                 .Take(6)
                 .Select(d => new GlobalSearchHit(d.Id, d.FullNameAr, $"{d.Code} · {d.Phone}", "doctor", null))

@@ -224,7 +224,7 @@ public sealed class DocumentExportService(
             new ExcelColumn<DoctorSummary>("التليفون", r => r.Doctor.Phone),
             new ExcelColumn<DoctorSummary>("واتساب", r => r.Doctor.WhatsApp),
             new ExcelColumn<DoctorSummary>("التخصص", r => r.Doctor.Specialization),
-            new ExcelColumn<DoctorSummary>("عدد الفروع", r => r.Doctor.Clinics.Count, ExcelColumnKind.Integer),
+            new ExcelColumn<DoctorSummary>("عدد الفروع", r => r.Doctor.Clinics.Count(c => !c.IsArchived), ExcelColumnKind.Integer),
             new ExcelColumn<DoctorSummary>("عدد الحالات", r => r.Cases, ExcelColumnKind.Integer, Sum: true),
             new ExcelColumn<DoctorSummary>("آخر حالة", r => r.LastCaseAt, ExcelColumnKind.Date),
             new ExcelColumn<DoctorSummary>("قيمة الحالات", r => r.CasesTotal, ExcelColumnKind.Money, Sum: true),
@@ -236,7 +236,7 @@ public sealed class DocumentExportService(
         ], rows);
 
         var clinics = doctors
-            .SelectMany(d => d.Clinics.Select(c => (Doctor: d, Clinic: c)))
+            .SelectMany(d => d.Clinics.Where(c => !c.IsArchived).Select(c => (Doctor: d, Clinic: c)))
             .OrderBy(x => x.Doctor.Code).ThenByDescending(x => x.Clinic.IsDefault)
             .ToList();
         ExcelReport.AddTable(wb, "الفروع", "فروع وعيادات الدكاترة", subtitle,

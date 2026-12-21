@@ -33,7 +33,7 @@ public sealed class DataTransferService(
             .OrderBy(d => d.Code)
             .Select(d => new DoctorRow(
                 d.Id, d.Code, d.FullNameAr, d.FullNameEn, d.Phone, d.WhatsApp, d.Email, d.Specialization,
-                string.Join(" | ", d.Clinics.OrderByDescending(c => c.IsDefault).Select(c => c.Name)),
+                string.Join(" | ", d.Clinics.Where(c => !c.IsArchived).OrderByDescending(c => c.IsDefault).Select(c => c.Name)),
                 d.OpeningBalance, d.CreditLimit, d.DefaultDiscountPercent, d.IsArchived, d.CreatedAtUtc))
             .ToListAsync(ct);
         var doctorNames = doctors.ToDictionary(d => d.Id, d => d.NameAr);

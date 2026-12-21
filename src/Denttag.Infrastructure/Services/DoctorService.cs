@@ -1,4 +1,4 @@
-﻿using Denttag.Application.Abstractions;
+using Denttag.Application.Abstractions;
 using Denttag.Application.Common;
 using Denttag.Application.Doctors;
 using Denttag.Application.Services;
@@ -253,12 +253,12 @@ public sealed class DoctorService(
                 d.Phone.Contains(term) ||
                 (d.WhatsApp != null && d.WhatsApp.Contains(term)) ||
                 d.Code.Contains(term) ||
-                d.Clinics.Any(cl =>
+                d.Clinics.Any(cl => !cl.IsArchived && (
                     cl.Name.Contains(term) ||
                     cl.Address.Contains(term) ||
                     cl.City.Contains(term) ||
                     cl.Governorate.Contains(term) ||
-                    (cl.Phone != null && cl.Phone.Contains(term))));
+                    (cl.Phone != null && cl.Phone.Contains(term)))));
         }
 
         var total = await q.CountAsync(ct);
@@ -282,6 +282,7 @@ public sealed class DoctorService(
                 d.DefaultDiscountPercent,
                 d.IsArchived,
                 Clinics = d.Clinics
+                    .Where(c => !c.IsArchived)
                     .OrderByDescending(c => c.IsDefault)
                     .ThenBy(c => c.Name)
                     .Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault))
@@ -488,9 +489,10 @@ public sealed class DoctorService(
         var doctor = await db.Doctors.Include(d => d.Clinics).FirstOrDefaultAsync(d => d.Id == doctorId, ct)
                      ?? throw new NotFoundException(nameof(Doctor), doctorId);
 
+        var activeClinics = doctor.Clinics.Where(c => !c.IsArchived).ToList();
         if (request.IsDefault)
         {
-            foreach (var c in doctor.Clinics) c.IsDefault = false;
+            foreach (var c in activeClinics) c.IsDefault = false;
         }
 
         var clinic = new DoctorClinic
@@ -502,7 +504,7 @@ public sealed class DoctorService(
             City = request.City.Trim(),
             Address = request.Address.Trim(),
             Phone = request.Phone?.Trim(),
-            IsDefault = request.IsDefault || doctor.Clinics.Count == 0,
+            IsDefault = request.IsDefault || activeClinics.Count == 0,
         };
 
         db.DoctorClinics.Add(clinic);
@@ -510,11 +512,28 @@ public sealed class DoctorService(
         return new DoctorClinicDto(clinic.Id, clinic.Name, clinic.Governorate, clinic.City, clinic.Address, clinic.Phone, clinic.IsDefault);
     }
 
+    /// <summary>
+    /// Archives the branch rather than deleting it, so cases registered on it keep its name.
+    /// The doctor keeps at least one branch, and a main one: removing the main branch promotes another.
+    /// </summary>
     public async Task DeleteClinicAsync(Guid doctorId, Guid clinicId, CancellationToken ct = default)
     {
-        var clinic = await db.DoctorClinics.FirstOrDefaultAsync(c => c.Id == clinicId && c.DoctorId == doctorId, ct)
+        var active = await db.DoctorClinics
+            .Where(c => c.DoctorId == doctorId && !c.IsArchived)
+            .ToListAsync(ct);
+        var clinic = active.FirstOrDefault(c => c.Id == clinicId)
                      ?? throw new NotFoundException(nameof(DoctorClinic), clinicId);
-        db.DoctorClinics.Remove(clinic);
+        if (active.Count == 1)
+            throw new DomainRuleException("لازم يفضل للدكتور فرع واحد على الأقل.", "last_clinic");
+
+        clinic.IsArchived = true;
+        clinic.ArchivedAtUtc = DateTimeOffset.UtcNow;
+        if (clinic.IsDefault)
+        {
+            clinic.IsDefault = false;
+            active.Where(c => c.Id != clinic.Id).OrderBy(c => c.Name).First().IsDefault = true;
+        }
+
         await db.SaveChangesAsync(ct);
     }
 
@@ -607,6 +626,6 @@ public sealed class DoctorService(
         d.DefaultDiscountPercent,
         d.Notes,
         d.IsArchived,
-        d.Clinics.OrderByDescending(c => c.IsDefault).Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault)).ToList(),
+        d.Clinics.Where(c => !c.IsArchived).OrderByDescending(c => c.IsDefault).Select(c => new DoctorClinicDto(c.Id, c.Name, c.Governorate, c.City, c.Address, c.Phone, c.IsDefault)).ToList(),
         prices);
 }

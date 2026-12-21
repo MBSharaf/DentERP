@@ -54,11 +54,13 @@ public sealed partial class CaseService
     /// <summary>The stages a new case gets, and the workflow they came from when there is one.</summary>
     private sealed record StagePlan(List<CaseStage> Stages, WorkflowTemplate? Workflow, string? WorkflowSnapshotJson);
 
+    /// <summary>The chosen branch, or the doctor's main one. Archived branches take no new cases.</summary>
     private static DoctorClinic? PickClinic(Doctor doctor, Guid? clinicId)
     {
+        var active = doctor.Clinics.Where(c => !c.IsArchived).ToList();
         if (clinicId is not { } id)
-            return doctor.Clinics.FirstOrDefault(c => c.IsDefault) ?? doctor.Clinics.FirstOrDefault();
-        return doctor.Clinics.FirstOrDefault(c => c.Id == id)
+            return active.FirstOrDefault(c => c.IsDefault) ?? active.FirstOrDefault();
+        return active.FirstOrDefault(c => c.Id == id)
                ?? throw new NotFoundException(nameof(DoctorClinic), id);
     }
 
