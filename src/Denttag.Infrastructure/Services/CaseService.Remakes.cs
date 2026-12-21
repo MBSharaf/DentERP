@@ -30,61 +30,11 @@ public sealed partial class CaseService
         var remakeNumber = $"{casePrefix}-{DateTimeOffset.UtcNow.Year}-{seq:D5}-R";
         var isFreeWarranty = request.FaultParty == RemakeFaultParty.LabFault;
 
-        // Build exact technician attribution snapshot from the original case stages
-        var attributionList = original.Stages
-            .OrderBy(s => s.SortOrder)
-            .Where(s => s.AssignedTechnicianId.HasValue || s.CompletedByUserId.HasValue)
-            .Select(s => new
-            {
-                Stage = s.Stage.ToString(),
-                TechnicianId = s.CompletedByUserId ?? s.AssignedTechnicianId,
-                TechnicianName = s.CompletedByUserName ?? s.AssignedTechnicianName ?? "—",
-            })
-            .ToList();
-
-        Guid? responsibleTechId = request.ResponsibleTechnicianId;
-        string? responsibleTechName = null;
-
-        if (responsibleTechId.HasValue)
-        {
-            var tUser = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == responsibleTechId.Value && u.TenantId == tenantId, ct);
-            responsibleTechName = tUser?.FullName;
-        }
-        else if (attributionList.Count > 0)
-        {
-            // Default responsible technician to the last stage technician who worked on the original case
-            var last = attributionList[^1];
-            responsibleTechId = last.TechnicianId;
-            responsibleTechName = last.TechnicianName;
-        }
-
-        // Optional immediate reassignment to a different technician
-        AppUser? reassignTech = null;
-        if (request.ReassignToTechnicianId.HasValue)
-        {
-            reassignTech = await db.Users.AsNoTracking()
-                .FirstOrDefaultAsync(u => u.Id == request.ReassignToTechnicianId.Value && u.TenantId == tenantId && u.IsActive, ct);
-        }
-
-        var remakeItems = original.Items.Select(i => new CaseItem
-        {
-            TenantId = tenantId,
-            LabServiceId = i.LabServiceId,
-            CategorySnapshot = i.CategorySnapshot,
-            ServiceNameSnapshotAr = i.ServiceNameSnapshotAr,
-            ServiceNameSnapshotEn = i.ServiceNameSnapshotEn,
-            ToothNumbersCsv = i.ToothNumbersCsv,
-            UnitCount = i.UnitCount,
-            Shade = i.Shade,
-            ShadeNotes = i.ShadeNotes,
-            UnitPrice = isFreeWarranty ? 0m : i.UnitPrice,
-            PriceSource = isFreeWarranty ? PriceSource.ManualOverride : i.PriceSource,
-            LineTotal = isFreeWarranty ? 0m : i.LineTotal,
-            OdontogramJson = i.OdontogramJson,
-        }).ToList();
-
+        var attributionList = RemakeCopier.Attribution(original, arabicNames: false);
+        var (responsibleTechId, responsibleTechName) = await ResolveResponsibleTechnicianAsync(tenantId, request.ResponsibleTechnicianId, attributionList, ct);
+        var reassignTech = await FindAssignableTechnicianAsync(tenantId, request.ReassignToTechnicianId, ct);
+        var remakeItems = original.Items.Select(i => RemakeCopier.CopyWholeLine(tenantId, i, isFreeWarranty)).ToList();
         var total = remakeItems.Sum(i => i.LineTotal);
-        var orderedOriginalStages = original.Stages.OrderBy(s => s.SortOrder).ToList();
 
         var remake = new DentalCase
         {
@@ -96,7 +46,7 @@ public sealed partial class CaseService
             ImpressionMode = original.ImpressionMode,
             DeliveryMethod = DeliveryMethod.LabCourier,
             PickupAddress = original.PickupAddress,
-            DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(2) : request.DueDateUtc,
+            DueDateUtc = request.DueDateUtc == default ? DateTimeOffset.UtcNow.AddDays(DefaultRemakeDays) : request.DueDateUtc,
             IsUrgent = true,
             IsMockup = original.IsMockup,
             Notes = string.IsNullOrWhiteSpace(request.Notes) ? original.Notes : request.Notes.Trim(),
@@ -114,29 +64,7 @@ public sealed partial class CaseService
             OriginalStageAttributionJson = JsonSerializer.Serialize(attributionList, JsonOpts),
             CreatedByUserId = currentUser.UserId ?? Guid.Empty,
             Items = remakeItems,
-            // The remake follows the original's route, rules and approval gates included.
-            Stages = orderedOriginalStages.Select((s, idx) => new CaseStage
-            {
-                TenantId = tenantId,
-                Stage = s.Stage,
-                StageCode = s.StageCode,
-                StageNameAr = s.StageNameAr,
-                StageNameEn = s.StageNameEn,
-                StageNameFr = s.StageNameFr,
-                DepartmentId = s.DepartmentId,
-                DepartmentName = s.DepartmentName,
-                SortOrder = s.SortOrder,
-                EstimatedHours = s.EstimatedHours,
-                IsMandatory = s.IsMandatory,
-                RequiresManagerApproval = s.RequiresManagerApproval,
-                RequiresDoctorApproval = s.RequiresDoctorApproval,
-                AllowReturnToPrevious = s.AllowReturnToPrevious,
-                AllowedNextStageCodesJson = s.AllowedNextStageCodesJson,
-                Status = idx == 0 && reassignTech is not null ? StageStatus.InProgress : StageStatus.NotStarted,
-                AssignedTechnicianId = idx == 0 ? reassignTech?.Id : null,
-                AssignedTechnicianName = idx == 0 ? reassignTech?.FullName : null,
-                StartedAtUtc = idx == 0 && reassignTech is not null ? DateTimeOffset.UtcNow : null,
-            }).ToList(),
+            Stages = RemakeCopier.CopyStages(tenantId, original, reassignTech, null),
             History =
             [
                 new CaseHistory
@@ -178,6 +106,23 @@ public sealed partial class CaseService
             ct);
 
         return await GetByIdAsync(remake.Id, ct);
+    }
+
+    private const int DefaultRemakeDays = 2;
+
+    /// <summary>The technician held responsible: the one named, else whoever worked last on the original case.</summary>
+    private async Task<(Guid? Id, string? Name)> ResolveResponsibleTechnicianAsync(
+        Guid tenantId, Guid? requestedId, IReadOnlyList<StageAttribution> attribution, CancellationToken ct)
+    {
+        if (requestedId is { } id)
+        {
+            var name = await db.Users.AsNoTracking()
+                .Where(u => u.Id == id && u.TenantId == tenantId)
+                .Select(u => u.FullName)
+                .FirstOrDefaultAsync(ct);
+            return (id, name);
+        }
+        return attribution.Count > 0 ? (attribution[^1].TechnicianId, attribution[^1].TechnicianName) : (null, null);
     }
 
     public async Task<CaseDetailDto> MarkDeliveredAsync(Guid caseId, string? note, CancellationToken ct = default)
