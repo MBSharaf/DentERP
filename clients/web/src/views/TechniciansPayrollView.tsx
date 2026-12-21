@@ -113,13 +113,41 @@ interface LabServiceOption {
   category: string
 }
 
+/** Mirrors the server's TechnicianPayModel enum. */
+const PayModel = {
+  PerUnit: 0,
+  PerService: 1,
+  MonthlyPlusUnit: 2,
+  FixedMonthly: 3,
+  FixedWeekly: 4,
+  WeeklyPlusUnit: 5,
+} as const
+
 const PAY_MODEL_LABELS: Record<number, { ar: string; en: string; fr: string }> = {
-  0: { ar: 'بالوحدة فقط (Unit)', en: 'Per Unit Only', fr: 'À l’unité' },
-  1: { ar: 'سعر مختلف لكل تركيبة', en: 'Per Service Rate', fr: 'Tarif par service' },
-  2: { ar: 'راتب شهري + بالوحدة', en: 'Monthly + Per Unit', fr: 'Mensuel + Unité' },
-  3: { ar: 'راتب شهري ثابت', en: 'Fixed Monthly Salary', fr: 'Salaire mensuel' },
-  4: { ar: 'راتب أسبوعي ثابت', en: 'Fixed Weekly Salary', fr: 'Salaire hebdomadaire' },
-  5: { ar: 'راتب أسبوعي + بالوحدة', en: 'Weekly + Per Unit', fr: 'Hebdomadaire + Unité' },
+  [PayModel.PerUnit]: { ar: 'بالوحدة فقط (Unit)', en: 'Per Unit Only', fr: 'À l’unité' },
+  [PayModel.PerService]: { ar: 'سعر مختلف لكل تركيبة', en: 'Per Service Rate', fr: 'Tarif par service' },
+  [PayModel.MonthlyPlusUnit]: { ar: 'راتب شهري + بالوحدة', en: 'Monthly + Per Unit', fr: 'Mensuel + Unité' },
+  [PayModel.FixedMonthly]: { ar: 'راتب شهري ثابت', en: 'Fixed Monthly Salary', fr: 'Salaire mensuel' },
+  [PayModel.FixedWeekly]: { ar: 'راتب أسبوعي ثابت', en: 'Fixed Weekly Salary', fr: 'Salaire hebdomadaire' },
+  [PayModel.WeeklyPlusUnit]: { ar: 'راتب أسبوعي + بالوحدة', en: 'Weekly + Per Unit', fr: 'Hebdomadaire + Unité' },
+}
+
+const MONTHLY_MODELS: number[] = [PayModel.MonthlyPlusUnit, PayModel.FixedMonthly]
+const WEEKLY_MODELS: number[] = [PayModel.FixedWeekly, PayModel.WeeklyPlusUnit]
+const UNIT_MODELS: number[] = [PayModel.PerUnit, PayModel.PerService, PayModel.MonthlyPlusUnit, PayModel.WeeklyPlusUnit]
+const PURE_UNIT_MODELS: number[] = [PayModel.PerUnit, PayModel.PerService]
+
+/** Suggested rate when a technician's plan is opened for the first time. */
+const DEFAULT_UNIT_RATE = 35
+const MIN_PASSWORD_LENGTH = 8
+const WEEK_DAYS_BACK = 6
+const QUALITY_GOOD_PERCENT = 95
+const QUALITY_FAIR_PERCENT = 85
+
+function qualityClass(percent: number): string {
+  if (percent >= QUALITY_GOOD_PERCENT) return 'bg-success-tint text-success'
+  if (percent >= QUALITY_FAIR_PERCENT) return 'bg-warning-tint text-warning'
+  return 'bg-danger-tint text-danger'
 }
 
 const PENALTY_LABELS: Record<number, { ar: string; en: string; fr: string }> = {
@@ -187,7 +215,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
   const [cfgPayModel, setCfgPayModel] = useState(0)
   const [cfgBaseSalary, setCfgBaseSalary] = useState('0')
   const [cfgWeeklySalary, setCfgWeeklySalary] = useState('0')
-  const [cfgDefaultRate, setCfgDefaultRate] = useState('35')
+  const [cfgDefaultRate, setCfgDefaultRate] = useState(String(DEFAULT_UNIT_RATE))
   const [cfgPenaltyModel, setCfgPenaltyModel] = useState(0)
   const [cfgPenaltyVal, setCfgPenaltyVal] = useState('0')
   const [cfgNotes, setCfgNotes] = useState('')
@@ -202,6 +230,8 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
   const [empRole, setEmpRole] = useState('Receptionist')
   const [empSpecialty, setEmpSpecialty] = useState('')
 
+  const [postTarget, setPostTarget] = useState<TechProductivityRow | null>(null)
+  const isPeriodValid = fromDate <= toDate
   const fromIso = `${fromDate}T00:00:00Z`
   const toIso = `${toDate}T23:59:59Z`
 
@@ -211,6 +241,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
       authedJson<TechReportDto>(
         `/api/v1/lab/technician-commissions/report?fromUtc=${encodeURIComponent(fromIso)}&toUtc=${encodeURIComponent(toIso)}`,
       ),
+    enabled: isPeriodValid,
   })
 
   const configsQuery = useQuery({
@@ -228,30 +259,27 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
   const openConfigModal = (techId: string) => {
     const existing = configsQuery.data?.find((c) => c.technicianUserId === techId)
     const row = reportQuery.data?.rows.find((r) => r.technicianUserId === techId)
-    const defaultModel = isProductionRole(existing?.role ?? row?.role) ? 0 : 3
+    const defaultModel = isProductionRole(existing?.role ?? row?.role) ? PayModel.PerUnit : PayModel.FixedMonthly
     setEditingTechId(techId)
     setCfgPayModel(existing?.payModel ?? row?.payModel ?? defaultModel)
     setCfgBaseSalary(String(existing?.baseMonthlySalary ?? 0))
     setCfgWeeklySalary(String(existing?.weeklySalary ?? row?.weeklySalary ?? 0))
-    setCfgDefaultRate(String(existing?.defaultRatePerUnit ?? (defaultModel === 0 ? 35 : 0)))
+    setCfgDefaultRate(String(existing?.defaultRatePerUnit ?? (defaultModel === PayModel.PerUnit ? DEFAULT_UNIT_RATE : 0)))
     setCfgPenaltyModel(existing?.remakePenaltyModel ?? 0)
     setCfgPenaltyVal(String(existing?.remakePenaltyValue ?? 0))
     setCfgNotes(existing?.notes ?? '')
-    const mapped: Record<string, string> = {}
-    if (existing?.serviceRates) {
-      for (const [k, v] of Object.entries(existing.serviceRates)) mapped[k] = String(v)
-    }
-    setCfgServiceRates(mapped)
+    setCfgServiceRates(Object.fromEntries(Object.entries(existing?.serviceRates ?? {}).map(([k, v]) => [k, String(v)])))
   }
 
   const saveConfigMutation = useMutation({
     mutationFn: async () => {
       if (!editingTechId) return
-      const parsedRates: Record<string, number> = {}
-      for (const [k, v] of Object.entries(cfgServiceRates)) {
-        const n = Number(v)
-        if (!Number.isNaN(n) && n > 0) parsedRates[k] = n
-      }
+      // Blank or zero rates fall back to the default per-unit rate on the server.
+      const parsedRates = Object.fromEntries(
+        Object.entries(cfgServiceRates)
+          .map(([k, v]) => [k, Number(v)] as const)
+          .filter(([, n]) => !Number.isNaN(n) && n > 0),
+      )
       return authedJson(`/api/v1/lab/technician-commissions/configs/${editingTechId}`, {
         method: 'PUT',
         body: JSON.stringify({
@@ -287,6 +315,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
         }),
       }),
     onSuccess: () => {
+      setPostTarget(null)
       setToast({
         kind: 'ok',
         msg: pickLang(lang, 'تم ترحيل الراتب إلى مصروفات الرواتب والأرباح والخسائر (P&L) بنجاح ✓', 'Salary posted to Expenses & P&L ✓', 'Salaire enregistré en comptabilité ✓'),
@@ -296,7 +325,10 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
       void qc.invalidateQueries({ queryKey: ['accounting-expenses'] })
       void qc.invalidateQueries({ queryKey: ['dashboard-executive'] })
     },
-    onError: (err) => setToast({ kind: 'err', msg: err instanceof Error ? err.message : 'Post failed' }),
+    onError: (err) => {
+      setPostTarget(null)
+      setToast({ kind: 'err', msg: err instanceof Error ? err.message : 'Post failed' })
+    },
   })
 
   const addEmployeeMutation = useMutation({
@@ -374,9 +406,9 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
     })
   }, [allRows, teamFilter])
 
-  const showMonthlyField = cfgPayModel === 2 || cfgPayModel === 3
-  const showWeeklyField = cfgPayModel === 4 || cfgPayModel === 5
-  const showUnitField = cfgPayModel === 0 || cfgPayModel === 1 || cfgPayModel === 2 || cfgPayModel === 5
+  const showMonthlyField = MONTHLY_MODELS.includes(cfgPayModel)
+  const showWeeklyField = WEEKLY_MODELS.includes(cfgPayModel)
+  const showUnitField = UNIT_MODELS.includes(cfgPayModel)
 
   return (
     <div className="space-y-4">
@@ -408,7 +440,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             <button
               type="button"
               onClick={() => {
-                setFromDate(shiftDaysYmd(6))
+                setFromDate(shiftDaysYmd(WEEK_DAYS_BACK))
                 setToDate(todayYmd())
               }}
               className="btn-surface cursor-pointer rounded-xl px-2.5 py-2 text-xs font-bold"
@@ -439,6 +471,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             <input
               type="date"
               dir="ltr"
+              aria-label={pickLang(lang, 'من تاريخ', 'From date')}
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
               className="ui-control font-num h-9 text-xs font-bold"
@@ -447,6 +480,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
             <input
               type="date"
               dir="ltr"
+              aria-label={pickLang(lang, 'إلى تاريخ', 'To date')}
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
               className="ui-control font-num h-9 text-xs font-bold"
@@ -477,8 +511,15 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
           </div>
         </div>
 
+        {!isPeriodValid && (
+          <p role="alert" className="mt-4 rounded-xl bg-warning-tint px-4 py-2.5 text-xs font-bold text-warning">
+            {pickLang(lang, 'تاريخ البداية لازم يكون قبل تاريخ النهاية.', 'The start date must be on or before the end date.')}
+          </p>
+        )}
+
         {toast && (
           <div
+            role={toast.kind === 'err' ? 'alert' : 'status'}
             className={`mt-4 flex items-center justify-between rounded-xl px-4 py-2.5 text-xs font-bold ${
               toast.kind === 'ok' ? 'bg-success-tint text-success' : 'bg-danger-tint text-danger'
             }`}
@@ -570,6 +611,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               <button
                 key={k}
                 type="button"
+                aria-pressed={teamFilter === k}
                 onClick={() => setTeamFilter(k)}
                 className="cursor-pointer rounded-xl px-2.5 py-1 text-[11px] font-bold transition"
                 style={{
@@ -607,12 +649,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                 const roleName = roleMeta ? pickLang(lang, roleMeta.ar, roleMeta.en, roleMeta.fr) : row.role || 'فني'
                 const payMeta = PAY_MODEL_LABELS[row.payModel] ?? PAY_MODEL_LABELS[0]
                 const active = row.isActive !== false
-                const qualityColor =
-                  row.qualityRatePercent >= 95
-                    ? 'bg-success-tint text-success'
-                    : row.qualityRatePercent >= 85
-                      ? 'bg-warning-tint text-warning'
-                      : 'bg-danger-tint text-danger'
+                const qualityColor = qualityClass(row.qualityRatePercent)
 
                 return (
                   <tr key={row.technicianUserId} className={`hover:bg-black/[0.02] dark:hover:bg-white/[0.02] ${!active ? 'opacity-65' : ''}`}>
@@ -657,15 +694,16 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                     </td>
                     <td className="px-3 py-3">
                       <div className="font-semibold">{pickLang(lang, payMeta.ar, payMeta.en, payMeta.fr)}</div>
-                      {row.payModel === 4 || row.payModel === 5 ? (
+                      {WEEKLY_MODELS.includes(row.payModel) && (
                         <div className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                           {money(row.weeklySalary ?? 0)} / {pickLang(lang, 'أسبوع', 'wk')}
                         </div>
-                      ) : row.payModel === 0 || row.payModel === 1 ? (
+                      )}
+                      {PURE_UNIT_MODELS.includes(row.payModel) && (
                         <div className="font-num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
                           {money(row.defaultRatePerUnit)} / {pickLang(lang, 'وحدة', 'unit')}
                         </div>
-                      ) : null}
+                      )}
                     </td>
                     <td className="px-3 py-3 text-center">
                       {isTech ? (
@@ -709,6 +747,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                         {canManage && (
                           <button
                             type="button"
+                            aria-label={pickLang(lang, `نظام راتب ${row.technicianName}`, `Pay plan for ${row.technicianName}`)}
                             onClick={() => openConfigModal(row.technicianUserId)}
                             className="btn-surface inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold"
                           >
@@ -726,7 +765,8 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                             <button
                               type="button"
                               disabled={row.netPayoutAmount <= 0 || postExpenseMutation.isPending}
-                              onClick={() => postExpenseMutation.mutate(row.technicianUserId)}
+                              aria-label={pickLang(lang, `ترحيل راتب ${row.technicianName} للأرباح`, `Post ${row.technicianName}'s pay to P&L`)}
+                              onClick={() => setPostTarget(row)}
                               title={pickLang(lang, 'اعتماد وترحيل الراتب إلى مصروفات الرواتب في الأرباح والخسائر', 'Post salary to P&L Expenses')}
                               className="btn-coral cursor-pointer rounded-lg px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-40"
                             >
@@ -737,6 +777,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                           <button
                             type="button"
                             disabled={toggleActiveMutation.isPending}
+                            aria-label={active ? pickLang(lang, `إيقاف ${row.technicianName}`, `Pause ${row.technicianName}`) : pickLang(lang, `تشغيل ${row.technicianName}`, `Activate ${row.technicianName}`)}
                             onClick={() => toggleActiveMutation.mutate(row)}
                             className="btn-surface cursor-pointer rounded-lg px-2 py-1.5 text-[10px] font-bold"
                             style={{ color: active ? 'var(--accent-coral-ink)' : 'var(--semantic-success)' }}
@@ -749,7 +790,14 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                   </tr>
                 )
               })}
-              {filteredRows.length === 0 && (
+              {reportQuery.isPending && isPeriodValid && (
+                <tr>
+                  <td colSpan={8} role="status" className="px-4 py-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+                    {pickLang(lang, 'جاري تحميل فريق المعمل...', 'Loading the lab team...')}
+                  </td>
+                </tr>
+              )}
+              {!reportQuery.isPending && filteredRows.length === 0 && (
                 <tr>
                   <td colSpan={8} className="px-4 py-8 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
                     {pickLang(lang, 'لا يوجد موظفين في هذا التصنيف — اضغط «إضافة موظف» لإضافة فريق المعمل.', 'No team members match this filter.')}
@@ -813,98 +861,54 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
           }
         >
           <div className="space-y-3.5 text-xs">
-            <div>
-              <label className="mb-1 block font-bold">{pickLang(lang, 'طريقة حساب المرتب', 'Pay Mode')}</label>
-              <select
-                value={cfgPayModel}
-                onChange={(e) => setCfgPayModel(Number(e.target.value))}
-                className="ui-control w-full font-semibold"
-              >
+            <Field label={pickLang(lang, 'طريقة حساب المرتب', 'Pay Mode')}>
+              <select value={cfgPayModel} onChange={(e) => setCfgPayModel(Number(e.target.value))} className="ui-control w-full font-semibold">
                 {Object.entries(PAY_MODEL_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {pickLang(lang, v.ar, v.en, v.fr)}
                   </option>
                 ))}
               </select>
-            </div>
+            </Field>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {showMonthlyField && (
-                <div>
-                  <label className="mb-1 block font-bold">{pickLang(lang, 'الراتب الشهري (ج.م)', 'Monthly Salary (EGP)')}</label>
-                  <input
-                    type="number"
-                    min="0"
-                    dir="ltr"
-                    value={cfgBaseSalary}
-                    onChange={(e) => setCfgBaseSalary(e.target.value)}
-                    className="ui-control font-num w-full font-bold"
-                  />
-                </div>
+                <Field label={pickLang(lang, 'الراتب الشهري (ج.م)', 'Monthly Salary (EGP)')}>
+                  <input type="number" min="0" dir="ltr" value={cfgBaseSalary} onChange={(e) => setCfgBaseSalary(e.target.value)} className="ui-control font-num w-full font-bold" />
+                </Field>
               )}
               {showWeeklyField && (
-                <div>
-                  <label className="mb-1 block font-bold">{pickLang(lang, 'الراتب الأسبوعي (ج.م / أسبوع)', 'Weekly Salary (EGP / week)')}</label>
-                  <input
-                    type="number"
-                    min="0"
-                    dir="ltr"
-                    value={cfgWeeklySalary}
-                    onChange={(e) => setCfgWeeklySalary(e.target.value)}
-                    className="ui-control font-num w-full font-bold"
-                  />
-                </div>
+                <Field label={pickLang(lang, 'الراتب الأسبوعي (ج.م / أسبوع)', 'Weekly Salary (EGP / week)')}>
+                  <input type="number" min="0" dir="ltr" value={cfgWeeklySalary} onChange={(e) => setCfgWeeklySalary(e.target.value)} className="ui-control font-num w-full font-bold" />
+                </Field>
               )}
               {showUnitField && (
-                <div>
-                  <label className="mb-1 block font-bold">{pickLang(lang, 'سعر الوحدة / Unit (ج.م)', 'Rate per Unit (EGP)')}</label>
-                  <input
-                    type="number"
-                    min="0"
-                    dir="ltr"
-                    value={cfgDefaultRate}
-                    onChange={(e) => setCfgDefaultRate(e.target.value)}
-                    className="ui-control font-num w-full font-bold"
-                  />
-                </div>
+                <Field label={pickLang(lang, 'سعر الوحدة / Unit (ج.م)', 'Rate per Unit (EGP)')}>
+                  <input type="number" min="0" dir="ltr" value={cfgDefaultRate} onChange={(e) => setCfgDefaultRate(e.target.value)} className="ui-control font-num w-full font-bold" />
+                </Field>
               )}
             </div>
 
             {showUnitField && (
               <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="mb-1 block font-bold">{pickLang(lang, 'سياسة خصم الإعادة (Remake)', 'Remake Penalty')}</label>
-                  <select
-                    value={cfgPenaltyModel}
-                    onChange={(e) => setCfgPenaltyModel(Number(e.target.value))}
-                    className="ui-control w-full font-semibold"
-                  >
+                <Field label={pickLang(lang, 'سياسة خصم الإعادة (Remake)', 'Remake Penalty')}>
+                  <select value={cfgPenaltyModel} onChange={(e) => setCfgPenaltyModel(Number(e.target.value))} className="ui-control w-full font-semibold">
                     {Object.entries(PENALTY_LABELS).map(([k, v]) => (
                       <option key={k} value={k}>
                         {pickLang(lang, v.ar, v.en, v.fr)}
                       </option>
                     ))}
                   </select>
-                </div>
-                <div>
-                  <label className="mb-1 block font-bold">{pickLang(lang, 'قيمة الخصم الثابت', 'Fixed Penalty (EGP)')}</label>
-                  <input
-                    type="number"
-                    min="0"
-                    dir="ltr"
-                    value={cfgPenaltyVal}
-                    onChange={(e) => setCfgPenaltyVal(e.target.value)}
-                    className="ui-control font-num w-full font-bold"
-                  />
-                </div>
+                </Field>
+                <Field label={pickLang(lang, 'قيمة الخصم الثابت', 'Fixed Penalty (EGP)')}>
+                  <input type="number" min="0" dir="ltr" value={cfgPenaltyVal} onChange={(e) => setCfgPenaltyVal(e.target.value)} className="ui-control font-num w-full font-bold" />
+                </Field>
               </div>
             )}
 
-            {cfgPayModel === 1 && servicesQuery.data && servicesQuery.data.length > 0 && (
+            {cfgPayModel === PayModel.PerService && servicesQuery.data && servicesQuery.data.length > 0 && (
               <div className="space-y-2 rounded-xl border p-3" style={{ borderColor: 'var(--border-hairline)' }}>
-                <div className="font-extrabold">
-                  {pickLang(lang, 'تخصيص سعر العمولة لكل نوع تركيبة:', 'Custom Rate per Service:')}
-                </div>
+                <div className="font-extrabold">{pickLang(lang, 'تخصيص سعر العمولة لكل نوع تركيبة:', 'Custom Rate per Service:')}</div>
                 <div className="max-h-40 space-y-2 overflow-y-auto pe-1">
                   {servicesQuery.data.map((s) => (
                     <div key={s.id} className="flex items-center justify-between gap-2">
@@ -913,6 +917,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
                         type="number"
                         min="0"
                         dir="ltr"
+                        aria-label={pickLang(lang, `سعر الوحدة لـ ${s.nameAr}`, `Rate per unit for ${s.nameAr}`)}
                         placeholder={cfgDefaultRate}
                         value={cfgServiceRates[s.id] ?? ''}
                         onChange={(e) => setCfgServiceRates((prev) => ({ ...prev, [s.id]: e.target.value }))}
@@ -924,13 +929,52 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               </div>
             )}
 
-            <div>
-              <label className="mb-1 block font-bold">{pickLang(lang, 'ملاحظات', 'Notes')}</label>
+            <Field label={pickLang(lang, 'ملاحظات', 'Notes')}>
               <input value={cfgNotes} onChange={(e) => setCfgNotes(e.target.value)} className="ui-control w-full" />
-            </div>
+            </Field>
           </div>
         </Modal>
       )}
+
+      {/* Posting pays the net amount in cash from the treasury, so it is confirmed first. */}
+      <Modal
+        open={postTarget !== null}
+        onClose={() => setPostTarget(null)}
+        dismissible={!postExpenseMutation.isPending}
+        size="sm"
+        title={pickLang(lang, 'تأكيد ترحيل الراتب', 'Confirm salary posting')}
+        footer={
+          <>
+            <Button onClick={() => setPostTarget(null)}>{pickLang(lang, 'إلغاء', 'Cancel')}</Button>
+            <Button
+              variant="primary"
+              loading={postExpenseMutation.isPending}
+              onClick={() => postTarget && postExpenseMutation.mutate(postTarget.technicianUserId)}
+            >
+              {pickLang(lang, 'تأكيد الترحيل', 'Post salary')}
+            </Button>
+          </>
+        }
+      >
+        {postTarget && (
+          <div className="space-y-2 text-sm">
+            <p>
+              {pickLang(lang, 'هيتسجل مصروف رواتب لـ', 'A salaries expense will be recorded for')} <strong>{postTarget.technicianName}</strong>{' '}
+              {pickLang(lang, 'بمبلغ', 'of')} <strong className="font-num">{money(postTarget.netPayoutAmount)}</strong>
+            </p>
+            <p className="font-num text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {pickLang(lang, 'عن الفترة', 'For the period')} <bdi dir="ltr">{fromDate} → {toDate}</bdi>
+            </p>
+            <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {pickLang(
+                lang,
+                'المبلغ بيتخصم نقدي من الخزنة ويظهر في الأرباح والخسائر، ومش هينفع ترحّل نفس الفترة تاني.',
+                'It is paid in cash from the treasury, shows in P&L, and the same period cannot be posted again.',
+              )}
+            </p>
+          </div>
+        )}
+      </Modal>
 
       {/* Quick Add Employee Modal (Owner Only) */}
       <Modal
@@ -946,7 +990,7 @@ export function TechniciansPayrollView({ lang, financeLocked }: { lang: Lang; fi
               variant="primary"
               icon={Plus}
               loading={addEmployeeMutation.isPending}
-              disabled={!empName.trim() || !empEmail.trim() || empPassword.length < 8}
+              disabled={!empName.trim() || !empEmail.trim() || empPassword.length < MIN_PASSWORD_LENGTH}
               onClick={() => addEmployeeMutation.mutate()}
             >
               {pickLang(lang, 'إضافة للفريق', 'Add Employee')}
