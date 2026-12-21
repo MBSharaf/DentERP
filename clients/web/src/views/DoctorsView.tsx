@@ -437,6 +437,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={pickLang(lang, 'بحث بكود الدكتور أو الاسم أو العيادة أو العنوان...', 'Search by code, doctor, clinic, address...')}
+              aria-label={pickLang(lang, 'بحث في الدكاترة', 'Search doctors', 'Rechercher des dentistes')}
               className="w-full bg-transparent text-xs"
             />
           </div>
@@ -526,6 +527,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={pickLang(lang, 'بحث بكود الدكتور أو الاسم أو العنوان أو الهاتف...', 'Search code, doctor, address, phone...')}
+              aria-label={pickLang(lang, 'بحث في الدكاترة', 'Search doctors', 'Rechercher des dentistes')}
               className="w-full bg-transparent text-xs"
             />
           </div>
@@ -874,7 +876,14 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                             <tr key={c.id} className="border-b hover:bg-[var(--bg-surface-hover)]" style={{ borderColor: 'var(--border-hairline)' }}>
                               <td className="px-3 py-2.5 text-center">
                                 {!c.invoiceId && (
-                                  <button type="button" onClick={() => toggleSelectCase(c.id)} className="cursor-pointer">
+                                  <button
+                                    type="button"
+                                    role="checkbox"
+                                    aria-checked={checked}
+                                    aria-label={pickLang(lang, `تحديد الحالة ${c.caseNumber} للفوترة`, `Select case ${c.caseNumber} for invoicing`)}
+                                    onClick={() => toggleSelectCase(c.id)}
+                                    className="cursor-pointer"
+                                  >
                                     {checked ? (
                                       <CheckSquare size={16} style={{ color: 'var(--brand-teal-ink)' }} />
                                     ) : (
@@ -1044,6 +1053,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                         value={branchName}
                         onChange={(e) => setBranchName(e.target.value)}
                         placeholder={lang === 'ar' ? 'اسم الفرع * (مثال: فرع التجمع الخامس)' : 'Branch Name *'}
+
+                        aria-label={lang === 'ar' ? 'اسم الفرع * (مثال: فرع التجمع الخامس)' : 'Branch Name *'}
                         className={inputCls}
                         style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                       />
@@ -1052,6 +1063,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                         value={branchPhone}
                         onChange={(e) => setBranchPhone(e.target.value)}
                         placeholder={lang === 'ar' ? 'هاتف الفرع (اختياري)' : 'Branch Phone (optional)'}
+
+                        aria-label={lang === 'ar' ? 'هاتف الفرع (اختياري)' : 'Branch Phone (optional)'}
                         className={inputCls}
                         style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                       />
@@ -1059,6 +1072,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                         value={branchGov}
                         onChange={(e) => setBranchGov(e.target.value)}
                         placeholder={lang === 'ar' ? 'المحافظة' : 'Governorate'}
+
+                        aria-label={lang === 'ar' ? 'المحافظة' : 'Governorate'}
                         className={inputCls}
                         style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                       />
@@ -1066,6 +1081,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                         value={branchCity}
                         onChange={(e) => setBranchCity(e.target.value)}
                         placeholder={lang === 'ar' ? 'المنطقة / المدينة' : 'Area / City'}
+
+                        aria-label={lang === 'ar' ? 'المنطقة / المدينة' : 'Area / City'}
                         className={inputCls}
                         style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                       />
@@ -1075,6 +1092,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                         value={branchAddr}
                         onChange={(e) => setBranchAddr(e.target.value)}
                         placeholder={lang === 'ar' ? 'عنوان الفرع بالتفصيل' : 'Full Branch Address'}
+
+                        aria-label={lang === 'ar' ? 'عنوان الفرع بالتفصيل' : 'Full Branch Address'}
                         className={`flex-1 ${inputCls}`}
                         style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}
                       />
@@ -1164,6 +1183,7 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
                           type="number"
                           min={0}
                           placeholder={String(p.labDefaultPrice)}
+                          aria-label={pickLang(lang, `سعر خاص لـ ${p.serviceNameAr}`, `Custom price for ${p.serviceNameEn}`)}
                           value={priceDraft[p.labServiceId] ?? ''}
                           onChange={(e) => setPriceDraft((prev) => ({ ...prev, [p.labServiceId]: e.target.value }))}
                           className="font-num w-32 rounded-xl border px-3 py-1.5 text-xs font-bold focus:border-[var(--brand-teal)]"
@@ -1251,6 +1271,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             <input
               dir="ltr"
               placeholder={pickLang(lang, 'كود الدكتور (اختياري — مثل 5315 أو DR-0100)', 'Doctor Code (optional — auto-generated if blank)')}
+
+              aria-label={pickLang(lang, 'كود الدكتور (اختياري — مثل 5315 أو DR-0100)', 'Doctor Code (optional — auto-generated if blank)')}
               value={docCode}
               onChange={(e) => setDocCode(e.target.value)}
               className={`font-mono-code ${inputCls}`}
@@ -1258,6 +1280,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             />
             <input
               placeholder={lang === 'ar' ? 'اسم الدكتور * (مثال: د. محمد سامي)' : 'Doctor Name *'}
+
+              aria-label={lang === 'ar' ? 'اسم الدكتور * (مثال: د. محمد سامي)' : 'Doctor Name *'}
               value={nameAr}
               onChange={(e) => setNameAr(e.target.value)}
               className={inputCls}
@@ -1265,6 +1289,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             />
             <input
               placeholder={lang === 'ar' ? 'اسم العيادة (الفرع الرئيسي) *' : 'Clinic Name *'}
+
+              aria-label={lang === 'ar' ? 'اسم العيادة (الفرع الرئيسي) *' : 'Clinic Name *'}
               value={clinicName}
               onChange={(e) => setClinicName(e.target.value)}
               className={inputCls}
@@ -1273,6 +1299,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             <input
               dir="ltr"
               placeholder={lang === 'ar' ? 'رقم الهاتف *' : 'Phone *'}
+
+              aria-label={lang === 'ar' ? 'رقم الهاتف *' : 'Phone *'}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               className={inputCls}
@@ -1281,6 +1309,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             <div className="grid grid-cols-2 gap-2">
               <input
                 placeholder={lang === 'ar' ? 'المحافظة' : 'Governorate'}
+
+                aria-label={lang === 'ar' ? 'المحافظة' : 'Governorate'}
                 value={clinicGov}
                 onChange={(e) => setClinicGov(e.target.value)}
                 className={inputCls}
@@ -1288,6 +1318,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
               />
               <input
                 placeholder={lang === 'ar' ? 'المنطقة / المدينة' : 'Area / City'}
+
+                aria-label={lang === 'ar' ? 'المنطقة / المدينة' : 'Area / City'}
                 value={clinicCity}
                 onChange={(e) => setClinicCity(e.target.value)}
                 className={inputCls}
@@ -1296,6 +1328,8 @@ export function DoctorsView({ lang, financeLocked, initialDoctorId, onOpenCase }
             </div>
             <input
               placeholder={lang === 'ar' ? 'العنوان بالتفصيل' : 'Detailed Address'}
+
+              aria-label={lang === 'ar' ? 'العنوان بالتفصيل' : 'Detailed Address'}
               value={clinicAddr}
               onChange={(e) => setClinicAddr(e.target.value)}
               className={inputCls}

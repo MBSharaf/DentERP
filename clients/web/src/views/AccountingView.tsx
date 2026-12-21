@@ -21,6 +21,7 @@ import { PeriodLockCard } from '../components/accounting/PeriodLockCard'
 import { ReverseExpenseDialog } from '../components/accounting/ReverseExpenseDialog'
 import { TreasuryPanel } from '../components/accounting/TreasuryPanel'
 import { AuditLogPanel } from '../components/audit/AuditLogPanel'
+import { CardGridSkeleton } from '../components/Skeleton'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
@@ -362,6 +363,11 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
       )}
 
       {/* Tab 1: Profit & Loss */}
+      {tab === 'pnl' && pnlQuery.isPending && (
+        <div role="status" aria-busy="true" aria-label={pickLang(lang, 'جاري تحميل الأرباح والخسائر', 'Loading profit and loss', 'Chargement du compte de résultat')}>
+          <CardGridSkeleton count={4} colsClass="grid-cols-1 sm:grid-cols-2 xl:grid-cols-4" />
+        </div>
+      )}
       {tab === 'pnl' && pnl && (
         <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -430,6 +436,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
               <select
                 value={payDocId || doctorsQuery.data?.items[0]?.id || ''}
                 onChange={(e) => setPayDocId(e.target.value)}
+                aria-label={pickLang(lang, 'الدكتور', 'Doctor', 'Dentiste')}
                 className={fieldCls}
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
               >
@@ -445,12 +452,14 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
                 value={payAmount}
                 onChange={(e) => setPayAmount(e.target.value)}
                 placeholder={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount (EGP)'}
+                aria-label={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount (EGP)'}
                 className={`font-num ${fieldCls}`}
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
               />
               <select
                 value={payMethod}
                 onChange={(e) => setPayMethod(Number(e.target.value))}
+                aria-label={pickLang(lang, 'طريقة الدفع', 'Payment method', 'Mode de paiement')}
                 className={fieldCls}
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
               >
@@ -464,6 +473,7 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
                 value={payRef}
                 onChange={(e) => setPayRef(e.target.value)}
                 placeholder={lang === 'ar' ? 'رقم مرجع (اختياري)' : 'Reference #'}
+                aria-label={lang === 'ar' ? 'رقم مرجع (اختياري)' : 'Reference #'}
                 className={fieldCls}
                 style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}
               />
@@ -544,17 +554,17 @@ export function AccountingView({ lang, financeLocked, isOwner = false }: Account
           <Card className="p-4">
             <p className="mb-3 text-xs font-bold">{lang === 'ar' ? 'تسجيل مصروف جديد للمعمل' : 'Record New Lab Expense'}</p>
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-6">
-              <select value={expCat} onChange={(e) => setExpCat(Number(e.target.value))} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+              <select value={expCat} onChange={(e) => setExpCat(Number(e.target.value))} aria-label={pickLang(lang, 'تصنيف المصروف', 'Expense category', 'Catégorie')} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                 {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {lang === 'ar' ? v.ar : v.en}
                   </option>
                 ))}
               </select>
-              <input value={expVendor} onChange={(e) => setExpVendor(e.target.value)} placeholder={lang === 'ar' ? 'المورّد / الجهة' : 'Vendor'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder={lang === 'ar' ? 'الوصف' : 'Description'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <input type="number" min={1} value={expAmt} onChange={(e) => setExpAmt(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount'} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
-              <select value={expMethod} onChange={(e) => setExpMethod(Number(e.target.value))} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
+              <input value={expVendor} onChange={(e) => setExpVendor(e.target.value)} placeholder={lang === 'ar' ? 'المورّد / الجهة' : 'Vendor'} aria-label={lang === 'ar' ? 'المورّد / الجهة' : 'Vendor'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input value={expDesc} onChange={(e) => setExpDesc(e.target.value)} placeholder={lang === 'ar' ? 'الوصف' : 'Description'} aria-label={lang === 'ar' ? 'الوصف' : 'Description'} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <input type="number" min={1} value={expAmt} onChange={(e) => setExpAmt(e.target.value)} placeholder={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount'} aria-label={lang === 'ar' ? 'المبلغ (ج.م)' : 'Amount'} className={`font-num ${fieldCls}`} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }} />
+              <select value={expMethod} onChange={(e) => setExpMethod(Number(e.target.value))} aria-label={pickLang(lang, 'طريقة الدفع', 'Payment method', 'Mode de paiement')} className={fieldCls} style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
                 {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>
                     {lang === 'ar' ? v.ar : v.en}
