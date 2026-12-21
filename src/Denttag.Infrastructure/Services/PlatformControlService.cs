@@ -77,62 +77,64 @@ public sealed class PlatformControlService(
 
         var now = DateTimeOffset.UtcNow;
         var monthStart = LabClock.StartOfMonthUtc(now);
-        var sixMonthsAgo = monthStart.AddMonths(-5);
 
-        // Slim SQL projection on Laboratories (never pull branding JSON blobs across 5,000+ labs!)
+        // Slim lab rows only (no branding blobs), and every platform total summed in SQL.
         var labs = await db.Laboratories.AsNoTracking()
-            .Select(l => new
-            {
-                l.Id,
-                l.NameAr,
-                l.PhonePrimary,
-                l.Governorate,
-                l.IsActive,
-                l.SubscriptionStatus,
-                l.SubscriptionPlanCode,
-                l.MonthlySubscriptionPrice,
-                l.SubscriptionEndsAtUtc,
-                l.IsInGracePeriod,
-                l.BillingCycleNumber,
-                l.CreatedAtUtc,
-            })
+            .Select(l => new CeoLabRow(
+                l.Id, l.NameAr, l.PhonePrimary, l.Governorate, l.IsActive, l.SubscriptionStatus, l.SubscriptionPlanCode,
+                l.MonthlySubscriptionPrice, l.SubscriptionEndsAtUtc, l.IsInGracePeriod, l.BillingCycleNumber, l.CreatedAtUtc))
             .ToListAsync(ct);
-
-        // Pure SQL aggregations for SubscriptionPayments (zero multi-year table scans into RAM!)
-        var cashTotal = await db.SubscriptionPayments.AsNoTracking()
-            .Select(p => (decimal?)p.AmountEgp).SumAsync(ct) ?? 0m;
-        var cashThisMonth = await db.SubscriptionPayments.AsNoTracking()
-            .Where(p => p.PaidAtUtc >= monthStart)
-            .Select(p => (decimal?)p.AmountEgp).SumAsync(ct) ?? 0m;
-        var paymentSeriesRows = await db.SubscriptionPayments.AsNoTracking()
-            .Where(p => p.PaidAtUtc >= sixMonthsAgo)
-            .GroupBy(p => new { p.PaidAtUtc.Year, p.PaidAtUtc.Month })
-            .Select(g => new { g.Key.Year, g.Key.Month, Sum = g.Sum(x => x.AmountEgp), Count = g.Count() })
-            .ToListAsync(ct);
-
-        var pendingGraceCount = await db.SubscriptionGraceRequests.AsNoTracking()
-            .CountAsync(g => g.Status == GraceRequestStatus.Pending, ct);
-
         var casesPerLab = await db.DentalCases.AsNoTracking()
             .GroupBy(c => c.TenantId)
             .Select(g => new { TenantId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.TenantId, x => x.Count, ct);
+        var portfolio = ClassifyLabs(labs, casesPerLab, now);
 
-        var totalCases = casesPerLab.Values.Sum();
-        var casesThisMonth = await db.DentalCases.AsNoTracking().CountAsync(c => c.CreatedAtUtc >= monthStart, ct);
-        var totalInvoices = await db.Invoices.AsNoTracking().CountAsync(ct);
-        var totalStorageBytes = await db.CaseAttachments.AsNoTracking()
-            .Select(a => (long?)a.SizeBytes)
-            .SumAsync(ct) ?? 0L;
+        return new CeoDashboardDto(
+            MrrEgp: Math.Round(portfolio.Mrr, 2),
+            CashCollectedThisMonthEgp: await SumPaymentsAsync(db.SubscriptionPayments.AsNoTracking().Where(p => p.PaidAtUtc >= monthStart), ct),
+            CashCollectedTotalEgp: await SumPaymentsAsync(db.SubscriptionPayments.AsNoTracking(), ct),
+            PendingGraceRequestsCount: await db.SubscriptionGraceRequests.AsNoTracking().CountAsync(g => g.Status == GraceRequestStatus.Pending, ct),
+            TotalLabsCount: labs.Count,
+            ActivePaidLabsCount: portfolio.ActivePaid,
+            ActiveTrialLabsCount: portfolio.ActiveTrial,
+            InGracePeriodCount: portfolio.InGrace,
+            ExpiredOrSuspendedCount: portfolio.ExpiredOrSuspended,
+            TrialToPaidConversionPct: Percent(portfolio.EverPaid, labs.Count),
+            ChurnRatePct: Percent(portfolio.ExpiredOrSuspended, portfolio.ActivePaid + portfolio.ExpiredOrSuspended),
+            TotalCasesPlatform: casesPerLab.Values.Sum(),
+            CasesThisMonthPlatform: await db.DentalCases.AsNoTracking().CountAsync(c => c.CreatedAtUtc >= monthStart, ct),
+            TotalInvoicesPlatform: await db.Invoices.AsNoTracking().CountAsync(ct),
+            TotalStorageBytes: await db.CaseAttachments.AsNoTracking().Select(a => (long?)a.SizeBytes).SumAsync(ct) ?? 0L,
+            PlatformStaffCount: await userManager.Users.AsNoTracking().CountAsync(u => AppRoles.PlatformRoles.Contains(u.Role), ct),
+            ActivePromoCodesCount: await db.PromoCodes.AsNoTracking().CountAsync(p => p.IsActive && (p.ExpiresAtUtc == null || p.ExpiresAtUtc > now), ct),
+            PlanBreakdown: CeoPlanBreakdown(portfolio.PlanCounts),
+            MonthlySeries: await BuildRevenueSeriesAsync(monthStart, ct),
+            AtRiskLabs: portfolio.AtRisk.OrderBy(x => x.DaysRemaining).Take(CeoAtRiskRows).ToList(),
+            SecurityAlerts: await LoadSecurityAlertsAsync(now, ct));
+    }
 
-        var platformStaffCount = await userManager.Users.AsNoTracking()
-            .CountAsync(u => AppRoles.PlatformRoles.Contains(u.Role), ct);
-        var activePromoCount = await db.PromoCodes.AsNoTracking()
-            .CountAsync(p => p.IsActive && (p.ExpiresAtUtc == null || p.ExpiresAtUtc > now), ct);
+    private const int CeoAtRiskRows = 15;
+    private const int CeoAlertRows = 12;
+    private const int CeoAlertDays = 30;
+    private const int ExpiringSoonDays = 7;
+    private const int InactiveTrialDays = 2;
 
-        decimal mrr = 0m;
-        int activePaid = 0, activeTrial = 0, inGrace = 0, expiredOrSuspended = 0, everPaid = 0;
-        var planCounts = new Dictionary<string, (int Count, decimal Revenue)>(StringComparer.OrdinalIgnoreCase)
+    private sealed record CeoLabRow(
+        Guid Id, string NameAr, string? PhonePrimary, string? Governorate, bool IsActive, SubscriptionStatus Status,
+        string? PlanCode, decimal MonthlyPrice, DateTimeOffset EndsAtUtc, bool IsInGracePeriod, int BillingCycleNumber,
+        DateTimeOffset CreatedAtUtc);
+
+    private sealed class LabPortfolio
+    {
+        public decimal Mrr { get; set; }
+        public int ActivePaid { get; set; }
+        public int ActiveTrial { get; set; }
+        public int InGrace { get; set; }
+        public int ExpiredOrSuspended { get; set; }
+        public int EverPaid { get; set; }
+        public List<AtRiskLabDto> AtRisk { get; } = [];
+        public Dictionary<string, (int Count, decimal Revenue)> PlanCounts { get; } = new(StringComparer.OrdinalIgnoreCase)
         {
             [SubscriptionPlanCatalog.TrialCode] = (0, 0m),
             [SubscriptionPlanCatalog.MonthlyCode] = (0, 0m),
@@ -140,118 +142,84 @@ public sealed class PlatformControlService(
             [SubscriptionPlanCatalog.SemiAnnualCode] = (0, 0m),
             [SubscriptionPlanCatalog.AnnualCode] = (0, 0m),
         };
+    }
 
-        var atRiskLabs = new List<AtRiskLabDto>();
+    private static decimal Percent(int part, int whole) => whole > 0 ? Math.Round((decimal)part / whole * 100m, 1) : 0m;
 
-        foreach (var l in labs)
+    /// <summary>Counts each lab as expired, in grace, trial or paid, and flags the ones that need a call.</summary>
+    private static LabPortfolio ClassifyLabs(IReadOnlyList<CeoLabRow> labs, IReadOnlyDictionary<Guid, int> casesPerLab, DateTimeOffset now)
+    {
+        var portfolio = new LabPortfolio();
+        foreach (var lab in labs)
         {
-            var isExpired = !l.IsActive || l.SubscriptionStatus == SubscriptionStatus.Suspended || l.SubscriptionEndsAtUtc <= now;
-            var daysLeft = isExpired ? 0 : (int)Math.Ceiling((l.SubscriptionEndsAtUtc - now).TotalDays);
-            var planCode = string.IsNullOrWhiteSpace(l.SubscriptionPlanCode)
-                ? (l.SubscriptionStatus == SubscriptionStatus.Trial ? SubscriptionPlanCatalog.TrialCode : SubscriptionPlanCatalog.MonthlyCode)
-                : l.SubscriptionPlanCode;
+            var isExpired = !lab.IsActive || lab.Status == SubscriptionStatus.Suspended || lab.EndsAtUtc <= now;
+            var daysLeft = isExpired ? 0 : (int)Math.Ceiling((lab.EndsAtUtc - now).TotalDays);
+            var planCode = string.IsNullOrWhiteSpace(lab.PlanCode)
+                ? (lab.Status == SubscriptionStatus.Trial ? SubscriptionPlanCatalog.TrialCode : SubscriptionPlanCatalog.MonthlyCode)
+                : lab.PlanCode;
+            var labCases = casesPerLab.GetValueOrDefault(lab.Id);
+            AtRiskLabDto Risk(string type, string reason, int cases) =>
+                new(lab.Id, lab.NameAr, lab.PhonePrimary, lab.Governorate, type, reason, daysLeft, cases, lab.EndsAtUtc);
 
-            if (l.BillingCycleNumber > 0 || l.SubscriptionStatus == SubscriptionStatus.Active)
-                everPaid++;
+            if (lab.BillingCycleNumber > 0 || lab.Status == SubscriptionStatus.Active)
+                portfolio.EverPaid++;
 
             if (isExpired)
             {
-                expiredOrSuspended++;
+                portfolio.ExpiredOrSuspended++;
             }
-            else if (l.IsInGracePeriod)
+            else if (lab.IsInGracePeriod)
             {
-                inGrace++;
-                atRiskLabs.Add(new AtRiskLabDto(
-                    l.Id, l.NameAr, l.PhonePrimary, l.Governorate,
-                    "InGracePeriod",
-                    $"في فترة مهلة دعم فني — متبقي {daysLeft} يوم فقط",
-                    daysLeft,
-                    casesPerLab.GetValueOrDefault(l.Id),
-                    l.SubscriptionEndsAtUtc));
+                portfolio.InGrace++;
+                portfolio.AtRisk.Add(Risk("InGracePeriod", $"في فترة مهلة دعم فني — متبقي {daysLeft} يوم فقط", labCases));
             }
-            else if (l.SubscriptionStatus == SubscriptionStatus.Trial)
+            else if (lab.Status == SubscriptionStatus.Trial)
             {
-                activeTrial++;
-                var labCases = casesPerLab.GetValueOrDefault(l.Id);
-                if (daysLeft <= 7)
-                {
-                    atRiskLabs.Add(new AtRiskLabDto(
-                        l.Id, l.NameAr, l.PhonePrimary, l.Governorate,
-                        "ExpiringSoon",
-                        $"الفترة التجريبية تنتهي خلال {daysLeft} يوم",
-                        daysLeft, labCases, l.SubscriptionEndsAtUtc));
-                }
-                else if (labCases == 0 && (now - l.CreatedAtUtc).TotalDays >= 2)
-                {
-                    atRiskLabs.Add(new AtRiskLabDto(
-                        l.Id, l.NameAr, l.PhonePrimary, l.Governorate,
-                        "InactiveTrial",
-                        "معمل تجريبي بدون أي حالات مسجلة — يحتاج متابعة دعم فني",
-                        daysLeft, 0, l.SubscriptionEndsAtUtc));
-                }
+                portfolio.ActiveTrial++;
+                if (daysLeft <= ExpiringSoonDays)
+                    portfolio.AtRisk.Add(Risk("ExpiringSoon", $"الفترة التجريبية تنتهي خلال {daysLeft} يوم", labCases));
+                else if (labCases == 0 && (now - lab.CreatedAtUtc).TotalDays >= InactiveTrialDays)
+                    portfolio.AtRisk.Add(Risk("InactiveTrial", "معمل تجريبي بدون أي حالات مسجلة — يحتاج متابعة دعم فني", 0));
             }
             else
             {
-                activePaid++;
-                mrr += SubscriptionPlanCatalog.MonthlyEquivalentEgp(planCode, l.MonthlySubscriptionPrice);
-
-                if (daysLeft <= 7)
-                {
-                    atRiskLabs.Add(new AtRiskLabDto(
-                        l.Id, l.NameAr, l.PhonePrimary, l.Governorate,
-                        "ExpiringSoon",
-                        $"اشتراك مدفوع ينتهي خلال {daysLeft} يوم",
-                        daysLeft, casesPerLab.GetValueOrDefault(l.Id), l.SubscriptionEndsAtUtc));
-                }
+                portfolio.ActivePaid++;
+                portfolio.Mrr += SubscriptionPlanCatalog.MonthlyEquivalentEgp(planCode, lab.MonthlyPrice);
+                if (daysLeft <= ExpiringSoonDays)
+                    portfolio.AtRisk.Add(Risk("ExpiringSoon", $"اشتراك مدفوع ينتهي خلال {daysLeft} يوم", labCases));
             }
 
-            if (!isExpired && planCounts.TryGetValue(planCode, out var cur))
+            if (!isExpired && portfolio.PlanCounts.TryGetValue(planCode, out var current))
             {
-                var planRev = planCode == SubscriptionPlanCatalog.TrialCode
+                var revenue = planCode == SubscriptionPlanCatalog.TrialCode
                     ? 0m
-                    : SubscriptionPlanCatalog.DescribePlan(planCode, l.MonthlySubscriptionPrice).PriceEgp;
-                planCounts[planCode] = (cur.Count + 1, cur.Revenue + planRev);
+                    : SubscriptionPlanCatalog.DescribePlan(planCode, lab.MonthlyPrice).PriceEgp;
+                portfolio.PlanCounts[planCode] = (current.Count + 1, current.Revenue + revenue);
             }
         }
+        return portfolio;
+    }
 
-        var conversionPct = labs.Count > 0 ? Math.Round((decimal)everPaid / labs.Count * 100m, 1) : 0m;
-        var churnDenom = activePaid + expiredOrSuspended;
-        var churnPct = churnDenom > 0 ? Math.Round((decimal)expiredOrSuspended / churnDenom * 100m, 1) : 0m;
-
-        var planBreakdown = new List<PlanBreakdownDto>
+    private static List<PlanBreakdownDto> CeoPlanBreakdown(IReadOnlyDictionary<string, (int Count, decimal Revenue)> planCounts)
+    {
+        PlanBreakdownDto Row(string code, string label) => new(code, label, planCounts[code].Count, planCounts[code].Revenue);
+        var rows = new List<PlanBreakdownDto>
         {
             new(SubscriptionPlanCatalog.TrialCode, "فترة تجريبية مجانية", planCounts[SubscriptionPlanCatalog.TrialCode].Count, 0m),
-            BreakdownRow(SubscriptionPlanCatalog.MonthlyCode, "الباقة الشهرية (قديمة)"),
+            Row(SubscriptionPlanCatalog.MonthlyCode, "الباقة الشهرية (قديمة)"),
         };
-        planBreakdown.AddRange(SubscriptionPlanCatalog.PaidPlans.Select(p => BreakdownRow(p.Code, $"{p.NameAr} ({p.PriceEgp:N0})")));
+        rows.AddRange(SubscriptionPlanCatalog.PaidPlans.Select(p => Row(p.Code, $"{p.NameAr} ({p.PriceEgp:N0})")));
+        return rows;
+    }
 
-        PlanBreakdownDto BreakdownRow(string code, string label) =>
-            new(code, label, planCounts[code].Count, planCounts[code].Revenue);
-
-        // 6-month revenue & growth trend (SQL-aggregated payments!)
-        var arCulture = new CultureInfo("ar-EG");
-        var enCulture = new CultureInfo("en-US");
-        var monthlySeries = new List<PlatformRevenueMonthDto>();
-        for (var i = 5; i >= 0; i--)
-        {
-            var mStart = monthStart.AddMonths(-i);
-            var mEnd = mStart.AddMonths(1);
-            var mPay = paymentSeriesRows.FirstOrDefault(p => p.Year == mStart.Year && p.Month == mStart.Month);
-            var mLabs = labs.Count(l => l.CreatedAtUtc >= mStart && l.CreatedAtUtc < mEnd);
-            monthlySeries.Add(new PlatformRevenueMonthDto(
-                mStart.ToString("MMM yyyy", arCulture),
-                mStart.ToString("MMM yyyy", enCulture),
-                mPay?.Sum ?? 0m,
-                mLabs,
-                mPay?.Count ?? 0));
-        }
-
-        // Security & Audit Alerts (last 30 days sensitive platform actions)
-        var alertSince = now.AddDays(-30);
+    /// <summary>Sensitive platform actions from the last 30 days, for the CEO's security panel.</summary>
+    private async Task<List<CeoSecurityAlertDto>> LoadSecurityAlertsAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var alertSince = now.AddDays(-CeoAlertDays);
         var recentSensitiveLogs = await db.AuditLogs.AsNoTracking()
             .Where(a => a.CreatedAtUtc >= alertSince && HighSeverityAuditActions.Contains(a.Action))
             .OrderByDescending(a => a.CreatedAtUtc)
-            .Take(12)
+            .Take(CeoAlertRows)
             .ToListAsync(ct);
 
         var alerts = recentSensitiveLogs.Select(a => new CeoSecurityAlertDto(
@@ -274,29 +242,7 @@ public sealed class PlatformControlService(
             a.ActorName,
             a.ActorRole,
             a.CreatedAtUtc)).ToList();
-
-        return new CeoDashboardDto(
-            MrrEgp: Math.Round(mrr, 2),
-            CashCollectedThisMonthEgp: cashThisMonth,
-            CashCollectedTotalEgp: cashTotal,
-            PendingGraceRequestsCount: pendingGraceCount,
-            TotalLabsCount: labs.Count,
-            ActivePaidLabsCount: activePaid,
-            ActiveTrialLabsCount: activeTrial,
-            InGracePeriodCount: inGrace,
-            ExpiredOrSuspendedCount: expiredOrSuspended,
-            TrialToPaidConversionPct: conversionPct,
-            ChurnRatePct: churnPct,
-            TotalCasesPlatform: totalCases,
-            CasesThisMonthPlatform: casesThisMonth,
-            TotalInvoicesPlatform: totalInvoices,
-            TotalStorageBytes: totalStorageBytes,
-            PlatformStaffCount: platformStaffCount,
-            ActivePromoCodesCount: activePromoCount,
-            PlanBreakdown: planBreakdown,
-            MonthlySeries: monthlySeries,
-            AtRiskLabs: atRiskLabs.OrderBy(x => x.DaysRemaining).Take(15).ToList(),
-            SecurityAlerts: alerts);
+        return alerts;
     }
 
     public async Task<TenantProfile360Dto> GetTenantProfile360Async(Guid tenantId, CancellationToken ct = default)
