@@ -667,16 +667,72 @@ public sealed class DashboardService(
 
     private async Task<ExecutiveDashboardDto> ComputeExecutiveDashboardAsync(CancellationToken ct)
     {
-        var now = DateTimeOffset.UtcNow;
-        var monthStart = LabClock.StartOfMonthUtc(now);
-        var prevMonthStart = monthStart.AddMonths(-1);
-        var sixMonthsAgo = monthStart.AddMonths(-5);
-        var endOfToday = new DateTimeOffset(now.Year, now.Month, now.Day, 23, 59, 59, TimeSpan.Zero);
-
-        // 1. Pure SQL scalar aggregations (never load multi-year invoices/payments/Base64 case images into RAM!)
+        // Every figure is aggregated in SQL; only six months of totals and a few top rows leave the database.
+        var window = DashboardWindow.For(DateTimeOffset.UtcNow);
         var activeInvoicesQ = db.Invoices.AsNoTracking()
             .Where(i => i.Status != InvoiceStatus.Voided && i.DocumentType == InvoiceDocumentType.Invoice);
+        var nonCancelledCasesQ = db.DentalCases.AsNoTracking().Where(c => c.Status != CaseStatus.Cancelled);
+        var activeCasesQ = nonCancelledCasesQ.Where(c =>
+            c.Status == CaseStatus.Received ||
+            c.Status == CaseStatus.InProduction ||
+            c.Status == CaseStatus.ReadyForDelivery ||
+            c.Status == CaseStatus.Remake);
 
+        var money = await LoadDashboardMoneyAsync(activeInvoicesQ, window, ct);
+        var cases = await LoadDashboardCaseKpisAsync(nonCancelledCasesQ, activeCasesQ, window, ct);
+
+        return new ExecutiveDashboardDto(
+            decimal.Round(money.MonthlyRevenue, 2),
+            decimal.Round(money.PreviousMonthRevenue, 2),
+            decimal.Round(money.MonthlyCollected, 2),
+            decimal.Round(money.MonthlyExpenses, 2),
+            decimal.Round(money.MonthlyRevenue - money.MonthlyExpenses, 2),
+            decimal.Round(money.Receivables, 2),
+            decimal.Round(Math.Max(0m, money.SupplierPayables), 2),
+            decimal.Round(money.MonthlyMaterials, 2),
+            cases.LowStock,
+            cases.Active,
+            cases.DueTodayOrOverdue,
+            cases.Urgent,
+            cases.CompletedThisMonth,
+            cases.Doctors,
+            cases.UnitsThisMonth,
+            await LoadRevenueSeriesAsync(activeInvoicesQ, window, ct),
+            await LoadRestorationMixAsync(ct),
+            await LoadPipelineAsync(nonCancelledCasesQ, ct),
+            await LoadUrgentFeedAsync(activeCasesQ, window.Now, ct),
+            await LoadTopDoctorsAsync(nonCancelledCasesQ, activeInvoicesQ, ct));
+    }
+
+    private const int DashboardSeriesMonths = 6;
+    private const int DashboardTopRows = 5;
+    private const int DashboardUrgentRows = 6;
+
+    private sealed record DashboardWindow(DateTimeOffset Now, DateTimeOffset MonthStart, DateTimeOffset PrevMonthStart, DateTimeOffset SeriesStart, DateTimeOffset EndOfToday)
+    {
+        public static DashboardWindow For(DateTimeOffset now)
+        {
+            var monthStart = LabClock.StartOfMonthUtc(now);
+            return new DashboardWindow(
+                now,
+                monthStart,
+                monthStart.AddMonths(-1),
+                monthStart.AddMonths(-(DashboardSeriesMonths - 1)),
+                new DateTimeOffset(now.Year, now.Month, now.Day, 23, 59, 59, TimeSpan.Zero));
+        }
+    }
+
+    private sealed record DashboardMoney(
+        decimal MonthlyRevenue, decimal PreviousMonthRevenue, decimal Receivables, decimal MonthlyCollected,
+        decimal MonthlyExpenses, decimal MonthlyMaterials, decimal SupplierPayables);
+
+    private sealed record DashboardCaseKpis(
+        int LowStock, int Doctors, int Active, int DueTodayOrOverdue, int Urgent, int CompletedThisMonth, int UnitsThisMonth);
+
+    private async Task<DashboardMoney> LoadDashboardMoneyAsync(IQueryable<Invoice> activeInvoicesQ, DashboardWindow window, CancellationToken ct)
+    {
+        var monthStart = window.MonthStart;
+        var prevMonthStart = window.PrevMonthStart;
         var monthlyRev = await activeInvoicesQ
             .Where(i => i.IssueDateUtc >= monthStart)
             .Select(i => (decimal?)i.TotalAmount).SumAsync(ct) ?? 0m;
@@ -714,19 +770,23 @@ public sealed class DashboardService(
         var purchaseBalanceSum = await db.MaterialPurchases.AsNoTracking()
             .Where(p => p.BalanceDue > 0m)
             .Select(p => (decimal?)p.BalanceDue).SumAsync(ct) ?? 0m;
-        var totalSupplierPayables = supplierOpeningSum + purchaseBalanceSum;
+        // Payments no purchase absorbed (advances) reduce what the lab owes, as on the suppliers screen.
+        var unappliedSupplierPayments = await db.SupplierPayments.AsNoTracking()
+            .Where(p => p.UnappliedAmount > 0m && p.Supplier!.IsActive)
+            .Select(p => (decimal?)p.UnappliedAmount).SumAsync(ct) ?? 0m;
+        var totalSupplierPayables = supplierOpeningSum + purchaseBalanceSum - unappliedSupplierPayments;
 
+        return new DashboardMoney(monthlyRev, prevRev, totalReceivables, monthlyCollected, monthlyExp, monthlyMaterialsTotal, totalSupplierPayables);
+    }
+
+    private async Task<DashboardCaseKpis> LoadDashboardCaseKpisAsync(
+        IQueryable<DentalCase> nonCancelledCasesQ, IQueryable<DentalCase> activeCasesQ, DashboardWindow window, CancellationToken ct)
+    {
+        var monthStart = window.MonthStart;
+        var endOfToday = window.EndOfToday;
         var lowStockCount = await db.InventoryItems.AsNoTracking()
             .CountAsync(i => i.IsActive && i.QuantityOnHand <= i.ReorderLevel, ct);
         var totalDoctors = await db.Doctors.AsNoTracking().CountAsync(d => !d.IsArchived, ct);
-
-        // 2. Pure SQL case KPIs & pipeline counts (uses composite TenantId + Status + DueDateUtc index)
-        var nonCancelledCasesQ = db.DentalCases.AsNoTracking().Where(c => c.Status != CaseStatus.Cancelled);
-        var activeCasesQ = nonCancelledCasesQ.Where(c =>
-            c.Status == CaseStatus.Received ||
-            c.Status == CaseStatus.InProduction ||
-            c.Status == CaseStatus.ReadyForDelivery ||
-            c.Status == CaseStatus.Remake);
 
         var activeCasesCount = await activeCasesQ.CountAsync(ct);
         var dueTodayOrOverdue = await activeCasesQ.CountAsync(c => c.DueDateUtc <= endOfToday, ct);
@@ -739,7 +799,14 @@ public sealed class DashboardService(
             .Where(i => i.Case != null && i.Case.Status != CaseStatus.Cancelled && i.Case.CreatedAtUtc >= monthStart)
             .Select(i => (int?)i.UnitCount).SumAsync(ct) ?? 0;
 
-        // 3. 6-month revenue series via slim SQL projections (only 6 months of dates & amounts!)
+        return new DashboardCaseKpis(lowStockCount, totalDoctors, activeCasesCount, dueTodayOrOverdue, urgentCount, completedThisMonth, totalUnitsMonth);
+    }
+
+    private async Task<List<RevenueSeriesPointDto>> LoadRevenueSeriesAsync(
+        IQueryable<Invoice> activeInvoicesQ, DashboardWindow window, CancellationToken ct)
+    {
+        var monthStart = window.MonthStart;
+        var sixMonthsAgo = window.SeriesStart;
         var invSeriesRows = await activeInvoicesQ
             .Where(i => i.IssueDateUtc >= sixMonthsAgo)
             .GroupBy(i => new { i.IssueDateUtc.Year, i.IssueDateUtc.Month })
@@ -778,7 +845,11 @@ public sealed class DashboardService(
                 decimal.Round(paySum - expSum, 2)));
         }
 
-        // 4. Restoration mix (Top 5 computed inside SQL!)
+        return series;
+    }
+
+    private async Task<List<RestorationMixItemDto>> LoadRestorationMixAsync(CancellationToken ct)
+    {
         var mixRows = await db.CaseItems.AsNoTracking()
             .Where(i => i.Case != null && i.Case.Status != CaseStatus.Cancelled)
             .GroupBy(i => new { i.ServiceNameSnapshotAr, i.ServiceNameSnapshotEn })
@@ -790,7 +861,7 @@ public sealed class DashboardService(
                 Revenue = g.Sum(x => x.LineTotal),
             })
             .OrderByDescending(x => x.Units)
-            .Take(5)
+            .Take(DashboardTopRows)
             .ToListAsync(ct);
 
         var mix = mixRows
@@ -801,7 +872,11 @@ public sealed class DashboardService(
                 decimal.Round(x.Revenue, 2)))
             .ToList();
 
-        // 5. Pipeline breakdown via SQL GroupBy
+        return mix;
+    }
+
+    private static async Task<List<PipelineStageCountDto>> LoadPipelineAsync(IQueryable<DentalCase> nonCancelledCasesQ, CancellationToken ct)
+    {
         var statusCounts = await nonCancelledCasesQ
             .GroupBy(c => c.Status)
             .Select(g => new { Status = g.Key, Count = g.Count() })
@@ -812,10 +887,15 @@ public sealed class DashboardService(
             .Select(s => new PipelineStageCountDto(s.ToString(), statusCounts.GetValueOrDefault(s)))
             .ToList();
 
-        // 6. Top 6 Urgent / Upcoming deadlines ONLY (strict Take(6) + slim projection — zero Base64 blobs!)
+        return pipeline;
+    }
+
+    private static async Task<List<UrgentCaseFeedItemDto>> LoadUrgentFeedAsync(
+        IQueryable<DentalCase> activeCasesQ, DateTimeOffset now, CancellationToken ct)
+    {
         var urgentCases = await activeCasesQ
             .OrderBy(c => c.DueDateUtc)
-            .Take(6)
+            .Take(DashboardUrgentRows)
             .Select(c => new
             {
                 c.Id,
@@ -847,7 +927,12 @@ public sealed class DashboardService(
                 currStage, pct, c.DueDateUtc, c.IsUrgent, c.DueDateUtc < now);
         }).ToList();
 
-        // 7. Top 5 active doctors via SQL GroupBy (zero full-table case/invoice loads!)
+        return urgentFeed;
+    }
+
+    private async Task<List<TopDoctorWidgetDto>> LoadTopDoctorsAsync(
+        IQueryable<DentalCase> nonCancelledCasesQ, IQueryable<Invoice> activeInvoicesQ, CancellationToken ct)
+    {
         var docCaseStats = await nonCancelledCasesQ
             .GroupBy(c => c.DoctorId)
             .Select(g => new
@@ -888,25 +973,9 @@ public sealed class DashboardService(
             })
             .OrderByDescending(x => x.ActiveCases)
             .ThenByDescending(x => x.BalanceDue)
-            .Take(5)
+            .Take(DashboardTopRows)
             .ToList();
 
-        return new ExecutiveDashboardDto(
-            decimal.Round(monthlyRev, 2),
-            decimal.Round(prevRev, 2),
-            decimal.Round(monthlyCollected, 2),
-            decimal.Round(monthlyExp, 2),
-            decimal.Round(monthlyRev - monthlyExp, 2),
-            decimal.Round(totalReceivables, 2),
-            decimal.Round(Math.Max(0m, totalSupplierPayables), 2),
-            decimal.Round(monthlyMaterialsTotal, 2),
-            lowStockCount,
-            activeCasesCount,
-            dueTodayOrOverdue,
-            urgentCount,
-            completedThisMonth,
-            totalDoctors,
-            totalUnitsMonth,
-            series, mix, pipeline, urgentFeed, topDoctors);
+        return topDoctors;
     }
 }

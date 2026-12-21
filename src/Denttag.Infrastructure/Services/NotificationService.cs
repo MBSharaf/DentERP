@@ -129,23 +129,30 @@ public sealed class NotificationService(
         string? requiresPermission = null,
         CancellationToken ct = default)
     {
-        if (!string.IsNullOrWhiteSpace(dedupeKey))
-        {
-            var key = Trunc(dedupeKey.Trim(), 160);
-            var exists = await db.AppNotifications.AsNoTracking()
-                .AnyAsync(n => n.TenantId == tenantId && n.DedupeKey == key, ct);
-            if (exists) return;
-            dedupeKey = key;
-        }
+        var notification = BuildNotification(
+            tenantId, targetUserId, targetRole, category, severity, eventType, titleAr, bodyAr,
+            titleEn, bodyEn, titleFr, bodyFr, actionRoute, entityId, dedupeKey, requiresPermission);
+        if (notification.DedupeKey is { } key && await ExistsDedupeAsync(tenantId, key, ct))
+            return;
 
+        db.AppNotifications.Add(notification);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private const int DedupeKeyLength = 160;
+
+    /// <summary>The notification row an event produces; no database work, so a sweep can add many and save once.</summary>
+    private static AppNotification BuildNotification(
+        Guid tenantId, Guid? targetUserId, string? targetRole, string category, string severity, string eventType,
+        string titleAr, string bodyAr, string? titleEn = null, string? bodyEn = null, string? titleFr = null, string? bodyFr = null,
+        string actionRoute = "", string? entityId = null, string? dedupeKey = null, string? requiresPermission = null)
+    {
         var normCat = NormalizeCategory(category);
         var reqPerm = !string.IsNullOrWhiteSpace(requiresPermission)
             ? Trunc(requiresPermission.Trim(), 64)
-            : normCat == "Financial"
-                ? "CanViewFinance"
-                : null;
+            : normCat == "Financial" ? "CanViewFinance" : null;
 
-        db.AppNotifications.Add(new AppNotification
+        return new AppNotification
         {
             TenantId = tenantId,
             TargetUserId = targetUserId,
@@ -153,7 +160,7 @@ public sealed class NotificationService(
             Category = normCat,
             Severity = string.IsNullOrWhiteSpace(severity) ? "Info" : severity.Trim(),
             EventType = string.IsNullOrWhiteSpace(eventType) ? null : Trunc(eventType.Trim(), 80),
-            DedupeKey = dedupeKey,
+            DedupeKey = string.IsNullOrWhiteSpace(dedupeKey) ? null : Trunc(dedupeKey.Trim(), DedupeKeyLength),
             RequiresPermission = reqPerm,
             TitleAr = Trunc(titleAr, 195),
             BodyAr = Trunc(bodyAr, 590),
@@ -163,9 +170,7 @@ public sealed class NotificationService(
             BodyFr = string.IsNullOrWhiteSpace(bodyFr) ? null : Trunc(bodyFr, 590),
             ActionRoute = actionRoute ?? string.Empty,
             EntityId = entityId,
-        });
-
-        await db.SaveChangesAsync(ct);
+        };
     }
 
     public async Task<NotificationsFeedDto> GetMyNotificationsAsync(
@@ -436,74 +441,117 @@ public sealed class NotificationService(
         var rule = await db.SmartReminderRules.AsNoTracking()
             .FirstOrDefaultAsync(r => r.TenantId == tenantId, ct)
             ?? new SmartReminderRule { TenantId = tenantId };
-
         if (!rule.IsEnabled)
             return new SmartReminderRunSummaryDto(0, 0, 0, 0, 0);
 
         var now = DateTimeOffset.UtcNow;
-        int designSent = 0, caseOverdueSent = 0, supplierOverdueSent = 0, lowStockSent = 0, receivablesSent = 0;
+        var candidates = new List<ReminderCandidate>();
+        candidates.AddRange(await DesignApprovalRemindersAsync(tenantId, rule, now, ct));
+        candidates.AddRange(await OverdueCaseRemindersAsync(tenantId, rule, now, ct));
+        candidates.AddRange(await OverdueSupplierRemindersAsync(tenantId, rule, now, ct));
+        candidates.AddRange(await LowStockRemindersAsync(tenantId, rule, now, ct));
+        candidates.AddRange(await OverdueReceivableRemindersAsync(tenantId, rule, now, ct));
 
-        // 1. Pending Design Approvals (e.g., 24h & 48h reminders)
-        var pendingDesigns = await db.CaseDesigns.AsNoTracking()
-            .Include(d => d.Case).ThenInclude(c => c!.Doctor)
-            .Where(d => d.TenantId == tenantId
-                && d.IsSentToDoctor
-                && d.Status == DesignReviewStatus.PendingReview
-                && d.SentToDoctorAtUtc != null)
-            .ToListAsync(ct);
-
-        foreach (var d in pendingDesigns)
+        // One lookup for every key instead of one per reminder, then one save for the whole sweep.
+        var alreadySent = await LoadSentDedupeKeysAsync(tenantId, candidates.Select(c => c.Notification.DedupeKey!).ToList(), ct);
+        var fresh = candidates
+            .Where(c => !alreadySent.Contains(c.Notification.DedupeKey!) && (c.RequiresFreshKey is null || !alreadySent.Contains(c.RequiresFreshKey)))
+            .ToList();
+        if (fresh.Count > 0)
         {
-            var elapsedHours = (now - d.SentToDoctorAtUtc!.Value).TotalHours;
-            var caseNo = d.Case?.CaseNumber ?? d.CaseId.ToString()[..8];
-            var doctorName = d.Case?.Doctor?.FullNameAr ?? "";
-
-            if (elapsedHours >= rule.DesignApprovalFirstHours)
-            {
-                var key1 = $"smart:design-1:{d.Id}";
-                if (!await ExistsDedupeAsync(tenantId, key1, ct))
-                {
-                    await NotifyEventAsync(
-                        tenantId, null, "LabLeadership", "DesignApproval", "Warning", "DesignApprovalReminderFirst",
-                        titleAr: $"تذكير: تصميم بانتظار موافقة الطبيب ({rule.DesignApprovalFirstHours} ساعة)",
-                        bodyAr: $"الحالة {caseNo} ({doctorName}) - الإصدار v{d.Version} لم يرد عليه الطبيب بعد.",
-                        titleEn: $"Reminder: Design awaiting doctor approval ({rule.DesignApprovalFirstHours}h)",
-                        bodyEn: $"Case {caseNo} v{d.Version} is still waiting for doctor response.",
-                        titleFr: $"Rappel : Conception en attente d'approbation ({rule.DesignApprovalFirstHours}h)",
-                        bodyFr: $"Le cas {caseNo} v{d.Version} attend toujours la réponse du dentiste.",
-                        actionRoute: "cases",
-                        entityId: d.CaseId.ToString(),
-                        dedupeKey: key1,
-                        ct: ct);
-                    designSent++;
-                }
-            }
-
-            if (elapsedHours >= rule.DesignApprovalSecondHours)
-            {
-                var key2 = $"smart:design-2:{d.Id}";
-                if (!await ExistsDedupeAsync(tenantId, key2, ct))
-                {
-                    await NotifyEventAsync(
-                        tenantId, null, "LabLeadership", "DesignApproval", "Urgent", "DesignApprovalReminderSecond",
-                        titleAr: $"تذكير عاجل: تأخر رد الطبيب على التصميم ({rule.DesignApprovalSecondHours} ساعة)",
-                        bodyAr: $"الحالة {caseNo} ({doctorName}) - الإصدار v{d.Version} تجاوز {rule.DesignApprovalSecondHours} ساعة دون موافقة.",
-                        titleEn: $"Urgent: Design approval overdue ({rule.DesignApprovalSecondHours}h)",
-                        bodyEn: $"Case {caseNo} v{d.Version} has been awaiting doctor approval for over {rule.DesignApprovalSecondHours}h.",
-                        titleFr: $"Urgent : Approbation en retard ({rule.DesignApprovalSecondHours}h)",
-                        bodyFr: $"Le cas {caseNo} v{d.Version} attend une validation depuis plus de {rule.DesignApprovalSecondHours}h.",
-                        actionRoute: "cases",
-                        entityId: d.CaseId.ToString(),
-                        dedupeKey: key2,
-                        ct: ct);
-                    designSent++;
-                }
-            }
+            db.AppNotifications.AddRange(fresh.Select(c => c.Notification));
+            await db.SaveChangesAsync(ct);
         }
 
-        // 2. Overdue active cases
-        var overdueCases = await db.DentalCases.AsNoTracking()
-            .Include(c => c.Stages)
+        int Sent(ReminderKind kind) => fresh.Count(c => c.CountsAs == kind);
+        return new SmartReminderRunSummaryDto(
+            Sent(ReminderKind.Design),
+            Sent(ReminderKind.OverdueCase),
+            Sent(ReminderKind.OverdueSupplier),
+            Sent(ReminderKind.LowStock),
+            Sent(ReminderKind.Receivable));
+    }
+
+    private enum ReminderKind { Design, OverdueCase, OverdueSupplier, LowStock, Receivable }
+
+    /// <summary>
+    /// A reminder that may be sent. It is skipped when its key was already used, and, when
+    /// <see cref="RequiresFreshKey"/> is set, also when that other reminder was already sent.
+    /// <see cref="CountsAs"/> is null for follow-up copies that are not counted.
+    /// </summary>
+    private sealed record ReminderCandidate(AppNotification Notification, ReminderKind? CountsAs, string? RequiresFreshKey = null);
+
+    private const long SecondsPerHour = 3600L;
+    private const long SecondsPerWeek = 7L * 24L * SecondsPerHour;
+    private const int DedupeLookupBatch = 1000;
+
+    private async Task<HashSet<string>> LoadSentDedupeKeysAsync(Guid tenantId, IReadOnlyList<string> keys, CancellationToken ct)
+    {
+        var sent = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var batch in keys.Distinct().Chunk(DedupeLookupBatch))
+        {
+            var found = await db.AppNotifications.AsNoTracking()
+                .Where(n => n.TenantId == tenantId && n.DedupeKey != null && batch.Contains(n.DedupeKey))
+                .Select(n => n.DedupeKey!)
+                .ToListAsync(ct);
+            sent.UnionWith(found);
+        }
+        return sent;
+    }
+
+    /// <summary>A first and a second reminder for designs the doctor has not answered.</summary>
+    private async Task<List<ReminderCandidate>> DesignApprovalRemindersAsync(Guid tenantId, SmartReminderRule rule, DateTimeOffset now, CancellationToken ct)
+    {
+        var pending = await db.CaseDesigns.AsNoTracking()
+            .Where(d => d.TenantId == tenantId && d.IsSentToDoctor && d.Status == DesignReviewStatus.PendingReview && d.SentToDoctorAtUtc != null)
+            .Select(d => new
+            {
+                d.Id,
+                d.CaseId,
+                d.Version,
+                SentAt = d.SentToDoctorAtUtc!.Value,
+                CaseNumber = d.Case != null ? d.Case.CaseNumber : null,
+                DoctorName = d.Case != null && d.Case.Doctor != null ? d.Case.Doctor.FullNameAr : "",
+            })
+            .ToListAsync(ct);
+
+        var reminders = new List<ReminderCandidate>();
+        foreach (var d in pending)
+        {
+            var elapsedHours = (now - d.SentAt).TotalHours;
+            var caseNo = d.CaseNumber ?? d.CaseId.ToString()[..8];
+            if (elapsedHours >= rule.DesignApprovalFirstHours)
+            {
+                reminders.Add(new ReminderCandidate(BuildNotification(
+                    tenantId, null, "LabLeadership", "DesignApproval", "Warning", "DesignApprovalReminderFirst",
+                    titleAr: $"تذكير: تصميم بانتظار موافقة الطبيب ({rule.DesignApprovalFirstHours} ساعة)",
+                    bodyAr: $"الحالة {caseNo} ({d.DoctorName}) - الإصدار v{d.Version} لم يرد عليه الطبيب بعد.",
+                    titleEn: $"Reminder: Design awaiting doctor approval ({rule.DesignApprovalFirstHours}h)",
+                    bodyEn: $"Case {caseNo} v{d.Version} is still waiting for doctor response.",
+                    titleFr: $"Rappel : Conception en attente d'approbation ({rule.DesignApprovalFirstHours}h)",
+                    bodyFr: $"Le cas {caseNo} v{d.Version} attend toujours la réponse du dentiste.",
+                    actionRoute: "cases", entityId: d.CaseId.ToString(), dedupeKey: $"smart:design-1:{d.Id}"), ReminderKind.Design));
+            }
+            if (elapsedHours >= rule.DesignApprovalSecondHours)
+            {
+                reminders.Add(new ReminderCandidate(BuildNotification(
+                    tenantId, null, "LabLeadership", "DesignApproval", "Urgent", "DesignApprovalReminderSecond",
+                    titleAr: $"تذكير عاجل: تأخر رد الطبيب على التصميم ({rule.DesignApprovalSecondHours} ساعة)",
+                    bodyAr: $"الحالة {caseNo} ({d.DoctorName}) - الإصدار v{d.Version} تجاوز {rule.DesignApprovalSecondHours} ساعة دون موافقة.",
+                    titleEn: $"Urgent: Design approval overdue ({rule.DesignApprovalSecondHours}h)",
+                    bodyEn: $"Case {caseNo} v{d.Version} has been awaiting doctor approval for over {rule.DesignApprovalSecondHours}h.",
+                    titleFr: $"Urgent : Approbation en retard ({rule.DesignApprovalSecondHours}h)",
+                    bodyFr: $"Le cas {caseNo} v{d.Version} attend une validation depuis plus de {rule.DesignApprovalSecondHours}h.",
+                    actionRoute: "cases", entityId: d.CaseId.ToString(), dedupeKey: $"smart:design-2:{d.Id}"), ReminderKind.Design));
+            }
+        }
+        return reminders;
+    }
+
+    /// <summary>Overdue cases go to the technician on the current stage (and leadership), repeated each reminder window.</summary>
+    private async Task<List<ReminderCandidate>> OverdueCaseRemindersAsync(Guid tenantId, SmartReminderRule rule, DateTimeOffset now, CancellationToken ct)
+    {
+        var overdue = await db.DentalCases.AsNoTracking()
             .Where(c => c.TenantId == tenantId
                 && !c.IsDeleted
                 && c.Status != CaseStatus.Delivered
@@ -511,79 +559,72 @@ public sealed class NotificationService(
                 && c.Status != CaseStatus.Completed
                 && c.Status != CaseStatus.ReadyForDelivery
                 && c.DueDateUtc < now)
+            .Select(c => new
+            {
+                c.Id,
+                c.CaseNumber,
+                c.DueDateUtc,
+                c.CurrentStageNameAr,
+                c.CurrentStageNameEn,
+                TechnicianId = c.Stages
+                    .Where(s => s.Status == StageStatus.InProgress || s.Status == StageStatus.NotStarted
+                                || s.Status == StageStatus.Paused || s.Status == StageStatus.WaitingApproval)
+                    .OrderBy(s => s.SortOrder)
+                    .Select(s => s.AssignedTechnicianId)
+                    .FirstOrDefault(),
+            })
             .ToListAsync(ct);
 
-        var caseWindowSec = Math.Max(1, rule.CaseOverdueReminderHours) * 3600L;
-        foreach (var c in overdueCases)
+        var windowSeconds = Math.Max(1, rule.CaseOverdueReminderHours) * SecondsPerHour;
+        var reminders = new List<ReminderCandidate>();
+        foreach (var c in overdue)
         {
-            var bucket = (long)Math.Floor((now - c.DueDateUtc).TotalSeconds / caseWindowSec);
+            var bucket = (long)Math.Floor((now - c.DueDateUtc).TotalSeconds / windowSeconds);
             var key = $"smart:case-overdue:{c.Id}:{bucket}";
-            if (await ExistsDedupeAsync(tenantId, key, ct)) continue;
-
-            var activeStage = c.Stages.OrderBy(s => s.SortOrder)
-                .FirstOrDefault(s => s.Status is StageStatus.InProgress or StageStatus.NotStarted or StageStatus.Paused or StageStatus.WaitingApproval);
-
-            var targetUserId = activeStage?.AssignedTechnicianId;
-            await NotifyEventAsync(
-                tenantId,
-                targetUserId,
-                targetUserId.HasValue ? null : "LabLeadership",
-                "Production",
-                "Urgent",
-                "CaseOverdueReminder",
+            var due = c.DueDateUtc.ToString("yyyy-MM-dd");
+            reminders.Add(new ReminderCandidate(BuildNotification(
+                tenantId, c.TechnicianId, c.TechnicianId.HasValue ? null : "LabLeadership", "Production", "Urgent", "CaseOverdueReminder",
                 titleAr: $"حالة متأخرة عن موعد التسليم: {c.CaseNumber}",
-                bodyAr: $"تجاوزت الحالة {c.CaseNumber} موعد التسليم المحدد ({c.DueDateUtc:yyyy-MM-dd}). المرحلة الحالية: {c.CurrentStageNameAr ?? "—"}.",
+                bodyAr: $"تجاوزت الحالة {c.CaseNumber} موعد التسليم المحدد ({due}). المرحلة الحالية: {c.CurrentStageNameAr ?? "—"}.",
                 titleEn: $"Overdue case: {c.CaseNumber}",
-                bodyEn: $"Case {c.CaseNumber} passed its due date ({c.DueDateUtc:yyyy-MM-dd}). Stage: {c.CurrentStageNameEn ?? "—"}.",
+                bodyEn: $"Case {c.CaseNumber} passed its due date ({due}). Stage: {c.CurrentStageNameEn ?? "—"}.",
                 titleFr: $"Cas en retard : {c.CaseNumber}",
-                bodyFr: $"Le cas {c.CaseNumber} a dépassé sa date limite ({c.DueDateUtc:yyyy-MM-dd}).",
-                actionRoute: "cases",
-                entityId: c.Id.ToString(),
-                dedupeKey: key,
-                ct: ct);
+                bodyFr: $"Le cas {c.CaseNumber} a dépassé sa date limite ({due}).",
+                actionRoute: "cases", entityId: c.Id.ToString(), dedupeKey: key), ReminderKind.OverdueCase));
 
-            if (targetUserId.HasValue)
+            if (c.TechnicianId.HasValue)
             {
-                await NotifyEventAsync(
-                    tenantId,
-                    null,
-                    "LabLeadership",
-                    "Production",
-                    "Urgent",
-                    "CaseOverdueReminder",
+                reminders.Add(new ReminderCandidate(BuildNotification(
+                    tenantId, null, "LabLeadership", "Production", "Urgent", "CaseOverdueReminder",
                     titleAr: $"حالة متأخرة عن موعد التسليم: {c.CaseNumber}",
-                    bodyAr: $"تجاوزت الحالة {c.CaseNumber} موعد التسليم المحدد ({c.DueDateUtc:yyyy-MM-dd}).",
+                    bodyAr: $"تجاوزت الحالة {c.CaseNumber} موعد التسليم المحدد ({due}).",
                     titleEn: $"Overdue case: {c.CaseNumber}",
-                    bodyEn: $"Case {c.CaseNumber} passed its due date ({c.DueDateUtc:yyyy-MM-dd}).",
+                    bodyEn: $"Case {c.CaseNumber} passed its due date ({due}).",
                     titleFr: $"Cas en retard : {c.CaseNumber}",
-                    bodyFr: $"Le cas {c.CaseNumber} a dépassé sa date limite ({c.DueDateUtc:yyyy-MM-dd}).",
-                    actionRoute: "cases",
-                    entityId: c.Id.ToString(),
-                    dedupeKey: $"{key}:lead",
-                    ct: ct);
+                    bodyFr: $"Le cas {c.CaseNumber} a dépassé sa date limite ({due}).",
+                    actionRoute: "cases", entityId: c.Id.ToString(), dedupeKey: $"{key}:lead"), null, RequiresFreshKey: key));
             }
-
-            caseOverdueSent++;
         }
+        return reminders;
+    }
 
-        // 3. Overdue external manufacturing orders
-        var overdueOut = await db.OutsourcingRequests.AsNoTracking()
+    private async Task<List<ReminderCandidate>> OverdueSupplierRemindersAsync(Guid tenantId, SmartReminderRule rule, DateTimeOffset now, CancellationToken ct)
+    {
+        var overdue = await db.OutsourcingRequests.AsNoTracking()
             .Where(o => o.TenantId == tenantId
                 && o.ExpectedDeliveryDateUtc < now
                 && (o.Status == OutsourcingStatus.SentToSupplier
                     || o.Status == OutsourcingStatus.SupplierAcknowledged
                     || o.Status == OutsourcingStatus.InProgress
                     || o.Status == OutsourcingStatus.PartiallyReceived))
+            .Select(o => new { o.Id, o.RequestNumber, o.SupplierNameSnapshot, o.CaseNumberSnapshot, o.ExpectedDeliveryDateUtc })
             .ToListAsync(ct);
 
-        var supWindowSec = Math.Max(1, rule.SupplierOverdueReminderHours) * 3600L;
-        foreach (var o in overdueOut)
+        var windowSeconds = Math.Max(1, rule.SupplierOverdueReminderHours) * SecondsPerHour;
+        return overdue.Select(o =>
         {
-            var bucket = (long)Math.Floor((now - o.ExpectedDeliveryDateUtc).TotalSeconds / supWindowSec);
-            var key = $"smart:outsourcing-overdue:{o.Id}:{bucket}";
-            if (await ExistsDedupeAsync(tenantId, key, ct)) continue;
-
-            await NotifyEventAsync(
+            var bucket = (long)Math.Floor((now - o.ExpectedDeliveryDateUtc).TotalSeconds / windowSeconds);
+            return new ReminderCandidate(BuildNotification(
                 tenantId, null, "LabLeadership", "Suppliers", "Urgent", "SupplierOverdueReminder",
                 titleAr: $"تأخر مورد في التصنيع الخارجي: {o.RequestNumber}",
                 bodyAr: $"تأخر المورد {o.SupplierNameSnapshot} في تسليم طلب {o.RequestNumber} للحالة {o.CaseNumberSnapshot}.",
@@ -591,26 +632,23 @@ public sealed class NotificationService(
                 bodyEn: $"Supplier {o.SupplierNameSnapshot} is overdue for order {o.RequestNumber} (Case {o.CaseNumberSnapshot}).",
                 titleFr: $"Retard fournisseur : {o.RequestNumber}",
                 bodyFr: $"Le fournisseur {o.SupplierNameSnapshot} est en retard sur la commande {o.RequestNumber}.",
-                actionRoute: "outsourcing",
-                entityId: o.Id.ToString(),
-                dedupeKey: key,
-                ct: ct);
-            supplierOverdueSent++;
-        }
+                actionRoute: "outsourcing", entityId: o.Id.ToString(),
+                dedupeKey: $"smart:outsourcing-overdue:{o.Id}:{bucket}"), ReminderKind.OverdueSupplier);
+        }).ToList();
+    }
 
-        // 4. Low / Out-of-stock inventory alerts
+    private async Task<List<ReminderCandidate>> LowStockRemindersAsync(Guid tenantId, SmartReminderRule rule, DateTimeOffset now, CancellationToken ct)
+    {
         var lowItems = await db.InventoryItems.AsNoTracking()
             .Where(i => i.TenantId == tenantId && i.IsActive && i.QuantityOnHand <= i.ReorderLevel)
+            .Select(i => new { i.Id, i.Name, i.Unit, i.QuantityOnHand, i.ReorderLevel })
             .ToListAsync(ct);
 
-        var stockBucket = now.ToUnixTimeSeconds() / (Math.Max(1, rule.LowStockReminderHours) * 3600L);
-        foreach (var item in lowItems)
+        var bucket = now.ToUnixTimeSeconds() / (Math.Max(1, rule.LowStockReminderHours) * SecondsPerHour);
+        return lowItems.Select(item =>
         {
             var isOut = item.QuantityOnHand <= 0m;
-            var key = $"smart:stock:{item.Id}:{stockBucket}";
-            if (await ExistsDedupeAsync(tenantId, key, ct)) continue;
-
-            await NotifyEventAsync(
+            return new ReminderCandidate(BuildNotification(
                 tenantId, null, "LabInventory", "Inventory", isOut ? "Urgent" : "Warning",
                 isOut ? "MaterialOutOfStock" : "LowStockAlert",
                 titleAr: isOut ? $"نفاد خامة من المخزن: {item.Name}" : $"انخفاض المخزون عن الحد الأدنى: {item.Name}",
@@ -619,54 +657,46 @@ public sealed class NotificationService(
                 bodyEn: $"Available {item.QuantityOnHand:0.##} {item.Unit} (reorder level: {item.ReorderLevel:0.##}).",
                 titleFr: isOut ? $"Rupture de stock : {item.Name}" : $"Stock faible : {item.Name}",
                 bodyFr: $"Disponible : {item.QuantityOnHand:0.##} {item.Unit} (seuil : {item.ReorderLevel:0.##}).",
-                actionRoute: "inventory",
-                entityId: item.Id.ToString(),
-                dedupeKey: key,
-                requiresPermission: "CanManageInventory",
-                ct: ct);
-            lowStockSent++;
-        }
+                actionRoute: "inventory", entityId: item.Id.ToString(),
+                dedupeKey: $"smart:stock:{item.Id}:{bucket}", requiresPermission: "CanManageInventory"), ReminderKind.LowStock);
+        }).ToList();
+    }
 
-        // 5. Overdue doctor receivables (Financial permission required!)
+    /// <summary>Weekly reminders for doctor invoices unpaid past the lab's limit; finance permission required.</summary>
+    private async Task<List<ReminderCandidate>> OverdueReceivableRemindersAsync(Guid tenantId, SmartReminderRule rule, DateTimeOffset now, CancellationToken ct)
+    {
         var cutoff = now.AddDays(-rule.ReceivablesOverdueDays);
-        var overdueInvoices = await db.Invoices.AsNoTracking()
-            .Include(i => i.Doctor)
+        var overdue = await db.Invoices.AsNoTracking()
             .Where(i => i.TenantId == tenantId
                 && i.DocumentType == InvoiceDocumentType.Invoice
                 && (i.Status == InvoiceStatus.Issued || i.Status == InvoiceStatus.PartiallyPaid)
                 && i.BalanceDue > 0m
                 && i.IssueDateUtc <= cutoff)
+            .Select(i => new
+            {
+                i.Id,
+                i.InvoiceNumber,
+                i.BalanceDue,
+                DoctorAr = i.Doctor != null ? i.Doctor.FullNameAr : "",
+                DoctorEn = i.Doctor != null ? i.Doctor.FullNameEn : null,
+            })
             .ToListAsync(ct);
 
-        var weekBucket = now.ToUnixTimeSeconds() / (7L * 24L * 3600L);
-        foreach (var inv in overdueInvoices)
+        var weekBucket = now.ToUnixTimeSeconds() / SecondsPerWeek;
+        return overdue.Select(inv =>
         {
-            var key = $"smart:receivable:{inv.Id}:{weekBucket}";
-            if (await ExistsDedupeAsync(tenantId, key, ct)) continue;
-
-            var docName = inv.Doctor?.FullNameAr ?? "";
-            await NotifyEventAsync(
+            var doctorEn = inv.DoctorEn ?? inv.DoctorAr;
+            return new ReminderCandidate(BuildNotification(
                 tenantId, null, "LabFinance", "Financial", "Warning", "OverdueReceivable",
                 titleAr: $"تأخر تحصيل مستحقات فاتورة {inv.InvoiceNumber}",
-                bodyAr: $"د. {docName} عليه رصيد متبقي {inv.BalanceDue:N2} متأخر لأكثر من {rule.ReceivablesOverdueDays} يوماً.",
+                bodyAr: $"د. {inv.DoctorAr} عليه رصيد متبقي {inv.BalanceDue:N2} متأخر لأكثر من {rule.ReceivablesOverdueDays} يوماً.",
                 titleEn: $"Overdue invoice receivable: {inv.InvoiceNumber}",
-                bodyEn: $"Dr. {inv.Doctor?.FullNameEn ?? docName} has {inv.BalanceDue:N2} overdue for >{rule.ReceivablesOverdueDays} days.",
+                bodyEn: $"Dr. {doctorEn} has {inv.BalanceDue:N2} overdue for >{rule.ReceivablesOverdueDays} days.",
                 titleFr: $"Créance échue : facture {inv.InvoiceNumber}",
-                bodyFr: $"Dr. {inv.Doctor?.FullNameEn ?? docName} présente un solde de {inv.BalanceDue:N2} en retard.",
-                actionRoute: "invoices",
-                entityId: inv.Id.ToString(),
-                dedupeKey: key,
-                requiresPermission: "CanViewFinance",
-                ct: ct);
-            receivablesSent++;
-        }
-
-        return new SmartReminderRunSummaryDto(
-            designSent,
-            caseOverdueSent,
-            supplierOverdueSent,
-            lowStockSent,
-            receivablesSent);
+                bodyFr: $"Dr. {doctorEn} présente un solde de {inv.BalanceDue:N2} en retard.",
+                actionRoute: "invoices", entityId: inv.Id.ToString(),
+                dedupeKey: $"smart:receivable:{inv.Id}:{weekBucket}", requiresPermission: "CanViewFinance"), ReminderKind.Receivable);
+        }).ToList();
     }
 
     private Task<bool> ExistsDedupeAsync(Guid tenantId, string dedupeKey, CancellationToken ct) =>
