@@ -121,7 +121,7 @@ public sealed class PlatformControlService(
     private const int InactiveTrialDays = 2;
 
     private sealed record CeoLabRow(
-        Guid Id, string NameAr, string? PhonePrimary, string? Governorate, bool IsActive, SubscriptionStatus Status,
+        Guid Id, string NameAr, string PhonePrimary, string Governorate, bool IsActive, SubscriptionStatus Status,
         string? PlanCode, decimal MonthlyPrice, DateTimeOffset EndsAtUtc, bool IsInGracePeriod, int BillingCycleNumber,
         DateTimeOffset CreatedAtUtc);
 

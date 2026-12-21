@@ -59,6 +59,7 @@ public sealed class AppDbContext(
     public DbSet<AppNotification> AppNotifications => Set<AppNotification>();
     public DbSet<TechnicianCompensationProfile> TechnicianCompensationProfiles => Set<TechnicianCompensationProfile>();
     public DbSet<TechnicianPayrollSettlement> TechnicianPayrollSettlements => Set<TechnicianPayrollSettlement>();
+    public DbSet<PlanPrice> PlanPrices => Set<PlanPrice>();
     public DbSet<PasswordResetRequest> PasswordResetRequests => Set<PasswordResetRequest>();
     public DbSet<SystemErrorLog> SystemErrorLogs => Set<SystemErrorLog>();
     public DbSet<MillingBlock> MillingBlocks => Set<MillingBlock>();

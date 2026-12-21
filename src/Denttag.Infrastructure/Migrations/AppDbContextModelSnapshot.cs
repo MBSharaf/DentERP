@@ -2552,6 +2552,13 @@ namespace Denttag.Infrastructure.Migrations
                     b.Property<string>("CommercialRegister")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)")
+                        .HasDefaultValue("EG");
+
                     b.Property<DateTimeOffset>("CreatedAtUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -3732,6 +3739,83 @@ namespace Denttag.Infrastructure.Migrations
                     b.HasIndex("TenantId", "PaymentId");
 
                     b.ToTable("PaymentAllocations");
+                });
+
+            modelBuilder.Entity("Denttag.Domain.Entities.PlanPrice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 5)
+                        .HasColumnType("decimal(18,5)");
+
+                    b.Property<string>("CountryCode")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<DateTimeOffset>("CreatedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PlanCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PlanCode", "CountryCode")
+                        .IsUnique();
+
+                    b.ToTable("PlanPrices", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("6d1f0d9e-6a51-4c51-9a5e-1b0c3a2f0a01"),
+                            Amount = 4700m,
+                            CountryCode = "DEFAULT",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 12, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "EGP",
+                            IsActive = true,
+                            PlanCode = "QUARTERLY"
+                        },
+                        new
+                        {
+                            Id = new Guid("6d1f0d9e-6a51-4c51-9a5e-1b0c3a2f0a02"),
+                            Amount = 9000m,
+                            CountryCode = "DEFAULT",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 12, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "EGP",
+                            IsActive = true,
+                            PlanCode = "SEMIANNUAL"
+                        },
+                        new
+                        {
+                            Id = new Guid("6d1f0d9e-6a51-4c51-9a5e-1b0c3a2f0a03"),
+                            Amount = 18750m,
+                            CountryCode = "DEFAULT",
+                            CreatedAtUtc = new DateTimeOffset(new DateTime(2026, 12, 21, 0, 0, 0, 0, DateTimeKind.Unspecified), new TimeSpan(0, 0, 0, 0, 0)),
+                            Currency = "EGP",
+                            IsActive = true,
+                            PlanCode = "ANNUAL"
+                        });
                 });
 
             modelBuilder.Entity("Denttag.Domain.Entities.PlatformAnnouncement", b =>

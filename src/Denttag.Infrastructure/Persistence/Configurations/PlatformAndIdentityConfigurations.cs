@@ -12,6 +12,7 @@ internal sealed class LaboratoryConfiguration : IEntityTypeConfiguration<Laborat
     public void Configure(EntityTypeBuilder<Laboratory> b)
     {
         b.Property(x => x.BooksLockedByName).HasMaxLength(200);
+        b.Property(x => x.CountryCode).HasMaxLength(2).IsRequired().HasDefaultValue("EG");
         b.HasKey(x => x.Id);
         b.HasIndex(x => x.Slug).IsUnique();
         b.Property(x => x.Slug).HasMaxLength(100).IsRequired();
@@ -339,4 +340,37 @@ internal sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         b.Property(x => x.EntityId).HasMaxLength(100);
         b.Property(x => x.IpAddress).HasMaxLength(64);
     }
+}
+
+internal sealed class PlanPriceConfiguration : IEntityTypeConfiguration<PlanPrice>
+{
+    // Fixed ids and date so the seed is the same in every migration.
+    private static readonly DateTimeOffset SeededAt = new(2026, 12, 21, 0, 0, 0, TimeSpan.Zero);
+
+    public void Configure(EntityTypeBuilder<PlanPrice> b)
+    {
+        b.ToTable("PlanPrices");
+        b.HasKey(x => x.Id);
+        b.Property(x => x.PlanCode).HasMaxLength(32).IsRequired();
+        b.Property(x => x.CountryCode).HasMaxLength(8).IsRequired();
+        b.Property(x => x.Currency).HasMaxLength(3).IsRequired();
+        b.HasIndex(x => new { x.PlanCode, x.CountryCode }).IsUnique();
+
+        // DEFAULT prices are today's catalog prices; prices for other countries are set by the platform admin.
+        b.HasData(
+            Seed("6d1f0d9e-6a51-4c51-9a5e-1b0c3a2f0a01", SubscriptionPlanCatalog.QuarterlyCode),
+            Seed("6d1f0d9e-6a51-4c51-9a5e-1b0c3a2f0a02", SubscriptionPlanCatalog.SemiAnnualCode),
+            Seed("6d1f0d9e-6a51-4c51-9a5e-1b0c3a2f0a03", SubscriptionPlanCatalog.AnnualCode));
+    }
+
+    private static object Seed(string id, string planCode) => new
+    {
+        Id = Guid.Parse(id),
+        PlanCode = planCode,
+        CountryCode = PlanPrice.DefaultCountry,
+        Currency = PlanPrice.DefaultCurrency,
+        Amount = SubscriptionPlanCatalog.FindPaidPlan(planCode)!.PriceEgp,
+        IsActive = true,
+        CreatedAtUtc = SeededAt,
+    };
 }

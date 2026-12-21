@@ -16,6 +16,12 @@ public sealed class Laboratory : BaseEntity
     public string? LogoStorageKey { get; set; }
     public string? StampStorageKey { get; set; }
 
+    /// <summary>
+    /// The lab's country (ISO alpha-2). Subscription prices at checkout follow this, never the visitor's IP,
+    /// so a VPN cannot change what a lab pays.
+    /// </summary>
+    public string CountryCode { get; set; } = "EG";
+
     public string Governorate { get; set; } = string.Empty;
     public string City { get; set; } = string.Empty;
     public string Address { get; set; } = string.Empty;
