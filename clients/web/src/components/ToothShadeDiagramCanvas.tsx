@@ -6,13 +6,9 @@ import {
   TextT,
   Trash,
 } from './icons'
-import { useCallback, useEffect, useRef, useState, useLayoutEffect } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react'
 import type { Lang } from '../i18n/translations'
 import { parseShadeDiagramJson, type ShadeStroke, type ShadeTextPin } from '../lib/shadeDiagram'
-
-
-
-
 
 interface ToothShadeDiagramCanvasProps {
   lang: Lang
@@ -120,6 +116,9 @@ function measurePinBox(ctx: CanvasRenderingContext2D, text: string) {
   return { w, h }
 }
 
+/** The browser moves focus on mouse down; cancelling it keeps the cursor in the note being written. */
+const keepNoteFocused = (e: MouseEvent) => e.preventDefault()
+
 export function ToothShadeDiagramCanvas({
   lang,
   initialNotesJson,
@@ -148,10 +147,6 @@ export function ToothShadeDiagramCanvas({
   const erasingRef = useRef(false)
   const draggingPinRef = useRef<{ id: string; startX: number; startY: number; moved: boolean } | null>(null)
   const currentStrokeRef = useRef<ShadeStroke | null>(null)
-  const editorStateRef = useRef(editorState)
-  useLayoutEffect(() => {
-    editorStateRef.current = editorState
-  }, [editorState])
 
   const renderCanvas = useCallback(
     (nextStrokes: ShadeStroke[], nextPins: ShadeTextPin[], emit = true, highlightPinId?: string) => {
@@ -470,6 +465,7 @@ export function ToothShadeDiagramCanvas({
               key={c.color}
               type="button"
               title={isAr ? c.labelAr : c.labelEn}
+              onMouseDown={keepNoteFocused}
               onClick={() => {
                 setColor(c.color)
                 if (editorState) setEditorState({ ...editorState, color: c.color })
@@ -512,6 +508,7 @@ export function ToothShadeDiagramCanvas({
           width={W}
           height={H}
           onPointerDown={handlePointerDown}
+          onMouseDown={tool === 'text' ? keepNoteFocused : undefined}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
@@ -537,13 +534,7 @@ export function ToothShadeDiagramCanvas({
               autoFocus
               value={editorState.text}
               onChange={(e) => setEditorState({ ...editorState, text: e.target.value })}
-              onBlur={() => {
-                // Delay slightly so button clicks inside the popover fire first, then auto-commit outside state updater
-                window.setTimeout(() => {
-                  const cur = editorStateRef.current
-                  if (cur) commitEditor(cur)
-                }, 140)
-              }}
+              onBlur={() => commitEditor(editorState)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault()
@@ -556,7 +547,7 @@ export function ToothShadeDiagramCanvas({
             />
             <button
               type="button"
-              onMouseDown={(e) => e.preventDefault()}
+              onMouseDown={keepNoteFocused}
               onClick={() => commitEditor(editorState)}
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-[#3A7578] px-2.5 py-1 text-[10px] font-bold text-white"
             >
@@ -566,7 +557,7 @@ export function ToothShadeDiagramCanvas({
             {editorState.mode === 'edit' && editorState.id && (
               <button
                 type="button"
-                onMouseDown={(e) => e.preventDefault()}
+                onMouseDown={keepNoteFocused}
                 onClick={() => deletePinById(editorState.id!)}
                 title={isAr ? 'حذف هذه الملاحظة' : 'Delete note'}
                 className="inline-flex cursor-pointer items-center rounded-lg bg-danger p-1.5 text-white"
@@ -579,43 +570,47 @@ export function ToothShadeDiagramCanvas({
       </div>
 
       {/* Placed Notes List — Click to Edit OR Delete any note cleanly! */}
-      {pins.length > 0 && (
-        <div className="space-y-1.5">
-          <p className="text-[10px] font-bold" style={{ color: 'var(--ink-muted)' }}>
-            {isAr ? `الملاحظات المكتوبة على السن (${pins.length}) — اضغط تعديل أو حذف:` : `Placed Notes (${pins.length}) — Edit or Delete:`}
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {pins.map((p) => (
-              <span
-                key={p.id}
-                className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold"
-                style={{ borderColor: p.color, color: p.color, backgroundColor: 'var(--bg-surface-2)' }}
+      {/* Always rendered: if it appeared on the first note, it would push the Save button away mid-click. */}
+      <div className="space-y-1.5">
+        <p className="text-[10px] font-bold" style={{ color: 'var(--ink-muted)' }}>
+          {isAr ? `الملاحظات المكتوبة على السن (${pins.length})` : `Placed notes (${pins.length})`}
+        </p>
+        <div className="flex min-h-8 flex-wrap items-center gap-1.5">
+          {pins.length === 0 && (
+            <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              {isAr ? 'لسه مفيش ملاحظات مكتوبة على السن' : 'No notes written yet'}
+            </span>
+          )}
+          {pins.map((p) => (
+            <span
+              key={p.id}
+              className="inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold"
+              style={{ borderColor: p.color, color: p.color, backgroundColor: 'var(--bg-surface-2)' }}
+            >
+              <span>{p.text}</span>
+              <button
+                type="button"
+                title={isAr ? 'تعديل النص' : 'Edit note'}
+                onClick={() => {
+                  setTool('text')
+                  setEditorState({ mode: 'edit', id: p.id, x: p.x, y: p.y, text: p.text, color: p.color })
+                }}
+                className="cursor-pointer rounded p-0.5 opacity-80 hover:bg-black/10 hover:opacity-100"
               >
-                <span>{p.text}</span>
-                <button
-                  type="button"
-                  title={isAr ? 'تعديل النص' : 'Edit note'}
-                  onClick={() => {
-                    setTool('text')
-                    setEditorState({ mode: 'edit', id: p.id, x: p.x, y: p.y, text: p.text, color: p.color })
-                  }}
-                  className="cursor-pointer rounded p-0.5 opacity-80 hover:bg-black/10 hover:opacity-100"
-                >
-                  <PencilSimple size={12} />
-                </button>
-                <button
-                  type="button"
-                  title={isAr ? 'حذف النص' : 'Delete note'}
-                  onClick={() => deletePinById(p.id)}
-                  className="cursor-pointer rounded p-0.5 text-danger opacity-80 hover:bg-danger-tint hover:opacity-100"
-                >
-                  <Trash size={12} />
-                </button>
-              </span>
-            ))}
-          </div>
+                <PencilSimple size={12} />
+              </button>
+              <button
+                type="button"
+                title={isAr ? 'حذف النص' : 'Delete note'}
+                onClick={() => deletePinById(p.id)}
+                className="cursor-pointer rounded p-0.5 text-danger opacity-80 hover:bg-danger-tint hover:opacity-100"
+              >
+                <Trash size={12} />
+              </button>
+            </span>
+          ))}
         </div>
-      )}
+      </div>
     </div>
   )
 }
