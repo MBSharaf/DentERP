@@ -1,5 +1,6 @@
 import { AttachmentCategory, ProductionStage } from '../../api/enums'
-import type { DoctorClinicDto, DoctorSummary, LabProductionStageDto } from './types'
+import { unitsFor, type CaseLine } from '../../components/odontogram/caseLines'
+import type { DoctorClinicDto, DoctorPriceDto, DoctorSummary, LabProductionStageDto, LabServiceDto } from './types'
 
 type FallbackStage = Omit<LabProductionStageDto, 'sortOrder' | 'isBuiltIn' | 'isActive'>
 
@@ -63,8 +64,32 @@ export interface CaseTotals {
   remaining: number
 }
 
-export function computeCaseTotals(unitPrice: number, units: number, discount: number, deposit: number): CaseTotals {
-  const subtotal = unitPrice * units
+export interface PricedLine {
+  serviceId: string
+  service: LabServiceDto | undefined
+  units: number
+  unitPrice: number
+  /** The doctor has their own rate for this type. */
+  isCustomRate: boolean
+}
+
+/** Prices each line by its own restoration type; the doctor's rate wins over the lab's list price. */
+export function priceLines(lines: CaseLine[], services: LabServiceDto[], doctorPrices: DoctorPriceDto[] = []): PricedLine[] {
+  return lines.map((line) => {
+    const service = services.find((s) => s.id === line.labServiceId)
+    const rate = doctorPrices.find((p) => p.labServiceId === line.labServiceId)
+    return {
+      serviceId: line.labServiceId,
+      service,
+      units: unitsFor(service?.unitType, line),
+      unitPrice: rate?.effectivePrice ?? service?.defaultPrice ?? 0,
+      isCustomRate: Boolean(rate?.customPrice),
+    }
+  })
+}
+
+export function computeCaseTotals(priced: Pick<PricedLine, 'units' | 'unitPrice'>[], discount: number, deposit: number): CaseTotals {
+  const subtotal = priced.reduce((sum, line) => sum + line.units * line.unitPrice, 0)
   const total = Math.max(0, subtotal - discount)
   return { subtotal, total, remaining: Math.max(0, total - deposit) }
 }

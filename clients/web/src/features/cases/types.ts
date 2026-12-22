@@ -78,6 +78,7 @@ export interface CaseDetailDto {
     toothNumbersCsv: string
     unitCount: number
     shade: string
+    shadeNotes?: string | null
     unitPrice?: number | null
     lineTotal?: number | null
     odontogramJson?: string | null

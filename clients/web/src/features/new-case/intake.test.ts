@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AttachmentCategory } from '../../api/enums'
-import { attachmentCategoryFor, computeCaseTotals, defaultBranchOf, filterDoctors } from './intake'
+import { attachmentCategoryFor, computeCaseTotals, defaultBranchOf, filterDoctors, priceLines } from './intake'
 import type { DoctorSummary } from './types'
 
 const branch = (id: string, isDefault: boolean, city = 'Cairo') => ({ id, name: `Branch ${id}`, governorate: 'Cairo', city, address: `Street ${id}`, isDefault })
@@ -37,13 +37,30 @@ describe('new case intake rules', () => {
     const discount = 400
     const deposit = 500
     const subtotal = unitPrice * units
-    expect(computeCaseTotals(unitPrice, units, discount, deposit)).toEqual({ subtotal, total: subtotal - discount, remaining: subtotal - discount - deposit })
+    expect(computeCaseTotals([{ unitPrice, units }], discount, deposit)).toEqual({ subtotal, total: subtotal - discount, remaining: subtotal - discount - deposit })
+  })
+
+  it('prices each restoration type by its own rate and unit', () => {
+    const service = (id: string, defaultPrice: number, unitType: number) =>
+      ({ id, category: 'x', nameAr: id, nameEn: id, defaultPrice, unitType, estimatedDays: 1, isMockupService: false, isActive: true })
+    const line = (labServiceId: string, toothNumbersCsv: string) => ({ labServiceId, toothNumbersCsv, shade: 'A2', shadeNotes: null, odontogramJson: null })
+    const listPrice = 1500
+    const doctorRate = 1200
+    const denturePrice = 4000
+    const perArch = 1
+    const priced = priceLines(
+      [line('zircon', '11, 12'), line('denture', '36, 37')],
+      [service('zircon', listPrice, 0), service('denture', denturePrice, perArch)],
+      [{ labServiceId: 'zircon', labDefaultPrice: listPrice, customPrice: doctorRate, effectivePrice: doctorRate }],
+    )
+    expect(priced.map((p) => [p.units, p.unitPrice, p.isCustomRate])).toEqual([[1 + 1, doctorRate, true], [1, denturePrice, false]])
+    expect(computeCaseTotals(priced, 0, 0).total).toBe(doctorRate + doctorRate + denturePrice)
   })
 
   it('never lets the total or the remaining balance go below zero', () => {
     const unitPrice = 100
     const tooMuch = 500
-    expect(computeCaseTotals(unitPrice, 1, tooMuch, 0).total).toBe(0)
-    expect(computeCaseTotals(unitPrice, 1, 0, tooMuch).remaining).toBe(0)
+    expect(computeCaseTotals([{ unitPrice, units: 1 }], tooMuch, 0).total).toBe(0)
+    expect(computeCaseTotals([{ unitPrice, units: 1 }], 0, tooMuch).remaining).toBe(0)
   })
 })

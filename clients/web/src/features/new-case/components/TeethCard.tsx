@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import { IMPRESSION_LABELS, fmtMoney } from '../../../api/enums'
-import { FdiOdontogram } from '../../../components/FdiOdontogram'
 import { Plus } from '../../../components/icons'
+import { ToothChart } from '../../../components/odontogram/ToothChart'
 import { Card } from '../../../components/ui/Card'
 import { translations, type Lang } from '../../../i18n/translations'
 import type { CaseDraft, UpdateDraft } from '../hooks/useCaseDraft'
@@ -14,11 +14,13 @@ interface TeethCardProps {
   draft: CaseDraft
   update: UpdateDraft
   services: LabServiceDto[]
+  /** The type teeth follow unless they have their own. */
+  serviceId: string
   onAddService: () => void
 }
 
 /** What to make: restoration type (or a mockup), teeth on the FDI chart, shade and impression. */
-export function TeethCard({ lang, draft, update, services, onAddService }: TeethCardProps) {
+export function TeethCard({ lang, draft, update, services, serviceId, onAddService }: TeethCardProps) {
   const t = translations[lang]
   const id = useId()
   const realServices = services.filter((s) => !s.isMockupService)
@@ -72,12 +74,13 @@ export function TeethCard({ lang, draft, update, services, onAddService }: Teeth
           </span>
         </label>
 
-        <FdiOdontogram
+        <ToothChart
           lang={lang}
-          selected={draft.selectedTeeth}
-          value={draft.odontogram}
-          onChange={(next, billed) => update({ odontogram: next, selectedTeeth: billed })}
-          labels={{ hint: t.odontogramHint, quickClear: t.quickClear }}
+          chart={draft.chart}
+          onChange={(chart) => update({ chart })}
+          services={realServices}
+          defaults={{ serviceId, shade: draft.shade }}
+          hideService={draft.isMockup}
         />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

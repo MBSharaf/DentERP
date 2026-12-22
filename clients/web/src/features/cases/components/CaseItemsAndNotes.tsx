@@ -4,7 +4,7 @@ import { ToothShadeDiagramCanvas } from '../../../components/ToothShadeDiagramCa
 import type { Lang } from '../../../i18n/translations'
 import { parseShadeDiagramJson } from '../../../lib/shadeDiagram'
 import { useShadeDiagramEditor } from '../hooks/useShadeDiagramEditor'
-import { summarizeOdontogram } from '../odontogramSummary'
+import { odontogramNotes } from '../odontogramSummary'
 import type { CaseDetailDto } from '../types'
 
 interface CaseItemsAndNotesProps {
@@ -24,7 +24,7 @@ export function CaseItemsAndNotes({ lang, detail, canSeePrices, financeLocked, o
     <div className="rounded-2xl border p-4 space-y-2.5" style={{ backgroundColor: 'var(--bg-surface-2)', borderColor: 'var(--border-hairline)' }}>
       <p className="text-xs font-bold">{lang === 'ar' ? 'التركيبات والأسنان (FDI)' : 'Restorations & FDI Teeth'}</p>
       {detail.items.map((item) => (
-        <CaseItemRow key={item.id} lang={lang} item={item} canSeePrices={canSeePrices} financeLocked={financeLocked} />
+        <CaseItemRow key={item.id} lang={lang} item={item} caseItems={detail.items} canSeePrices={canSeePrices} financeLocked={financeLocked} />
       ))}
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3" style={{ borderColor: 'var(--border-hairline)' }}>
@@ -81,8 +81,21 @@ export function CaseItemsAndNotes({ lang, detail, canSeePrices, financeLocked, o
   )
 }
 
-function CaseItemRow({ lang, item, canSeePrices, financeLocked }: { lang: Lang; item: CaseDetailDto['items'][number]; canSeePrices: boolean; financeLocked: boolean }) {
-  const summary = summarizeOdontogram(item.odontogramJson, lang)
+const NOTE_STYLES = {
+  teal: { backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' },
+  coral: { backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' },
+} as const
+
+interface CaseItemRowProps {
+  lang: Lang
+  item: CaseDetailDto['items'][number]
+  caseItems: CaseDetailDto['items']
+  canSeePrices: boolean
+  financeLocked: boolean
+}
+
+function CaseItemRow({ lang, item, caseItems, canSeePrices, financeLocked }: CaseItemRowProps) {
+  const chartNotes = odontogramNotes(item, caseItems, lang)
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs" style={{ backgroundColor: 'var(--bg-surface-solid)', borderColor: 'var(--border-hairline)' }}>
       <div>
@@ -90,17 +103,19 @@ function CaseItemRow({ lang, item, canSeePrices, financeLocked }: { lang: Lang; 
         <p className="font-mono-code text-[11px]" style={{ color: 'var(--ink-muted)' }}>
           FDI: {item.toothNumbersCsv} · {item.unitCount}u · Shade {item.shade}
         </p>
-        {summary && (
-          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-            <span className="rounded-md px-2 py-0.5" style={{ backgroundColor: 'var(--bg-teal-tint)', color: 'var(--brand-teal-ink)' }}>
-              {summary.modeLabel}
-            </span>
-            {summary.suspendedTeeth.length > 0 && (
-              <span className="rounded-md px-2 py-0.5" style={{ backgroundColor: 'var(--bg-coral-tint)', color: 'var(--accent-coral-ink)' }}>
-                {pickLang(lang, `معلّق: ${summary.suspendedTeeth.join(', ')}`, `Suspended: ${summary.suspendedTeeth.join(', ')}`)}
-              </span>
-            )}
+        {item.shadeNotes && (
+          <p className="text-xs" style={{ color: 'var(--ink-secondary)' }}>
+            {pickLang(lang, 'ألوان خاصة', 'Shade notes', 'Teintes')}: <bdi>{item.shadeNotes}</bdi>
           </p>
+        )}
+        {chartNotes.length > 0 && (
+          <ul className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+            {chartNotes.map((note) => (
+              <li key={note.text} className="rounded-md px-2 py-0.5" style={NOTE_STYLES[note.tone]}>
+                {note.text}
+              </li>
+            ))}
+          </ul>
         )}
       </div>
       {canSeePrices && (

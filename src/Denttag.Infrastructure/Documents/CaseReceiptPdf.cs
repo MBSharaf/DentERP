@@ -30,7 +30,7 @@ internal static class CaseReceiptPdf
             page.DefaultTextStyle(Base(8.5f));
             if (lang.IsAr) page.ContentFromRightToLeft();
 
-            page.Content().Column(col =>
+            OnePageWhenShort(page.Content(), c.Items.Count).Column(col =>
             {
                 col.Spacing(5.5f);
 
@@ -101,24 +101,7 @@ internal static class CaseReceiptPdf
                 });
 
                 // Restorations with Shade, Units & Palmer Cross
-                foreach (var item in c.Items)
-                {
-                    col.Item().Border(0.75f).BorderColor(Hairline).Padding(5).Row(r =>
-                    {
-                        r.RelativeItem().Column(ic =>
-                        {
-                            ic.Item().Text(lang.IsAr ? item.ServiceNameSnapshotAr : item.ServiceNameSnapshotEn).Bold();
-                            ic.Item().Text(text =>
-                            {
-                                text.Span($"{lang.T("اللون", "Shade", "Teinte")}: ").FontColor(InkMuted);
-                                text.Span(string.IsNullOrWhiteSpace(item.Shade) ? "—" : item.Shade).Bold();
-                                text.Span($"   {lang.T("وحدات", "Units", "Unités")}: ").FontColor(InkMuted);
-                                text.Span(item.UnitCount.ToString()).Bold();
-                            });
-                        });
-                        r.ConstantItem(96).Element(e => PalmerCross(e, item.ToothNumbersCsv));
-                    });
-                }
+                foreach (var item in c.Items) RestorationBox(col.Item(), item, lang);
 
                 // Try-In (البروفة) status & send/return dates block
                 var wentForTryIn = c.HasTryIn || c.TryInStatus != TryInStatus.None || c.TryInSentAtUtc.HasValue || c.TryInLogs.Count > 0;

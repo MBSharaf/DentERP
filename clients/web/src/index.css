@@ -236,71 +236,60 @@ html[lang='ar'] .font-display {
   }
 }
 
-/* Interactive FDI Odontogram — Studio Tactile Glow */
-.tooth-node {
+/* Tooth chart */
+.tooth-node,
+.tooth-link {
   cursor: pointer;
   outline: none;
 }
 
 .tooth-node .tooth-inner {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
-}
-
-.tooth-node .tooth-shape {
-  fill: var(--bg-surface-solid);
-  stroke: var(--border-strong);
-  stroke-width: 1.5;
-  transition: fill 180ms ease, stroke 180ms ease, stroke-width 180ms ease;
-}
-
-.tooth-node .tooth-groove {
-  stroke: var(--ink-subtle);
-  stroke-width: 1;
-  opacity: 0.4;
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tooth-node .tooth-label {
-  fill: var(--ink-primary);
+  fill: #ffffff;
+  stroke: #12161b;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+  paint-order: stroke;
   font-family: 'IBM Plex Sans Arabic', sans-serif;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-weight: 700;
   user-select: none;
 }
 
 .tooth-node:hover .tooth-inner,
 .tooth-node:focus-visible .tooth-inner {
-  transform: scale(1.08);
+  transform: scale(1.06);
 }
 
-.tooth-node:hover .tooth-shape,
-.tooth-node:focus-visible .tooth-shape {
-  stroke: var(--brand-teal);
-  stroke-width: 2.3;
-  fill: var(--bg-teal-tint);
+.tooth-node:hover .tooth-edge,
+.tooth-node:focus-visible .tooth-edge {
+  stroke: var(--focus-ring);
+  stroke-opacity: 1;
+  stroke-width: 2.4;
 }
 
-.tooth-node.is-selected .tooth-shape {
-  fill: var(--brand-teal-solid);
-  stroke: var(--brand-teal);
-  stroke-width: 2.2;
+.tooth-link .tooth-link-dot {
+  stroke: var(--bg-surface-solid);
+  stroke-width: 1.5;
 }
 
-.tooth-node.is-selected:hover .tooth-shape {
-  fill: var(--brand-teal-hover);
+.tooth-link:hover .tooth-link-dot,
+.tooth-link:focus-visible .tooth-link-dot {
+  stroke: var(--focus-ring);
+  stroke-width: 2.4;
 }
 
-.tooth-node.is-selected .tooth-groove {
-  stroke: #ffffff;
-  opacity: 0.35;
+.tooth-side text {
+  fill: var(--ink-muted);
+  font-size: 10px;
 }
 
-.tooth-node.is-selected .tooth-label {
-  fill: #ffffff;
-  font-weight: 700;
-}
-
-[data-theme='dark'] .tooth-node.is-selected .tooth-label {
-  fill: #0d1316;
+@media (prefers-reduced-motion: reduce) {
+  .tooth-node .tooth-inner {
+    transition: none;
+  }
 }
 
 .finance-blur {

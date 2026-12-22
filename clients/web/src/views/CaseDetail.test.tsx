@@ -29,8 +29,8 @@ function makeDetail(patch: Record<string, unknown> = {}) {
     clinicName: 'Maadi', patientName: 'Mona Ali', pickupAddress: 'Street 9', dueDateUtc: '2030-01-10T12:00:00Z',
     isUrgent: false, isMockup: false, notes: '', status: CaseStatus.InProduction, invoiceId: null, invoiceNumber: null,
     createdAtUtc: '2030-01-01T00:00:00Z',
-    items: [{ id: 'item-1', serviceNameAr: 'زركون', serviceNameEn: 'Zirconia', toothNumbersCsv: '11, 21', unitCount: 2, shade: 'A2', lineTotal: 3000,
-      odontogramJson: JSON.stringify({ connectionMode: 'bridge', bridgeSubType: 'pontic', suspendedTeeth: ['12'] }) }],
+    items: [{ id: 'item-1', serviceNameAr: 'زركون', serviceNameEn: 'Zirconia', toothNumbersCsv: '11, 12, 13', unitCount: 3, shade: 'A2', lineTotal: 3000,
+      odontogramJson: JSON.stringify({ connectionMode: 'bridge', bridgeSubType: 'pontic', toothRoles: { '11': 'anatomic_crown', '12': 'pontic', '13': 'anatomic_crown' }, suspendedTeeth: ['12'] }) }],
     stages: [], attachments: [], history: [{ id: 'h1', actorName: 'Owner', action: 'Created', createdAtUtc: '2030-01-01T00:00:00Z' }],
     hasTryIn: false, tryInStatus: 0, tryInLogs: [],
     ...patch,
@@ -67,7 +67,7 @@ describe('Case detail drawer', () => {
     renderCases()
     const drawer = await openCase()
 
-    expect(within(drawer).getByText('Pontic Bridge')).toBeInTheDocument()
+    expect(within(drawer).getByText('Bridge: 13-12-11')).toBeInTheDocument()
     expect(within(drawer).getByText('Suspended: 12')).toBeInTheDocument()
     await userEvent.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'C-1 · Mona Ali' })).toBeNull())

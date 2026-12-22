@@ -24,7 +24,7 @@ internal static class CaseTicketPdf
             page.DefaultTextStyle(Base(8.5f));
             if (lang.IsAr) page.ContentFromRightToLeft();
 
-            page.Content().Column(col =>
+            OnePageWhenShort(page.Content(), c.Items.Count).Column(col =>
             {
                 col.Spacing(6);
 
@@ -63,24 +63,7 @@ internal static class CaseTicketPdf
                     DateBox(dates.RelativeItem(), lang.T("تسليم", "Due", "Échéance"), lang.Date(c.DueDateUtc), highlight: true);
                 });
 
-                foreach (var item in c.Items)
-                {
-                    col.Item().Border(0.75f).BorderColor(Hairline).Padding(5).Row(r =>
-                    {
-                        r.RelativeItem().Column(ic =>
-                        {
-                            ic.Item().Text(lang.IsAr ? item.ServiceNameSnapshotAr : item.ServiceNameSnapshotEn).Bold();
-                            ic.Item().Text(text =>
-                            {
-                                text.Span($"{lang.T("اللون", "Shade", "Teinte")}: ").FontColor(InkMuted);
-                                text.Span(string.IsNullOrWhiteSpace(item.Shade) ? "—" : item.Shade).Bold();
-                                text.Span($"   {lang.T("وحدات", "Units", "Unités")}: ").FontColor(InkMuted);
-                                text.Span(item.UnitCount.ToString()).Bold();
-                            });
-                        });
-                        r.ConstantItem(96).Element(e => PalmerCross(e, item.ToothNumbersCsv));
-                    });
-                }
+                foreach (var item in c.Items) RestorationBox(col.Item(), item, lang);
 
                 if (!string.IsNullOrWhiteSpace(c.Notes))
                 {

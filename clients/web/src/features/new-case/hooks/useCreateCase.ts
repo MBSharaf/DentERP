@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { authedFetch, authedJson } from '../../../api/client'
 import { DeliveryMethod, ProductionStage } from '../../../api/enums'
 import { openCaseReceipt, openCaseTicket } from '../../../api/documents'
-import { serializeOdontogramState } from '../../../components/odontogramState'
+import { billedTeeth } from '../../../components/odontogram/chart'
+import type { CaseLine } from '../../../components/odontogram/caseLines'
 import type { Lang } from '../../../i18n/translations'
 import { attachmentCategoryFor } from '../intake'
 import type { CreatedCaseResponse, LabServiceDto, PrintJob } from '../types'
@@ -14,6 +15,8 @@ export interface CaseSubmission {
   clinicId: string
   pickupAddress: string
   service: LabServiceDto | undefined
+  /** One priced line per restoration type on the chart. */
+  lines: CaseLine[]
   stageCodes: string[]
   /** Only sent when the user may assign technicians (the server enforces the same rule). */
   canAssignTech: boolean
@@ -24,11 +27,11 @@ function validationError(lang: Lang, s: CaseSubmission): string | null {
   if (!s.doctorId) return ar ? 'اختر الدكتور أولاً' : 'Select a doctor first'
   if (!s.draft.patientName.trim()) return ar ? 'اكتب اسم المريض' : 'Patient name is required'
   if (!s.service) return ar ? 'اختر نوع التركيبة' : 'Select a restoration service'
-  if (s.draft.selectedTeeth.length === 0) return ar ? 'حدد سناً واحداً على الأقل من خريطة الأسنان' : 'Select at least one tooth'
+  if (billedTeeth(s.draft.chart).length === 0) return ar ? 'حدد سناً واحداً على الأقل من خريطة الأسنان' : 'Select at least one tooth'
   return null
 }
 
-function casePayload(s: CaseSubmission, service: LabServiceDto) {
+function casePayload(s: CaseSubmission) {
   const { draft } = s
   return {
     doctorId: s.doctorId,
@@ -43,14 +46,7 @@ function casePayload(s: CaseSubmission, service: LabServiceDto) {
     notes: draft.notes.trim(),
     discountAmount: draft.discount,
     advanceDepositAmount: draft.deposit,
-    items: [
-      {
-        labServiceId: service.id,
-        toothNumbersCsv: draft.selectedTeeth.join(', '),
-        shade: draft.shade,
-        odontogramJson: serializeOdontogramState(draft.odontogram),
-      },
-    ],
+    items: s.lines,
     stages: draft.isMockup ? [ProductionStage.Design] : null,
     stageCodes: draft.isMockup ? null : s.stageCodes,
     workflowTemplateId: null,
@@ -92,11 +88,11 @@ export function useCreateCase(lang: Lang, onCreated: (created: CreatedCaseRespon
   return useMutation({
     mutationFn: async ({ submission, printJob }: CreateCaseVariables) => {
       const problem = validationError(lang, submission)
-      if (problem || !submission.service) throw new Error(problem ?? '')
+      if (problem) throw new Error(problem)
 
       const created = await authedJson<CreatedCaseResponse>('/api/v1/cases', {
         method: 'POST',
-        body: JSON.stringify(casePayload(submission, submission.service)),
+        body: JSON.stringify(casePayload(submission)),
       })
       if (submission.draft.stagedFiles.length > 0) await uploadAttachments(created.id, submission.draft.stagedFiles)
       return { created, printJob }

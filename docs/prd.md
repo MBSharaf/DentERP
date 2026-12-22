@@ -133,11 +133,11 @@ The **New Case** screen preserves the exact two-column layout and procedural flo
 3. **Restoration Selection & Interactive 32-Tooth FDI Odontogram (End Column):**
    - Select Restoration Type from the Lab's Service Catalog.
    - Optional **Mockup — Design Only** checkbox (locks stages to `Design` and selects the Mockup service rate).
-   - Click individual teeth on the **32-Tooth Interactive FDI Arch SVG (`viewBox="0 0 380 500"`)**: Upper Right `18–11`, Upper Left `21–28`, Lower Right `48–41`, Lower Left `31–38`.
-   - Use Quick-Select Buttons: `Upper Central Incisors (11,21)`, `Upper Anterior (13–23)`, `Lower Anterior (43–33)`, `Upper Arch`, `Lower Arch`, `Clear Selection`.
+   - Click a tooth on the **32-tooth FDI chart** to set its type (crown, coping, pontic, inlay, veneer, adjacent, antagonist, missing), its own service, shade and implant; join neighbours with the dots between them.
+   - Repeat the last settings with `Ctrl`/`Shift` + click, the repeat button, or a region button (upper jaw, upper front, lower jaw, lower front).
    - Select **Shade** (`VITA Classical A1–D4` + `Bleach BL1–BL4`, default `A2`, plus optional custom shade note for multi-zone translucency/stump shade).
    - Select **Impression Mode** (`Intraoral Digital Scan / مسح فموي رقمي`, `Gypsum Cast / موديل جبس`, `Dual Arch + Bite / فكين مع تسجيل العضة`, `Silicone Impression / طبعة سيليكون`).
-   - **Multi-Restoration Extension:** Optional `+ Add Another Restoration Line` button lets a single case contain e.g. `11, 12, 21, 22 E.max Veneers` + `16 Zirconia Crown` (while default single-line mode requires zero extra clicks!).
+   - **Several restoration types:** teeth with their own service are saved and priced as separate lines, so one case can contain `11, 12, 21, 22 E.max Veneers` + `16 Zirconia Crown`.
 4. **Notes & Initial Digital Files:**
    - Technical instructions textarea (margin line, contact points, occlusion, pontic design).
    - Multi-file drag-and-drop uploader accepting `.stl, .ply, .obj, .dcm, .jpg, .jpeg, .png, .webp, .pdf`.

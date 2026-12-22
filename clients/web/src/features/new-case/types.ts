@@ -25,6 +25,8 @@ export interface LabServiceDto {
   nameAr: string
   nameEn: string
   defaultPrice: number
+  /** 0 per tooth, 1 per arch, 2 flat; missing means per tooth. */
+  unitType?: number
   estimatedDays: number
   isMockupService: boolean
   isActive: boolean

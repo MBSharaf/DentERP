@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 import { fmtDate } from '../../../api/enums'
-import { EMPTY_ODONTOGRAM_STATE, type OdontogramState } from '../../../components/odontogramState'
+import { EMPTY_CHART, type ChartState } from '../../../components/odontogram/chart'
 import type { ShadeSystem } from '../types'
 
 const DEFAULT_TURNAROUND_DAYS = 4
@@ -18,8 +18,7 @@ export interface CaseDraft {
   diagramResetKey: number
   serviceId: string
   isMockup: boolean
-  odontogram: OdontogramState
-  selectedTeeth: string[]
+  chart: ChartState
   shadeSystem: ShadeSystem
   shade: string
   impression: number
@@ -41,8 +40,7 @@ function initialDraft(): CaseDraft {
     diagramResetKey: 0,
     serviceId: '',
     isMockup: false,
-    odontogram: EMPTY_ODONTOGRAM_STATE,
-    selectedTeeth: [],
+    chart: EMPTY_CHART,
     shadeSystem: 'classical',
     shade: DEFAULT_SHADE,
     impression: 0,
@@ -70,8 +68,7 @@ export function useCaseDraft() {
       diagramNotesJson: '',
       diagramResetKey: prev.diagramResetKey + 1,
       stagedFiles: [],
-      odontogram: EMPTY_ODONTOGRAM_STATE,
-      selectedTeeth: [],
+      chart: EMPTY_CHART,
       deposit: 0,
       discount: 0,
     }))

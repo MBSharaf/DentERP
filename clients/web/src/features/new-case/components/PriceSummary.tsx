@@ -1,16 +1,15 @@
 import { useId, type ReactNode } from 'react'
-import { fmtMoney } from '../../../api/enums'
+import { fmtMoney, pickLang } from '../../../api/enums'
 import { translations, type Lang } from '../../../i18n/translations'
-import type { CaseTotals } from '../intake'
+import type { CaseTotals, PricedLine } from '../intake'
 import { PANEL_STYLE, TEAL_CHIP_STYLE, TILE_STYLE } from './formStyles'
 
 interface PriceSummaryProps {
   lang: Lang
   patientName: string
   teethCount: number
-  serviceName: string | null
-  unitPrice: number
-  isCustomRate: boolean
+  /** One per restoration type; the case's own type with no units before any tooth is picked. */
+  priced: PricedLine[]
   totals: CaseTotals
   deposit: number
   discount: number
@@ -36,6 +35,7 @@ export function PriceSummary(props: PriceSummaryProps) {
   const { lang, totals } = props
   const t = translations[lang]
   const id = useId()
+  const nameOf = (line: PricedLine) => (line.service ? pickLang(lang, line.service.nameAr, line.service.nameEn) : '—')
 
   return (
     <div aria-live="polite" className="rounded-2xl border p-4" style={PANEL_STYLE}>
@@ -47,7 +47,7 @@ export function PriceSummary(props: PriceSummaryProps) {
           <p className="font-num mt-1 text-xl font-bold">{props.teethCount}</p>
         </Tile>
         <Tile label={t.summaryType}>
-          <p className="mt-1 truncate text-xs font-bold">{props.serviceName ?? '—'}</p>
+          <p className="mt-1 line-clamp-2 text-xs font-bold">{props.priced.map(nameOf).join(pickLang(lang, '، ', ', ')) || '—'}</p>
         </Tile>
         <div className="bento-hero rounded-2xl p-3.5">
           <p className="text-[11px] text-white/70">{t.summaryTotal}</p>
@@ -75,9 +75,15 @@ export function PriceSummary(props: PriceSummaryProps) {
         </Tile>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="rounded-full px-3 py-1 font-semibold" style={TEAL_CHIP_STYLE}>
-          {props.isCustomRate ? t.summaryPriceBadgeDoctor : t.summaryPriceBadgeLab} · {fmtMoney(props.unitPrice, lang)} / {t.unitSingular}
-        </span>
+        <ul className="flex flex-wrap gap-1.5">
+          {props.priced.map((line) => (
+            <li key={line.serviceId} className="rounded-full px-3 py-1 font-semibold" style={TEAL_CHIP_STYLE}>
+              {props.priced.length > 1 ? `${nameOf(line)}: ${line.units} × ` : `${line.isCustomRate ? t.summaryPriceBadgeDoctor : t.summaryPriceBadgeLab} · `}
+              {fmtMoney(line.unitPrice, lang)}
+              {props.priced.length > 1 ? null : ` / ${t.unitSingular}`}
+            </li>
+          ))}
+        </ul>
         <label className="inline-flex items-center gap-2">
           <span style={{ color: 'var(--ink-muted)' }}>{lang === 'ar' ? 'خصم:' : 'Discount:'}</span>
           <input

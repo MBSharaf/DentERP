@@ -35,6 +35,9 @@ const CLOSE_LABELS: Record<string, string> = { ar: 'إغلاق', en: 'Close', fr
 /** The close button's name in the page language, for dialogs that do not pass one. */
 const defaultCloseLabel = () => CLOSE_LABELS[document.documentElement.lang] ?? CLOSE_LABELS.en
 
+/** Open dialogs, oldest first: only the last one answers the keyboard. */
+const openPanels: HTMLElement[] = []
+
 export function Modal({
   open,
   onClose,
@@ -65,12 +68,16 @@ export function Modal({
     const firstField = panel?.querySelector<HTMLElement>('[autofocus], input, select, textarea') ?? panel
     firstField?.focus()
 
+    if (panel) openPanels.push(panel)
+
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (openPanels.at(-1) !== panel) return
       if (event.key === 'Escape' && dismissibleRef.current) {
-        event.stopPropagation()
+        // The dialog underneath listens on the same document and must not close too.
+        event.stopImmediatePropagation()
         onCloseRef.current()
         return
       }
@@ -90,6 +97,7 @@ export function Modal({
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
+      if (panel) openPanels.splice(openPanels.indexOf(panel), 1)
       document.body.style.overflow = previousOverflow
       opener?.focus()
     }

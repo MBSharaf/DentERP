@@ -1,6 +1,7 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { MAX_UPLOAD_BYTES, fmtDate, pickLang } from '../api/enums'
 import { Eye } from '../components/icons'
+import { billedTeeth } from '../components/odontogram/chart'
 import { Card } from '../components/ui/Card'
 import { useAuth } from '../context/useAuth'
 import { translations, type Lang } from '../i18n/translations'
@@ -12,12 +13,12 @@ import { QuickAddBranchDialog, QuickAddDoctorDialog } from '../features/new-case
 import { StagePicker } from '../features/new-case/components/StagePicker'
 import { SubmitBar } from '../features/new-case/components/SubmitBar'
 import { useCaseDraft } from '../features/new-case/hooks/useCaseDraft'
+import { useCaseQuote } from '../features/new-case/hooks/useCaseQuote'
 import { useCreateCase } from '../features/new-case/hooks/useCreateCase'
 import { useDoctorSelection } from '../features/new-case/hooks/useDoctorSelection'
 import { useDoctorPrices, useNewCaseLookups } from '../features/new-case/hooks/useNewCaseLookups'
 import { useDeleteStage } from '../features/new-case/hooks/useQuickAdd'
 import { useStageSelection } from '../features/new-case/hooks/useStageSelection'
-import { computeCaseTotals } from '../features/new-case/intake'
 import type { LabProductionStageDto, PrintJob, StatusMessage } from '../features/new-case/types'
 import { TeethCard } from '../features/new-case/components/TeethCard'
 
@@ -52,13 +53,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
   const { services } = lookups
   // Until the user chooses, the first real (non-mockup) service is picked.
   if (!draft.serviceId && services.length > 0) update({ serviceId: (services.find((s) => !s.isMockupService) ?? services[0]).id })
-  const mockupService = services.find((s) => s.isMockupService)
-  const activeService = (draft.isMockup && mockupService ? mockupService : services.find((s) => s.id === draft.serviceId)) ?? services[0]
-
-  const priceRow = doctorPrices?.find((p) => p.labServiceId === activeService?.id)
-  const unitPrice = priceRow?.effectivePrice ?? activeService?.defaultPrice ?? 0
-  const serviceName = activeService && pickLang(lang, activeService.nameAr, activeService.nameEn)
-  const totals = computeCaseTotals(unitPrice, draft.selectedTeeth.length, draft.discount, draft.deposit)
+  const { activeService, lines, priced, totals } = useCaseQuote(draft, services, doctorPrices)
 
   const fail = (text: string) => setStatus({ kind: 'err', text })
 
@@ -118,6 +113,7 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
         clinicId: selection.clinicId,
         pickupAddress: selection.pickupAddress,
         service: activeService,
+        lines,
         stageCodes: stages.orderedCodes(),
         canAssignTech,
       },
@@ -156,17 +152,15 @@ export function NewCaseView({ lang, onCaseCreated }: NewCaseViewProps) {
           onAddBranch={() => setDialog('branch')}
         />
 
-        <TeethCard lang={lang} draft={draft} update={update} services={services} onAddService={() => setDialog('service')} />
+        <TeethCard lang={lang} draft={draft} update={update} services={services} serviceId={activeService?.id ?? ''} onAddService={() => setDialog('service')} />
 
         <Card className="p-4 sm:p-6 lg:col-span-7">
           <div className="space-y-4">
             <PriceSummary
               lang={lang}
               patientName={draft.patientName}
-              teethCount={draft.selectedTeeth.length}
-              serviceName={serviceName ?? null}
-              unitPrice={unitPrice}
-              isCustomRate={Boolean(priceRow?.customPrice)}
+              teethCount={billedTeeth(draft.chart).length}
+              priced={priced}
               totals={totals}
               deposit={draft.deposit}
               discount={draft.discount}

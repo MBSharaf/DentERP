@@ -85,6 +85,7 @@ describe('NewCaseView', () => {
     await doctorLoaded()
     await user.type(patientInput(), 'Mona Ali')
     await user.click(toothButton(UPPER_RIGHT_CENTRAL))
+    await user.click(screen.getByRole('button', { name: 'OK and repeat' }))
     await user.click(toothButton(UPPER_LEFT_CENTRAL))
     await waitFor(() => expect(api.callsTo('GET', '/api/v1/cases/lab-stages')).toHaveLength(1))
     await user.click(submitButton())
@@ -105,6 +106,7 @@ describe('NewCaseView', () => {
     await user.type(patientInput(), 'Mona Ali')
     await user.click(screen.getByRole('checkbox', { name: (name) => name.startsWith('Mockup — Design Only') }))
     await user.click(toothButton(UPPER_RIGHT_CENTRAL))
+    await user.click(screen.getByRole('button', { name: 'OK' }))
     await user.click(submitButton())
 
     await waitFor(() => expect(api.callsTo('POST', '/api/v1/cases')).toHaveLength(1))

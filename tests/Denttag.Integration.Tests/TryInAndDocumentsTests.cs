@@ -11,9 +11,47 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Denttag.Integration.Tests;
 
-public sealed class TryInAndDocumentsTests(WebApplicationFactory<Program> factory)
+public sealed partial class TryInAndDocumentsTests(WebApplicationFactory<Program> factory)
     : IClassFixture<WebApplicationFactory<Program>>
 {
+    [Fact]
+    public async Task CaseWithThreeRestorationTypes_IsPricedPerType_AndItsTicketStaysOnOnePage()
+    {
+        using var client = factory.CreateClient();
+        await ApiTestHelpers.RegisterAndAuthenticateLabAsync(client, "multitype");
+        var createDoctor = await client.PostAsJsonAsync("/api/v1/doctors", new UpsertDoctorRequest(
+            FullNameAr: "د. نهى فؤاد", Phone: $"010{Random.Shared.Next(10000000, 99999999)}", InitialClinicName: "عيادة المعادي"));
+        var doctor = (await createDoctor.Content.ReadFromJsonAsync<DoctorDetailDto>())!;
+        var services = (await client.GetFromJsonAsync<List<LabServiceDto>>("/api/v1/lab/services"))!
+            .Where(s => s is { UnitType: ServiceUnitType.PerTooth, IsMockupService: false }).Take(3).ToList();
+        const string odontogram = """{"version":2,"toothRoles":{"44":"reduced_crown","45":"reduced_pontic","46":"anatomic_crown"},"connectors":["46-45","45-44"],"implants":["46"]}""";
+
+        var createCase = await client.PostAsJsonAsync("/api/v1/cases", new CreateCaseRequest(
+            doctor.Id, null, "منى علي", ImpressionMode.IntraoralDigitalScan, DeliveryMethod.LabCourier, "", DateTimeOffset.UtcNow.AddDays(4),
+            IsUrgent: false, IsMockup: false, Notes: "", DiscountAmount: 0m, AdvanceDepositAmount: 0m,
+            Items:
+            [
+                new CaseItemInput(services[0].Id, "44, 45, 46", "A2", ShadeNotes: "46: A3", OdontogramJson: odontogram),
+                new CaseItemInput(services[1].Id, "11, 21", "BL1"),
+                new CaseItemInput(services[2].Id, "36", "A2"),
+            ]));
+
+        Assert.Equal(HttpStatusCode.Created, createCase.StatusCode);
+        var created = (await createCase.Content.ReadFromJsonAsync<CaseDetailDto>())!;
+        Assert.Equal(services[0].DefaultPrice * 3 + services[1].DefaultPrice * 2 + services[2].DefaultPrice, created.TotalAmount);
+        var bridge = Assert.Single(created.Items, i => i.LabServiceId == services[0].Id);
+        Assert.Equal((odontogram, "46: A3"), (bridge.OdontogramJson, bridge.ShadeNotes));
+
+        foreach (var document in new[] { "job-ticket.pdf", "receipt.pdf" })
+        {
+            var pdf = Encoding.Latin1.GetString(await client.GetByteArrayAsync($"/api/v1/cases/{created.Id}/{document}?lang=ar"));
+            Assert.Single(PageObject().Matches(pdf));
+        }
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"/Type\s*/Page\b")]
+    private static partial System.Text.RegularExpressions.Regex PageObject();
+
     [Fact]
     public async Task DoctorCodeSearch_TryInLifecycle_AndAllThreePdfDocuments_WorkEndToEnd()
     {

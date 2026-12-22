@@ -180,19 +180,16 @@ Directly preserving the exact layout and workflow of the owner's proven `LabStag
 - **End Pane (`5 cols` — "الأسنان والتركيبة / Teeth & Restoration"):**
   - **Restoration Type Selector** (grouped by category: Fixed Prosthetics, Veneers, Implants, Removable, Mockup — loaded from the logged-in Lab's Service Catalog).
   - **Mockup Toggle (`Mockup — تصميم فقط`):** Locks stages to `Design` only and switches pricing to the lab's Mockup service rate.
-  - **Interactive 32-Tooth FDI Arch Odontogram (`viewBox="0 0 380 500"`):**
-    - Preserves the exact anatomical arch geometry from `LabStage` (`18..11`, `21..28` Upper; `48..41`, `31..38` Lower).
-    - **Visual States:**
-      - Default tooth: `--bg-surface-2` fill, `--border-strong` stroke, crisp `IBM Plex Mono` FDI label.
-      - Hover tooth: `#76ABAE` stroke + subtle elevation.
-      - Selected tooth: `#76ABAE` fill (with inner clinical sheen) + `#12181C` bold label in Dark Mode / `#3E787B` fill + `#FFFFFF` bold label in Light Mode + soft teal halo.
-      - Multi-item badge option: When adding a second restoration line to the same case (e.g., upper bridge + lower crown), previously assigned teeth show a subtle `#FF5722` indicator dot so the user sees all active teeth at a glance!
-    - **Quick-Select Toolbar:** `القواطع العلوية (11,21)`, `الأمامية العلوية (13–23)`, `الأمامية السفلية (43–33)`, `الفك العلوي`, `الفك السفلي`, `مسح التحديد`.
+  - **Tooth Chart (`src/components/odontogram/`), the same in New Case and Edit Case:**
+    - Original anatomical artwork, seen from the biting surface, on two half-ellipse arches; quadrants 1 and 4 are on the left of the screen in every language.
+    - **Colours say what a tooth is:** crown `#9F00A7`, coping `#00695C`, anatomic pontic `#E0457B`, reduced pontic `#B51B44`, inlay/onlay `#1F6FC4`, veneer `#1295AD`, adjacent `#FCAE1B`, antagonist `#F06400`, missing (dashed outline), not set (grey). The legend in the middle lists only the types in use.
+    - **Tooth first:** a click opens the tooth's window (type, restoration service, shade, implant). `Ctrl` + click repeats the last settings, `Shift` + click fills a range, and "Repeat on other teeth" does the same by touch. Region buttons fill only teeth that are not set.
+    - **Links:** the dot between two neighbours joins them: green joined, grey apart, red joined but of different services. A pontic links itself to its neighbours; a missing tooth is bridged over.
     - Keyboard accessible (`Tab` + `Enter`/`Space`, `aria-pressed`).
   - **Shade & Impression Row:**
     - **Tooth Shade:** VITA Classical (`A1, A2 [default], A3, A3.5, A4, B1–B4, C1–C4, D2–D4`) + Bleach (`BL1–BL4`) with tiny visual color swatch dot next to each shade!
     - **Impression Mode:** `مسح فموي رقمي (Intraoral Digital Scan)`, `موديل جبس (Gypsum Cast)`, `فكين مع تسجيل العضة (Dual Arch + Bite)`, `طبعة سيليكون (Silicone Impression)`.
-  - **Multi-Line Support:** Clean `+ إضافة تركيبة أخرى لنفس الحالة / Add another restoration to this case` button (collapsed by default so single-restoration cases stay 100% as fast as LabStage!).
+  - **Multi-Line Support:** a tooth can have its own service; the case is saved with one priced line per service.
 
 ---
 

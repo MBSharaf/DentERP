@@ -1,3 +1,4 @@
+using Denttag.Domain.Entities;
 using Denttag.Application.Common;
 using System.Globalization;
 using QRCoder;
@@ -102,6 +103,42 @@ internal static class PdfKit
             t.Cell().Padding(2).AlignLeft().Text(q.LowerLeft).FontSize(fontSize).Bold();
         });
     }
+
+    private const int MaxLinesShrunkToOnePage = 4;
+
+    /// <summary>
+    /// Shrinks an A6 slip a little so a case with a few restoration types still prints on one sheet.
+    /// Longer cases run onto a second page, because the text would get too small to read.
+    /// </summary>
+    public static IContainer OnePageWhenShort(IContainer content, int lineCount) =>
+        lineCount <= MaxLinesShrunkToOnePage ? content.ScaleToFit() : content;
+
+    /// <summary>One restoration: its name, shade, units, any teeth with their own shade, and its Palmer chart.</summary>
+    public static void RestorationBox(IContainer container, CaseItem item, PdfLang lang) =>
+        container.Border(0.75f).BorderColor(Hairline).Padding(5).Row(row =>
+        {
+            row.RelativeItem().Column(details =>
+            {
+                details.Item().Text(lang.IsAr ? item.ServiceNameSnapshotAr : item.ServiceNameSnapshotEn).Bold();
+                details.Item().Text(text =>
+                {
+                    text.Span($"{lang.T("اللون", "Shade", "Teinte")}: ").FontColor(InkMuted);
+                    text.Span(string.IsNullOrWhiteSpace(item.Shade) ? "—" : item.Shade).Bold();
+                    text.Span($"   {lang.T("وحدات", "Units", "Unités")}: ").FontColor(InkMuted);
+                    text.Span(item.UnitCount.ToString()).Bold();
+                });
+                if (!string.IsNullOrWhiteSpace(item.ShadeNotes))
+                    ShadeNotes(details.Item(), item.ShadeNotes, lang);
+            });
+            row.ConstantItem(96).Element(chart => PalmerCross(chart, item.ToothNumbersCsv));
+        });
+
+    private static void ShadeNotes(IContainer container, string notes, PdfLang lang) => container.Text(text =>
+    {
+        text.Span($"{lang.T("ألوان خاصة", "Shade notes", "Teintes")}: ").FontColor(InkMuted);
+        // "46: A3" reads tooth first, then shade, on an Arabic page too.
+        text.Span(notes).Bold().DirectionFromLeftToRight();
+    });
 
     /// <summary>"Label: value" on one line, with the value optionally bold.</summary>
     public static void Pair(ColumnDescriptor col, string label, string value, bool bold = false) =>
